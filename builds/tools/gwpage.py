@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import worldpages as W  # noqa: E402
+import trainpage  # noqa: E402
 
 LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"
 CAP = 70
@@ -74,12 +75,12 @@ MOBLV = _moblv()
 def ways(guide, name):
     g = guide.get(name) or {}
     out = []
-    for npc, town, price in sorted({(s[0], s[1], s[2]) for s in g.get("s", []) if s[2]}, key=lambda s: s[2])[:2]:
+    for npc, town, price in sorted({(s[0], s[1], s[2]) for s in g.get("s", []) if s[2]}, key=lambda s: (s[2], s[0], s[1]))[:2]:
         ts = W.slug(town)
         out.append({"k": "npc", "t": npc, "s": town, "p": price, "u": npc_link(npc) or (f"/map/{ts}/" if exists("map", ts) else "")})
     # the monster's own level from world.json; the drop list's level can be a job quest's copy of the monster
     drops = {(x[0], MOBLV.get(x[0]) or x[1]) for x in g.get("d", []) if x[1]}
-    for mob, lv in sorted(drops, key=lambda x: x[1])[:3]:
+    for mob, lv in sorted(drops, key=lambda x: (x[1], x[0]))[:3]:
         ms = W.slug(mob)
         out.append({"k": "drop", "t": mob, "s": f"Lv {lv}", "u": f"/monster/{ms}/" if exists("monster", ms) else ""})
     for c in g.get("c", [])[:1]:
@@ -100,81 +101,80 @@ CSS = r"""
 .mapc{display:flex;gap:10px;flex-wrap:wrap}.trw .mapc{flex-direction:column}.trw .mp{flex:0 0 auto}@media(max-width:1300px){.trw .mapc{flex-direction:row}}
 .mp:hover .gmm,.mp.open .gmm{display:block}
 .gbox.only tr:not(.gch):not(.thd){display:none}
-.gw-low{display:grid;grid-template-columns:1fr 1fr;gap:14px}.gw-low ol{padding-left:20px;margin:0}.gw-low li{margin:6px 0;color:#dbe2ff}
+.gw-low{display:grid;grid-template-columns:1fr 1fr;gap:14px}.gw-low ol{padding-left:20px;margin:0}.gw-low li{margin:6px 0}
 @media(max-width:1300px){.gw-grid{grid-template-columns:250px 1fr 340px}.gw-grid .trw{grid-column:1/-1}}@media(max-width:1100px){.gw-two{grid-template-columns:1fr}}@media(max-width:1000px){.gw-grid{grid-template-columns:1fr 1fr}.gw-grid .skw{grid-column:1/-1;order:3}.gw-grid .trw{order:4}}
 @media(max-width:640px){.way{grid-template-columns:auto 1fr}.way .p{grid-column:2;text-align:left;white-space:normal}.way .cheap{display:inline;margin-right:6px}.gw-grid,.gw-low{grid-template-columns:1fr}.gw-ctl{width:100%}.gw-lv{flex:1 1 100%}.gw-lv input{flex:1;width:auto}.gbtn{flex:1}.gbox{max-height:70vh}.boxbar label{margin-left:0}}
-.gw{--gw-panel:var(--panel,#fff);--gw-soft:var(--panel2,#f3ecff);--gw-line:var(--line2,#e3d6f7);--gw-ink:var(--ink,#22183d);--gw-mute:var(--muted,#6c6188);--gw-acc:var(--accent,#6d3fd1)}
+.gw{--gw-panel:var(--panel,#fff);--gw-soft:var(--panel2,#f3ecff);--gw-line:var(--line2,#e3d6f7);--gw-ink:var(--ink,#22183d);--gw-mute:var(--muted,#6c6188);--gw-acc:var(--accent,#6d3fd1);--gw-fill:var(--fill,#6d3fd1)}
 .gvar{display:inline-flex;margin-top:10px;border:1px solid var(--gw-line);border-radius:999px;overflow:hidden;background:var(--gw-panel)}
-.gvar a{padding:7px 15px;font-weight:700;font-size:14px;color:var(--gw-ink);text-decoration:none}.gvar a+a{border-left:1px solid var(--gw-line)}
-.gvar a[aria-current]{background:var(--gw-acc);color:#fff}
+.gvar a{padding:9px 15px;font-weight:700;font-size:.90625rem;color:var(--gw-ink);text-decoration:none}.gvar a+a{border-left:1px solid var(--gw-line)}
+.gvar a[aria-current]{background:var(--gw-fill);color:#fff}
 .gw-lv{display:flex;align-items:center;gap:10px;background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:999px;padding:7px 16px}
-.gw-lv input{width:200px;accent-color:var(--gw-acc)}.gw-lv b{font-size:20px;min-width:66px;color:var(--gw-ink)}
-.gbtn{font:800 14px inherit;border-radius:999px;padding:10px 16px;cursor:pointer;border:1px solid var(--gw-acc);background:var(--gw-acc);color:#fff}
-.gbtn.alt{background:var(--gw-panel);color:var(--gw-acc);border-color:var(--gw-line)}.gbtn.alt:hover{border-color:var(--gw-acc)}
+.gw-lv input{width:200px;accent-color:var(--gw-acc)}.gw-lv b{font-size:1.25rem;min-width:66px;color:var(--gw-ink)}
+.gbtn{font:800 .90625rem/1.2 Inter,system-ui,sans-serif;border-radius:999px;padding:10px 12px;white-space:nowrap;cursor:pointer;border:1px solid var(--gw-fill);background:var(--gw-fill);color:#fff}
+.gbtn:not(.alt):hover{background:var(--fill-hover,#5a30b5)}.gbtn.alt{background:var(--gw-panel);color:var(--gw-acc);border-color:var(--gw-line)}.gbtn.alt:hover{border-color:var(--gw-acc)}
 .win{background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:16px;color:var(--gw-ink);box-shadow:0 1px 2px rgba(40,20,90,.06),0 6px 18px rgba(40,20,90,.06);margin-bottom:14px}
-.win h2{margin:0;font-size:1.05rem;font-weight:800;letter-spacing:0;text-transform:none;padding:14px 16px 2px;background:none;color:var(--gw-ink);border-radius:0}
+.win h2{margin:0;font-size:1rem;font-weight:800;letter-spacing:0;text-transform:none;padding:14px 16px 2px;background:none;color:var(--gw-ink);border-radius:0}
 .win .in{padding:10px 16px 16px}.gw .win table,.gw .win td,.gw .win th{color:var(--gw-ink)}.gw .win td.gn{color:var(--gw-acc);text-align:left}.win a{color:var(--gw-acc)}
-.srow{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin:6px 0;border-radius:12px;background:var(--gw-soft);font-weight:700}
-.srow span{color:var(--gw-mute);font-size:12px;letter-spacing:.06em}.srow b{font-size:18px}.srow.hi{background:color-mix(in srgb,var(--gw-acc) 16%,var(--gw-panel));outline:1px solid var(--gw-acc)}
-.wtip{font-size:13px;color:var(--gw-mute);margin-top:8px;line-height:1.45}
-.tabsg{display:flex;gap:6px;padding:8px 16px 0}.tabsg button{font:700 12px inherit;border:1px solid var(--gw-line);border-radius:999px;padding:6px 12px;background:var(--gw-panel);color:var(--gw-ink);cursor:pointer}.tabsg button[aria-pressed=true]{background:var(--gw-acc);border-color:var(--gw-acc);color:#fff}
-.ski{width:32px;height:32px;border-radius:8px;background:var(--gw-soft);display:inline-grid;place-items:center;flex:none;overflow:hidden;vertical-align:middle}
-.ski img{width:32px;height:32px;image-rendering:pixelated}.ski b{font-size:11px;color:var(--gw-mute)}
-.sk{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--gw-soft);margin:6px 0}
-.sk.off{opacity:.5}.sk .nm{font-weight:700}.sk .bar{height:6px;border-radius:6px;background:var(--gw-line);margin-top:5px;overflow:hidden}.sk .bar i{display:block;height:100%;background:var(--gw-acc)}
-.sk .pt{font-weight:800;font-size:15px;color:var(--gw-acc)}.sk small{color:var(--gw-mute);font-size:12px}
-.gneed{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.gneed span{font-size:11px;font-weight:800;letter-spacing:.03em;border-radius:999px;padding:3px 8px;background:var(--gw-soft);color:var(--gw-ink)}.gneed span em{font-style:normal;color:var(--gw-mute);margin-right:4px}
-.wpn{display:grid;grid-template-columns:60px 1fr;gap:12px;align-items:center}
-.wpn .slot{width:60px;height:60px;border-radius:14px;display:grid;place-items:center;background:var(--gw-soft);border:1px solid var(--gw-line)}
-.wpn .slot img{width:38px;height:38px;image-rendering:pixelated}.wpn b{font-size:17px}.wpn b a{color:var(--gw-ink);text-decoration:none}.wpn b a.wl{font-weight:800}.wpn b a:hover{color:var(--gw-acc)}.wpn small{display:block;color:var(--gw-mute)}
+.srow{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin:6px 0;border-radius:10px;background:var(--gw-soft);font-weight:700}
+.srow span{color:var(--gw-mute);font-size:.75rem;letter-spacing:.06em}.srow b{font-size:1.25rem}.srow.hi span{color:var(--gw-ink)}.srow.hi{background:color-mix(in srgb,var(--gw-acc) 16%,var(--gw-panel));outline:1px solid var(--gw-acc)}
+.wtip{font-size:.8125rem;color:var(--gw-mute);margin-top:8px;line-height:1.45}
+.tabsg{display:flex;gap:6px;padding:8px 16px 0}.tabsg button{font:700 .75rem/1.2 Inter,system-ui,sans-serif;border:1px solid var(--gw-line);border-radius:999px;padding:6px 12px;background:var(--gw-panel);color:var(--gw-ink);cursor:pointer}.tabsg button[aria-pressed=true]{background:var(--gw-fill);border-color:var(--gw-fill);color:#fff}
+.ski{width:32px;height:32px;border-radius:10px;background:var(--gw-soft);display:inline-grid;place-items:center;flex:none;overflow:hidden;vertical-align:middle}
+.ski img{width:32px;height:32px;image-rendering:pixelated}.ski b{font-size:.75rem;color:var(--gw-mute)}
+.sk{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--gw-soft);margin:6px 0}
+.sk.off img{opacity:.5}.sk.off .nm,.sk.off .pt{color:var(--gw-mute)}.sk.off .bar{opacity:.5}.sk .nm{font-weight:700}.sk .bar{height:6px;border-radius:6px;background:var(--gw-line);margin-top:5px;overflow:hidden}.sk .bar i{display:block;height:100%;background:var(--gw-acc)}
+.sk .pt{font-weight:800;font-size:.90625rem;color:var(--gw-acc)}.sk small{color:var(--gw-mute);font-size:.75rem}
+.gneed{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.gneed span{font-size:.75rem;font-weight:800;letter-spacing:.03em;border-radius:999px;padding:3px 8px;background:var(--gw-soft);color:var(--gw-ink)}.gneed span em{font-style:normal;color:var(--gw-mute);margin-right:4px}
+.wpn{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
+.wpn .slot{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;background:var(--gw-soft);border:1px solid var(--gw-line)}
+.wpn .slot{background:var(--slot,var(--gw-soft))}.wpn .slot img{width:34px;height:34px;object-fit:scale-down;zoom:2;image-rendering:pixelated}.wpn b{font-size:1rem}.wpn b a{color:var(--gw-ink);text-decoration:none}.wpn b a.wl{font-weight:800}.wpn b a:hover{color:var(--gw-acc)}.wpn small{display:block;color:var(--gw-mute)}
 .ways{margin-top:12px;display:grid;gap:7px}
-.way{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--gw-soft);border:1px solid transparent;border-radius:12px;padding:8px 10px;color:var(--gw-ink)!important;text-decoration:none}
-a.way:hover{border-color:var(--gw-acc)}.way .tg{font-size:10px;font-weight:900;letter-spacing:.05em;border-radius:999px;padding:3px 8px;min-width:44px;text-align:center}
+.way{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--gw-soft);border:1px solid transparent;border-radius:10px;padding:8px 10px;color:var(--gw-ink)!important;text-decoration:none}
+a.way:hover{border-color:var(--gw-acc)}.way .tg{font-size:.75rem;font-weight:900;letter-spacing:.05em;border-radius:999px;padding:3px 8px;min-width:44px;text-align:center}
 .way.npc .tg{background:#f8d977;color:#3b2a06}.way.fm .tg{background:#c4b5fd;color:#1e1240}.way.drop .tg{background:#86efac;color:#06281c}.way.craft .tg{background:#93c5fd;color:#0b2447}.way.quest .tg{background:#fca5a5;color:#450a0a}
-.way .t{font-weight:700;font-size:14px;min-width:0}.way .t small{display:block;font-weight:500;color:var(--gw-mute);font-size:12px}.way .p{font-weight:800;color:var(--gw-ink);white-space:nowrap;text-align:right}
-.way.best{border-color:var(--gw-acc)}.way .cheap{display:block;font-size:10px;color:var(--gw-acc);font-weight:800;letter-spacing:.05em}.way .cnow{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:700;color:var(--gw-acc);background:color-mix(in srgb,var(--gw-acc) 12%,transparent)}.way .cnow b.mz{font-size:14px;color:var(--gw-ink)}a.way:hover .cnow{background:color-mix(in srgb,var(--gw-acc) 20%,transparent)}
-.next{margin-top:10px;font-size:13px;color:var(--gw-mute)}
-.mp{flex:1 1 200px;position:relative;background:var(--gw-soft);border:1px solid transparent;border-radius:12px;padding:10px 12px;color:var(--gw-ink)!important;text-decoration:none;font-weight:700}
-a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mute);font-weight:500}.mp .gmm{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:30;background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:12px;padding:8px;box-shadow:0 10px 30px rgba(40,20,90,.18);width:max-content;max-width:min(420px,86vw)}
-.mp .gmm img{display:block;max-width:100%;height:auto;image-rendering:pixelated;border-radius:6px;min-width:160px}.mp .gmm span{display:block;font-size:12px;color:var(--gw-mute);margin-top:6px;font-weight:600}
-.gbox{max-height:min(1050px,72vh);overflow:auto;border-radius:12px;border:1px solid var(--gw-line)}
-.gbox table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
-.gbox th{position:sticky;top:0;z-index:2;background:var(--gw-panel);text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--gw-mute);padding:8px;border-bottom:1px solid var(--gw-line)}
+.way .t{font-weight:700;font-size:.90625rem;min-width:0}.way .t small{display:block;font-weight:500;color:var(--gw-mute);font-size:.75rem}.way .p{font-weight:800;color:var(--gw-ink);white-space:nowrap;text-align:right}
+.way.best{border-color:var(--gw-acc)}.way .cheap{display:block;font-size:.75rem;color:var(--gw-acc);font-weight:800;letter-spacing:.05em}.way .cnow{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:5px 12px;border-radius:999px;font-size:.75rem;font-weight:700;color:var(--gw-acc);background:color-mix(in srgb,var(--gw-acc) 12%,transparent)}.way .cnow b.mz{font-size:.90625rem;color:var(--gw-ink)}a.way:hover .cnow{background:color-mix(in srgb,var(--gw-acc) 20%,transparent)}
+.next{margin-top:10px;font-size:.8125rem;color:var(--gw-mute)}
+.mp{flex:1 1 200px;position:relative;background:var(--gw-soft);border:1px solid transparent;border-radius:10px;padding:10px 12px;color:var(--gw-ink)!important;text-decoration:none;font-weight:700}
+a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mute);font-weight:500}.mp .gmm{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:30;background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(40,20,90,.18);width:max-content;max-width:min(420px,86vw)}
+.mp .gmm img{display:block;max-width:100%;height:auto;image-rendering:pixelated;border-radius:6px;min-width:160px}.mp .gmm span{display:block;font-size:.75rem;color:var(--gw-mute);margin-top:6px;font-weight:600}
+.gbox{max-height:min(1050px,72vh);overflow:auto;border-radius:10px;border:1px solid var(--gw-line)}
+.gbox table{width:100%;border-collapse:separate;border-spacing:0;font-size:.90625rem}
+.gbox th{position:sticky;top:0;z-index:2;background:var(--gw-panel);text-align:left;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gw-mute);padding:8px;border-bottom:1px solid var(--gw-line)}
 .gbox td{color:var(--gw-ink);text-align:left;padding:7px 8px;border-bottom:1px solid var(--gw-line);white-space:nowrap}
 .gbox tr.gch td{background:color-mix(in srgb,var(--gw-acc) 9%,var(--gw-panel))}.gbox tr.gch td:first-child{box-shadow:inset 3px 0 var(--gw-acc)}
 .gbox td.gn{font-weight:800;color:var(--gw-acc)}.gbox td.gv{font-variant-numeric:tabular-nums}.gbox td.gup{color:var(--gw-acc);font-weight:800}
 .boxbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
-.boxbar button{font:700 12px inherit;border-radius:999px;padding:6px 12px;border:1px solid var(--gw-line);background:var(--gw-panel);color:var(--gw-ink);cursor:pointer}.boxbar button:hover{border-color:var(--gw-acc)}
-.boxbar label{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--gw-mute);cursor:pointer}
+.boxbar button{font:700 .75rem/1.2 Inter,system-ui,sans-serif;border-radius:999px;padding:6px 12px;border:1px solid var(--gw-line);background:var(--gw-panel);color:var(--gw-ink);cursor:pointer}.boxbar button:hover{border-color:var(--gw-acc)}
+.boxbar label{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:.8125rem;font-weight:700;color:var(--gw-mute);cursor:pointer}
 .boxbar input{accent-color:var(--gw-acc);width:16px;height:16px}
-.spr td:nth-child(2){white-space:normal}.spr .si{display:inline-flex;align-items:center;gap:6px;margin:2px 12px 2px 0;font-weight:600}.spr .si .ski{width:24px;height:24px;border-radius:6px}.spr .si .ski img{width:24px;height:24px}
+.spr td:nth-child(2){white-space:normal}.spr .si{display:inline-flex;align-items:center;gap:6px;margin:2px 12px 2px 0;font-weight:600}.spr .si .ski{width:24px;height:24px;border-radius:6px}.spr .si .ski img{width:24px;height:24px;image-rendering:auto}
 .spr .jobnote{color:var(--gw-acc);margin-right:10px}
 .all{margin-top:4px}
-.all table.t{width:100%;border-collapse:collapse;font-size:14px}.all .t th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--gw-mute);padding:6px 8px;border-bottom:1px solid var(--gw-line)}
-.all .t td{padding:8px;border-bottom:1px solid var(--gw-line);vertical-align:top}.all .t td small{color:var(--gw-mute)}.all .tw{overflow-x:auto}
+.all table.t{width:100%;border-collapse:collapse;font-size:.90625rem}.all .t th{text-align:left;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gw-mute);padding:6px 8px;border-bottom:1px solid var(--gw-line)}
+.all .t td{padding:8px;border-bottom:1px solid var(--gw-line);vertical-align:top}.all .t td small{color:var(--gw-mute)}.all .tw{overflow-x:auto}.gget{display:none}@media(max-width:700px){.tw2 .gget{display:table-row}.tw2 tr:not(.gget)>:nth-child(5){display:none}.all .tw2 tr:not(.gget) td{border-bottom:0;padding-bottom:4px}.all .tw2 .gget td{padding-top:0;padding-bottom:12px}.all .t th,.all .t td{padding-left:4px;padding-right:4px;letter-spacing:0;overflow-wrap:break-word}.all .tw2 th{text-transform:none;padding-left:3px;padding-right:3px}.all .tw2 td{padding-left:3px;padding-right:3px}.gbox th,.gbox td{padding-left:5px;padding-right:5px;letter-spacing:0}.gbox td:nth-child(2){white-space:normal}}
 .gw-low ol{padding-left:20px;margin:0}.gw-low li{margin:6px 0;color:var(--gw-ink)}
-.third{display:flex;gap:14px;align-items:center}.third b{font-size:18px}.third .badge{font-size:11px;font-weight:900;letter-spacing:.06em;border-radius:999px;padding:4px 10px;background:var(--gw-soft);color:var(--gw-acc);white-space:nowrap}
+.third{display:flex;gap:14px;align-items:center}.third b{font-size:1.25rem}.third .badge{font-size:.75rem;font-weight:900;letter-spacing:.06em;border-radius:999px;padding:4px 10px;background:var(--gw-soft);color:var(--gw-acc);white-space:nowrap}
 .cmp{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.cmp a,.cmp div.c{display:block;background:var(--gw-soft);border:1px solid transparent;border-radius:12px;padding:10px 12px;color:var(--gw-ink)!important;text-decoration:none}
-.cmp a:hover{border-color:var(--gw-acc)}.cmp b{display:block}.cmp small{display:block;color:var(--gw-mute);margin-top:3px}.cmp .go{font-size:12px;font-weight:800;color:var(--gw-acc);margin-top:6px}.cmp .soon{font-size:12px;color:var(--gw-mute);margin-top:6px}
+.cmp a,.cmp div.c{display:block;background:var(--gw-soft);border:1px solid transparent;border-radius:10px;padding:10px 12px;color:var(--gw-ink)!important;text-decoration:none}
+.cmp a:hover{border-color:var(--gw-acc)}.cmp b{display:block}.cmp small{display:block;color:var(--gw-mute);margin-top:3px}.cmp .go{font-size:.75rem;font-weight:800;color:var(--gw-acc);margin-top:6px}.cmp .soon{font-size:.75rem;color:var(--gw-mute);margin-top:6px}
 
 .gw .gw-lv{display:inline-flex;align-items:center;gap:4px;padding:4px;border-radius:999px}.gw .gw-lv input{width:auto}
-.lvb{width:40px;height:40px;border-radius:50%;border:0;background:var(--gw-soft);color:var(--gw-acc);font-family:inherit;font-size:26px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
-.lvb:hover:not(:disabled){background:var(--gw-acc);color:#fff}.lvb:disabled{opacity:.35;cursor:default}
-.lvl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--gw-mute);padding:0 8px;cursor:text}
-.gw #lv{width:2.4ch;font-family:inherit;font-size:24px;font-weight:800;line-height:1.2;color:var(--gw-ink);border:0;border-bottom:2px dashed var(--gw-line);background:transparent;text-align:center;padding:0 2px;-moz-appearance:textfield;appearance:textfield;cursor:text}
+.lvb{width:40px;height:40px;border-radius:50%;border:0;background:var(--gw-soft);color:var(--gw-acc);font-family:inherit;font-size:1.625rem;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
+.lvb:hover:not(:disabled){background:var(--gw-fill);color:#fff}.lvb:disabled{color:var(--gw-mute);border-style:dashed;cursor:default}.lvl:focus-within{outline:3px solid var(--gw-acc);outline-offset:2px;border-radius:10px}
+.lvl{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.90625rem;color:var(--gw-mute);padding:0 8px;cursor:text}
+.gw #lv{width:2.4ch;font-family:inherit;font-size:1.625rem;font-weight:800;line-height:1.2;color:var(--gw-ink);border:0;border-bottom:2px dashed var(--gw-line);background:transparent;text-align:center;padding:0 2px;-moz-appearance:textfield;appearance:textfield;cursor:text}
 .gw #lv:focus{outline:none;border-bottom-color:var(--gw-acc)}.gw #lv::-webkit-inner-spin-button,.gw #lv::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .gw .gw-grid{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:"st st st wp wp wp wp tr tr tr tr tr" "sk sk sk sk sk sk sk sk sk sk sk sk";align-items:stretch;margin-bottom:14px}
 .gw .gw-grid>.win{margin:0;grid-column:auto}.gw .gw-grid>.wst{grid-area:st}.gw .gw-grid>.wpw{grid-area:wp}.gw .gw-grid>.trw{grid-area:tr}.gw .gw-grid>.skw{grid-area:sk}
 .gw .wst .in{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}.gw .wst .srow{margin:0}.gw .wst .wtip{grid-column:1/-1;margin:2px 0 0}
 .gw .skw .in{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}.gw .skw .sk{margin:0}
 .gw .trw .mapc{flex-direction:column}
-.ttabs{display:flex;gap:6px;margin:0 0 10px}.ttabs button{font-family:inherit;font-size:14px;font-weight:700;border:1px solid var(--gw-line);background:var(--gw-panel);color:var(--gw-ink);border-radius:999px;padding:8px 16px;cursor:pointer}
-.ttabs button[aria-selected=true]{background:var(--gw-acc);border-color:var(--gw-acc);color:#fff}
+.ttabs{display:flex;gap:6px;margin:0 0 10px}.ttabs button{font-family:inherit;font-size:.90625rem;font-weight:700;border:1px solid var(--gw-line);background:var(--gw-panel);color:var(--gw-ink);border-radius:999px;padding:8px 16px;cursor:pointer}
+.ttabs button[aria-selected=true]{background:var(--gw-fill);border-color:var(--gw-fill);color:#fff}
 .gw .gw-two.tabbed{grid-template-columns:1fr}
 @media(max-width:1100px){.gw .gw-grid{grid-template-columns:1fr 1fr;grid-template-areas:"st wp" "tr tr" "sk sk"}.gw .trw .mapc{flex-direction:row}}
 @media(max-width:640px){.gw .gw-grid{grid-template-columns:1fr;grid-template-areas:"st" "wp" "tr" "sk"}.gw .trw .mapc{flex-direction:column}.gw .gw-lv{justify-content:space-between}.ttabs button{flex:1;padding:8px 10px}}
-@media(prefers-color-scheme:dark){.gw .gvar a[aria-current],.gw .gbtn:not(.alt),.gw .ttabs button[aria-selected=true],.gw .tabsg button[aria-pressed=true],.gw .lvb:hover:not(:disabled){color:#1b1430}}
 """
 
 JS = r"""
@@ -214,10 +214,10 @@ function draw(){const L=Math.min(D.cap,Math.max(1,Math.round(+lv.value)||1));lvd
  skw.innerHTML=D.book[book].map(n=>{const p=sk.have[n]||0,m=D.max[n]||20;return`<div class="sk${p?"":" off"}">${ski(n)}<div><div class="nm">${E(n)}</div><div class="bar"><i style="width:${p/m*100}%"></i></div><small>${p?(p>=m?"maxed":p+" of "+m):(D.reset&&L>=D.reset&&D.first[n]<D.reset?"reset at "+D.reset:"starts at level "+D.first[n])}</small></div><div class="pt">${p}/${m}</div></div>`}).join("")+(sk.spare?`<div class="wtip">${sk.spare} spare point${sk.spare>1?"s":""}${L==D.cap?(D.cap==70?", save for 3rd job":", your first 2nd job point: pick your build below"):""}</div>`:"")}
  let w=null;for(const g of D.gear)if(g.level<=L)w=g;const nx=D.gear.find(g=>g.level>L);
  eqw.dataset.w=w?w.item:"";eqw.innerHTML=w?`<div class="wpn"><div class="slot"><img src="${D.icon(w.id)}" alt="" width="38" height="38"></div><div><b>${w.link?`<a class="wl" href="/item/${w.slug}/">${E(w.item)}</a>`:E(w.item)}</b><small>${E(w.slot)} · ${E(w.akind||"attack")} ${E(w.attack)}${w.speed?" · "+E(w.spw)+" (speed "+E(w.speed)+")":""}</small>${needs(w)}</div></div>${waysHtml(w)}${nx?`<div class="next">Next: <b>${E(nx.item)}</b> at level ${nx.level}</div>`:D.gearNote?`<div class="wtip">${E(D.gearNote)}</div>`:""}${w.slot=="Claw"&&D.ammo?`<div class="wtip">${D.ammo}</div>`:""}${w.slot=="Bow"&&D.ammoBow?`<div class="wtip">${D.ammoBow}</div>`:""}${w.slot=="Crossbow"&&D.ammoXbow?`<div class="wtip">${D.ammoXbow}</div>`:""}`:`<div class="wtip">No weapon yet. ${D.gear[0]?`Your first is <b>${E(D.gear[0].item)}</b> at level ${D.gear[0].level}.`:""}</div>`;
- const t=D.train.find(t=>L>=t.a&&L<=t.b);mpw.innerHTML=t?t.maps.map(m=>`<a class="mp" href="/map/${m.slug}/">${E(m.map)}<small>${E(m.monsters.join(", "))}</small>${m.mm?`<span class="gmm"><img src="${D.mm(m.mm)}" alt="Minimap of ${E(m.map)}" loading="lazy"><span>${E(m.map)}</span></span>`:""}</a>`).join(""):'<div class="wtip">Train on Maple Island and around your starting town until 10.</div>';
+ const t=D.train.find(t=>L>=t.a&&L<=t.b);mpw.innerHTML=t?t.maps.map(m=>`<a class="mp" href="/map/${m.slug}/">${E(m.map)}<small>${E(m.monsters.join(", "))}</small>${m.mm?`<span class="gmm"><img src="${D.mm(m.mm)}" alt="Minimap of ${E(m.map)}" loading="lazy"><span>${E(m.map)}</span></span>`:""}</a>`).join("")+(D.tr?`<a class="mp" href="/training/?${D.tr}&lv=${L}">Ranked for level ${L}<small>EXP an hour on each map</small></a>`:""):'<div class="wtip">Train on Maple Island and around your starting town until 10.</div>';
  try{history.replaceState(null,"",L==D.start?location.pathname:"#lv"+L)}catch(e){}
 }
-mpw.addEventListener("click",e=>{const a=e.target.closest(".mp");if(!a||!matchMedia("(hover:none)").matches)return;if(!a.classList.contains("open")){e.preventDefault();mpw.querySelectorAll(".mp.open").forEach(x=>x.classList.remove("open"));a.classList.add("open")}});
+mpw.addEventListener("click",e=>{const a=e.target.closest(".mp");if(!a||!a.querySelector(".gmm")||!matchMedia("(hover:none)").matches)return;if(!a.classList.contains("open")){e.preventDefault();mpw.querySelectorAll(".mp.open").forEach(x=>x.classList.remove("open"));a.classList.add("open")}});
 stb.innerHTML='<table><tr class="thd"><th>Lv</th><th>AP this level</th><th>STR</th><th>DEX</th><th>INT</th><th>LUK</th></tr>'+S.map((s,i)=>{const p=S[i-1];return`<tr id="sv${s.l}" class="${s.ch?"gch":""}"><td class="gn">${s.l}</td><td>${E(s.ap)}</td>${s.t.map((v,k)=>`<td class="gv${p&&v!=p.t[k]?" gup":""}">${v}</td>`).join("")}</tr>`}).join("")+"</table>";
 document.querySelectorAll("[data-jump]").forEach(b=>b.onclick=()=>{if(chg.checked){chg.checked=false;stb.classList.remove("only")}const r=document.getElementById("sv"+b.dataset.jump);if(r)stb.scrollTop=r.offsetTop-stb.querySelector("th").offsetHeight});
 chg.onchange=()=>stb.classList.toggle("only",chg.checked);
@@ -352,8 +352,11 @@ def build(name):
 
     data = {"cap": CAP, "reset": (d.get("reset") or {}).get("level"), "start": d.get("switch") or 30, "stats": stats, "sp": spd, "spLevels": sp_lv, "first": first, "max": {n: smax.get(n, 20) for n in first},
             "book": {b: list(dict.fromkeys([s["skill"] for s in v] + (list(d["reset"]["to"]) if d.get("reset") and d["reset"]["book"] == b else []))) for b, v in books.items()}, "sid": {n: ({x["skill"]: x["id"] for x in d["skill_order"] if x.get("id")}.get(n) or sid.get(n)) for n in first if n in sid},
-            "gear": gear, "train": train, "ammo": ammo, "ammoBow": ammo_bow, "ammoXbow": ammo_xbow, "gearNote": d.get("gear_note") or ""}
+            "gear": gear, "train": train, "tr": trainpage.address(name), "ammo": ammo, "ammoBow": ammo_bow, "ammoXbow": ammo_xbow, "gearNote": d.get("gear_note") or ""}
 
+    def t2_(head, rws):   # on a phone the last column stands in a line of its own under each row, full width
+        return ('<div class="tw tw2"><table class="t"><tr>' + "".join(f"<th>{x}</th>" for x in head) + "</tr>" + "".join(
+                "<tr>" + "".join(f"<td>{c}</td>" for c in r) + f'</tr><tr class="gget"><td></td><td colspan="{len(r) - 2}">{r[-1]}</td></tr>' for r in rws) + "</table></div>")
     def t_(head, rws): return '<div class="tw"><table class="t"><tr>' + "".join(f"<th>{x}</th>" for x in head) + "</tr>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rws) + "</table></div>"
     def need_h(g): return '<div class="gneed">' + "".join(f"<span>{'<em>' + E(k) + '</em>' if k else ''}{E(v)}</span>" for k, v in g["needs"]) + "</div>"
     def ways_h(g):
@@ -375,8 +378,8 @@ def build(name):
         inner = f'<b>{E(nm)}</b><small>{E(c.get("main_attack") or c["best_at"])}</small>' + ('<div class="soon">You are here</div>' if this else '<div class="go">Open the guide →</div>' if url else '<div class="soon">Guide coming</div>')
         cmp.append(f'<a href="{url}">{inner}</a>' if url else f'<div class="c">{inner}</div>')
     allh = (
-        '<div class="win"><h2>Weapons</h2><div class="in">' + t_(["Level", "Weapon", "Needs", "Attack", "How to get it"], [[E(g["level"]), f'<img src="/i/{g["id"]}.png" alt="" width="28" height="28" style="vertical-align:middle"> ' + (f'<a href="/item/{g["slug"]}/">{E(g["item"])}</a>' if g["link"] else E(g["item"])) + f'<br><small>{E(g["slot"])}</small>', need_h(g), E(g["attack"]) + (" magic" if g["akind"] != "attack" else ""), ways_h(g)] for g in gear]) + (f'<div class="wtip">{E(d["gear_note"])}</div>' if d.get("gear_note") else "") + "</div></div>"
-        + '<div class="win"><h2>Job advancement</h2><div class="in">' + t_(["Level", "Job", "Where", "Needs", "You get"], [[E(a["level"]), f'<b>{E(a["job"])}</b>', E(a["where"]), E(a["needs"]), E(a["gets"])] for a in d["advancement"] if str(a["level"]).isdigit()]) + "</div></div>"
+        '<div class="win"><h2>Weapons</h2><div class="in wpt">' + t2_(["Level", "Weapon", "Needs", "Attack", "How to get it"], [[E(g["level"]), f'<img src="/i/{g["id"]}.png" alt="" width="28" height="28" style="vertical-align:middle"> ' + (f'<a href="/item/{g["slug"]}/">{E(g["item"])}</a>' if g["link"] else E(g["item"])) + f'<br><small>{E(g["slot"])}</small>', need_h(g), E(g["attack"]) + (" magic" if g["akind"] != "attack" else ""), ways_h(g)] for g in gear]) + (f'<div class="wtip">{E(d["gear_note"])}</div>' if d.get("gear_note") else "") + "</div></div>"
+        + '<div class="win"><h2>Job advancement</h2><div class="in">' + t2_(["Level", "Job", "Where", "Needs", "You get"], [[E(a["level"]), f'<b>{E(a["job"])}</b>', E(a["where"]), E(a["needs"]), E(a["gets"])] for a in d["advancement"] if str(a["level"]).isdigit()]) + "</div></div>"
         + '<div class="win"><h2>Resets</h2><div class="in">' + t_(["Item", "When", "Worth it", "Why"], [[f'<b>{E(r["what"])}</b>', E(r["when"]), f'<b>{E(r["worth_it"])}</b>', E(r["why"])] for r in d["resets"]]) + "</div></div>"
         + '<div class="win"><h2>Where to train</h2><div class="in">' + t_(["Levels", "Maps"], [[E(t["levels"]), "<br>".join(f'<a href="/map/{m["slug"]}/">{E(m["map"])}</a> <small>{E(", ".join(m["monsters"]))}</small>' for m in t["maps"])] for t in train]) + "</div></div>")
     third = next((a for a in d["advancement"] if not str(a["level"]).isdigit()), None)
@@ -392,8 +395,8 @@ def build(name):
             '<div class="win wpw"><h2>Weapon</h2><div class="in" id="eqw"></div></div></div>'
             '<div class="ttabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-t="0">Stats by level</button><button type="button" role="tab" aria-selected="false" data-t="1">Skill points by level</button></div>'
             '<div class="gw-two tabbed"><div class="win"><h2>Stats by level</h2><div class="in"><div class="boxbar">' + "".join(f'<button type="button" data-jump="{x}">Lv {x}</button>' for x in sorted({1, 10, 30, d.get("switch") or 30, 50, CAP}) if x <= CAP) +
-            '<label title="Hides the levels where every point just goes into your main stat"><input type="checkbox" id="chg"> Key levels only</label></div><div class="gbox" id="stb"></div></div></div>'
-            '<div class="win" hidden><h2>Skill points by level</h2><div class="in"><div class="gbox" id="spb"></div></div></div></div>'
+            '<label title="Hides the levels where every point just goes into your main stat"><input type="checkbox" id="chg"> Key levels only</label></div><div class="gbox" id="stb" tabindex="0" role="region" aria-label="Stats by level"></div></div></div>'
+            '<div class="win" hidden><h2>Skill points by level</h2><div class="in"><div class="gbox" id="spb" tabindex="0" role="region" aria-label="Skill points by level"></div></div></div></div>'
             + ('<div class="win"><h2>Other ways to build it</h2><div class="in"><div class="cmp">' + "".join(cmp) + "</div></div></div>" if cmp else "")
             + f'<div class="gw-low"><div class="win"><h2>Why this way</h2><div class="in"><ol>{"".join("<li>" + md(x) + "</li>" for x in d["why"])}</ol></div></div>'
             f'<div class="win"><h2>Common mistakes</h2><div class="in"><ol>{"".join("<li>" + md(x) + "</li>" for x in d["mistakes"])}</ol></div></div></div>'
@@ -401,12 +404,12 @@ def build(name):
                 (f'<a href="/builds/{g["slug"]}/"><b>{E(g["name"])}</b><small>{E(g["blurb"])}</small><div class="go">Open the guide →</div></a>' if exists("builds", g["slug"])
                  else f'<div class="c"><b>{E(g["name"])}</b><small>{E(g["blurb"])}</small><div class="soon">Guide coming</div></div>') for g in d["next_guides"]) + "</div></div></div>" if d.get("next_guides") else "")
             + (f'<div class="win"><h2>3rd job at 70</h2><div class="in third"><span class="badge">Not out yet</span><div><b>{E(third["job"])}</b><div class="wtip">This guide stops at 70. It gets extended when Nexon releases 3rd job in Classic World.</div></div></div></div>' if third else "")
-            + f'<details class="all" id="all"><summary></summary>{allh}</details></div>'
+            + f'<details class="all" id="all"><summary aria-label="The whole guide, level by level"></summary>{allh}</details></div>'
             f'<script>const D={json.dumps(data).replace("</", "<\\/")};D.icon=id=>"/i/"+id+".png";D.skimg=id=>"/sk/"+id+".png";D.mm=id=>"{LIVE}minimap/"+id+".png";{JS}</script>'
             '')
     s = d["search"]
     text = W.page(s["title"], s["description"], d["slug"], [("Build guides", "/builds/"), (h["build"].split(":")[0], d["slug"])], body)
-    text = text.replace('<a href="/training/">Training guides</a><a href="/maps/" aria-current="page">Maps</a>', '<a href="/training/" aria-current="page">Training guides</a><a href="/maps/">Maps</a>')
+    text = text.replace('<a href="/maps/" aria-current="page">Maps</a>', '<a href="/maps/">Maps</a>').replace('<a href="/training/">Guides</a>', '<a href="/training/" aria-current="page">Guides</a>')
     text = text.replace('<div class="card">', '<div class="card wide">', 1)   # use the full width on desktop
     W.write(ROOT, d["slug"], text)
     return d["slug"], data

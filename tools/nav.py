@@ -6,7 +6,7 @@ LINKS = [("prices", "/", "Prices", "Prices"), ("market", "/market.html", "Player
          ("training", "/map.html", "Training and maps", "Training"), ("earn", "/contribute.html", "Earn by scanning", "Earn")]
 # each section's own row, on every page in it: quests with quests by level and crafting; training with maps and monsters
 SUB = {"quests": [("quests", "/quests.html", "Quest log"), ("qroute", "/quests/route/", "Quest route"), ("qlevels", "/quests/", "All quests"), ("crafting", "/crafting/", "Crafting")],
-       "training": [("training", "/map.html", "Where to train"), ("guides", "/training/", "Training guides"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters")]}
+       "training": [("training", "/map.html", "Where to train"), ("route", "/map.html#route", "Route finder"), ("maps", "/maps/", "Maps"), ("monsters", "/monsters/", "Monsters"), ("guides", "/training/", "Training guides")]}
 # pages that belong under one of the top links: the item catalog and item pages live under Prices
 ALIAS = {"items": "prices", "shop": "market", "qroute": "quests", "qlevels": "quests", "crafting": "quests", "guides": "training", "maps": "training", "monsters": "training"}
 
@@ -35,7 +35,11 @@ def play_html(top, sub):
         f'<a href="{href}"' + (' aria-current="page"' if k == sub else '') + f'>{name}</a>' for k, href, name in SUB[top]) + '</nav>')
 
 
-def nav_html(active="", home=False, sub_row=True):
+# a page with a search box of its own that also finds items leaves out the menu's, so there is one box and not two
+OWN_SEARCH = {"help/index.html"}
+
+
+def nav_html(active="", home=False, sub_row=True, own_search=False):
     sub = active
     active = ALIAS.get(active, active)
     out = []
@@ -44,14 +48,14 @@ def nav_html(active="", home=False, sub_row=True):
         cls = ' class="sn-earn"' if k == "earn" else ""
         out.append(f'<a href="{href}"{cls}{cur}><span class="sn-l">{long}</span><span class="sn-s">{short}</span></a>')
     # every page but the board itself keeps the menu and a price search pinned at the top
-    return ('<!--nav--><nav class="sitenav' + (' sn-home' if home else ' sn-pin') + '" aria-label="Club FM">'
+    return ('<!--nav--><nav class="sitenav' + (' sn-home' if home else ' sn-pin') + (' sn-own' if own_search else '') + '" aria-label="Club FM">'
             '<a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a>'
-            + ('' if home else SEARCH) +
-            '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB and sub_row else '') + '<script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->')
+            + ('' if home or own_search else SEARCH) +
+            '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB and sub_row else '') + '<script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=3" defer></script><script src="/assets/navback.js?v=2" defer></script><!--/nav-->')
 
 
 FOOT_COLS = [
-    ("Prices", [("Price board", "/"), ("Windia market", "/windia/"), ("Zenith market", "/zenith/"), ("All items", "/items/"), ("Items by class", "/items/class/"), ("Guides", "/guides/"), ("Weekly recap", "/recap/"), ("How prices work", "/how-it-works.html")]),
+    ("Prices", [("Price board", "/"), ("Windia prices", "/windia/"), ("Zenith prices", "/zenith/"), ("All items", "/items/"), ("Items by class", "/items/class/"), ("Guides", "/guides/"), ("Weekly recap", "/recap/"), ("How prices work", "/how-it-works.html")]),
     ("Trade", [("Player market", "/market.html"), ("Shops", "/shop.html"), ("List an item", "/market.html#new"), ("My positions", "/#positions")]),
     ("Quests and training", [("Quests", "/quests.html"), ("Training", "/map.html"), ("Training guides", "/training/"), ("All maps", "/maps/"), ("Monsters", "/monsters/"), ("Crafting recipes", "/crafting/")]),
     ("Club FM", [("Support on Ko-fi", "https://ko-fi.com/maplefm"), ("Earn by scanning", "/contribute.html"), ("For streamers", "/streamers.html"), ("Add /price to Discord", "/bot/"), ("About Club FM", "/how-it-works.html#who"), ("Discord", "https://discord.gg/cXnVBTUUPk"), ("Terms", "/terms.html")]),
@@ -66,20 +70,24 @@ def foot_html():
             'Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot-->')
 
 
-NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=13">'
+# your light or dark choice on the front page holds on every page, before the first paint
+THEME_JS = '<script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script>'
+# the text letters are asked for with the page itself, so they come early (the two letter types and what stands in for them are in nav.css)
+LETTERS = '<link rel="preload" href="/assets/fonts/inter-1.woff2" as="font" type="font/woff2" crossorigin>'
+NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=18">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
          "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False), "quests/route/index.html": ("qroute", False)}
 # the help pages say where they sit, like every built page: Prices › How prices work. Width matches each page's column.
 CRUMBS = {"how-it-works.html": ([("Prices", "/"), ("How prices work", "")], 720), "streamers.html": ([("Earn by scanning", "/contribute.html"), ("For streamers", "")], 720),
           "shortcuts.html": ([("Prices", "/"), ("Shortcuts", "")], 892), "terms.html": ([("Club FM", "/"), ("Terms of use", "")], 792),
-          "bot/index.html": ([("Prices", "/"), ("Add /price to Discord", "")], 792), "report.html": ([("Prices", "/"), ("Report a wrong price", "")], 1120),
+          "bot/index.html": ([("Prices", "/"), ("Add /price to Discord", "")], 792), "report.html": ([("Prices", "/"), ("Market Close", "")], 1120),
           "404.html": ([("Club FM", "/"), ("Page not found", "")], 720)}
 
 
 def crumbs_html(cr, width):
     parts = [f'<a href="{u}">{n}</a>' for n, u in cr[:-1]] + [f'<span aria-current="page">{cr[-1][0]}</span>']
-    return f'<nav class="crumbs" aria-label="You are here" style="max-width:{width}px;margin:0 auto 10px;padding:0 16px;box-sizing:border-box">' + ' <i>›</i> '.join(parts) + '</nav>'
+    return f'<nav class="crumbs" aria-label="You are here" style="max-width:{width}px;margin:0 auto 10px;box-sizing:border-box">' + ' <i>›</i> '.join(parts) + '</nav>'
 
 if __name__ == "__main__":
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -87,11 +95,21 @@ if __name__ == "__main__":
         p = os.path.join(root, f); s = open(p, encoding="utf-8").read()
         if "<!--nav-->" not in s: print("no nav slot in", f); continue
         cr = CRUMBS.get(f)
-        s = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html(act, home).replace("<!--/nav-->", (crumbs_html(*cr) if cr else "") + "<!--/nav-->"), s, flags=re.S)
+        s = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html(act, home, own_search=f in OWN_SEARCH).replace("<!--/nav-->", (crumbs_html(*cr) if cr else "") + "<!--/nav-->"), s, flags=re.S)
         # the old one-line footers give way to the shared one
         s = re.sub(r'<footer class="sitefoot">.*?</footer>\s*', "", s, flags=re.S)
         if "<!--foot-->" in s: s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)
         else: s = s.replace("</body>", foot_html() + "</body>", 1)
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
-        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=13", s)
+        if f not in ("index.html", "report.html") and THEME_JS not in s: s = s.replace("<style>", THEME_JS + "<style>", 1)
+        if LETTERS not in s: s = s.replace("</title>", "</title>\n" + LETTERS, 1)
+        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=18", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)
+    # the build guides (builds/tools/gwpage.py) keep their own pages; only the menu and the footer come from here
+    import glob
+    for p in sorted(glob.glob(os.path.join(root, "builds", "**", "index.html"), recursive=True)):
+        s = open(p, encoding="utf-8").read(); n = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html("guides", sub_row="playbar" in m.group(0)), s, flags=re.S)
+        if LETTERS not in n: n = n.replace("</title>", "</title>" + LETTERS, 1)
+        n = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=18", n)
+        n = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), n, flags=re.S)
+        if n != s: open(p, "w", encoding="utf-8").write(n); print("nav", os.path.relpath(p, root))

@@ -18,7 +18,7 @@ const OLD = `(function () {
     t.classList.remove("one"); var h0 = t.offsetHeight;
     t.classList.add("one");
     if (!over(t, W) && t.offsetHeight <= h0 + 2) return;
-    var base = parseFloat(getComputedStyle(cells[0]).fontSize), s = base, min = base * 0.8;
+    var base = parseFloat(getComputedStyle(cells[0]).fontSize), s = base, min = Math.min(base, Math.max(12, base * 0.8));
     while (over(t, W) && s - 0.5 >= min) { s -= 0.5; cells.forEach(function (td) { td.style.fontSize = s + "px"; }); }
     for (var n = 0; n < cells.length && over(t, W); n++) {
       var wide = null, ww = -1;

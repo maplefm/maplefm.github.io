@@ -24,7 +24,7 @@ let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n
 const FRESH = process.env.ITEM_PAGES;
 const pick = (root, want) => { for (const d of fs.readdirSync(path.join(root, "item"))) { const file = path.join(root, "item", d, "index.html"); if (!fs.existsSync(file)) continue; const h = fs.readFileSync(file, "utf8"); if (want.every((w) => h.includes(w))) return { slug: d, html: h, set: root === R ? "" : ", new build", name: JSON.parse(/window\.FM_ITEM=("(?:[^"\\]|\\.)*")/.exec(h)[1]) }; } throw new Error("no built page in " + root + " has " + want.join(" + ")); };
 const plain = (root) => pick(root, ["window.FM_ITEM", 'class="note v2p"', 'class="ans"', 'class="chg ', 'data-tab="History"', 'class="rel"', "NPC pays"]);
-const gear = (root) => pick(root, ["window.FM_ITEM", 'data-tab="Grades"', "Typical clean", 'data-tab="History"', 'data-tab="Stats"']);
+const gear = (root) => pick(root, ["window.FM_ITEM", 'data-tab="Grades"', "Typical, clean", 'data-tab="History"', 'data-tab="Stats"']);
 const PAGES = [R].concat(FRESH ? [FRESH] : []).flatMap((root) => [plain(root), gear(root)]);
 const isPlain = (p) => PAGES.indexOf(p) % 2 === 0;
 console.log("pages: " + PAGES.map((p) => p.name + p.set).join(", "));
@@ -32,11 +32,11 @@ console.log("pages: " + PAGES.map((p) => p.name + p.set).join(", "));
 // Zenith's numbers are ones no built page has
 const row = (item, x) => Object.assign({ item, kind: "sale", typ: 7770777, lo: 6660666, hi: 8880888, salesN: 41, n: 63, conf: "watched", flags: [], basis: "sales", v2p: null }, x);
 const Z = {
-  "sure, with List at": [{ v2p: [7990799, 5550555] }, { big: "6.66M to 8.88M", note: "Sells for 7,770,777 · Watched", v2p: "List at 7.99M · Good buy under 5.55M", grid: "Sells for 7.77M|Sales seen 41|Listings seen 63" }],
-  "sure, without List at": [{}, { big: "6.66M to 8.88M", note: "Typical 7,770,777 · Watched", v2p: "", grid: "Typical 7.77M|Sales seen 41|Listings seen 63" }],
-  "clean gear": [{ equip: true, basis: "clean", v2p: [7990799, 5550555], best: 6110611 }, { big: "6.66M to 8.88MClean", note: "Typical clean 7,770,777 · Watched", v2p: "", grid: "Typical, clean 7.77M|Sales seen 41|Listings seen 63" + (SMALL ? "" : "|Cheapest ask now 6.11M") }],
+  "sure, with List at": [{ v2p: [7990799, 5550555] }, { big: "6.66M to 8.88M", note: "Watched", v2p: "List at 7.99M · Good buy under 5.55M", grid: "Sells for 7.77M|Sales seen 41|Listings seen 63" }],
+  "sure, without List at": [{}, { big: "6.66M to 8.88M", note: "Watched", v2p: "", grid: "Typical 7.77M|Sales seen 41|Listings seen 63" }],
+  "clean gear": [{ equip: true, basis: "clean", v2p: [7990799, 5550555], best: 6110611 }, { big: "6.66M to 8.88MClean", note: "Watched", v2p: "", grid: "Typical, clean 7.77M|Sales seen 41|Listings seen 63" + (SMALL ? "" : "|Cheapest now 6.11M") }],
   "a lead": [{ conf: "lead", v2p: [7990799, 5550555] }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 41|Listings seen 63" }],
-  "asked only": [{ kind: "ask", salesN: 0, basis: "ask", conf: "lead" }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 0|Listings seen 63" }],
+  "asked only": [{ kind: "ask", salesN: 0, basis: "ask", conf: "lead" }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is from asking prices", v2p: "", grid: "Typical not sure yet|Sales seen 0|Listings seen 63" }],
   "too few sales": [{ salesN: 2 }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 2|Listings seen 63" }],
   "flagged": [{ check: true }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 41|Listings seen 63" }],
   "no price": [null, { big: "No Zenith price yet", note: "It fills in as players scan Zenith.", v2p: "", grid: "" }],
@@ -115,7 +115,7 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
       const g = await open(page, "Windia", how, null), n = `${who}, Windia ${how}`;
       const secs = [...page.html.matchAll(/<section class="blk[^"]*" data-tab="([^"]+)"/g)].map((m) => m[1]);
       ok(`${n}: every part still there`, g.secs.join() === secs.join() && g.sub.includes("· Windia ·"), g.secs.join() + " | " + secs.join());
-      ok(`${n}: Windia's live numbers`, g.big.startsWith("2.22M to 4.44M") && g.grid.includes("3.33M") && g.note.includes("3,330,333") && (!isPlain(page) || g.v2p === "List at 3.55M · Good buy under 2.11M"), JSON.stringify([g.big, g.grid, g.note, g.v2p]));
+      ok(`${n}: Windia's live numbers`, g.big.startsWith("2.22M to 4.44M") && g.grid.includes("3.33M") && (!isPlain(page) || g.v2p === "List at 3.55M · Good buy under 2.11M"), JSON.stringify([g.big, g.grid, g.note, g.v2p]));
       ok(`${n}: record and time`, g.rec.startsWith("Record sale: 9.11M") && /^Live as of/.test(g.upd) && g.cta.startsWith("/#item="), JSON.stringify([g.rec, g.upd, g.cta]));
       ok(`${n}: no script errors`, !g.errs.length, g.errs.join("; "));
     }

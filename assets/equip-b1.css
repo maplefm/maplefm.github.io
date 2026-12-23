@@ -22,7 +22,7 @@
 .b2-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 2px 8px; border-top: 1px solid var(--line); }
 .b2-seg { display: inline-flex; border: 1.5px solid var(--line2); border-radius: 999px; padding: 2px; gap: 2px; background: var(--panel); }
 .b2-seg button { border: 0; border-radius: 999px; padding: 5px 12px; background: transparent; font-size: .82rem; font-weight: 700; min-height: 32px; }
-.b2-seg button.on { background: var(--accent); color: #fff; }
+.b2-seg button.on { background: var(--fill, var(--accent)); color: #fff; }
 
 /* one stat cell: "36 (+2)". The number keeps its column, the roll sits beside it; colour and sign say the same */
 .b2-v { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; border-radius: 7px; padding: 1px 6px; }
@@ -87,7 +87,7 @@
 .b2-in { font: inherit; font-weight: 700; width: 140px; padding: 6px 10px; border: 1.5px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); }
 .b2-fp input[type="checkbox"] { width: 30px; height: 30px; accent-color: var(--b-sel); }
 .b2-fend { display: flex; justify-content: space-between; align-items: center; padding: 8px 0 4px; border-top: 1px solid var(--line); }
-.b2-done { border: 0; background: var(--accent); color: #fff !important; border-radius: 999px; padding: 6px 18px; font-weight: 800; min-height: 34px; }
+.b2-done { border: 0; background: var(--fill, var(--accent)); color: #fff !important; border-radius: 999px; padding: 6px 18px; font-weight: 800; min-height: 34px; }
 .b2-count { font-size: .74rem; font-weight: 700; color: var(--muted); margin: 8px 2px 4px; }
 .b2-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
 .b2-shop { display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }

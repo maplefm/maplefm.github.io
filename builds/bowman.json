@@ -275,10 +275,11 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Northern Top of Construction Site",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     }
    ],
@@ -294,15 +295,13 @@
      ]
     },
     {
-     "map": "Northern Top of Construction Site",
+     "map": "Transfer Area",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Stirge"
      ]
     },
     {
-     "map": "Caution Falling Down",
+     "map": "Northern Top of Construction Site",
      "monsters": [
       "Octopus",
       "Orange Mushroom",
@@ -310,7 +309,8 @@
      ]
     }
    ],
-   "tip": ""
+   "tip": "",
+   "split": true
   },
   {
    "levels": "20 to 24",
@@ -323,18 +323,18 @@
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "Ant Tunnel II",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     },
     {
-     "map": "Excavation Site I",
+     "map": "The Land of Wild Boar II",
      "monsters": [
-      "Ghost Stump",
-      "Wooden Mask"
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -359,10 +359,11 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
+     "map": "Dark Cave",
      "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],

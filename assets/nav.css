@@ -1,14 +1,34 @@
+/* Club FM's own two letter types, on every page: Inter for text, Outfit for headings. Both are free to use and to serve (SIL Open Font License, texts in /assets/fonts/).
+   Until a file is there (or if it never comes) the phone's or computer's own Arial or Roboto stands in, stretched to the same
+   width and height, so nothing on the page moves when ours arrives. The numbers come from the widths of the site's own text. The last
+   face of a weight wins once it is loaded; one whose letters aren't on the device is skipped. */
+@font-face{font-family:Inter;font-weight:400 599;src:local("DejaVu Sans"),local("DejaVuSans");size-adjust:94.6%;ascent-override:102.4%;descent-override:25.5%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:400 599;src:local("Roboto"),local("Roboto-Regular");size-adjust:107.8%;ascent-override:89.9%;descent-override:22.4%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:400 599;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("LiberationSans");size-adjust:106.7%;ascent-override:90.8%;descent-override:22.6%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:400 599;font-display:swap;src:url(/assets/fonts/inter-1.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600 800;src:local("DejaVu Sans Bold"),local("DejaVuSans-Bold");size-adjust:85.8%;ascent-override:112.9%;descent-override:28.1%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:600 800;src:local("Roboto Bold"),local("Roboto-Bold");size-adjust:108.4%;ascent-override:89.3%;descent-override:22.2%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:600 800;src:local("Arial Bold"),local("Arial-BoldMT"),local("Liberation Sans Bold"),local("LiberationSans-Bold");size-adjust:102.1%;ascent-override:94.9%;descent-override:23.6%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:600 800;font-display:swap;src:url(/assets/fonts/inter-1.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:500 599;src:local("DejaVu Sans"),local("DejaVuSans");size-adjust:87.4%;ascent-override:114.4%;descent-override:29.8%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:500 599;src:local("Roboto"),local("Roboto-Regular");size-adjust:99.5%;ascent-override:100.5%;descent-override:26.1%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:500 599;src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("LiberationSans");size-adjust:98.5%;ascent-override:101.5%;descent-override:26.4%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:500 599;font-display:swap;src:url(/assets/fonts/outfit-1.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:600 800;src:local("DejaVu Sans Bold"),local("DejaVuSans-Bold");size-adjust:79.8%;ascent-override:125.3%;descent-override:32.6%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:600 800;src:local("Roboto Bold"),local("Roboto-Bold");size-adjust:100.9%;ascent-override:99.1%;descent-override:25.8%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:600 800;src:local("Arial Bold"),local("Arial-BoldMT"),local("Liberation Sans Bold"),local("LiberationSans-Bold");size-adjust:95.0%;ascent-override:105.3%;descent-override:27.4%;line-gap-override:0%}
+@font-face{font-family:Outfit;font-weight:600 800;font-display:swap;src:url(/assets/fonts/outfit-1.woff2) format("woff2")}
 /* One site navigation for every page: the same six places, in the same spot, with the current one lit. */
 .sitenav{display:flex;align-items:center;justify-content:flex-start;width:100%;box-sizing:border-box;gap:10px 14px;flex-wrap:wrap;margin:0 0 14px;padding:10px 0 0;font-family:Inter,Nunito,system-ui,sans-serif}
 .sitenav .sn-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink,#22183d);font:800 1.15rem/1 Outfit,"Fredoka",system-ui,sans-serif;white-space:nowrap}
-.sitenav .sn-brand img{height:28px;width:34px;image-rendering:pixelated}
+.sitenav .sn-brand img{height:28px;width:34px;object-fit:contain}
 .sitenav .sn-brand b{color:var(--accent,#6d3fd1)}
 .sitenav .sn-links{display:flex;gap:4px;align-items:center;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding:4px;border-radius:999px;background:var(--card,var(--panel,#fff));border:1px solid var(--line,var(--line2,#e6ddf6));box-shadow:0 2px 10px rgba(60,30,120,.06)}
 .sitenav .sn-links a{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:999px;text-decoration:none;font-weight:700;font-size:.9rem;line-height:1.1;color:var(--ink,#22183d);white-space:nowrap}
 .sitenav .sn-links a:hover{background:var(--soft,var(--panel2,rgba(109,63,209,.08)))}
-.sitenav .sn-links a[aria-current="page"]{background:var(--accent,#6d3fd1);color:#fff}
+.sitenav .sn-links a[aria-current="page"]{background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff)}
 .sitenav .sn-links .sn-earn{margin-left:auto;color:var(--accent,#6d3fd1);border:1.5px solid currentColor}
-.sitenav .sn-links .sn-earn[aria-current="page"]{color:#fff;border-color:transparent}
+.sitenav .sn-links .sn-earn[aria-current="page"]{color:var(--on-fill,#fff);border-color:transparent}
 .sitenav .sn-s{display:none}
 .sitenav.sn-home .sn-brand{display:none}
 @media (max-width:700px){
@@ -25,10 +45,13 @@
 .sitenav.sn-pin{position:sticky;top:0;z-index:70;margin-top:0;padding:8px 0;background:var(--bg,#f4effc);transition:transform .2s ease;
   box-shadow:0 0 0 100vmax var(--bg,#f4effc),0 1px 0 100vmax var(--line,#e6ddf6);clip-path:inset(0 -100vmax -1px)}
 .sitenav.sn-pin.sn-hide{transform:translateY(-110%)}
+/* the menu sits in the same place on every page, however wide the page under it is, so it doesn't jump as you move around */
+:has(>.sitenav.sn-pin){padding-top:0!important}
+.sitenav.sn-pin,.sitenav.sn-pin~.playbar{box-sizing:border-box;width:min(1568px,100vw - 32px);max-width:none;margin-left:calc(50% - min(784px,50vw - 16px));margin-right:0}
 .sitenav .sn-search{flex:1 1 220px;min-width:0;max-width:340px;order:2}
 .sitenav .sn-links{order:3}
 .sitenav .sn-search label{display:flex;align-items:center;gap:6px;background:var(--card,var(--panel,#fff));border:1.5px solid var(--line,#e6ddf6);border-radius:999px;padding:0 12px;height:38px;color:var(--muted,#6c6188)}
-.sitenav .sn-search label:focus-within{border-color:var(--accent,#6d3fd1)}
+.sitenav .sn-search label:focus-within{border-color:var(--accent,#6d3fd1);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#6d3fd1) 45%,transparent)}
 .sitenav .sn-search svg{width:16px;height:16px;flex:0 0 auto}
 .sitenav .sn-search input{all:unset;flex:1;min-width:0;font:600 .9rem Inter,system-ui,sans-serif;color:var(--ink,#22183d)}
 .sitenav .sn-search input::placeholder{color:var(--muted,#6c6188);opacity:.85}
@@ -36,22 +59,22 @@
 @media (min-width:701px){.sitenav.sn-pin .sn-links .sn-earn{margin-left:0}.sitenav.sn-pin .sn-search{flex:1 1 200px;max-width:320px}}
 @media (max-width:700px){
   .sitenav.sn-pin{padding:6px 0}
-  .sitenav.sn-pin .sn-brand{font-size:0;gap:0}.sitenav.sn-pin .sn-brand b{display:none}
+  .sitenav.sn-pin:not(.sn-own) .sn-brand{font-size:0;gap:0}.sitenav.sn-pin:not(.sn-own) .sn-brand b{display:none}
   .sitenav .sn-search{flex:1 1 0;max-width:none}
   .sitenav .sn-links{justify-content:space-between}
 }
 /* where you are on deep pages: Prices › All items › Work Gloves */
 .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:4px 0 10px;font:600 .85rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188)}
 .crumbs a{color:var(--accent,#6d3fd1);text-decoration:none;font-weight:700}.crumbs a:hover{text-decoration:underline}
-.crumbs i{font-style:normal;opacity:.6}
+.crumbs i{font-style:normal}
 .crumbs span{color:var(--ink,#22183d);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
 /* the same footer everywhere: every part of the site, one tap away */
 .clubfoot{max-width:1100px;margin:28px auto 0;padding:18px 16px 26px;border-top:1px solid var(--line,#e6ddf6);font:500 .85rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188);box-sizing:border-box}
 .clubfoot .sf-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .clubfoot b{display:block;color:var(--ink,#22183d);font-weight:800;margin-bottom:6px}
-.clubfoot .sf-cols a{display:block;color:inherit;text-decoration:none;padding:3px 0}.clubfoot a:hover{color:var(--accent,#6d3fd1)}
+.clubfoot .sf-cols a{display:flex;align-items:center;min-height:26px;color:inherit;text-decoration:none}.clubfoot a:hover{color:var(--accent,#6d3fd1)}
 .clubfoot p{margin:16px 0 0;font-size:.78rem;line-height:1.6}.clubfoot p a{color:inherit;font-weight:700}
-@media (max-width:700px){.clubfoot .sf-cols{grid-template-columns:repeat(2,minmax(0,1fr))}.clubfoot a{padding:6px 0}}
+@media (max-width:700px){.clubfoot .sf-cols{grid-template-columns:repeat(2,minmax(0,1fr))}.clubfoot .sf-cols a{min-height:30px}}
 /* small phones: all four fit without scrolling sideways */
 @media (max-width:420px){.sitenav .sn-links{gap:0;padding:3px}.sitenav .sn-links a{padding:7px 8px;font-size:.8rem}}
 @media (max-width:370px){.sitenav .sn-links a{padding:6px 6px;font-size:.76rem;letter-spacing:-.01em}}
@@ -67,12 +90,14 @@
 .playbar a:hover{color:var(--ink,#22183d)}
 .playbar a[aria-current="page"]{color:var(--accent,#6d3fd1);border-bottom-color:var(--accent,#6d3fd1)}
 @media (max-width:420px){.playbar a{padding:8px 9px 9px;font-size:.86rem}}
+/* fingers: every entry of the second row is 44 px high */
+@media (max-width:760px),(pointer:coarse){.playbar a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding-top:4px;padding-bottom:4px}}
 /* rows that scroll sideways: a fade and an arrow on each side that has more (assets/hscroll.js) */
 .sitenav .sn-links{--hsbg:var(--card,var(--panel,#fff))}
 .playbar,.tabs,.chips,.seg{--hsbg:var(--bg,#f4effc)}
 .window .chips,.window .tabs,.window .seg,.panel .chips,.card .seg{--hsbg:var(--panel,var(--card,#fff))}
 .hsb{display:none;cursor:pointer;user-select:none;-webkit-user-select:none;align-items:center;z-index:6}
-.hsb i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent,#6d3fd1);color:#fff;font:800 1.05rem/1 system-ui,sans-serif;font-style:normal;box-shadow:0 2px 6px rgba(40,20,90,.25);padding-bottom:2px;box-sizing:border-box}
+.hsb i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);font:800 1.05rem/1 system-ui,sans-serif;font-style:normal;box-shadow:0 2px 6px rgba(40,20,90,.25);padding-bottom:2px;box-sizing:border-box}
 .hsf>.hsb{position:sticky;flex:0 0 46px;width:46px;align-self:stretch;margin:0}
 .hsf>.hsl{left:calc(-1 * var(--hspl,0px));margin-right:-46px;justify-content:flex-start;padding-left:3px;background:linear-gradient(to right,var(--hsbg,#fff) 31px,transparent)}
 .hsf>.hsr{right:calc(-1 * var(--hspr,0px));margin-left:-46px;justify-content:flex-end;padding-right:3px;background:linear-gradient(to left,var(--hsbg,#fff) 31px,transparent)}
@@ -92,8 +117,8 @@
 
 /* your path through the guide pages (assets/trail.js): back to where you started in one tap */
 .trail{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:8px 10px;border-radius:14px;background:var(--card,var(--panel,#fff));border:1px solid var(--line,#e6ddf6);font:600 .85rem Inter,system-ui,sans-serif;color:var(--muted,#6c6188)}
-.trail .tr-start{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;background:var(--accent,#6d3fd1);color:#fff;text-decoration:none;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trail .tr-start:hover{filter:brightness(1.1)}
+.trail .tr-start{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:999px;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);text-decoration:none;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trail .tr-start:hover{background:var(--fill-hover,#5a30b5)}
 .trail .tr-path{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0}
 .trail .tr-path a{color:var(--accent,#6d3fd1);text-decoration:none;font-weight:700;white-space:nowrap}.trail .tr-path a:hover{text-decoration:underline}
 .trail .tr-path b{color:var(--ink,#22183d);white-space:nowrap}
@@ -141,7 +166,7 @@ html.ss-open{overflow:hidden}
 .ss-txt{margin:2px 0 0;font-size:.86rem}
 .ss-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ss-btn{display:inline-flex;align-items:center;border:1px solid var(--line,#e6ddf6);border-radius:999px;padding:7px 13px;font-weight:700;font-size:.82rem;color:var(--ink,#22183d);text-decoration:none}
-.ss-btn.main{background:var(--accent,#6d3fd1);border-color:transparent;color:#fff}
+.ss-btn.main{background:var(--fill,var(--accent,#6d3fd1));border-color:transparent;color:var(--on-fill,#fff)}
 .ss-note{margin:10px 0 0;font-size:.72rem;color:var(--muted,#6c6188)}
 @media (max-width:760px){.ss-list .ss-pv .ss-note{display:none}.ss-list .ss-pv .ss-ph .ss-ic{width:44px;height:44px}.ss-list .ss-pv .ss-ph .ss-ic img{max-width:44px;max-height:44px}.ss-list .ss-pv{box-shadow:none;border:1.5px solid #bfe0cd;margin:2px 4px 10px;padding:12px}.ss-dlg{margin-top:8px}.ss-box{max-height:calc(100vh - 16px)}.ss-body{grid-template-columns:1fr}.ss-pv{position:static}.ss-chip{display:none}}
 /* Getting back (Nov 19 2026): bigger menu taps on phones, a Top button on long pages, and the board's menu sliding
@@ -151,9 +176,11 @@ html.ss-open{overflow:hidden}
   .crumbs a{padding:6px 0}
 }
 .sn-top{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:85;display:inline-flex;align-items:center;gap:6px;
-  border:0;border-radius:999px;padding:10px 15px;background:var(--accent,#6d3fd1);color:#fff;font:800 .88rem Inter,system-ui,sans-serif;cursor:pointer;
+  border:0;border-radius:999px;padding:10px 15px;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);font:800 .88rem Inter,system-ui,sans-serif;cursor:pointer;
   box-shadow:0 6px 18px rgba(60,30,120,.28)}
 .sn-top[hidden]{display:none}
+.sn-top{transition:opacity .25s}.sn-top.sn-away{opacity:0}
+@media (prefers-reduced-motion:reduce){.sn-top{transition:none}}
 .sn-top:focus-visible{outline:3px solid var(--gold,#e0a91c);outline-offset:2px}
 @media (min-width:701px){.sn-top{left:auto;bottom:92px;right:24px}}
 .sitenav.sn-float{position:fixed;top:0;left:0;right:0;z-index:90;margin:0;padding:6px max(10px,env(safe-area-inset-left,0px)) 6px max(10px,env(safe-area-inset-right,0px));
@@ -171,9 +198,9 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
 .ssf label svg{width:16px;height:16px;flex:none;color:var(--muted,#6c6188)}
 .ssf input{all:unset;flex:1;min-width:0;font:600 .92rem Inter,system-ui,sans-serif;color:var(--ink,#22183d)}
 .ssf input::placeholder{color:var(--muted,#6c6188);opacity:.9}
-.ssf .ssgo{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:0;border-radius:9px;background:var(--accent,#6d3fd1);color:#fff;font:800 .84rem Inter,system-ui,sans-serif;cursor:pointer}
+.ssf .ssgo{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border:0;border-radius:9px;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);font:800 .84rem Inter,system-ui,sans-serif;cursor:pointer}
 .ssf .ssgo svg{display:none;width:16px;height:16px}
-.ssf .ssgo:hover{filter:brightness(1.08)}
+.ssf .ssgo:hover{background:var(--fill-hover,#5a30b5)}
 .ssf .ssgo:focus-visible{outline:3px solid var(--accent,#6d3fd1);outline-offset:2px}
 .top .ssf{flex:1 1 160px;min-width:160px;max-width:420px;margin-left:18px;margin-right:auto}
 @media (max-width:820px){.top .ssf{order:3;flex:1 1 100%;max-width:none;margin:2px 0 0}}
@@ -200,7 +227,7 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
   .sitenav .sn-links,.sitenav.sn-home .sn-links{position:fixed;left:0;right:0;bottom:0;z-index:50;flex:none;width:auto;margin:0;gap:2px;justify-content:space-around;overflow:visible;
     border:0;border-top:1px solid var(--line,var(--line2,#e6ddf6));border-radius:0;background:var(--card,var(--panel,#fff));box-shadow:0 -4px 14px rgba(40,20,90,.14);
     padding:6px max(6px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px));height:var(--bbh);box-sizing:border-box}
-  .sitenav .sn-links a{flex:1 1 0;min-width:0;min-height:46px;padding:6px 2px;font-size:.84rem;justify-content:center}
+  .sitenav .sn-links a{flex:1 1 0;min-width:0;min-height:46px;padding:6px 2px;font-size:min(.84rem,14.5px);justify-content:center}
   .sitenav .sn-links .hsb{display:none!important}
   .sitenav.sn-pin{clip-path:none;box-shadow:-16px 0 0 var(--bg,#f4effc),16px 0 0 var(--bg,#f4effc),0 1px 0 var(--line,#e6ddf6);transition:top .2s ease}
   .sitenav.sn-pin.sn-hide{transform:none;top:-70px}
@@ -216,9 +243,45 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
 }
 @media (max-width:700px) and (prefers-reduced-motion:reduce){.sitenav.sn-pin{transition:none}}
 /* No plain underlined text links (owner, Dec 3 2026): a link in a sentence is a small rounded button */
-a.lk.lk,p.foot a:not([class]){display:inline-block;max-width:100%;text-decoration:none;font-weight:700;color:var(--accent,#6d3fd1);background:color-mix(in srgb,currentColor 10%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:999px;padding:0 8px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+a.lk.lk,p.foot a:not([class]){display:inline-block;line-height:1.45;max-width:100%;text-decoration:none;font-weight:700;color:var(--accent,#6d3fd1);background:color-mix(in srgb,currentColor 10%,transparent);border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:999px;padding:0 8px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+/* the rounded links never touch the ones on the line above */
+main :where(p,li,small,summary):has(>a.lk),p.foot,.clubfoot p{line-height:1.95}
 a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);text-decoration:none}
 /* dark mode: the accent turns light lavender, so the lit menu button gets dark text to stay readable */
-:root[data-theme="dark"] .sitenav .sn-links a[aria-current="page"]{color:#1b1430}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav .sn-links a[aria-current="page"]{color:#1b1430}}
+:root[data-theme="dark"] .sitenav .sn-links a[aria-current="page"]{color:var(--on-fill,#1b1430)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav .sn-links a[aria-current="page"]{color:var(--on-fill,#1b1430)}}
 .clubfoot p a{text-decoration:none;color:var(--accent,#6d3fd1)}.clubfoot p a:hover{text-decoration:none;opacity:.85}
+/* fingers, on every page but the board: the logo, the search box and the way back are 44 px high; names in a list never under 26 */
+@media (max-width:760px),(pointer:coarse){
+  .sitenav.sn-pin .sn-brand{min-width:44px;min-height:44px;box-sizing:border-box;justify-content:center}
+  .sitenav.sn-pin .sn-search label{min-height:44px;box-sizing:border-box}.sitenav.sn-pin .sn-search input{height:42px}
+  .crumbs a{display:inline-flex;align-items:center;min-width:44px;min-height:44px;margin:-8px 0}
+  .backchip,.pbrand{position:relative}.backchip::after,.pbrand::after{content:"";position:absolute;inset:-9px 0}.pbrand::after{inset:-12px 0}
+  .il a,.srcs a{display:inline-flex;align-items:center;min-height:28px}
+  main .card a:not([class]):not(:has(div,b,small,img,span)),a.lk.lk,p.foot a:not([class]){padding-top:2px;padding-bottom:3px}
+  main .card table a:not([class]):not(:has(div,b,small,img,span)){padding-top:4px;padding-bottom:4px}
+  .navh.navh{padding-top:5px;padding-bottom:5px}main table td>a:not([class]){min-height:24px;box-sizing:border-box}
+  /* links that stand on their own (map, monster and quest chips, Directions, next steps, list names, the page foot): 44 px.
+     Links inside a sentence keep the line's height */
+  .clubfoot .sf-cols a{display:flex;align-items:center;min-height:44px}
+  main .relchip,main .nextbar a,main .mlist>*,main .toc a,main a.snm{min-height:44px;box-sizing:border-box;align-items:center}main .toc a{display:inline-flex}
+  /* the Top button is a round arrow over the pictures' column, not over the names, and stays away while you read down */
+  .sn-top{left:max(8px,env(safe-area-inset-left,0px));width:44px;min-height:44px;padding:0;justify-content:center;font-size:0}.sn-top span{font-size:1.125rem}
+  body:has(.sitenav.sn-hide) .sn-top{display:none}
+  main .navh.navh,main a.npc,main .npc a,main h3>a{position:relative}main .navh.navh{z-index:1}main h3:has(>.navh)+p{margin-top:10px}
+  main .card .mchip>a{min-height:42px;box-sizing:border-box}
+  main .card :is(.mchip,.nextbar,table .il,table td)>a:not([class]):not(:has(div,b,small,img,span)){display:inline-flex;align-items:center}
+  main .navh.navh::after,main h3>a::after,main a.npc::after,main .npc a::after{content:"";position:absolute;inset:-10px -2px}
+}
+/* names in lists stand level with their prices */
+.wh td:first-child a,td.sit a{vertical-align:middle}
+/* a screen reader says "up" or "down" where the page shows only an arrow */
+:is(.chg,.mv,.dc).up::before{content:"up ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}:is(.chg,.mv,.dc).down::before{content:"down ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
+/* the word "Clear" at the end of a search box, only while something is typed in it (assets/sitesearch.js) */
+.fmq{position:relative;display:block;min-width:0}.fmq input::-webkit-search-cancel-button,.fmq input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.fmq input:not(:placeholder-shown){padding-right:76px!important}
+.fmclr{position:absolute;right:3px;top:0;bottom:0;padding:0 13px;border:0;border-radius:10px;background:none;color:var(--accent-ink,var(--accent,#4c22a6));font:600 .9375rem Inter,system-ui,sans-serif;cursor:pointer}
+.fmclr:hover{text-decoration:underline}.fmclr:focus-visible{outline:3px solid var(--accent,#6d3fd1);outline-offset:-5px}
+input:placeholder-shown+.fmclr{display:none}.ss-in .fmclr{position:static;align-self:stretch;flex:none;padding:0 6px}
+/* an iPhone zooms the page in when a box with letters under 16px is tapped */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not(#lv):not(#q),.fmq #q,.hero #lv,select,textarea{font-size:16px!important}}

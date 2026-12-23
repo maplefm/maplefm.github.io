@@ -12,13 +12,11 @@ from playwright.sync_api import sync_playwright
 SITE, REPORT, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/"
 HOST = "https://maplefm.test/"
-FONTS = ("https://fonts.googleapis.com/", "https://fonts.gstatic.com/")
 TYPES = {".html": "text/html", ".json": "application/json", ".js": "application/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2"}
 
 
 def answer(route, req):
     url = req.url.split("?")[0]
-    if url.startswith(FONTS): return route.continue_()
     if url == RAW + "data/report.json": f = REPORT
     elif url.startswith(HOST): f = os.path.join(SITE, url[len(HOST):] or "index.html")
     else: return route.abort()

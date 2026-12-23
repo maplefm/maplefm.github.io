@@ -450,11 +450,10 @@
      ]
     },
     {
-     "map": "L Forest I",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
-      "Ribbon Pig",
-      "Pig",
-      "Shroom"
+      "Green Mushroom",
+      "Slime"
      ]
     }
    ],
@@ -496,18 +495,18 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "West Rocky Mountain III",
      "monsters": [
       "Green Mushroom",
-      "Slime"
+      "Dark Axe Stump",
+      "Red Snail"
      ]
     },
     {
-     "map": "The Blue Mushroom Forest",
+     "map": "Ant Tunnel II",
      "monsters": [
-      "Blue Mushroom",
-      "Slime",
-      "Blue Snail"
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     }
    ],
@@ -525,18 +524,18 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
-     ]
-    },
-    {
      "map": "Dark Cave",
      "monsters": [
       "Stirge",
       "Horny Mushroom",
       "Zombie Mushroom"
+     ]
+    },
+    {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
      ]
     }
    ],
@@ -554,18 +553,17 @@
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "The Burnt Land III",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     },
     {
-     "map": "Excavation Site I",
+     "map": "The Burnt Land II",
      "monsters": [
-      "Ghost Stump",
-      "Wooden Mask"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     }
    ],
@@ -582,18 +580,18 @@
      ]
     },
     {
+     "map": "Line 1 (Area 2)",
+     "monsters": [
+      "Jr. Wraith",
+      "Stirge"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 2)",
-     "monsters": [
-      "Jr. Wraith",
-      "Stirge"
      ]
     }
    ],
@@ -639,19 +637,17 @@
      ]
     },
     {
-     "map": "The Burnt Land IV",
+     "map": "Remains (Tomb) I",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Skeledog",
+      "Mummydog"
      ]
     },
     {
-     "map": "The Burnt Land V",
+     "map": "Hot Sand",
      "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -668,18 +664,18 @@
      ]
     },
     {
+     "map": "Line 2 (Area 2)",
+     "monsters": [
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
+     ]
+    },
+    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
-     ]
-    },
-    {
-     "map": "Clang and Lorang",
-     "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
      ]
     }
    ],
@@ -696,17 +692,18 @@
      ]
     },
     {
-     "map": "The Forest of Evil I",
+     "map": "Hot Sand",
      "monsters": [
-      "Malady",
-      "Zombie Lupin"
+      "Tortie",
+      "Clang"
      ]
     },
     {
-     "map": "Remains (Tomb) I",
+     "map": "Remains (Tomb) III",
      "monsters": [
+      "Mummydog",
       "Skeledog",
-      "Mummydog"
+      "Skeleton Soldier"
      ]
     }
    ],
@@ -723,18 +720,16 @@
      ]
     },
     {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
      "map": "The Forest of Evil II",
      "monsters": [
       "Malady",
       "Zombie Lupin"
+     ]
+    },
+    {
+     "map": "Line 2 (Area 3)",
+     "monsters": [
+      "Wraith"
      ]
     }
    ],
@@ -752,19 +747,17 @@
      ]
     },
     {
-     "map": "Dilapidated Tomb",
+     "map": "Camp 3",
      "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Fairy 2"
+      "Officer Skeleton",
+      "Skeleton Soldier"
      ]
     },
     {
-     "map": "Dangerous Valley II",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Red Drake",
-      "Fire Boar",
-      "Copper Drake"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     }
    ],

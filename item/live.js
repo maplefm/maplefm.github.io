@@ -71,7 +71,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     all(".sum li").forEach(function (e) { if (!/^(Drops from|Best measured drop)/.test(e.textContent)) off(e); });
     all(".sum").forEach(function (e) { if (!e.children.length) off(e); });
     ["t2", "sn", "ln", "ba"].forEach(function (id) { var e = document.getElementById(id); if (e) off(e.parentNode); });
-    all('section[data-tab="Zenith"], section[data-tab="Stacks"], section[data-tab="History"], section[data-tab="Grades"]', lay).forEach(off);
+    all('section[data-tab^="Zenith"], section[data-tab="Stacks"], section[data-tab="History"], section[data-tab="Grades"]', lay).forEach(off);
     all(".faq h3", lay).forEach(function (e) { if (/^How much is /.test(e.textContent)) { off(e.nextElementSibling); off(e); } });
     all(".faq", lay).forEach(function (e) { if (!e.querySelector("h3")) off(e); });
     all(".rel a", lay).forEach(function (e) { var t = e.lastChild, i = t && t.nodeType === 3 ? t.data.lastIndexOf(" · ") : -1; if (i > 0) t.data = t.data.slice(0, i); });
@@ -98,12 +98,14 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
       var asks = r.kind !== "sale" || /^(asknow|ask|asks)$/.test(r.basis || ""), conf = { verified: "Verified", watched: "Watched", lead: "Lead" }[r.conf];
       say(span("rng", hi > lo && meso(lo) !== meso(hi) ? meso(lo) + " to " + meso(hi) : meso(r.typ)), "", live);
       if (clean && big) { var sm = document.createElement("small"); sm.textContent = "Clean"; big.appendChild(sm); }
-      if (note) put(note, (sure ? [label + " ", span("typ", full(r.typ)), (asks && !clean ? ", from asking prices" : "") + (conf ? " · " + conf : "")] : ["No sure typical yet, the range is what was seen"]).concat(how ? [" · ", how] : []));
+      // the same words as tools/itempages.py; an empty part must not leave its dot behind
+      var from = !sure ? "No sure typical yet, the range is " + (asks ? "from asking prices" : "what was seen") : [asks && !clean ? "From asking prices" : "", conf || (asks ? "" : "From sales players watched")].filter(Boolean).join(" · ");
+      if (note) put(note, [from].concat(how ? [from ? " · " : "", how] : []));
       if (v2 && note) { var p = document.createElement("p"), la = document.createElement("b"), gb = document.createElement("b"); p.className = "note v2p"; la.className = gb.className = "mz"; la.id = "la"; gb.id = "gb"; la.textContent = meso(v2[0]); gb.textContent = meso(v2[1]); put(p, ["List at ", la, " · Good buy under ", gb]); note.parentNode.insertBefore(p, note.nextSibling); }
       if (grid) {
         var first = grid.firstElementChild;
         cell(clean ? "Typical, clean" : label, sure ? meso(r.typ) : "not sure yet", "t2", first); cell("Sales seen", full(r.salesN), "sn", first); cell("Listings seen", full(r.n), "ln", first);
-        if (r.best) cell("Cheapest ask now", meso(r.best), "ba", first);
+        if (r.best) cell("Cheapest now", meso(r.best), "ba", first);
         gridDone();
       }
     }).catch(function () { say(W + "'s price didn't load", "Reload the page to try again, or open the live card."); });

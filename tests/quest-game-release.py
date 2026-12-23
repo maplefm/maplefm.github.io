@@ -37,7 +37,7 @@ ok("1a. the words are written somewhere (the scan sees them)", len(hits) >= 3, h
 ok("1b. every place that writes them checks the quest's source", all(g for *_, g in hits), [h for h in hits if not h[2]])
 qh = open(os.path.join(R, "quests.html"), encoding="utf-8").read()
 ok("1c. Quest Log list: 'talk only' only for quests not from the game files",
-   'q.src !== "game" && !q.need.length && !q.kill.length) sp.appendChild(el("span", "t", "talk only"))' in qh)
+   '!q.need.length ? (q.custom || q.kill.length ? "free" : q.src !== "game" ? "talk only" : "")' in qh)
 ok("1d. Quest Log card: 'nothing to bring and nothing to hunt' likewise",
    'else if (q.src !== "game" && !q.need.length && !q.kill.length) b.appendChild(el("p", "talk"' in qh)
 wp = open(os.path.join(R, "tools", "worldpages.py"), encoding="utf-8").read()

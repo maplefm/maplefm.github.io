@@ -55,9 +55,12 @@
   // every block of the page that shows prices gets the note when it matters (on phones each block is its own tab)
   function ensureNotes() {
     els.forEach(function (e) {
-      var box = e.closest("[data-tab], section") || e.parentNode;
+      var box = e.closest("[data-tab], section"), tb = !box && e.closest("table");
+      if (tb) box = tb.parentNode;   // a table of prices says it once, above the table, not under every row
+      box = box || e.parentNode;
       if (box.querySelector(".fpnote")) return;
-      var p = document.createElement("p"); p.className = "note fpnote"; box.appendChild(p);
+      var p = document.createElement("p"); p.className = "note fpnote";
+      if (tb) box.insertBefore(p, tb); else box.appendChild(p);
     });
     notes = document.querySelectorAll(".fpnote");
   }
@@ -65,7 +68,7 @@
     if (old) ensureNotes();
     notes.forEach(function (n) {
       n.textContent = text;
-      if (old) { n.classList.add("fpold"); n.style.color = "#8a5a00"; n.style.fontWeight = "600"; } else { n.classList.remove("fpold"); n.style.color = ""; n.style.fontWeight = ""; }
+      if (old) { n.classList.add("fpold"); n.style.color = "var(--warn,#8a5a00)"; n.style.fontWeight = "600"; } else { n.classList.remove("fpold"); n.style.color = ""; n.style.fontWeight = ""; }
     });
   }
   function unsaid(text) { els.forEach(function (e) { e.textContent = text; e.classList.add("fpn"); }); }

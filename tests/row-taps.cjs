@@ -21,7 +21,7 @@ function look() {
   }
   for (const tr of document.querySelectorAll("main table.rows tr")) {
     const td = tr.cells[0]; if (!td || td.tagName !== "TD" || !tr.offsetWidth) continue;
-    const a = td.querySelector(".mobrow b > a") || [...td.children].map((e) => e.tagName === "A" && !e.classList.contains("lv") ? e : e.tagName === "B" ? e.querySelector("a") : null).find(Boolean); if (!a) continue;
+    const a = td.querySelector(".mobrow b > a") || [...td.children].map((e) => e.tagName === "A" && !e.classList.contains("lv") ? e : e.tagName === "B" || e.classList.contains("il") ? e.querySelector("a") : null).find(Boolean); if (!a) continue;
     tr.scrollIntoView({ block: "center" }); const k = tr.getBoundingClientRect(); out.rows++;
     for (const f of [0.03, 0.5, 0.97]) {
       const e = document.elementFromPoint(k.left + k.width * f, k.bottom - 4), h = e && e.closest("a[href]");

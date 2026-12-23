@@ -1,10 +1,10 @@
 // Rows that scroll sideways show it: a soft fade and an arrow on each side that has more. Tap or click an arrow to
 // scroll, or swipe. Works for the menu, tab rows, chip rows and wide tables, including rows the page builds later.
 (function () {
-  var SEL = ".sitenav .sn-links,.playbar,.tabs,.chips,.seg,.tbox,.tbl,.scroll";
+  var SEL = ".sitenav .sn-links,.playbar,.ptabs,.tabs,.chips,.seg,.tbox,.tbl,.scroll";
   function arrow(side, el) {
     var a = document.createElement("span");
-    a.className = "hsb hs" + side; a.setAttribute("role", "button"); a.setAttribute("aria-label", side === "l" ? "Scroll left" : "Scroll right");
+    a.className = "hsb hs" + side; a.setAttribute("aria-hidden", "true");   // a helper for the mouse and the finger; the keyboard scrolls the row by itself
     var i = document.createElement("i"); i.textContent = side === "l" ? "‹" : "›"; a.appendChild(i);
     a.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); el.scrollBy({ left: (side === "l" ? -1 : 1) * Math.max(140, el.clientWidth * 0.7), behavior: "smooth" }); });
     // with a mouse, resting on an arrow slides the row that way until the pointer leaves (owner, Dec 3 2026)
@@ -43,6 +43,11 @@
       // at most once a frame: reading the widths on every scroll event forced a layout each time (speed plan, Nov 28 2026)
       var q = 0; el.addEventListener("scroll", function () { if (!q) { q = 1; requestAnimationFrame(function () { q = 0; update(el); }); } }, { passive: true });
       if (window.ResizeObserver) new ResizeObserver(function () { update(el); }).observe(el);
+    }
+    // the page you are on is always in view in its own menu
+    if ((el.__at || 0) < 2 && el.classList.contains("playbar")) {
+      var cur = el.querySelector("[aria-current=page]");
+      if (cur && el.clientWidth) { el.__at = (el.__at || 0) + 1; var over = cur.getBoundingClientRect().right - el.getBoundingClientRect().right + 70; if (over > 0) el.scrollLeft += over; }
     }
     update(el);
   }
