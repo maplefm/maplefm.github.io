@@ -151,7 +151,7 @@ a.mp:hover{border-color:var(--gw-acc)}.mp small{display:block;color:var(--gw-mut
 .spr .jobnote{color:var(--gw-acc);margin-right:10px}
 .all{margin-top:4px}
 .all table.t{width:100%;border-collapse:collapse;font-size:.90625rem}.all .t th{text-align:left;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gw-mute);padding:6px 8px;border-bottom:1px solid var(--gw-line)}
-.all .t td{padding:8px;border-bottom:1px solid var(--gw-line);vertical-align:top}.all .t td small{color:var(--gw-mute)}.all .tw{overflow-x:auto}
+.all .t td{padding:8px;border-bottom:1px solid var(--gw-line);vertical-align:top}.all .t td small{color:var(--gw-mute)}.all .tw{overflow-x:auto}.gget{display:none}@media(max-width:700px){.tw2 .gget{display:table-row}.tw2 tr:not(.gget)>:nth-child(5){display:none}.all .tw2 tr:not(.gget) td{border-bottom:0;padding-bottom:4px}.all .tw2 .gget td{padding-top:0;padding-bottom:12px}.all .t th,.all .t td{padding-left:4px;padding-right:4px;letter-spacing:0;overflow-wrap:break-word}.gbox th,.gbox td{padding-left:5px;padding-right:5px;letter-spacing:0}.gbox td:nth-child(2){white-space:normal}}
 .gw-low ol{padding-left:20px;margin:0}.gw-low li{margin:6px 0;color:var(--gw-ink)}
 .third{display:flex;gap:14px;align-items:center}.third b{font-size:1.25rem}.third .badge{font-size:.75rem;font-weight:900;letter-spacing:.06em;border-radius:999px;padding:4px 10px;background:var(--gw-soft);color:var(--gw-acc);white-space:nowrap}
 .cmp{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
@@ -353,6 +353,9 @@ def build(name):
             "book": {b: list(dict.fromkeys([s["skill"] for s in v] + (list(d["reset"]["to"]) if d.get("reset") and d["reset"]["book"] == b else []))) for b, v in books.items()}, "sid": {n: ({x["skill"]: x["id"] for x in d["skill_order"] if x.get("id")}.get(n) or sid.get(n)) for n in first if n in sid},
             "gear": gear, "train": train, "ammo": ammo, "ammoBow": ammo_bow, "ammoXbow": ammo_xbow, "gearNote": d.get("gear_note") or ""}
 
+    def t2_(head, rws):   # on a phone the last column stands in a line of its own under each row, full width
+        return ('<div class="tw tw2"><table class="t"><tr>' + "".join(f"<th>{x}</th>" for x in head) + "</tr>" + "".join(
+                "<tr>" + "".join(f"<td>{c}</td>" for c in r) + f'</tr><tr class="gget"><td></td><td colspan="{len(r) - 2}">{r[-1]}</td></tr>' for r in rws) + "</table></div>")
     def t_(head, rws): return '<div class="tw"><table class="t"><tr>' + "".join(f"<th>{x}</th>" for x in head) + "</tr>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rws) + "</table></div>"
     def need_h(g): return '<div class="gneed">' + "".join(f"<span>{'<em>' + E(k) + '</em>' if k else ''}{E(v)}</span>" for k, v in g["needs"]) + "</div>"
     def ways_h(g):
@@ -374,8 +377,8 @@ def build(name):
         inner = f'<b>{E(nm)}</b><small>{E(c.get("main_attack") or c["best_at"])}</small>' + ('<div class="soon">You are here</div>' if this else '<div class="go">Open the guide →</div>' if url else '<div class="soon">Guide coming</div>')
         cmp.append(f'<a href="{url}">{inner}</a>' if url else f'<div class="c">{inner}</div>')
     allh = (
-        '<div class="win"><h2>Weapons</h2><div class="in">' + t_(["Level", "Weapon", "Needs", "Attack", "How to get it"], [[E(g["level"]), f'<img src="/i/{g["id"]}.png" alt="" width="28" height="28" style="vertical-align:middle"> ' + (f'<a href="/item/{g["slug"]}/">{E(g["item"])}</a>' if g["link"] else E(g["item"])) + f'<br><small>{E(g["slot"])}</small>', need_h(g), E(g["attack"]) + (" magic" if g["akind"] != "attack" else ""), ways_h(g)] for g in gear]) + (f'<div class="wtip">{E(d["gear_note"])}</div>' if d.get("gear_note") else "") + "</div></div>"
-        + '<div class="win"><h2>Job advancement</h2><div class="in">' + t_(["Level", "Job", "Where", "Needs", "You get"], [[E(a["level"]), f'<b>{E(a["job"])}</b>', E(a["where"]), E(a["needs"]), E(a["gets"])] for a in d["advancement"] if str(a["level"]).isdigit()]) + "</div></div>"
+        '<div class="win"><h2>Weapons</h2><div class="in wpt">' + t2_(["Level", "Weapon", "Needs", "Attack", "How to get it"], [[E(g["level"]), f'<img src="/i/{g["id"]}.png" alt="" width="28" height="28" style="vertical-align:middle"> ' + (f'<a href="/item/{g["slug"]}/">{E(g["item"])}</a>' if g["link"] else E(g["item"])) + f'<br><small>{E(g["slot"])}</small>', need_h(g), E(g["attack"]) + (" magic" if g["akind"] != "attack" else ""), ways_h(g)] for g in gear]) + (f'<div class="wtip">{E(d["gear_note"])}</div>' if d.get("gear_note") else "") + "</div></div>"
+        + '<div class="win"><h2>Job advancement</h2><div class="in">' + t2_(["Level", "Job", "Where", "Needs", "You get"], [[E(a["level"]), f'<b>{E(a["job"])}</b>', E(a["where"]), E(a["needs"]), E(a["gets"])] for a in d["advancement"] if str(a["level"]).isdigit()]) + "</div></div>"
         + '<div class="win"><h2>Resets</h2><div class="in">' + t_(["Item", "When", "Worth it", "Why"], [[f'<b>{E(r["what"])}</b>', E(r["when"]), f'<b>{E(r["worth_it"])}</b>', E(r["why"])] for r in d["resets"]]) + "</div></div>"
         + '<div class="win"><h2>Where to train</h2><div class="in">' + t_(["Levels", "Maps"], [[E(t["levels"]), "<br>".join(f'<a href="/map/{m["slug"]}/">{E(m["map"])}</a> <small>{E(", ".join(m["monsters"]))}</small>' for m in t["maps"])] for t in train]) + "</div></div>")
     third = next((a for a in d["advancement"] if not str(a["level"]).isdigit()), None)

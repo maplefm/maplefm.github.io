@@ -420,6 +420,7 @@
    "Add it",
    "Cancel",
    "Change",
+   "Clear",
    "Clear search and filters",
    "Done",
    "Done ✓",
@@ -646,6 +647,7 @@
    "toggle"
   ],
   "button words": [
+   "Clear",
    "Directions",
    "Find route",
    "I'm here",
@@ -714,6 +716,7 @@
    "scroll"
   ],
   "button words": [
+   "Clear",
    "Done",
    "Look up",
    "My shop",
@@ -1030,6 +1033,9 @@
   "listens for": [
    "input",
    "scroll"
+  ],
+  "button words": [
+   "Clear"
   ]
  },
  "terms.html": {
@@ -1791,11 +1797,14 @@
    "submit"
   ],
   "button words": [
+   "Clear",
+   "Clear the search",
    "Map:",
    "Open",
    "Open the map",
    "Open the quest",
-   "Price and listings"
+   "Price and listings",
+   "Site search"
   ]
  },
  "assets/tipread.js": {

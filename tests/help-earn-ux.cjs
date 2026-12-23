@@ -81,10 +81,10 @@ srv.listen(PORT, async () => {
     const pl = await p.evaluate(() => { const a = document.getElementById("hpl"), r = a.getBoundingClientRect(); return { href: a.getAttribute("href"), text: a.textContent, h: r.height, shown: r.width > 0 }; });
     ok(`${tag} help: the same box offers the site search for what was typed`, pl.href === "/?q=qwertyzz" && pl.text === "Search the site for “qwertyzz”" && pl.shown && pl.h >= 24, JSON.stringify(pl));
     // an iPhone draws no clear mark: the word Clear does it, and the browser's own mark is hidden
-    const cl = await p.evaluate(() => { const b = document.getElementById("hclr"), r = b.getBoundingClientRect(); return { shown: !b.hidden && r.width >= 24 && r.height >= 24, text: b.textContent, mark: [...document.styleSheets].some((ss) => { try { return [...ss.cssRules].some((r) => /\.hs input::-webkit-search-cancel-button/.test(r.selectorText || "") && r.style.display === "none"); } catch (e) { return false; } }) ? "none" : "shown" }; });
+    const cl = await p.evaluate(() => { const b = document.querySelector(".hs .fmclr"), r = b.getBoundingClientRect(); return { shown: getComputedStyle(b).display !== "none" && r.width >= 24 && r.height >= 24, text: b.textContent, mark: [...document.styleSheets].some((ss) => { try { return [...ss.cssRules].some((r) => /\.fmq input::-webkit-search-cancel-button/.test(r.selectorText || "") && r.style.display === "none"); } catch (e) { return false; } }) ? "none" : "shown" }; });
     ok(`${tag} help: a Clear word at the end of the box, the browser's mark hidden`, cl.shown && cl.text === "Clear" && cl.mark === "none", JSON.stringify(cl));
-    await p.click("#hclr");
-    const cl2 = await p.evaluate(() => ({ q: document.getElementById("hq").value, focus: document.activeElement.id, hid: document.getElementById("hclr").hidden, rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).length }));
+    await p.click(".hs .fmclr");
+    const cl2 = await p.evaluate(() => ({ q: document.getElementById("hq").value, focus: document.activeElement.id, hid: getComputedStyle(document.querySelector(".hs .fmclr")).display === "none", rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).length }));
     ok(`${tag} help: Clear empties the box, keeps the cursor there and shows every answer again`, cl2.q === "" && cl2.focus === "hq" && cl2.hid && cl2.rows >= 14, JSON.stringify(cl2));
     await p.fill("#hq", "x".repeat(300)); await p.waitForTimeout(100);
     ok(`${tag} help: a very long word doesn't make the page slide sideways`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -121,9 +121,9 @@ srv.listen(PORT, async () => {
       }
       await p.goto(U("/help/")); await p.waitForTimeout(200);
       await p.fill("#hq", "how do i scan"); await p.waitForTimeout(150); await p.keyboard.press("Tab");
-      const tab1 = await p.evaluate(() => document.activeElement.id); await p.keyboard.press("Tab");
+      const tab1 = await p.evaluate(() => document.activeElement.className); await p.keyboard.press("Tab");
       const tabbed = await p.evaluate(() => (document.activeElement.querySelector("b") || {}).textContent || document.activeElement.textContent);
-      ok("help: after a search, Tab goes to Clear, then to the first row shown", tab1 === "hclr" && tabbed === "How to scan and earn", tab1 + " / " + tabbed);
+      ok("help: after a search, Tab goes to Clear, then to the first row shown", tab1 === "fmclr" && tabbed === "How to scan and earn", tab1 + " / " + tabbed);
       const said = await p.textContent("#hcount");
       ok("help: the page says how many were found and what Enter opens", /^\d+ answers? found\. Enter opens How to scan and earn$/.test(said), said);
       await p.fill("#hq", ""); await p.waitForTimeout(150);

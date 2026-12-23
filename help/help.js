@@ -10,11 +10,11 @@
   var box = document.getElementById("groups"), groups = [].slice.call(box.children), count = document.getElementById("hcount");
   var home = rows.map(function (li) { return li.parentNode; });
   var hpl = document.getElementById("hpl");   // this page has no menu search: the same box also searches the rest of the site
-  var clr = document.getElementById("hclr");  // an iPhone draws no clear mark in a search box, so the word "Clear" does it
   // the site's own search (assets/sitesearch.js: items with prices, quests, maps, monsters) opens with the words in it;
   // without that script the link still goes to the price list's search
   hpl.addEventListener("click", function (e) { if (typeof window.fmSiteSearch === "function") { e.preventDefault(); window.fmSiteSearch(q.value.trim()); } });
-  clr.addEventListener("click", function () { q.value = ""; run(true); q.focus(); });
+  // the word "Clear" at the end of the box is the site's shared one (assets/nav.css .fmclr, emptied by assets/sitesearch.js); emptied here too, so it works even if that script didn't load
+  q.parentNode.querySelector(".fmclr").addEventListener("click", function () { q.value = ""; run(true); q.focus(); });
   var SMALL = /^(a|an|the|is|it|its|i|im|my|me|do|does|did|to|of|for|on|in|at|can|what|whats|when|where|why|how|get|got|you|your|are|be|and|or|this|that|with|about)$/;
   var toks = rows.map(function (li) { return li.getAttribute("data-k").split(/[^a-z0-9!/-]+/).filter(Boolean); });
   function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9!/ -]+/g, " ").replace(/\s+/g, " ").trim(); }
@@ -72,7 +72,6 @@
     var typed = q.value.trim();
     hpl.href = typed ? "/?q=" + encodeURIComponent(typed) : "/";
     hpl.textContent = typed ? "Search the site for “" + typed + "”" : "Search the site";
-    clr.hidden = !q.value;
     count.textContent = ws.length ? (shown ? shown + (shown === 1 ? " answer" : " answers") + " found" + (BEST ? ". Enter opens " + BEST.querySelector("b").textContent : "") : "No help answer found. Enter searches items, quests, maps and monsters for " + typed) : "";
     if (BEST) BEST.classList.add("enter");
     none.hidden = !(ws.length && !shown); nq.textContent = q.value.trim();

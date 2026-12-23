@@ -77,7 +77,7 @@ def build():
             link = os.path.exists(os.path.join(ROOT, "item", slug, "index.html"))
             nl = G.npc_link(sh[0][0]) if sh else ""
             npc = (f'<span class="npc">{("<a href=" + chr(34) + nl + chr(34) + ">" + E(sh[0][0]) + "</a>") if nl else E(sh[0][0])}, {E(sh[0][1])}<br><b>{mesos(sh[0][2] * (1000 if unit == "each" else 1))}</b> {"per 1,000" if unit == "each" else unit}</span>'
-                   + (f'<br><small>also {len(sh) - 1} more NPC{"s" if len(sh) > 2 else ""}</small>' if len(sh) > 1 else "")) if sh else '<span class="none">not sold by NPCs</span>'
+                   + (f'<br><small>and {len(sh) - 1} more NPC{"s" if len(sh) > 2 else ""}</small>' if len(sh) > 1 else "")) if sh else '<span class="none">not sold by NPCs</span>'
             if f:
                 note = "asking prices only" if not f["sales"] else f'{f["sales"]} sale{"s" if f["sales"] != 1 else ""} seen' + (", mostly asking prices" if f["asks"] else "")
                 if sh and f["v"] > sh[0][2] and "Arrow" not in n: note += ", the NPC is cheaper"
