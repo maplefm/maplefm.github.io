@@ -116,6 +116,15 @@ async function qualifier(b) {
       const cut = [...document.querySelectorAll("#deal-rows .dl-s0")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).length; return { n, bad: bad.slice(0, 3), cut, wide: document.documentElement.scrollWidth > innerWidth }; });
     ok(s, "before fees beside every profit at " + w + " px" + (fs > 16 ? ", text twice as large" : ""), z.n > 5 && !z.bad.length && !z.cut && !z.wide, z); await p.context().close(); }
 }
+// every control on the page is itself 44 px for a finger, upright, sideways, with the filters and a deal's details open
+async function fingers(b) {
+  for (const [s, w, h] of [["phone", 320, 640], ["phone", 390, 664], ["phone", 669, 835], ["phoneL", 871, 547]]) { const p = await open(b, s, { vp: [w, h] }); await go(p, s, "best");
+    const small = () => p.evaluate(() => { const bad = new Set(); let n = 0; document.querySelectorAll(".dls button, .dls a, .dls input, .dls select").forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden") return; n++; if (r.height < 43.5 || r.width < 43.5) { const l = e.closest("label"), q = l && l.getBoundingClientRect(); if (!q || q.height < 43.5 || q.width < 43.5) bad.add((e.className || e.id || e.tagName) + " " + Math.round(r.width) + "x" + Math.round(r.height)); } }); return { n, bad: [...bad].slice(0, 8) }; });
+    let z = await small(); ok(s, "every control is 44 px or more at " + w + " px", z.n > 20 && !z.bad.length, z);
+    await p.locator("#deal-rows .dl-x").first().tap(); await p.waitForTimeout(250); z = await small(); ok(s, "and in a deal's details at " + w + " px", z.n > 20 && !z.bad.length, z);
+    await p.locator("#deals-view .dl-fb").tap(); await p.waitForTimeout(300); z = await small(); ok(s, "and with the filters open at " + w + " px", z.n > 5 && !z.bad.length, z);
+    z = await p.evaluate(() => { const C = [...document.querySelectorAll(".dls .chips .cchip")].filter((e) => e.offsetParent), R = C.map((e) => { const g = document.createRange(); g.selectNodeContents(e); return [e.getBoundingClientRect(), [...e.querySelectorAll("span, .kl")].concat(e).map((x) => x.scrollWidth - x.clientWidth), g.getBoundingClientRect()]; }); return { n: C.length, out: R.filter((r) => r[0].right > innerWidth || r[0].left < 0).length, words: C.filter((e, i) => !e.querySelector("em") || getComputedStyle(e.querySelector("em")).display === "none" ? R[i][2].left < R[i][0].left || R[i][2].right > R[i][0].right : false).map((e) => e.innerText) }; }); ok(s, "and every kind's word fits its own button, all on the screen at " + w + " px", z.n > 5 && !z.out && !z.words.length, z); await p.context().close(); }
+}
 // one view is no choice: without Mega Deals a phone shows no tab row, a member has both, and a member's next visit has them from the start
 async function tabs(b, s) {
   const see = (p) => p.evaluate(() => { const t = document.querySelector(".tabs"); return [t.offsetHeight > 0, [...t.querySelectorAll("button")].filter((e) => e.offsetParent).map((e) => e.textContent).join()]; });
@@ -224,7 +233,7 @@ async function states(b, s) {
   await c.close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, searchKeys, honest, visitor, early, states, many, evidence, tabs].concat(s === "desk" ? [keys] : s === "phone" ? [qualifier] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, searchKeys, honest, visitor, early, states, many, evidence, tabs].concat(s === "desk" ? [keys] : s === "phone" ? [qualifier, fingers] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
