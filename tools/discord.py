@@ -1130,6 +1130,8 @@ def post_files(kind, files, embeds, once=False):
             print("discord", kind, e.code, e.read()[:200]); return False
         except Exception as e:
             LAST = {"status": "uncertain", "code": type(e).__name__}
+            # nobody answered the door: it can't have arrived
+            if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
             print("discord", kind, type(e).__name__)
             if once: return False
             time.sleep(2)
@@ -1588,9 +1590,11 @@ def job_members(summary_path, feed_path, state_path):
 
 # ---------------------------------------------------------------- coverage map, every two hours
 def post_file(kind, png, fname, embeds):
-    """a webhook post with one picture attached; the embed shows it with attachment://fname"""
+    """a webhook post with one picture attached; the embed shows it with attachment://fname. Keeps LAST like post()"""
+    global LAST
     url = hooks().get(kind)
-    if not url: return False
+    if not url:
+        LAST = {"status": "failed", "code": "no_destination"}; return False
     b = "----clubfm" + str(int(time.time() * 1000))
     payload = json.dumps({"allowed_mentions": {"parse": []}, "embeds": embeds[:10]})
     body = (f"--{b}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}\r\n"
@@ -1598,11 +1602,16 @@ def post_file(kind, png, fname, embeds):
     req = urllib.request.Request(url + "?wait=true", body, {"Content-Type": "multipart/form-data; boundary=" + b, "User-Agent": "maplefm.gg"})
     for i in range(3):
         try:
-            urllib.request.urlopen(req, timeout=30).read(); return True
+            _delivered(urllib.request.urlopen(req, timeout=30).read()); return True
         except urllib.error.HTTPError as e:
-            if e.code == 429: time.sleep(2 + i * 3); continue
+            if e.code == 429:
+                LAST = {"status": "failed", "code": 429}; time.sleep(2 + i * 3); continue
+            # a 5xx is Discord failing part way: the picture may still have landed
+            LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, e.read()[:200]); return False
         except Exception as e:
+            LAST = {"status": "uncertain", "code": type(e).__name__}
+            if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
             print("discord", kind, e); time.sleep(2)
     return False
 
@@ -1737,6 +1746,28 @@ def job_potd(summary_path, state_path):
         save(state_path, st)
 
 
+# Loud mode (Dec 22 2026), for jobs whose workflow writes down a failed post and fails in a last step that always runs
+# (POSTS_LOUD=1: report.yml, covmap.yml, itemguide.yml, world.yml). Every other caller keeps the old end code 0.
+# A post Discord refused, or nobody answered, ends the job with 4. A post Discord may have taken without a clear answer
+# (a 5xx, a lost answer) counts as done, so the job records it and a second start never posts it again, and the job
+# still ends with 4 once so somebody looks. A later post of the same kind that lands clears an earlier failed try (the
+# Market Close without its PDF). A post handed to the Zenith outbox is the server's to send and isn't counted.
+# The end line names posts by kind and never the members' deals (those stay members' until their time is up).
+LOUD = os.environ.get("POSTS_LOUD") == "1"
+FAILED, UNCLEAR = [], []
+def _counted(f):
+    def g(kind, *a, **k):
+        global LAST
+        if LOUD and not WORLD: LAST = {}      # an older post's record must not speak for this one
+        ok = f(kind, *a, **k)
+        if WORLD or not LOUD: return ok
+        if ok: FAILED[:] = [x for x in FAILED if x != kind]; return ok
+        if LAST.get("status") == "uncertain" and not LAST.get("unsent"): UNCLEAR.append(kind); return True
+        FAILED.append(kind); return ok
+    return g
+post, post_file, post_files = _counted(post), _counted(post_file), _counted(post_files)
+
+
 if __name__ == "__main__":
     job, a = sys.argv[1], sys.argv[2:]
     if job == "preview": news_preview(a[0]); sys.exit(0)
@@ -1745,4 +1776,9 @@ if __name__ == "__main__":
     if job in ("news", "digest", "catchup"):
         out = job_news(a[0], a[1] if job == "news" and len(a) > 1 else None, job == "digest", job == "catchup")
         sys.exit(NEWS_OUTCOMES.get(out, 3))
-    else: {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
+    else:
+        {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
+        said = lambda l: ", ".join(sorted({k for k in l if k != "mega_deals"})) or "a post"
+        if UNCLEAR: print("::error::Discord gave no clear answer for %s: recorded as sent, look in the channel" % said(UNCLEAR))
+        if FAILED: print("::error::Discord did not take %s" % said(FAILED))
+        if FAILED or UNCLEAR: sys.exit(4)
