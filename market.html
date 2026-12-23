@@ -417,7 +417,7 @@ body{padding-bottom:70px}
       p.textContent = "";
       if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
       // a listing is judged by its own world's prices, whatever world this player looks at
-      if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh); }); return; }
+      if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh, news); }); return; }
       if (fresh) msg(p, "Your listing is up, here and in #selling on Discord.", true);
       if (news) { msg(p, news); p.querySelector(".msg").setAttribute("role", "alert"); scrollTo(0, 0); }
       var h = el("h2"), ic = icon(l.item); if (ic) h.appendChild(ic); else h.dataset.ic = l.item; h.appendChild(document.createTextNode(shown(l.item))); p.appendChild(h);
