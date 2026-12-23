@@ -132,34 +132,44 @@ for (const w of ["Windia", "Zenith"]) {
 }
 // a listing nobody has written down yet: no new prices for an hour, and it is scanned again every minute
 { restart(true); db.exec("DELETE FROM fast"); api = raw = "up"; behind = 0; clock += 6 * 3600e3; const t0 = clock, x = (a) => ({ SLOTS: 5, UP: 0, ATT: a });
-  commits = [{ sha: SHA("stats"), t: t0, files: { summary: { at: t0, rows: [{ item: "Work Gloves", typ: 1000, hl: [[3000, 5, 0, { ATT: 4 }]] }], held: {} }, discord_dealfeed: [{ asof: Math.floor(t0 / 1000) + 9e3, run: "1", gaps: [] }] } }];
-  const shown = {}, row = (s, p, st) => Object.assign({ s, i: "Work Gloves", p, q: 1, t: nowS(), r: "FM5", c: 2 }, st ? { x: st } : {});
+  commits = [{ sha: SHA("stats"), t: t0, files: { summary: { at: t0, rows: [{ item: "Work Gloves", typ: 1000, hl: [[3000, 5, 0, { ATT: 4 }], [3000, 5, 0, { ATT: 6 }]] }], held: {} }, discord_dealfeed: [{ asof: Math.floor(t0 / 1000) + 9e3, run: "1", gaps: [] }] } }];
+  const shown = {}, all = [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13].map((n) => "S" + n), row = (s, p, st, o) => Object.assign({ s, i: "Work Gloves", p, q: 1, t: nowS(), r: "FM5", c: 2 }, st ? { x: st } : {}, o ? { _o: o } : {});
   for (let m = 1; m <= 60; m++) { clock = t0 + m * 60e3;
     await upload([row("S1", 700), row("S2", 2000, m < 20 ? null : x(4)), row("S3", 2000, m < 20 ? x(2) : x(4)), row("S4", 2000, m % 2 ? x(4) : null)]);
     await upload([row("S5", 2000, m >= 5 ? x(4) : null)]); await upload([row("S5", 2000), row("S6", 700, x(2))], "ef".repeat(8)); if (m >= 12) await upload([row("S6", 700, x(4))]);
-    await I.holdRule(env, "Windia"); const v = await look("Windia"); for (const k of ["S1", "S2", "S3", "S4", "S5", "S6"]) (shown[k] = shown[k] || []).push(v.has(k) ? 1 : 0); }
+    await upload([row("S9", 2000, x(2)), row("S9", 2000, x(4), 1), row("S10", 2000, x(m < 2 ? 4 : m < 4 ? 2 : 3)), row("S11", 2000, x(2)), row("S12", 2000, x(4)), ...(m >= 10 ? [row("S12", 2000, x(6), 1)] : [])]);
+    await upload([...(m >= 10 ? [row("S11", 2000, x(4))] : []), row("S13", 2000, m % 2 ? x(2) : null), row("S13", 2000, m < 3 ? x(4) : x(3), 1)], "ef".repeat(8));
+    await I.holdRule(env, "Windia"); const v = await look("Windia"); for (const k of all) (shown[k] = shown[k] || []).push(v.has(k) ? 1 : 0); }
   const on = (k, m) => shown[k][m - 1], first = (k, from) => shown[k].indexOf(1, from - 1) + 1;
   ok("a deal scanned every minute is public 15 minutes after it first came, not after its last scan", !on("S1", 1) && !on("S1", 15) && first("S1", 1) === 16, first("S1", 1));
   ok("its stats are read later and make it a deal: 15 minutes from then", on("S2", 19) && !on("S2", 20) && !on("S2", 34) && first("S2", 20) === 35, first("S2", 20));
   ok("read again with other stats that make it a deal: the same", on("S3", 19) && !on("S3", 20) && !on("S3", 34) && first("S3", 20) === 35, first("S3", 20));
   ok("stats read only every other time: hidden for 15 minutes, then public for good", shown.S4.join("") === "0".repeat(15) + "1".repeat(45), shown.S4.join(""));
   ok("one scanner reads its stats, another only sees it: hidden for both, 15 minutes from the reading", shown.S5.join("") === "1".repeat(4) + "0".repeat(15) + "1".repeat(41), shown.S5.join(""));
-  ok("a deal at its item's price already: other stats from another scanner don't lengthen it", shown.S6.join("") === "0".repeat(15) + "1".repeat(45), shown.S6.join("")); }
+  ok("a deal at its item's price already: other stats from another scanner don't lengthen it", shown.S6.join("") === "0".repeat(15) + "1".repeat(45), shown.S6.join(""));
+  const is = (n, k, a, b) => ok(n, shown[k].join("") === "1".repeat(a) + "0".repeat(15) + "1".repeat(45 - a), shown[k].join(""));
+  is("two copies at one price, one a deal by its stats: both hidden for 15 minutes", "S9", 0);
+  is("read once as a deal, then twice otherwise: hidden for 15 minutes all the same", "S10", 0);
+  is("another scanner finds the second copy, a deal, later: 15 minutes from then", "S11", 9);
+  is("the second copy is a deal too: it doesn't lengthen the first one's time", "S12", 0);
+  is("two copies, one read now and then and one read differently: once 15 minutes", "S13", 0); }
 // the same while prices are made every 8 minutes, by a build that saw no stats and wrote nothing down. One that failed left
 // the archive newer than its prices, and there a scan without stats
 { restart(true); db.exec("DELETE FROM fast"); clock += 6 * 3600e3; const t0 = clock, x = { SLOTS: 5, UP: 0, ATT: 4 }, shown = [], down = []; commits = [];
-  const row = (s, st) => Object.assign({ s, i: "Work Gloves", p: 2000, q: 1, t: nowS(), r: "FM5", c: 2 }, st ? { x } : {});
+  const row = (s, st) => Object.assign({ s, i: "Work Gloves", p: 2000, q: 1, t: nowS(), r: "FM5", c: 2 }, st ? { x } : {}), plain = () => Object.assign(row("S9", 1), { x: { SLOTS: 5, UP: 0, ATT: 2 } });
   const files = (at, rows) => ({ summary: { at, rows: [{ item: "Work Gloves", typ: 1000, hl: [[3000, 5, 0, { ATT: 4 }]] }], held: {} }, discord_dealfeed: [{ asof: Math.floor(t0 / 1000) + 9e3, run: "1", gaps: [] }], inbox: rows.length ? [{ at: new Date(clock).toISOString(), src: "watcher-shop", who: "Synth", inbox: "aaaa", day: "d", rows, u: nowS() }] : [] });
   let made = t0; for (let m = 0; m <= 50; m++) { clock = t0 + m * 60e3;
-    if (m) { await upload([row("S7", m % 2), row("S8", m < 3)]); await upload([row("S8")], "ef".repeat(8)); }
-    if (m % 8 === 0) { if (m !== 8) made = clock; commits.push({ sha: SHA("w" + m), t: clock, files: files(made, m ? [row("S7"), row("S8")] : []) }); clock += 5e3; }
-    if (m) { await I.holdRule(env, "Windia"); const v = await look("Windia"), a = await look("Windia", true); shown.push(v.has("S7") ? 1 : 0); down.push(a.has("S7") || a.has("S8") ? 1 : 0); } }
+    if (m) { await upload([row("S7", m % 2), row("S8", m < 3), plain(), Object.assign(row("S9", 1), { _o: 1 })]); await upload([row("S8")], "ef".repeat(8)); }
+    if (m % 8 === 0) { if (m !== 8) made = clock; commits.push({ sha: SHA("w" + m), t: clock, files: files(made, m ? [row("S7"), row("S8"), plain()] : []) }); clock += 5e3; }
+    if (m) { await I.holdRule(env, "Windia"); const v = await look("Windia"), a = await look("Windia", true); shown.push(v.has("S7") ? 1 : 0); down.push(a.has("S7") || a.has("S8") || a.has("S9") ? 1 : 0); } }
   const right = "0".repeat(15) + "1".repeat(35);
   ok("the build never saw its stats: still 15 minutes, once", shown.join("") === right, shown.join(""));
   ok("nor does the raw download show it earlier, or keep it longer", down.join("") === right, down.join("")); }
 // a listing's own link and a Sold mark ask the same rule
 { const now = nowS(), t = H.holdSure(H.holdTable({ at: clock - 600e3, rows: [{ item: "Steel Plate", typ: 100 }] }), null, clock - 60e3, clock), rec = H.holdPosts([{ asof: now }], now), row = (ago) => ({ s: "S", i: "Steel Plate", p: 99, q: 1, t: now - ago });
   ok("a link to a listing from before the last answer opens, a newer one waits and is asked again in a minute", !H.isHeld(row(90), t, rec, now) && H.isHeld(row(30), t, rec, now) && H.heldUntil(row(30), t, rec, now) === now + 60);
+  const x = { SLOTS: 5 }, seen = (at, x) => ({ at: new Date(at).toISOString(), rows: [{ s: "S", i: "Steel Plate", p: 99, q: 1, t: Math.floor(at / 1000), x }] }), got = H.listings([seen(clock - 60e3, x), seen(clock - 300e3, x), seen(clock - 200e3, { SLOTS: 4 })], now).get(H.holdKey("S", "Steel Plate", 99));
+  ok("scans in any order: each reading counts from the first one that showed it", Math.round((clock - got.came) / 6e4) === 5 && [...got.stats.values()].map((v) => Math.round((clock - v.at) / 1e3)).join() === "300,200", [...got.stats.values()]);
   ok("a Sold mark the same", !H.markHeld("S|Steel Plate|99", clock - 90e3, [{ table: t, posts: rec }], clock) && H.markHeld("S|Steel Plate|99", clock - 30e3, [{ table: t, posts: rec }], clock));
   ok("a copy that sold is public at once", !H.isHeld(Object.assign({ so: true }, row(30)), t, rec, now)); }
 ok("the raw download was really looked at", raws > 500, raws);
@@ -174,8 +184,10 @@ if (process.env.FAULTS) for (const [n, file, old, now, only, want] of [
   ["a date in the future believed", "hold.js", "table.at <= nowMs + 60e3 ? Math.min(table.at, nowMs) : 0", "true ? table.at : 0", "5 days ahead", "no protected deal is shown early"],
   ["back to older prices", "index.js", "const older = was && dated(was.table) > t.at,", "const older = false,", "names an older", "no protected deal is shown early"],
   ["the clock runs from the newest scan", "hold.js", "if (table && since) t =", "if (false) t =", "stop coming", "nothing at all, deals too"],
-  ["a scan without stats says it is no deal", "hold.js", ": looks ? [null, ...[...looks.stats.keys()].map((j) => JSON.parse(j))] : [null, r.known || null]", ": [null]", "nothing else", "another only sees it"],
-  ["the stats of an earlier look are forgotten", "fast.js", "THEN json(${had}) END", "THEN NULL END", "nothing else", "every other time"],
+  ["a copy is judged by its own stats only", "hold.js", "[r.x ? r : null, ...", "r.x ? [r] : [null, ...", "nothing else", "two copies at one price"],
+  ["the second copy starts the clock again", "hold.js", "filter((v) => (holdBits(e, u, v.x) & more) === more)", "filter((v) => JSON.stringify(v.x) === JSON.stringify(r.x))", "nothing else", "doesn't lengthen the first"],
+  ["a scan without stats says it is no deal", "hold.js", "[r.x ? r : null, ...[...looks.stats.values()].map((v) => v.x)]", "[r.x ? r : null]", "nothing else", "another only sees it"],
+  ["the stats of an earlier look are forgotten", "fast.js", "THEN ${had}\n", "THEN '[]'\n", "nothing else", "every other time"],
   ["the raw download judges each document by itself", "index.js", "if (hp) hp.looks =", "if (hp) hp.none =", "nothing else", "nor does the raw"],
   ["the clock starts again once prices were made", "hold.js", "if (table && since) t =", "if (table && since > table.at - 600e3) t =", "nothing else", "never saw"],
   ["old prices never doubted", "hold.js", "Math.min(named, made + STALE_MS)", "named", "stop coming", "prove nothing"],
