@@ -6200,7 +6200,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if ((used[day] || 0) >= 10) { msg.textContent = "That's 10 reports today from this browser. Thanks, try again tomorrow."; return; }
         go.disabled = true; msg.textContent = "Sending…";
         var body = { i: n, typ: i ? Math.round(i.typ || 0) : 0, best: i ? Math.round(i.best || 0) : 0, last3: i ? Math.round(i.last3 || 0) : 0, ls: i && i.lastSale ? Math.round(i.lastSale.u || 0) : 0, note: ta.value.slice(0, 300) };
-        fetch("https://api.maplefm.gg/wrongprice", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(ALTW ? Object.assign({ w: WORLD }, body) : body) }).then(function (r) {
+        answer("https://api.maplefm.gg/wrongprice", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(ALTW ? Object.assign({ w: WORLD }, body) : body) }).then(function (r) {
           if (r.status === 429) { msg.textContent = "That's 10 reports today. Thanks, try again tomorrow."; return; }
           if (!r.ok) throw 0;
           used = {}; used[day] = (loadLS("fm-wrong", {})[day] || 0) + 1; saveLSRaw("fm-wrong", JSON.stringify(used));
@@ -7078,14 +7078,29 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- stat alerts (Mega Deals): set on an equip's card or from the watchlist, a Discord DM when a listing
   // with those stats is read. The Worker checks access on every save and every DM; this only draws the form.
   var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic Attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
-  function alertsLoad() {
+  function alertsLoad(ms) {
     if (ALERTS) return Promise.resolve(ALERTS);
-    return fetch(ACCT + "/me/alerts", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { ALERTS_OK = null; return []; });
+    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { ALERTS_OK = null; return []; });
+  }
+  // a request that always ends: no answer in 30 seconds is a failure like any other
+  function answer(url, o, ms) {
+    var c = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, ms || 30000), end = function () { clearTimeout(t); }; if (c) o.signal = c.signal;
+    return fetch(url, o).then(function (r) { end(); return r; }, function (e) { end(); throw e; });
   }
   // was = the list this page had, so the server can tell an alert removed here from one added on another device
   function alertsSave(list) {
-    return fetch(ACCT + "/me/alerts", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts: list, was: ALERTS || [] }) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Couldn't save"); ALERTS = j.alerts; return ALERTS; }); });
+    // no answer, or an error page: it may be saved all the same, so the list there is read before anything is said. With
+    // the device offline from the start nothing was sent
+    var off = navigator.onLine === false, was = ALERTS || [], by = function (l) { var o = {}; l.forEach(function (a) { o[a.id] = a.on === false ? "off" : "on"; }); return o; }, no = function () {
+      if (off) throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
+      ALERTS = null; return alertsLoad(10000).then(function (now) {
+        var a = by(was), b = by(list), c = by(now), ids = Object.keys(Object.assign({}, a, b));
+        if (!ALERTS) { ALERTS = was; ALERTS_OK = true; throw new Error("Club FM didn't answer. Reload to see if it went through before you try again."); }
+        if (ids.every(function (k) { return a[k] === b[k] || c[k] === b[k]; })) return now; throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
+      });
+    };
+    return answer(ACCT + "/me/alerts", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts: list, was: ALERTS || [] }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status >= 500) return no(); if (!r.ok || !j.alerts) throw new Error(r.status === 401 ? "You're signed out, so that didn't save. Sign in again." : j.error || "That didn't save. Try again in a minute."); ALERTS = j.alerts; return ALERTS; }); }, no);
   }
   function alertText(a) {
     var p = a.stats.map(function (s) { return (s.rel ? "+" + s.min + " " : s.min + "+ ") + (STATN2[s.k] || s.k); });
@@ -7131,7 +7146,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       body.appendChild(el("p", "note", "One DM per listing, up to 20 a day. Only stats read with full confidence count. A listing may be gone by the time you get there."));
     });
   }
-  function alert0(box, msg) { var m = box.querySelector(".aerr") || box.insertBefore(el("p", "aerr"), box.firstChild); m.textContent = msg; }
+  function alert0(box, msg) { var m = box.querySelector(".aerr"); if (!m) { m = box.insertBefore(el("p", "aerr"), box.firstChild); m.setAttribute("role", "alert"); } m.textContent = msg; if (m.scrollIntoView) m.scrollIntoView({ block: "nearest" }); }
   function alertForm(item, list, done) {
     var f = el("div", "aform"), base = fullBase(item).s;
     var keys = BSTATS.filter(function (k) { return base[k]; }); ["ATT", "MATT"].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
@@ -7154,13 +7169,25 @@ function holdNote(seen, post, bits, t, open, rec) {
     var mx = document.createElement("input"); mx.type = "text"; mx.placeholder = "Max price, like 2m"; mx.setAttribute("aria-label", "Max price");
     var r2 = el("div", "arow2"); r2.appendChild(cond); r2.appendChild(mx); f.appendChild(r2);
     var sv = el("button", "pbtn go", "Save alert"); sv.type = "button"; f.appendChild(sv);
+    // not saved yet: kept for a day in this tab, for this player only, so a reload doesn't lose it. The alert keeps its id,
+    // so pressed again after a lost answer, or after a reload, it's still this one alert
+    var DK = "fm-draft:" + (ME_ACCT && ME_ACCT.id || "") + ":alert:" + item, dr = null, forget = function () { try { sessionStorage.removeItem(DK); } catch (e) {} };
+    try { dr = JSON.parse(sessionStorage.getItem(DK) || "null"); } catch (e) {}
+    if (dr && (Date.now() - dr.at > 864e5 || list.some(function (z) { return z.id === dr.id; }))) { forget(); dr = null; }
+    var aid = dr ? dr.id : Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+    if (dr) {
+      (dr.rows || []).forEach(function (v, i) { if (i && i < 3) statRow(); var r = rows.children[i], q = r && r.querySelectorAll("select"); if (!r) return; q[0].value = v[0]; q[0].dispatchEvent(new Event("change")); q[1].value = v[1]; r.querySelector("input").value = v[2]; });
+      more.hidden = rows.children.length >= 3; cond.value = dr.cond; mx.value = dr.max;
+    }
+    var keep = function () { try { sessionStorage.setItem(DK, JSON.stringify({ at: Date.now(), id: aid, cond: cond.value, max: mx.value, rows: Array.prototype.map.call(rows.children, function (r) { var q = r.querySelectorAll("select"); return [q[0].value, q[1].value, r.querySelector("input").value]; }) })); } catch (e) {} };
+    f.addEventListener("input", keep); f.addEventListener("change", keep);
     sv.addEventListener("click", function () {
       if (list.length >= ALERT_MAX) { alert0(f, "That's " + ALERT_MAX + " alerts. Delete one first."); return; }
       var stats = Array.prototype.map.call(rows.children, function (r) { var s = r.querySelectorAll("select"), v = r.querySelector("input"); return { k: s[0].value, rel: s[1].value === "rel", min: Math.round(+v.value || 0) }; });
       var mp = mx.value.trim() ? parseMesos(mx.value) : 0; if (isNaN(mp)) { alert0(f, "Max price: a number like 500k or 2m."); return; }
-      var a = { item: item, stats: stats, clean: cond.value === "clean", used: cond.value && cond.value !== "clean" ? +cond.value : null, max: mp, on: true };
-      sv.disabled = true;
-      alertsSave(list.concat([a])).then(done, function (e) { sv.disabled = false; alert0(f, e.message); });
+      var a = { id: aid, item: item, stats: stats, clean: cond.value === "clean", used: cond.value && cond.value !== "clean" ? +cond.value : null, max: mp, on: true };
+      sv.disabled = true; keep();
+      alertsSave(list.concat([a])).then(function (l) { forget(); done(l); }, function (e) { sv.disabled = false; alert0(f, e.message); });
     });
     return f;
   }
@@ -8247,7 +8274,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "c2407d74", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "acd55791", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

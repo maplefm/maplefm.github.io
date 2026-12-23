@@ -115,6 +115,21 @@ const CASES = {
     later("signin", "someone else signs in on the same browser: their account doesn't get it", !(await there(rig, "club")).length && !(await here(s)).length, { account: await there(rig, "club"), browser: await here(s) });
     await s.close(); st.who = "member"; const t = await quests(c[0]); ok("signin", "and the first person still has theirs", same(await here(t), [Q[0]]), await here(t));
   },
+  // signing out can't drop a mark or a build that isn't in the account yet: it waits in this browser
+  async signout(c) {
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await quests(c[0]); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; st.who = "visitor"; await p.reload(); await wait(1800);
+    ok("signout", "signed out with a mark unsent: it is still in this browser, and the account hasn't got it", same(await here(p), [Q[0], Q[1]]) && same(await there(rig), [Q[0]]), [await here(p), await there(rig)]);
+    await p.close(); st.who = "member"; p = await quests(c[0]); await wait(1200); ok("signout", "signed in again: it reaches the account", same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]), [await there(rig), await here(p)]);
+    st.mode = "off"; await done(p, Q[2]); await wait(400); st.mode = ""; await p.close(); st.who = "club"; p = await quests(c[0]); await wait(1200); later("signout", "someone else signs in here instead: they don't get it", !(await there(rig, "club")).length, await there(rig, "club"));
+    await p.close(); st.who = "member"; p = await quests(c[0]); await wait(1200); ok("signout", "and the first player's mark still reaches their own account", same(await there(rig), Q.slice(0, 3)), await there(rig)); await p.close();
+  },
+  async buildsignout(c) {
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await build(c[0]); await level(p, 44); await wait(1500); st.mode = "off"; await level(p, 66); await wait(500); await p.close(); st.mode = ""; st.who = "visitor"; p = await build(c[0]);
+    ok("buildsignout", "signed out with a build unsent: it is still in this browser", (await str(p)) === 66, await str(p)); await p.close(); st.who = "member"; p = await build(c[0]); await wait(1200);
+    ok("buildsignout", "signed in again: it is still here, never replaced by the older one", (await str(p)) === 66, await str(p)); later("buildsignout", "and it reaches the account", (await strThere(rig)) === 66, await strThere(rig));
+    await wait(1100); st.mode = "off"; await level(p, 77); await wait(500); await p.close(); st.mode = ""; st.who = "club"; p = await build(c[0]); await wait(1200); later("buildsignout", "someone else signs in here instead: they don't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+    await p.close(); st.who = "member"; p = await build(c[0]); await wait(1200); later("buildsignout", "and the first player's build reaches their own account", (await strThere(rig)) === 77 && (await str(p)) === 77, [await strThere(rig), await str(p)]);
+  },
   async build(c) {
     const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
     const p = await build(c[0]); await level(p, 44); await wait(800); const q = await build(c[1]); ok("build", "a second device shows the account's build", (await str(q)) === 44, await str(q));
