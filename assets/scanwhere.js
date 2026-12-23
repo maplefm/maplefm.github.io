@@ -32,7 +32,7 @@
     var hr = $("wh-hr"), bars = $("wh-hrs"); hr.textContent = ""; bars.textContent = "";
     if (!j || !j.spots) { hr.appendChild(el("span", "", "Not available right now. It comes back by itself when the page is opened again.")); $("wh-hrsbox").hidden = true; return; }
     var h = etHour(), n = (j.days || []).length || 7, ks = Object.keys(j.spots);
-    if (j.updated) { var up = "Updated " + ago(j.updated * 1000) + "."; $("wh-hrage").textContent = up; $("wh-hrsage").textContent = up; }
+    if (j.updated) { var up = "Updated " + ago(j.updated * 1000) + "."; $("wh-hrage").textContent = up; $("wh-hrage").style.visibility = "visible"; $("wh-hrsage").textContent = up; }
     var gaps = ks.map(function (k) { var s = j.spots[k]; return { k: k, m: s.m[h], e: s.e[h] }; })
       .filter(function (g) { return g.m >= Math.max(3, n - 2) && g.e >= 1; })
       .sort(function (a, b) { return b.m * b.e - a.m * a.e; }).slice(0, 12);
@@ -68,7 +68,7 @@
   }
   window.fmWhereLastRead = lastRead;   // tests compare it with the price list's own decoder
   var WSRC = col.toString() + "\n" + lastRead.toString() + "\nonmessage = function (ev) { fetch(ev.data.url).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })" +
-    ".then(function (j) { postMessage({ last: lastRead(j) }); }).catch(function (e) { postMessage({ err: String(e && e.message || e) }); }); };";
+    ".then(function (j) { var last = lastRead(j), newest = 0; for (var k in last) if (last[k] > newest) newest = last[k]; postMessage({ last: last, at: +j.at || 0, newest: newest }); }).catch(function (e) { postMessage({ err: String(e && e.message || e) }); }); };";
 
   if (!document.getElementById("where")) return;   // the decoder above is also used by the tests on other pages
   var W = world();
@@ -83,15 +83,31 @@
     // the board is live: hold its reads back like the small file's, so no read time is newer than half an hour
     var cut = Math.floor((asof || Date.now() - HOLD) / 600e3) * 600e3;
     Object.keys(last).forEach(function (k) { if (last[k] > cut) last[k] = cut; });
-    $("wh-age").textContent = ageLine(cut);
-    LAST = last; drawCold(); if ($("wh-mapbox").open) drawMap(); $("wh-mapsub").textContent = how; }
+    $("wh-age").textContent = ageLine(cut); $("wh-age").style.visibility = "visible";
+    LAST = last; drawCold(); if ($("wh-mapbox").open) drawMap(); $("wh-mapsub").textContent = how;
+    var n = [].filter.call($("wh-cold").children, function (x) { return x.tagName === "SPAN"; }).length;
+    return (n === 1 && /Every spot/.test($("wh-cold").textContent) ? "Every spot was read in the last day. " : n + " cold rooms in " + W + ". ") + $("wh-age").textContent;
+  }
+  // H6: a button that a press removes must not drop the keyboard at the top of the page: the list takes the focus
+  // and a polite line says what came of it. Only when the press came from inside the list (not the map's own fold).
+  var SAY = el("p", "", ""); SAY.setAttribute("role", "status"); SAY.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap";
+  $("where").appendChild(SAY);
+  var FOCUS = false;
+  function speak(t) {
+    if (!FOCUS) return; FOCUS = false;
+    var cl = $("wh-cold"), b = cl.querySelector("button");
+    if (b && /Try again/.test(b.textContent)) b.focus(); else { cl.tabIndex = -1; cl.focus({ preventScroll: false }); }
+    SAY.textContent = ""; setTimeout(function () { SAY.textContent = t; }, 60);
+  }
   function fromBoard() {
     if (asked) return; asked = true;
+    FOCUS = !!(document.activeElement && $("wh-cold").contains(document.activeElement));
     var url = API + "/data/snap" + (W === "Zenith" ? "?w=zenith" : "");
     var cl = $("wh-cold"); cl.textContent = ""; cl.appendChild(el("span", "", "Loading " + W + "…"));
+    if (FOCUS) { cl.tabIndex = -1; cl.focus(); SAY.textContent = "Loading " + W + "…"; }
     try {
       var wk = new Worker(URL.createObjectURL(new Blob([WSRC], { type: "text/javascript" })));
-      wk.onmessage = function (e) { wk.terminate(); if (e.data.err || !e.data.last) fail(); else useLast(e.data.last, W + ", from the price list's board."); };
+      wk.onmessage = function (e) { wk.terminate(); if (e.data.err || !e.data.last) fail(); else { var d = e.data, at = d.at || Date.now(); speak(useLast(d.last, W + ", from the price list's board.", Math.min(at - HOLD, d.newest || at - HOLD))); } };
       wk.onerror = function () { wk.terminate(); fail(); };
       wk.postMessage({ url: url });
     } catch (e) { fail(); }
@@ -107,6 +123,7 @@
     offerBoard("The coverage couldn't load.");
     $("wh-cold").lastChild.textContent = "Try again";
     $("wh-grid").textContent = "";
+    speak("The coverage couldn't load. Try again is next.");
   }
   function drawCold() {
     var now = Date.now(), cold = [];
@@ -121,7 +138,7 @@
     if (n > shown + 2) {
       for (var i = shown; i < n; i++) cl.children[i].hidden = true;
       var more = el("button", "btnx ghost", "Show all " + n); more.type = "button";
-      more.onclick = function () { [].forEach.call(cl.children, function (x) { x.hidden = false; }); more.remove(); };
+      more.onclick = function () { [].forEach.call(cl.children, function (x) { x.hidden = false; }); more.remove(); FOCUS = true; speak("Showing all " + n + " cold rooms."); };
       cl.appendChild(more);
     }
   }
@@ -171,7 +188,7 @@
   }).catch(function () { SMALL = "none"; if (mapBox.open) fromBoard(); else offerBoard(""); });
 
   // the cold-room bounty is promised only while the pay settings pay it (data/pay.json, the file the pay job reads)
-  fetch("/data/pay.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (p) { $("wh-bounty").hidden = !(+p.cold_bonus > 0); }).catch(function () {});
+  fetch("/data/pay.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (p) { var b = $("wh-bounty"); if (+p.cold_bonus > 0) b.style.visibility = "visible"; else b.hidden = true; }).catch(function () {});
 
   // a link to a fold on Earn (#pay, #safety, #update, #wall, #where-map) opens it, so a help search lands on the answer
   // Older addresses with no part of their own go to the nearest one: #earn (the board's link for a signed-in

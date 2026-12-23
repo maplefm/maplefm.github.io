@@ -106,7 +106,7 @@ srv.listen(PORT, async () => {
     const s3 = await p.evaluate(() => ({ q: document.getElementById("hq").value, rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).length, url: location.search }));
     ok(`${tag} help: Back returns to the same search`, s3.q === "shortcuts" && s3.rows >= 1 && s3.rows < 15 && s3.url === "?q=shortcuts", JSON.stringify(s3));
     if (dn === "computer" && scheme === "light") {
-      const qs = { "is it safe": "Is scanning safe?", "payout": "How pay works", "when do i get paid": "How pay works", "install": "How to scan and earn", "sign in": "How to scan and earn", "wrong price": "Report a wrong price", "delete my account": "What we collect", "what does typical mean": "How to read the price list", "how does it work": "How prices work", "who made this": "Who runs it", "cancel": "Supporting on Ko-fi", "member": "Mega Deals", "mega deals": "Mega Deals", "alerts": "Deal alerts in Discord", "membership": "Supporting on Ko-fi", "twich": "!price on Twitch" };
+      const qs = { "is it safe": "Is scanning safe?", "payout": "How pay works", "when do i get paid": "How pay works", "install": "How to scan and earn", "sign in": "How to scan and earn", "wrong price": "Report a wrong price", "delete my account": "What we collect", "what does typical mean": "How to read the price list", "how does it work": "How prices work", "who made this": "Who runs it", "cancel": "Supporting on Ko-fi", "member": "Mega Deals", "mega deals": "Mega Deals", "alerts": "Deal alerts in Discord", "membership": "Supporting on Ko-fi", "digest": "Your watchlist by Discord message", "weekly dm": "Your watchlist by Discord message", "twich": "!price on Twitch" };
       const miss = [];
       for (const [w, want] of Object.entries(qs)) { await p.fill("#hq", w); const got = await p.evaluate(() => [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).map((l) => l.querySelector("b").textContent)); if (!got.includes(want)) miss.push(w + " -> " + got.slice(0, 3).join("/")); }
       ok("help: plain questions and a typo find their answer", !miss.length, miss.join("; "));
@@ -147,7 +147,7 @@ srv.listen(PORT, async () => {
         if (!fs.existsSync(f)) { bad.push(l); continue; }
         if (hash && !new RegExp(`id="${hash}"`).test(fs.readFileSync(f, "utf8"))) bad.push(l);
       }
-      ok("help: every row leads to a page and place that exist", !bad.length && links.length === 28, bad.join(", ") + " (" + links.length + " rows)");
+      ok("help: every row leads to a page and place that exist", !bad.length && links.length === 29, bad.join(", ") + " (" + links.length + " rows)");
     }
     await p.goto(U("/help/")); await axe(p, `${tag} help`);
     // ---------------- Earn
@@ -163,7 +163,7 @@ srv.listen(PORT, async () => {
     ok(`${tag} earn: usually missed keeps the ~ average`, e1.hr.length >= 2 && /^FM3 ch 7 · ~9 shops/.test(e1.hr[0]) && e1.hr.length <= (dn === "phone" ? 6 : 12), e1.hr.slice(0, 2).join(" | "));
     ok(`${tag} earn: gaps by hour has 24 bars, one marked now`, e1.bars === 24 && e1.now === 1);
     // owner v15: show how old the information is, keep the 30-minute delay, promise the bounty only while it pays
-    const ag = await p.evaluate(() => ({ age: document.getElementById("wh-age").textContent, hr: document.getElementById("wh-hrage").textContent, bounty: !document.getElementById("wh-bounty").hidden }));
+    const ag = await p.evaluate(() => ({ age: document.getElementById("wh-age").textContent, hr: document.getElementById("wh-hrage").textContent, bounty: !document.getElementById("wh-bounty").hidden && getComputedStyle(document.getElementById("wh-bounty")).visibility === "visible" }));
     ok(`${tag} earn: says how old the information is, and that read times show 30 minutes late`, /^As of \d{1,2}:\d\d [AP]M Eastern\. Read times show at least 30 minutes late\.$/.test(ag.age) && /^Updated 1m ago\.$/.test(ag.hr), JSON.stringify(ag));
     ok(`${tag} earn: the cold-room bounty is named while the pay settings pay it`, ag.bounty, JSON.stringify(ag));
     ok(`${tag} earn: no sideways scroll`, e1.over <= 0, e1.over + "px");
@@ -207,14 +207,34 @@ srv.listen(PORT, async () => {
     await p.locator("#wh-cold button").click(); await p.waitForTimeout(1500);
     const f1 = await p.evaluate(() => ({ txt: document.getElementById("wh-cold").textContent, btn: (document.querySelector("#wh-cold button") || {}).textContent, cells: document.querySelectorAll("#wh-grid .c").length }));
     ok("failure: the board down says so, offers Try again, draws no made-up map", /couldn't load/.test(f1.txt) && f1.btn === "Try again" && f1.cells === 0, JSON.stringify(f1));
+    const k1 = await p.evaluate(() => ({ focus: document.activeElement.textContent, say: document.querySelector("#where [role=status]").textContent }));
+    ok("keyboard: after a failed load the keyboard is on Try again, and the failure is read out", k1.focus === "Try again" && /couldn't load/.test(k1.say), JSON.stringify(k1));
     await routes(c, { noHours: true, noNow: true }); await p.locator("#wh-cold button").click();
     await p.waitForFunction(() => document.querySelectorAll("#wh-cold span").length > 3, null, { timeout: 30000 }).catch(() => {});
     ok("failure: Try again lists cold rooms once the board is back", await p.evaluate(() => document.querySelectorAll("#wh-cold span").length) > 3);
+    await p.waitForTimeout(200);
+    const k2 = await p.evaluate(() => ({ inList: document.getElementById("wh-cold").contains(document.activeElement), say: document.querySelector("#where [role=status]").textContent, age: document.getElementById("wh-age").textContent }));
+    ok("keyboard: after Try again the keyboard stays in the list and the result is read out", k2.inList && /^\d+ cold rooms in Windia\. As of /.test(k2.say), JSON.stringify(k2));
+    // the board's own time sets the age: the fixture board is days old, so it must say so (H5)
+    ok("age: from the board, the age is the board's newest read, and old data says it may be out of date", /^As of .*: newer reads haven't arrived, so this may be out of date\. Read times show at least 30 minutes late\.$/.test(k2.age), k2.age);
     const sa = await p.evaluate(() => ({ btn: (document.querySelector("#wh-cold button") || {}).textContent || "", vis: [...document.querySelectorAll("#wh-cold span")].filter((x) => !x.hidden).length }));
     ok("cold rooms: two rows on a computer, then Show all", /^Show all \d+$/.test(sa.btn) && sa.vis === 10, JSON.stringify(sa));
-    if (sa.btn) { await p.locator("#wh-cold button").click(); ok("cold rooms: Show all shows every one", await p.evaluate(() => [...document.querySelectorAll("#wh-cold span")].every((x) => !x.hidden) && !document.querySelector("#wh-cold button"))); }
-    ok("failure: cold rooms from the board say how old they are too", /^As of .* Eastern\. Read times show at least 30 minutes late\.$/.test(await p.evaluate(() => document.getElementById("wh-age").textContent)));
+    if (sa.btn) { await p.locator("#wh-cold button").click(); ok("cold rooms: Show all shows every one", await p.evaluate(() => [...document.querySelectorAll("#wh-cold span")].every((x) => !x.hidden) && !document.querySelector("#wh-cold button")));
+      await p.waitForTimeout(150); const k3 = await p.evaluate(() => ({ inList: document.getElementById("wh-cold").contains(document.activeElement), say: document.querySelector("#where [role=status]").textContent }));
+      ok("keyboard: after Show all the keyboard stays in the list and it is read out", k3.inList && /^Showing all \d+ cold rooms\.$/.test(k3.say), JSON.stringify(k3)); }
+    ok("failure: cold rooms from the board say how old they are too", /^As of .* Read times show at least 30 minutes late\.$/.test(await p.evaluate(() => document.getElementById("wh-age").textContent)));
     ok("failure: no script errors", !errs.length, errs.join(" | "));
+    await c.close();
+  }
+  // H8: landing on Where to scan now from Help on a phone, with the data arriving late, the page doesn't jump (limit 0.1)
+  {
+    const c = await b.newContext({ ...pw.devices["iPhone 13"] }); await routes(c);
+    await c.route(/covnow|covhours/, async (r) => { await new Promise((x) => setTimeout(x, 700)); r.fallback(); });
+    await c.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: "layout-shift", buffered: true }); });
+    const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3);
+    await p.goto(U("/contribute.html#where")); await p.waitForTimeout(3000);
+    const cls = await p.evaluate(() => window.__cls);
+    ok("phone: landing on Where to scan now, the page jumps less than 0.1 while its data arrives", cls < 0.1, cls.toFixed(3));
     await c.close();
   }
   // the bounty sentence goes when the pay settings stop paying it; a stale file says it may be out of date
