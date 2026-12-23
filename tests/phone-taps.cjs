@@ -64,6 +64,8 @@ async function run(b, s) {
     if (u !== "/") { await p.goto("https://maplefm.gg" + u, { waitUntil: "domcontentloaded" }); await p.waitForTimeout(500); }
     const L = await p.evaluate(() => [...document.querySelectorAll('input[type="number"]')].map((i) => [i.id || i.getAttribute("aria-label"), i.inputMode])), no = L.filter((x) => !/^(numeric|decimal)$/.test(x[1]));
     ok(s, u + " every number box (" + L.length + ") asks for the number keyboard", !no.length, no);
+    // a percent can be 2.5: only "decimal" has the point key on an iPhone
+    if (u === "/") { const P = L.filter((x) => /^(pf-fee|watch-th|fast-pct)$/.test(x[0])); ok(s, "percent boxes keep the point key", P.length === 3 && P.every((x) => x[1] === "decimal"), P); }
   }
   ok(s, "no script errors", !p.errs.length, p.errs); await p.context().close();
 }

@@ -196,7 +196,7 @@
           <div class="empty" id="trade-empty"><strong>No trades in this period</strong>Every buy and sell you log shows here.</div>
         </div>
         <div class="selladd watchcfg">
-          <label class="note">Ping me when a starred item or a position moves more than <input type="number" inputmode="numeric" id="watch-th" min="3" max="100" value="15" aria-label="Alert threshold percent">% in a day</label>
+          <label class="note">Ping me when a starred item or a position moves more than <input type="number" inputmode="decimal" id="watch-th" min="3" max="100" value="15" aria-label="Alert threshold percent">% in a day</label>
         </div>
         <div class="tbox scroll">
           <table>
@@ -224,7 +224,7 @@
           <label class="note">Items you hover in game from <select id="sell-src"><option value="">nobody</option><option value="data/watcher-sell.json">Maya's watcher</option><option value="data/watcher-2-sell.json">Jack's watcher</option><option value="data/watcher-3-sell.json">Matt's watcher</option><option value="data/watcher-4-sell.json">Jimmy's watcher</option></select></label>
         </div>
         <div class="selltools">
-          <label class="fastpct">Sell fast at <input type="number" inputmode="numeric" id="fast-pct" min="0" max="50" step="1" aria-label="Percent under typical"> % under typical</label>
+          <label class="fastpct">Sell fast at <input type="number" inputmode="decimal" id="fast-pct" min="0" max="50" step="1" aria-label="Percent under typical"> % under typical</label>
           <button type="button" class="pbtn" id="sell-refresh" title="Pull the newest items your watcher saw you hover">↻ Load hovered items</button>
           <button type="button" class="pbtn" id="sell-clear">Clear list</button>
           <p class="note sellhelp" id="sell-help">From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes.</p>
