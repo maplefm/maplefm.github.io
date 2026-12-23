@@ -288,7 +288,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 
 {f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=2" defer></script>{f'<script src="/assets/fmprice.js?v=4" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=3" defer></script>{f'<script src="/assets/fmprice.js?v=5" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):

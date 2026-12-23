@@ -557,7 +557,6 @@
    "\"/data/play.json",
    "\"/data/trainruns.json",
    "\"https://classicrank.com/api/v1/characters/",
-   "LIVE + \"data/",
    "LIVE + \"data/itemguide.json",
    "LIVE + \"data/world.json"
   ],
@@ -1660,9 +1659,6 @@
   ],
   "keys": [
    "fm-world"
-  ],
-  "reads and sends": [
-   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"
   ],
   "listens for": [
    "pageshow",

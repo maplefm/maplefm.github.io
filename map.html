@@ -286,7 +286,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 <p class="foot" id="credit"></p>
 </main>
 <script src="/assets/classic-dmg.js?v=7"></script>
-<script src="/assets/fmprice.js?v=4"></script>
+<script src="/assets/fmprice.js?v=5"></script>
 <script>
 (function () {
   "use strict";
@@ -1138,7 +1138,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   Promise.all([
     fetch(LIVE + "data/world.json?h=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }),
     fetch("/assets/training-notes.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch(LIVE + "data/" + window.fmPriceFile + "?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    (window.fmPrices ? window.fmPrices() : Promise.reject()).catch(function () { return {}; }),
     fetch("/data/mobs.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
     fetch("/assets/classic-skills.json?v=4").then(function (r) { return r.json(); }),
     fetch("/data/trainruns.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })

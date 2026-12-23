@@ -35,7 +35,7 @@ async function open(ctx, url, live) {
       if (fs.existsSync(f) && fs.statSync(f).isFile()) return route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
       return route.fulfill({ status: 404, body: "" });
     }
-    if (u.hostname === "raw.githubusercontent.com" && u.pathname.endsWith("/summary-public.json")) {
+    if (u.hostname === "raw.githubusercontent.com" && /\/(summary-public|prices-windia)\.json$/.test(u.pathname)) {
       seen.summary++;
       const s = live.summary || "ok";
       if (s === "503") return route.fulfill({ status: 503, body: "Service Unavailable" });

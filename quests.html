@@ -7,7 +7,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Club FM Quest Log","url":"https://maplefm.gg/quests.html","applicationCategory":"GameApplication","operatingSystem":"Any","description":"Your MapleStory Classic quest log: what is open at your level, what you started, what each quest needs.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script><style>
 /*look*/
 :root{--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
@@ -227,8 +227,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 </div>
 <p class="foot">Quests and rewards: MapleStory Classic game data, pictures via maplestory.io. Givers, drops, crafting and shops: <a class="lk" href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a>, CC BY-NC-SA 4.0. Drop rates measured by players. Prices: typical Club FM sales. Not affiliated with Nexon. <a class="lk" href="/terms.html">Terms</a></p>
 </main>
-<script src="/assets/questreport.js?v=2"></script>
-<script src="/assets/fmprice.js?v=4"></script>
+<script src="/assets/questreport.js?v=3"></script>
+<script src="/assets/fmprice.js?v=5"></script>
 <script>
 (function () {
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/", ACCT = "https://api.maplefm.gg", IO = "https://maplestory.io/api/MCW/1/";
@@ -754,7 +754,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     STALE_NOTE.push("Couldn't reach the live quest list just now, so this is the copy this browser saved on " + when(c.at) + ". Reload to try again.");
     return c.g;
   });
-  var sumP = getJSON(LIVE + "data/" + window.fmPriceFile + "?m=" + Math.floor(Date.now() / 3e5), 2).catch(function () {
+  var sumP = (window.fmPrices ? window.fmPrices(getJSON) : Promise.reject()).catch(function () {
     NOPRICE = true; STALE_NOTE.push("Couldn't load today's " + FM + " prices, so quest costs aren't shown. Reload to try again."); return {};
   });
   function staleBanner() {

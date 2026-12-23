@@ -13,7 +13,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
   await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));   // automated checks stay off classicrank.com's keyless API (Nov 19 2026)
   let hits = 0; await ctx.route(/api\.maplefm\.gg\/hit/, (r) => { hits++; r.fulfill({ status: 204, body: "" }); });
   // this checkout's pages, scripts and the index; everything else (data, icons) from the live site
-  await ctx.route(/^https:\/\/maplefm\.gg\/((\?[^#]*)?$|[a-z]+\.html|assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|kofigoal\.js)|data\/sitesearch\.json|(monster|item|quest|map)\/[^/]+\/$)/, (r) => {
+  await ctx.route(/^https:\/\/maplefm\.gg\/((\?[^#]*)?$|[a-z]+\.html|assets\/(board\.min\.js|board\.min\.css|nav\.css|sitesearch\.js|kofigoal\.js|fmprice\.js)|data\/sitesearch\.json|(monster|item|quest|map)\/[^/]+\/$)/, (r) => {
     const u = new URL(r.request().url()); let f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); if (f.endsWith("/")) f += "index.html";
     if (!fs.existsSync(R + f)) return r.fulfill({ status: 404, body: "" });
     r.fulfill({ status: 200, contentType: TYPES[f.slice(f.lastIndexOf("."))] || "text/plain", body: fs.readFileSync(R + f) });
