@@ -68,6 +68,8 @@ jobs:
         run: python3 tests/report-copies.py
       - name: Top gainers and losers leave weapons and armor out
         run: python3 tests/report-movers.py
+      - name: Market report never replaces a saved day with fewer sales
+        run: python3 tests/report-days.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
@@ -92,9 +94,14 @@ jobs:
       # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
       - name: Quest pages and quest log fall back to dated information
         run: |
-          QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
+          # and each world's prices only, by name (Dec 22 2026)
+          python3 tests/together.py "QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs" "QUEST_PAGES=/tmp/wp ITEM_PAGES=/tmp/ip node tests/world-names-ux.cjs" \
+            "node tests/world-blocks-ux.cjs /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json chromium"
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
+      # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
+      - name: Weekly fact check counts an offline source as not checked
+        run: python3 tests/factcheck-offline.py
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
@@ -153,7 +160,7 @@ jobs:
       - run: node tools/smoke.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
-        run: node tests/quickcard-ux.cjs
+        run: python3 tests/together.py "node tests/quickcard-ux.cjs" "node tests/quickcard-world.cjs"   # and in the right world (Dec 22 2026)
       # Dec 22 2026 (SA-76): in older Safari any tap on the first screen of 499 pages opened the last row's link
       - name: A tap on a list row opens that row's page, also in older Safari
         run: node tests/row-taps.cjs
@@ -202,6 +209,8 @@ jobs:
         run: python3 tests/partner-deals.py && python3 tests/deal-hold.py
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
         run: python3 tests/forumpost.py && node tests/forum-worker.mjs
+      - name: "A Discord post that didn't go out turns its job red; one with no clear answer is never posted twice"
+        run: python3 tests/posts-failed.py && python3 tests/postwatch.py
       - name: Zenith posts go to #zenith-market through the outbox, never a Windia channel
         run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs && node tests/market-private.mjs
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page
@@ -272,7 +281,7 @@ jobs:
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
-        run: python3 tests/questseen.py && python3 tests/stream-quests.py
+        run: python3 tests/questseen.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
       - name: Cloudflare R2 copy
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log
@@ -287,6 +296,8 @@ jobs:
         run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/dm.mjs && node tests/watch-dms.mjs && node tests/stat-alert-dms.mjs && python3 tests/dealcheck.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
+      - name: "A new fashion crate's stacks of 11 are priced per crate, singles stay singles"
+        run: python3 tests/bundle-kin.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
@@ -324,12 +335,14 @@ jobs:
         run: python3 tests/partner-name.py
       - name: Windia and Zenith switch in the page, no reload
         run: |
-          node tests/worlds-switch.cjs chromium desktop
-          node tests/worlds-switch.cjs chromium phone
-          node tests/world-prefetch.cjs
-          node tests/market-worlds-ux.cjs chromium
-          node tests/market-private-ux.cjs chromium
-          ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium
+          # side by side: they share nothing and use no port
+          python3 tests/together.py -j 3 "node tests/world-prefetch.cjs" "ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium" \
+            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium"
+          SMALL=1 node tests/item-world-ux.cjs chromium
+      - name: "The Shops page and the player market compare a price only with one that is known and alike"
+        run: |
+          node tests/shop-copy-page.cjs chromium
+          node tests/market-unsure-price.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
       - name: Partner links keep working
@@ -437,6 +450,10 @@ jobs:
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
           node tests/patch-items.cjs
+      - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
+        env:
+          FIXTURE: market-a
+        run: node tests/phone-taps.cjs phone,side,desk
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
@@ -444,6 +461,8 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+          node tests/world-note-ux.cjs chromium desktop
+          node tests/world-note-ux.cjs chromium phone
           node tests/protected-links-page.cjs desktop
           node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
@@ -491,6 +510,13 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # Dec 22 2026: the link button gave a link without a world, so a friend saw their own world's price
+      - name: "A copied item link shows the friend the sender's world (phone and desktop)"
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-link-world.cjs phone
+          node tests/item-link-world.cjs desktop
       # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
       # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
       - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
@@ -559,6 +585,29 @@ jobs:
       - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
         continue-on-error: true
         run: python3 tests/watchdog-visitors.py
+  item-worlds:
+    # Daily (and by hand): every priced item page as a Zenith player, against a second build with all of Windia's
+    # numbers changed: nothing on the page may change with them (Dec 22 2026). About 5 minutes. A failure fails the
+    # run, so the watchdog says so. The few pages tested in depth are in the smoke job, on every change.
+    if: github.event.schedule == '13 8 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Browser
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+      - name: Every item page shows a Zenith player only Zenith's prices
+        run: |
+          L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          node tests/item-world-all.cjs /tmp/summary-public.json /tmp/itemguide.json /tmp/world.json /tmp/summary-zenith-public.json
   backup-rehearsal:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
     # owner's recovery page and the recovery command. Needs no key and no Cloudflare access. A failure fails the run, so
@@ -582,6 +631,8 @@ jobs:
         run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
       - name: The written recovery steps, into empty stores
         run: node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
+      - name: The recovery test cleans up after itself
+        run: node tests/backup-cloud-cleanup.mjs
       - name: Planted faults
         run: python3 tests/backup-faults.py
   qa-faults:
@@ -649,7 +700,7 @@ jobs:
     concurrency:
       group: stability-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 45       # Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -684,6 +735,15 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/board-layers.cjs
+      # speed work, Dec 22 2026: each compares the quicker way with the plain one. New, so report only (owner's H10/M14 rule)
+      - name: "Report only: the board unpacked in parts is the board that was sent (recorded pack)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/board-unpack.cjs
+      - name: "Report only: names on one line come out the same, without freezing a phone; the small price file says what the big one says"
+        continue-on-error: true
+        run: node tests/fitline-same.cjs && node tests/prices-file.cjs
       - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
         # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
         env:
@@ -696,6 +756,14 @@ jobs:
           git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
           git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
           for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
+      - name: "A save that fails is never silent: seen on a phone and a computer, kept, tried again, and saved only when it is"
+        env:
+          FIXTURE: market-a
+        run: |
+          PHONE=1 node --experimental-sqlite tests/save-warning.mjs
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert survive
+      - name: "Every other button that saves something says so when it did not (Earn, training build, player market, quest reports)"
+        run: PHONE=1 node tests/save-everywhere.mjs && node --experimental-sqlite tests/market-lost.mjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:

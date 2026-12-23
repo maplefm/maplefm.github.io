@@ -152,6 +152,7 @@ main{max-width:1600px;margin:0 auto;padding:14px 16px 40px}
   .mode button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   .est { display: inline-block; font-size: .74rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--gold-soft); color: var(--warn); }
   .est.me2 { background: var(--ok-soft); color: var(--ok); }
+  .est.bad { background: var(--gold-soft); color: var(--warn); }
   .why2 { font-size: .86rem; font-weight: 600; margin: 4px 0 0; }
   .math { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
   .math li { margin: 2px 0; }
@@ -202,13 +203,22 @@ table.tw{border-collapse:collapse;width:100%}
  .tw-bar{width:64px;margin-left:auto}
  .tw-x,.tw-more{display:block}.tw-x td,.tw-more td{display:block}.tw-x td{border-radius:0 0 10px 10px}
 }
-</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><main>
+/* a build that isn't in the account yet: the same strip the price board and the quest page have (.savebar in board.css) */
+.savebar{position:fixed;left:0;right:0;bottom:var(--bbh,0px);z-index:57;display:flex;align-items:center;justify-content:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:#8f2416;color:#fff;border-top:3px solid #ffb4a6;box-shadow:0 -6px 18px rgba(40,10,0,.28);font-size:.95rem}
+.savebar.ok{background:#13521f;border-color:#8fdca4}
+.savebar[hidden]{display:none}.savebar p{margin:0;line-height:1.35}.savebar b{font-weight:800;margin-right:8px}
+.savebar .sbtn{flex:none;min-height:40px;padding:8px 16px;border-radius:999px;border:2px solid #fff;background:#fff;color:#7a1c10;font:800 .95rem Inter,sans-serif;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.savebar :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.srsay{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar,0px))}
+@media (max-width:700px){.savebar{align-items:flex-end;justify-content:flex-start;font-size:.92rem}.savebar.ok{align-items:center}.savebar p{flex:1 1 180px;min-width:0}.savebar b{display:block;padding-bottom:2px}}
+</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><div class="savebar" id="savebar" role="region" aria-label="Saving" hidden></div><p class="srsay" id="savesay" role="alert"></p><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html" aria-current="page"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Training and maps"><a href="/map.html" aria-current="page">Where to train</a><a href="/training/">Training guides</a><a href="/maps/">Maps</a><a href="/monsters/">Monsters</a></nav><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 
 <section class="hero">
   <div><h1>Training and maps</h1><p><b>Where to train</b> at your level, <b>what it costs</b> in potions, and <b>how to get there</b>.</p></div>
   <div class="me">
-    <label>Level <input type="number" id="lv" min="1" max="200" placeholder="?"> <select id="cls" aria-label="Job"><option value="">Job</option><option>Beginner</option><optgroup label="Warrior"><option>Warrior</option><option>Fighter</option><option>Page</option><option>Spearman</option></optgroup><optgroup label="Magician"><option>Magician</option><option>Fire Poison Wizard</option><option>Ice Lightning Wizard</option><option>Cleric</option></optgroup><optgroup label="Bowman"><option>Bowman</option><option>Hunter</option><option>Crossbowman</option></optgroup><optgroup label="Thief"><option>Thief</option><option>Assassin</option><option>Bandit</option></optgroup></select></label>
+    <label>Level <input type="number" inputmode="numeric" id="lv" min="1" max="200" placeholder="?"> <select id="cls" aria-label="Job"><option value="">Job</option><option>Beginner</option><optgroup label="Warrior"><option>Warrior</option><option>Fighter</option><option>Page</option><option>Spearman</option></optgroup><optgroup label="Magician"><option>Magician</option><option>Fire Poison Wizard</option><option>Ice Lightning Wizard</option><option>Cleric</option></optgroup><optgroup label="Bowman"><option>Bowman</option><option>Hunter</option><option>Crossbowman</option></optgroup><optgroup label="Thief"><option>Thief</option><option>Assassin</option><option>Bandit</option></optgroup></select></label>
     <label>IGN <input type="text" id="ign" maxlength="16" placeholder="fills your level" autocomplete="off"></label>
     <small id="lvsrc">Your level and job come from classicrank.com when you enter your character name.</small>
   </div>
@@ -258,11 +268,13 @@ table.tw{border-collapse:collapse;width:100%}
 <p class="foot" id="credit"></p>
 </main>
 <script src="/assets/classic-dmg.js?v=7"></script>
+<script src="/assets/fmprice.js?v=4"></script>
 <script>
 (function () {
   "use strict";
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/", IO = "https://maplestory.io/api/MCW/1/";
   var $ = function (id) { return document.getElementById(id); };
+  var FREEM = window.fmWorld + " Free Market";   // the world the prices are from (assets/fmprice.js)
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) { if (typeof txt === "string" && txt.indexOf("\uE000") >= 0) rich(e, txt); else e.textContent = txt; } return e; }
   // M(n) / MF(n) mark a meso amount in a sentence; el() and rich() draw it as the number plus the in-game meso coin (.mz in nav.css)
   function rich(e, t) { e.textContent = ""; String(t).split(/(\uE000[^\uE001]*\uE001)/).forEach(function (p) { if (!p) return; if (p.charCodeAt(0) === 0xE000) { var z = document.createElement("span"); z.className = "mz"; z.textContent = p.slice(1, -1); e.appendChild(z); } else e.appendChild(document.createTextNode(p)); }); return e; }
@@ -366,40 +378,103 @@ table.tw{border-collapse:collapse;width:100%}
     return ENG.typical(job, L, buildType(job), SWAP || null);
   }
   function saveBuild(b) {
-    BUILD = b; try { localStorage.setItem("fm-build", JSON.stringify(b)); localStorage.setItem("fm-build-mode", MODE); } catch (e) {}
-    mark("fm-build-wait", Date.now()); sendBuild();
+    BUILD = b; try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; } catch (e) { BHERE = false; } mark("fm-build-mode", MODE);
+    mark("fm-build-wait", Date.now()); EDITED = true; sendBuild();
   }
   // Which build is newer, this device's or the account's? fm-build-at: when the account last had this very build.
   // fm-build-wait: when it was changed here since, until the account says yes. fm-build-acct: whose account that is.
   function mark(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   function marked(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  // Where the build is, in words: under the form, and in short beside "My build". Only the account's own yes makes it
+  // "saved to your account". A change the account doesn't have yet is sent again by itself, soon at first, then slower.
+  var SENDB = false, BFAIL = false, BTRY = 0, BTIMER = 0, BHERE = true, EDITED = false;
+  function known() { return !!(marked("fm-build-acct") || marked("fm-build-at")); }   // this browser's build has been on an account
+  function buildSaid(tried) {
+    var s = $("bsave"), c = document.querySelector(".est.me2"), w = marked("fm-build-wait"), k = "", t = ["saved on this device", "Saved on this device"];
+    if (ACCT.synced) t = ["saved to your account", BHERE ? "Saved on this device and to your Discord account" : "Saved to your Discord account"];
+    else if (!BHERE) { k = "gone"; t = ["not saved", "Not saved"]; }
+    else if (w && known() && (ACCT.out || BFAIL)) { k = ACCT.out ? "out" : "late"; t = ["not in your account yet", "Saved on this device, not in your account yet"]; }
+    if (c) { c.textContent = "Your build · " + t[0]; c.classList.toggle("bad", !!k); }
+    if (s) s.textContent = t[1];
+    saveBar(k, tried);
+  }
+  // the strip at the foot of the window, where it's seen wherever the page is scrolled to
+  var FROM = 0, SAID = 0, SAVED = 0;
+  function saveLine(k) {
+    if (k === "gone") return "Your last change is lost if you close this page."; if (k === "ok") return ""; var d = new Date(FROM);
+    return "Your training build is " + (k === "out" ? "only in this browser." : "kept in this browser. We keep trying.") + (Date.now() - FROM < 6e5 ? "" : " Waiting since " + d.toLocaleString([], d.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) + ".");
+  }
+  function tall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
+  function saveBar(k, tried) {
+    var b = $("savebar"), was = b.dataset.k || "", old = +marked("fm-bwait-at");
+    if (k) { FROM = Math.min(old || FROM || Date.now(), Date.now()); if (!old) mark("fm-bwait-at", FROM); } else if (ACCT.synced) { FROM = 0; mark("fm-bwait-at", ""); }
+    if (k === was && k && !tried) { var x = b.querySelector("span"), l = saveLine(k); if (x && x.textContent !== l) { x.textContent = l; tall(); } return; }
+    if (!k && (!was || was === "ok" || !ACCT.synced)) return;   // a new try on its way: what the strip says is still true
+    if (!k) k = "ok";   // it was not saved, and now the account has confirmed it
+    var head = tried && k !== "ok" && k !== "out" ? "Still not saved" : { late: "Not saved to your account yet", out: "You're signed out", gone: "This browser is out of space", ok: "Saved to your account" }[k], line = saveLine(k), at = b.contains(document.activeElement);
+    b.dataset.k = k; b.hidden = false; b.className = "savebar" + (k === "ok" ? " ok" : ""); b.textContent = ""; clearTimeout(SAVED);
+    var p = el("p"); p.appendChild(el("b", null, head)); if (line) p.appendChild(el("span", null, line)); b.appendChild(p);
+    if (k === "out") { var i = el("a", "sbtn", "Sign in"); i.href = window.FM_API + "/login?back=home"; b.appendChild(i); }
+    else if (k !== "ok") { var g = el("button", "sbtn", "Try again"); g.type = "button"; g.addEventListener("click", function () { g.disabled = true; g.textContent = "Trying"; PRESSED = true; again(); }); b.appendChild(g); if (at) g.focus({ preventScroll: true }); }
+    else SAVED = setTimeout(function () { b.hidden = true; b.dataset.k = ""; tall(); }, 4000);
+    tall(); var say = $("savesay"); clearTimeout(SAID); say.textContent = ""; SAID = setTimeout(function () { say.textContent = head + ". " + line; }, 80);
+  }
+  var PRESSED = false;   // "Try again" was pressed, so a failure is told as one
+  function again() {
+    clearTimeout(BTIMER); if (!BHERE && BUILD) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; } catch (e) {}
+    if (ACCT.signedIn) sendBuild(); else loadAccountBuild();
+  }
+  function failed() {
+    ACCT.synced = false; BFAIL = true; buildSaid(PRESSED); PRESSED = false;
+    clearTimeout(BTIMER); BTIMER = setTimeout(again, Math.min(300, 15 * Math.pow(2, BTRY++)) * 1000);
+  }
+  window.addEventListener("online", function () { if (BFAIL) again(); });
+  // an answer, or none within 30 seconds
+  function ask(o) {
+    var stop = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (stop) stop.abort(); }, 30000); if (stop) o.signal = stop.signal;
+    var end = function (x) { clearTimeout(t); return x; }; return fetch(window.FM_API + "/me/build", Object.assign({ credentials: "include" }, o)).then(end, function (e) { end(); throw e; });
+  }
   // one save at a time, so an older one can't arrive last
-  var SENDB = false;
   function sendBuild() {
-    var w = marked("fm-build-wait"), said = function (ok) { ACCT.synced = ok; var s = $("bsave"); if (s) s.textContent = ok ? "Saved on this device and to your Discord account" : "Saved on this device"; };
+    var w = marked("fm-build-wait"); ACCT.synced = false; buildSaid();
     if (!ACCT.signedIn || SENDB) return; SENDB = true;
-    fetch(window.FM_API + "/me/build", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(BUILD) })
-      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-        SENDB = false; if (!j) return said(false);
+    ask({ method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(BUILD) })
+      .then(function (r) { if (r.status === 401) { ACCT.signedIn = false; ACCT.out = true; } return r.ok ? r.json() : null; }).then(function (j) {
+        SENDB = false; if (!j) return failed();
+        BFAIL = false; BTRY = 0; clearTimeout(BTIMER);
         if (j.build) mark("fm-build-at", j.build.updated);
         if (marked("fm-build-wait") !== w) return sendBuild();   // changed again meanwhile
-        mark("fm-build-wait", ""); said(true);
-      }).catch(function () { SENDB = false; said(false); });
+        mark("fm-build-wait", ""); ACCT.synced = true; buildSaid();
+      }).catch(function () { SENDB = false; failed(); });
   }
   // the build from the Discord account, when this device has none or another device has saved a newer one
+  // Someone else signed in on this browser (a shared computer): the last person's build never goes to this account. One that
+  // hasn't reached its own account yet is set aside here until they sign in again, and this person's comes back the same way.
+  // false: there is no room to set it aside, so everything stays as it was and nothing is sent.
+  function mineNow(id) {
+    var whose = marked("fm-build-acct"), K = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at"], back = null; if (!id || !whose || whose === id) return true;
+    if (BUILD && marked("fm-build-wait")) try { var o = {}; K.forEach(function (k) { o[k] = marked(k); }); localStorage.setItem("fm-build-of-" + whose, JSON.stringify(o)); } catch (e) { return false; }
+    try { back = JSON.parse(localStorage.getItem("fm-build-of-" + id) || "null"); localStorage.removeItem("fm-build-of-" + id); K.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    if (back) K.forEach(function (k) { mark(k, back[k] || ""); });
+    try { BUILD = JSON.parse(marked("fm-build") || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); EDITED = false; FROM = 0; mark("fm-build-acct", id);
+    if (TAB === "train") renderTrain(); return true;
+  }
   function loadAccountBuild() {
     if (!window.FM_API) return;
-    fetch(window.FM_API + "/me/build", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.signedIn) return; ACCT.signedIn = true;
-      var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct"), other = !!(whose && j.id && whose !== j.id);
+    ask({ cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) {
+      if (!j.signedIn) { ACCT.out = true; buildSaid(); return; }
+      if (!mineNow(j.id)) return;
+      ACCT.signedIn = true; ACCT.out = false; BFAIL = false;
+      var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct");
       var edited = BUILD && BUILD.updated > 1e12 ? BUILD.updated / 1000 : 0, stale = !whose && !w && edited && t > edited;   // a build from before these marks were kept: its own time decides
       if (w && j.now) w += j.now - Date.now() / 1000;   // by the server's clock: this device's may be wrong
       if (j.id) mark("fm-build-acct", j.id);
-      if (other) { mark("fm-build-wait", ""); mark("fm-build-at", ""); }   // someone else's build on a shared computer never goes to this account
-      if (BUILD && !there && !other) saveBuild(BUILD);
-      else if (BUILD && there && !other && whose && w && (t <= at || w >= t)) sendBuild();   // changed here and not there yet; if both changed, the later one stays
-      else if (there && (!BUILD || other || stale || (whose && t > at))) { mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} if (TAB === "train") renderTrain(); }
-    }).catch(function () {});
+      if (BUILD && !there) saveBuild(BUILD);
+      else if (BUILD && there && (whose || EDITED) && w && (t <= at || w >= t)) sendBuild();   // changed here and not there yet; if both changed, the later one stays
+      else if (there && (!BUILD || stale || (whose && t > at))) { mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} ACCT.synced = true; if (TAB === "train") renderTrain(); }
+      else if (BUILD && there && !w && at && t === at) ACCT.synced = true;   // the account has this very build
+      buildSaid();
+    }).catch(function () { if (known() || EDITED && ACCT.signedIn) failed(); });
   }
   // for the screenshot reader later: hand it the numbers it read and the form fills in
   window.fmFillBuild = function (o) { if (!o || !ENG) return; var b = BUILD && BUILD.job === CD.jobName(ME.cls) ? BUILD : current(); Object.keys(o).forEach(function (k) { if (k === "skills") Object.assign(b.skills, o.skills); else b[k] = o[k]; }); MODE = "mine"; saveBuild(b); renderTrain(); };
@@ -430,8 +505,9 @@ table.tw{border-collapse:collapse;width:100%}
       md.appendChild(bt);
     });
     top.appendChild(md);
-    top.appendChild(el("span", "est" + (b.generic ? "" : " me2"), b.generic ? "Typical gear estimate" : ACCT.synced ? "Your build · saved to your account" : "Your build · saved on this device"));
+    top.appendChild(el("span", "est" + (b.generic ? "" : " me2"), b.generic ? "Typical gear estimate" : "Your build"));
     c.appendChild(top);
+    if (!b.generic) setTimeout(buildSaid, 0);
     var tt = jobTypes(job);
     if (tt.length > 1) {
       var r = el("div", "grid"); r.style.gridTemplateColumns = "repeat(auto-fill,minmax(230px,1fr))";
@@ -469,9 +545,10 @@ table.tw{border-collapse:collapse;width:100%}
   }
   function bestAtk(b) { var a = ENG.attacks(b).filter(function (o) { return !o.undeadOnly; }); a.sort(function (x, y) { return y.avgHit * y.lines / y.ms - x.avgHit * x.lines / x.ms; }); return a[0]; }
   function fillGear(b) { [b.w, b.w2].forEach(function (cl) { if (cl && !(b.gear || {})[cl]) { var t = ENG.typical(b.job, b.lv, b.type, b.swap); b.gear = b.gear || {}; b.gear[cl] = (t.gear || {})[cl] || { watk: 0, spd: 6 }; } }); }
+  var FOPEN = null;   // opened or folded by hand: a change to one number redraws the form, and it stays as it was
   // the editable build. Every field has data-build so the screenshot reader can fill it.
   function buildForm(b) {
-    var f = el("details", "tmore"); f.open = !BUILD || !BUILD.updated; var sm = el("summary", null, "Edit my build"); f.appendChild(sm);
+    var f = el("details", "tmore"); f.open = FOPEN == null ? !BUILD || !BUILD.updated : FOPEN; f.addEventListener("toggle", function () { FOPEN = f.open; }); var sm = el("summary", null, "Edit my build"); f.appendChild(sm);
     var fam = famOf(b.job), J = CD.JOBS[b.job] || CD.JOBS.Beginner, set = function (k) { return function (v) { b[k] = v; b.updated = Date.now(); saveBuild(b); renderTrain(); }; };
     f.appendChild(el("h3", null, "Stats"));
     var g1 = el("div", "grid");
@@ -510,9 +587,8 @@ table.tw{border-collapse:collapse;width:100%}
     var bar = el("div", "row"); bar.style.marginTop = "8px";
     var rs = el("button", "btn", "Start over from typical"); rs.type = "button";
     rs.addEventListener("click", function () { var t = ENG.typical(b.job, ME.lv, buildType(b.job), SWAP || null); t.generic = false; delete t.notes; t.updated = Date.now(); saveBuild(t); renderTrain(); });
-    bar.appendChild(rs); bar.appendChild(el("small", "note", "")).id = "bsave";
+    bar.appendChild(rs); var bs = el("small", "note", ""); bs.id = "bsave"; bar.appendChild(bs);
     f.appendChild(bar);
-    setTimeout(function () { var s = $("bsave"); if (s) s.textContent = ACCT.synced ? "Saved on this device and to your Discord account" : "Saved on this device"; }, 0);
     return f;
   }
 
@@ -572,6 +648,7 @@ table.tw{border-collapse:collapse;width:100%}
       ib.addEventListener("click", function () { ISLAND = !ISLAND; try { localStorage.setItem("fm-train-island", ISLAND ? "1" : ""); } catch (e) {} renderTrain(); });
       fr.appendChild(ib);
     }
+    fr.appendChild(el("span", "note tw-world", Object.keys(PRICE).length ? "Mesos at " + window.fmWorld + " prices" : window.fmWorld + "'s prices didn't load"));
     var hn = el("span", "note tw-hid");
     if (hidB + hidO) { hn.appendChild(el("b", null, (hidB + hidO) + " " + (hidB + hidO === 1 ? "map" : "maps") + " hidden: ")); hn.appendChild(document.createTextNode([hidB ? hidB + " around Sleepywood" : "", hidO ? hidO + " where most monsters take 2 hits or more" : ""].filter(Boolean).join(", "))); }
     fr.appendChild(hn); box.appendChild(fr);
@@ -633,7 +710,7 @@ table.tw{border-collapse:collapse;width:100%}
     }
     rows();
     if (list.length) { wrap.appendChild(tb); box.appendChild(wrap); }
-    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + hpPot.per.toFixed(2) + " mesos per HP" + (hpPot.fm ? " on the Free Market" : " at the NPC") + ". Tap a map for why, quests and the math."));
+    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + hpPot.per.toFixed(2) + " mesos per HP" + (hpPot.fm ? " on the " + FREEM : " at the NPC") + (Object.keys(PRICE).length ? ". Monster drops count at " + FREEM + " prices" : ". Today's " + FREEM + " prices didn't load, so monster drops aren't counted") + ". Tap a map for why, quests and the math."));
     v.appendChild(box);
     if (onIsl) v.appendChild(el("div", "card note", "Maple Island maps only. When you sail from Southperry to Lith Harbor you can't come back: turn off Still on Maple Island to see Victoria Island."));
     if (!cand.length) v.appendChild(el("div", "card note", "No map near level " + L + " passes the bar for this build yet: every one has a common monster you'd hit under " + Math.round(ENG.HIT_BAR * 100) + "% of the time or take over " + ENG.KILL_BAR + " s to kill. More attack, accuracy or a higher skill level opens them up."));
@@ -652,7 +729,7 @@ table.tw{border-collapse:collapse;width:100%}
     var pl = el("ul", "list");
     ["Red Potion", "Meat", "Orange Potion", "White Potion", "Unagi", "Elixir", "Lemon", "Blue Potion", "Pure Water", "Mana Elixir"].forEach(function (n) {
       var p = W.pots[n]; if (!p) return; var li = el("li"); var a = el("span"); a.appendChild(el("b", null, n)); a.appendChild(document.createTextNode(" " + (p.hp ? p.hp + (p.pct ? "% HP" : " HP") : "") + (p.hp && p.mp ? " · " : "") + (p.mp && !(p.hp && p.pct) ? p.mp + (p.pct ? "% MP" : " MP") : "")));
-      li.appendChild(a); li.appendChild(el("span", "note", (p.npc ? "NPC " + MF(p.npc) : "no NPC") + (PRICE[n] ? " · FM " + MF(PRICE[n]) : ""))); pl.appendChild(li);
+      li.appendChild(a); li.appendChild(el("span", "note", (p.npc ? "NPC " + MF(p.npc) : "no NPC") + (PRICE[n] ? " · " + window.fmWorld + " FM " + MF(PRICE[n]) : ""))); pl.appendChild(li);
     });
     side.appendChild(pl);
     if (NOTES && NOTES.party) { side.appendChild(el("h3", null, "Party play")); side.lastChild.style.marginTop = "10px"; var pu = el("ul", "list"); NOTES.party.forEach(function (t) { pu.appendChild(el("li", null, t)); }); side.appendChild(pu); }
@@ -756,7 +833,7 @@ table.tw{border-collapse:collapse;width:100%}
     nl.appendChild(el("li", null, "Kills an hour: " + (h.capped ? "respawn-limited at " + fmt(h.kph) : "3,600 ÷ (" + h.ks.toFixed(1) + " s a kill + " + h.walk.toFixed(1) + " s walking) = " + fmt(h.kph))));
     nl.appendChild(el("li", null, "EXP an hour: " + fmt(h.kph) + " × " + fmt(h.exp) + " EXP a kill = " + fmt(h.eph)));
     nl.appendChild(el("li", null, "Touch from " + st.worst.name + ": ~" + fmt(c.t.dmg) + " HP, lands " + Math.round(c.t.hit * 100) + "%" + (c.killsPerPot >= 1.5 ? " · 1 " + pn + " per " + fmt(c.killsPerPot) + " kills" : c.killsPerPot > 0 ? " · about 1 " + pn + " a kill" : "") + " · typical gear for your class"));
-    nl.appendChild(el("li", null, "Mesos a kill: " + MF(c.mesoKill) + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (c.dropKill >= 1 ? " + " + MF(c.dropKill) + " etc and potions" : "") + " · equips not counted"));
+    nl.appendChild(el("li", null, "Mesos a kill: " + MF(c.mesoKill) + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (c.dropKill >= 1 ? " + " + MF(c.dropKill) + " etc and potions at " + FREEM + " prices" : "") + " · equips not counted"));
     nl.appendChild(el("li", null, "Formulas: Classic models from the game files and the MapleStory Classic Wiki, not yet checked against in-game numbers. Area attacks counted on one monster."));
     det.appendChild(nl);
     var bb = el("div", "row"); bb.style.marginTop = "6px";
@@ -1026,7 +1103,7 @@ table.tw{border-collapse:collapse;width:100%}
   Promise.all([
     fetch(LIVE + "data/world.json?h=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }),
     fetch("/assets/training-notes.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch(LIVE + "data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    (window.fmPrices ? window.fmPrices() : Promise.reject()).catch(function () { return {}; }),
     fetch("/data/mobs.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
     fetch("/assets/classic-skills.json?v=4").then(function (r) { return r.json(); }),
     fetch("/data/trainruns.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })

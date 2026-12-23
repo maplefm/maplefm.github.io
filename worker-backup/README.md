@@ -47,8 +47,6 @@ Putting real records back is always the owner's separate decision. `tools/recove
 ## Limits
 - A copy is not one instant: each record is read at some moment during the run (seconds).
 - Up to 6 hours of changes can fall between two copies. `settings_old` covers part of that for saved lists.
-- Copies live in the same Cloudflare account as the originals. They protect against mistakes, bugs and damage, not against losing the whole account. A second place is a later decision.
 - A saved value that starts with a UTF-8 byte order mark may lose those three bytes. The server writes none.
 - Lose the recovery key and no copy can be opened. That is why it is saved twice and tested.
-- Whoever can deploy to this Cloudflare account could store a false copy. The lock stops them changing an old one.
 - `tools/cloud-test.mjs` rehearses a recovery on the real Cloudflare in test stores of its own.

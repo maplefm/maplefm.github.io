@@ -2279,7 +2279,7 @@
    "map_mobs_held": {
     "10003093": "Dangerous Croko I: files Croco 20 / Ligator 8 vs Dec 9 notes Croco 15 / Ligator 13 (same total 35). CONFLICTING: notes kept.",
     "10003094": "Dangerous Croko II: files Jr. Necki 4 (39 points) vs Dec 9 notes Jr. Necki 6 (41 points). CONFLICTING: notes kept.",
-    "10005090": "Drake's Meal Table: files 31 points (Cold Eye 11) vs Dec 9 notes 39 points (Cold Eye 9). CONFLICTING: notes kept, still partial.",
+    "10005090": "Drake's Meal Table: files 31 points (Cold Eye 11) vs Dec 9 notes 39 points (Cold Eye 9). The counts kept on the site add up to 43 (Drake 23, Wild Kargo 10, Cold Eye 9, Snail 1), so they don't match the notes' 39 either. CONFLICTING: notes kept, still partial.",
     "80000400": "1st Accompaniment (Last Stage): party quest stage with scripted spawns; not a training map, left as is."
    },
    "map_mobs": {

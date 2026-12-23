@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://api.maplefm.gg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#f4effc;--card:#fff;--ink:#22183d;--muted:#6c6188;--line:#e6ddf6;--accent:#6d3fd1;--soft:#efe8ff;--gold:#e0a91c;--gold-soft:#fff3d1;--ok:#12895f;--ok-soft:#dcf5ea;--warn:#b0570a;--bad:#c0392b;--bad-soft:#fde7e4;--shadow:0 2px 0 rgba(60,30,120,.06),0 8px 24px rgba(60,30,120,.08)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#f0a35a;--bad:#ff8a7a;--bad-soft:#3a1d1d;--shadow:0 2px 0 rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)}}
@@ -141,16 +141,56 @@ body{padding-bottom:70px}
   function shown(n) { return String(n || "").replace(/ Scroll: (Lesser|Intermediate|Greater)$/, function (m, t) { return " Scroll " + { Lesser: "100%", Intermediate: "60%", Greater: "10%" }[t]; }); }
   function ago(t) { var s = Date.now() / 1000 - t; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; }
   function left(t) { var s = t - Date.now() / 1000; return s <= 0 ? "ended" : s < 5400 ? Math.round(s / 60) + " min left" : s < 129600 ? Math.round(s / 3600) + "h left" : Math.round(s / 86400) + "d left"; }
-  function api(path, body) {
-    var o = { credentials: "include", cache: "no-store" };
+  // always ends, with j.error in words when it didn't work. No answer in 40 seconds, a dropped connection or an error
+  // page counts as that too: a purchase or an offer may still have arrived (j.lost), so send() looks before it's told
+  var LOOK = "Club FM didn't answer. Reload to see if it went through before you try again.";
+  function api(path, body, ms) {
+    var off = navigator.onLine === false, late = false, o = { credentials: "include", cache: "no-store" }, stop = window.AbortController ? new AbortController() : null, t = setTimeout(function () { late = true; if (stop) stop.abort(); }, ms || 40000);
+    if (stop) o.signal = stop.signal;
     if (body !== undefined) { o.method = "POST"; o.headers = { "Content-Type": "application/json" }; o.body = JSON.stringify(body); }
-    return fetch(API + path, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j._s = r.status; return j; }); })
-      .catch(function () { return { _s: 0, error: "Couldn't reach Club FM. Check your connection and try again." }; });
+    return fetch(API + path, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j._s = r.status; if (r.status >= 500 || !r.ok && !j.error) j.error = body === undefined ? "Club FM didn't answer. Try again in a minute." : r.status >= 500 ? LOOK : "That didn't go through. Try again in a minute."; if (body !== undefined && r.status >= 500) j.lost = true; return j; }); })
+      .catch(function () { return { _s: 0, lost: body !== undefined && !off, late: late, error: body !== undefined && !off ? LOOK : "Couldn't reach Club FM. Check your connection and try again." }; })
+      .then(function (j) { clearTimeout(t); return j; });
   }
+  // a save, and when its answer never came the server is asked whether it's done: did(what it has now) says yes, no or
+  // null for can't tell. Asked twice, a moment apart, since it may still be on its way. Done counts as done (j.found).
+  // Not done: it didn't go through, or why(what it has now) says what can't work any more (j.gone). Can't tell, or it took
+  // too long to be sure: LOOK.
+  function send(path, body, where, did, why) {
+    return api(path, body).then(function (j) {
+      if (!j.lost) return j;
+      var look = function (again) {
+        return api(where, undefined, 10000).then(function (now) {
+          var d = now._s === 200 || now._s === 404 ? did(now) : null;
+          if (d) return { ok: true, found: now };
+          if (d === false && again) return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return look(false); });
+          if (d === false && !j.late) { j.gone = why ? why(now) : ""; j.error = j.gone || "That didn't go through. Try again in a minute."; }
+          return j;
+        });
+      };
+      return look(true);
+    });
+  }
+  // what's typed and not sent yet: kept for a day in this tab, for this player only, so a reload (or signing in again)
+  // doesn't lose it. Someone else who signs in here never sees it. draft(k) reads, draft(k, v) keeps, draft(k, null) forgets
+  function draft(k, v) {
+    try {
+      var K = "fm-draft:" + (ME && ME.id || "") + ":" + k, d;
+      if (v === undefined) { d = JSON.parse(sessionStorage.getItem(K) || "null"); return d && Date.now() - d.at < 864e5 ? d.v : null; }
+      if (v === null) sessionStorage.removeItem(K); else sessionStorage.setItem(K, JSON.stringify({ at: Date.now(), v: v }));
+    } catch (e) { if (v && v.shot) { v = Object.assign({}, v); delete v.shot; return draft(k, v); } }   // no room for the picture: the words at least
+    return null;
+  }
+  // text the way the server keeps it, to compare with what it has
+  function kept(x) { return String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f<>@`]/g, " ").replace(/\s+/g, " ").trim(); }
+  // the same amount the server reads out of what's typed ("5m", "1,234,567"), and its words without the long numbers it takes out
+  function amount(x) { var m = /^(\d+(?:[.,]\d+)?)(k|m|mil|mill|million|b|bil|billion)?$/.exec(String(x == null ? "" : x).trim().toLowerCase().replace(/\s+/g, "").replace(/,(?=\d{3}(\D|$))/g, "")); return m ? Math.round(parseFloat(m[1].replace(",", ".")) * (!m[2] ? 1 : m[2] === "k" ? 1e3 : m[2].charAt(0) === "m" ? 1e6 : 1e9)) : NaN; }
+  function shownAs(x, max) { return kept(kept(x).slice(0, max).replace(/(^|\D)\d{17,20}(?!\d)/g, "$1 ")); }
+  function ids(list) { return (list || []).map(function (x) { return x.id; }); }
   function signIn() { var a = el("a", "btn gold", "Sign in with Discord"); a.href = API + "/login?back=market"; return a; }
   function icon(n) { var id = IDS[String(n).toLowerCase()]; if (!id || NOICON[id]) return null; var i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = "/i/" + id + ".png"; i.onerror = function () { if (i.dataset.io) { i.src = i.dataset.io; i.dataset.io = ""; } else i.remove(); }; i.dataset.io = "https://maplestory.io/api/MCW/1/item/" + id + "/icon"; return i; }
   function vsTyp(l) {
-    var r = ROWS[l.item], rt = refOf(r); if (!rt || l.stats) return null;
+    var r = ROWS[l.item], rt = refOf(r); if (!rt || l.stats || r.equip) return null;   // equipment whose seller wrote no stats: nobody knows whether it is a clean one
     var d = l.price / rt - 1;
     var t, pc = Math.round(Math.abs(d) * 100);
     if (Math.abs(d) < 0.03) t = el("span", "tag", "fair price");
@@ -213,9 +253,9 @@ body{padding-bottom:70px}
     if (!c) { var k = KIND[String(l.item).toLowerCase()] || ""; c = /Scroll/.test(l.item) ? "Scrolls" : /^Equip:Cash/.test(k) ? "Cash" : /^Equip/.test(k) ? "Equips" : /^Use/.test(k) ? "Use" : /^Cash/.test(k) ? "Cash" : /^Etc/.test(k) ? "Etc" : "Other"; }
     return c === "Weapons" ? "Equips" : c === "Stars" ? "Use" : c;
   }
-  function dealOf(l) { var rt = refOf(ROWS[l.item]); return rt && !l.stats ? l.price / rt : 9; }
+  function dealOf(l) { var r = ROWS[l.item], rt = refOf(r); return rt && !l.stats && !r.equip ? l.price / rt : 9; }
   // equips: the price of the grade most copies sell at (the item card's price ladder), not one number mixing grades
-  function refOf(r) { if (!r) return 0; var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || r.typ || 0; }
+  function refOf(r) { if (!r || r.check) return 0; /* our own sources disagree on this one: nothing is judged by it */ var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || r.typ || 0; }
 
   var CATS = [["Scrolls", "📜 Scrolls"], ["Equips", "⚔️ Equips"], ["Use", "🧪 Use"], ["Etc", "📦 Etc"], ["Cash", "💎 Cash"], ["Other", "Other"]];
   function fab(on) {
@@ -295,12 +335,17 @@ body{padding-bottom:70px}
   }
 
   // ---- new listing
+  // the listing a lost answer was about: one this player didn't have before (was), the same in everything.
+  // Another one for the same item, put up from another device meanwhile, isn't it
+  function madeIt(m, sent) { return (m && m.listings || []).filter(function (l) { return sent.was.indexOf(l.id) < 0 && l.item === sent.item && l.qty === sent.qty && (l.world || "Windia") === sent.world && (l.stats || "") === shownAs(sent.stats, 60) && l.price === amount(sent.price) && (l.note || "") === shownAs(sent.note, 200); })[0] || null; }
   function newForm(pre) {
     var v = $("view"); v.textContent = "";
     var b = el("a", "back", "← All listings"); b.href = "#"; v.appendChild(b);
     var p = el("section", "panel"); v.appendChild(p); p.appendChild(el("h2", null, "List an item"));
     if (!ME) { p.appendChild(el("p", null, "Sign in with Discord to list for free. Buyers reach you by Discord DM.")); p.appendChild(signIn()); return; }
     if (!ME.ok) { p.appendChild(el("p", "msg err", ME.why)); return; }
+    var old = draft("new"), up = old && old.sent && madeIt(MINE, old.sent);
+    if (up) { draft("new", null); location.replace("#l=" + up.id + "&new"); return; }   // sent before the reload, and it's there
     var f = el("form", "form"); p.appendChild(f);
     var dl = el("datalist"); dl.id = "names"; NAMES.slice().sort(function (a, b) { return (ROWS[b].n || 0) - (ROWS[a].n || 0); }).forEach(function (n) { var o = el("option"); o.value = shown(n); dl.appendChild(o); }); f.appendChild(dl);
     function fld(lbl, name, attrs, wide) { var l = el("label", wide ? "wide" : null, lbl), i = el(attrs.tag || "input"); i.name = name; Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); l.appendChild(i); f.appendChild(l); return i; }
@@ -319,7 +364,7 @@ body{padding-bottom:70px}
       var side = el("div");
       if (shotFull) side.appendChild(el("p", "full", shotFull));
       side.appendChild(el("p", "hint", shotPic ? "This picture and these stats go on your listing and its #selling post." : "These stats go on your listing. No tooltip box found, so no picture is attached."));
-      var rm = el("button", "btn sm", "Remove picture and stats"); rm.type = "button"; rm.addEventListener("click", function () { shotPic = ""; shotFull = ""; showPrev(); }); side.appendChild(rm);
+      var rm = el("button", "btn sm", "Remove picture and stats"); rm.type = "button"; rm.addEventListener("click", function () { shotPic = ""; shotFull = ""; showPrev(); keep(); }); side.appendChild(rm);
       prev.appendChild(side);
     }
     sbtn.addEventListener("click", function () { sfile.click(); });
@@ -338,7 +383,7 @@ body{padding-bottom:70px}
           if (!r.name && !r.statsText) { sst.className = "msg err"; sst.textContent = "No item tooltip found. Hover the item so its stats show and screenshot again, or fill it in below."; return; }
           if (r.name) { it.value = shown(r.name); sync(); }
           if (r.statsText && !st.parentNode.hidden) st.value = r.statsText;
-          shotPic = r.pic || ""; shotFull = r.statsFull || ""; showPrev();
+          shotPic = r.pic || ""; shotFull = r.statsFull || ""; showPrev(); keep();
           sst.className = "msg ok";
           sst.textContent = (r.name ? "Read " + shown(r.name) : "Couldn't make out the name, so pick it below") + (r.statsText ? " · " + r.statsText : "") + ". Check it, then add your price.";
           pr.focus();
@@ -347,7 +392,7 @@ body{padding-bottom:70px}
       if (window.fmReadTip) go();
       else { var sc = document.createElement("script"); sc.src = "/assets/tipread.js?v=2"; sc.onload = go; sc.onerror = function () { sbtn.disabled = false; sst.className = "msg err"; sst.textContent = "Couldn't load the reader. Check your connection."; }; document.head.appendChild(sc); }
     }
-    var pr = fld("Price each (mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "decimal", required: "" });
+    var pr = fld("Price each (mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "text", required: "" });
     var qt = fld("How many", "qty", { type: "number", min: "1", max: "9999", value: "1" });
     var st = fld("Stats (equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
     var ig = fld("Your in-game name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
@@ -357,24 +402,43 @@ body{padding-bottom:70px}
     WORLDS.forEach(function (w) { var lb = el("label"), r = el("input"); r.type = "radio"; r.name = "world"; r.value = w; r.checked = w === WORLD; r.required = true; lb.appendChild(r); lb.appendChild(document.createTextNode(" " + w)); wf.appendChild(lb); });
     f.insertBefore(wf, f.firstChild);
     function pick() { var v0 = it.value.trim().toLowerCase(); return NAMES.filter(function (n) { return shown(n).toLowerCase() === v0 || n.toLowerCase() === v0; })[0] || ""; }
-    function sync() { var n = pick(), r = ROWS[n]; rich(hint, n ? (r && refOf(r) ? "Typical on the board: " + M(refOf(r)) + (r.equip ? " for a clean one" : "") : "No typical price yet for this one.") : it.value ? "Pick a name from the list so it lines up with the board." : ""); st.parentNode.hidden = !!(n && r && !r.equip); }
+    function sync() { var n = pick(), r = ROWS[n]; rich(hint, n ? (r && refOf(r) ? "Typical on the board: " + M(refOf(r)) + (r.equip ? " for a clean one" : "") : r && r.check ? "Its typical price is unclear right now." : "No typical price yet for this one.") : it.value ? "Pick a name from the list so it lines up with the board." : ""); st.parentNode.hidden = !!(n && r && !r.equip); }
     it.addEventListener("input", sync); it.addEventListener("change", sync);
     if (pre) { it.value = shown(pre); }
+    // what was typed here before a reload, unless this is about another item
+    if (old && (!pre || old.item === it.value)) {
+      it.value = old.item; pr.value = old.price; qt.value = old.qty; st.value = old.stats; ig.value = old.ign; nt.value = old.note; shotPic = old.shot || ""; shotFull = old.full || ""; showPrev();
+      [].forEach.call(wf.querySelectorAll("input"), function (x) { x.checked = x.value === old.world; });
+    } else old = null;
+    function keep(sent) {
+      var w = f.querySelector("input[name=world]:checked"); if (sent) old = { sent: sent };
+      draft("new", { item: it.value, price: pr.value, qty: qt.value, stats: st.value, ign: ig.value, note: nt.value, world: w ? w.value : "", shot: shotPic, full: shotFull, sent: old && old.sent || null });
+    }
+    f.addEventListener("input", function () { keep(); }); f.addEventListener("change", function (e) { if (e.target !== sfile) keep(); });
     var go = el("button", "btn go", "Post listing"); go.type = "submit";
     var acts = el("div", "acts"); acts.appendChild(go); f.appendChild(acts); f.appendChild(el("p", "trust wide", "Also posted in your world's #selling on Discord. Runs a week. Renew, reprice or take it down any time."));
     f.addEventListener("submit", function (e) {
       e.preventDefault(); var n = pick();
       if (!n) return msg(p, "Pick the item from the list so it matches the board.");
-      go.disabled = true; msg(p, "");
       var wsel = f.querySelector("input[name=world]:checked");
       if (!wsel) return msg(p, "Pick the world you're selling on: Windia or Zenith.");
+      go.disabled = true; msg(p, "");
       var body = { item: n, price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value, world: wsel.value };
       if (shotFull) body.detail = shotFull; if (shotPic) body.shot = shotPic;
-      api("/market", body).then(function (j) {
-        go.disabled = false;
-        if (!j.ok) return msg(p, j.error || "That didn't save. Try again.");
-        if (j.listing.world && j.listing.world !== WORLD) { WORLD = j.listing.world; try { localStorage.setItem("fm-world", WORLD.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); }
-        refresh().then(function () { location.hash = "#l=" + j.listing.id + "&new"; });
+      var there = function (l) { draft("new", null); return refresh().then(function () { location.hash = "#l=" + l.id + "&new"; }); };
+      // the last try's answer never came: is that one up? Looked at before another goes out, or there could be two
+      var last = old && old.sent;
+      (last ? api("/market?mine=1", undefined, 10000) : Promise.resolve(null)).then(function (m) {
+        if (last && (m._s !== 200 || !m.signedIn)) { go.disabled = false; return msg(p, LOOK); }
+        if (last && madeIt(m, last)) return there(madeIt(m, last));
+        var sent = { was: ids(m ? m.listings : MINE && MINE.listings), item: n, qty: body.qty, world: body.world, stats: body.stats, price: body.price, note: body.note }; keep(sent);
+        return send("/market", body, "/market?mine=1", function (z) { return z.signedIn ? !!madeIt(z, sent) : null; }).then(function (j) {
+          go.disabled = false;
+          if (!j.ok) { if (!j.lost) { old = null; keep(); } return msg(p, j.error || "That didn't save. Try again."); }
+          if (j.found) j.listing = madeIt(j.found, sent);
+          if (j.listing.world && j.listing.world !== WORLD) { WORLD = j.listing.world; try { localStorage.setItem("fm-world", WORLD.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); }
+          return there(j.listing);
+        });
       });
     });
     rowsP.then(function () { if (!dl.firstChild) NAMES.forEach(function (n) { var o = el("option"); o.value = shown(n); dl.appendChild(o); }); sync(); });
@@ -389,14 +453,14 @@ body{padding-bottom:70px}
     api("/market/" + id).then(function (l) {
       p.textContent = "";
       if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
-      if (fresh) msg(p, "Your listing is up, here and in #selling on Discord.", true);
+      if (fresh) msg(p, l.thread ? "Your listing is up, here and in #selling on Discord." : "Your listing is up.", true);
       var h = el("h2"), ic = icon(l.item); if (ic) h.appendChild(ic); else h.dataset.ic = l.item; h.appendChild(document.createTextNode(shown(l.item))); p.appendChild(h);
       var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(el("small", null, " each · " + l.qty + " for sale")); p.appendChild(pr);
       var t = el("div", "tags"); if (l.stats) t.appendChild(el("span", "tag", l.stats)); var vt = vsTyp(l); if (vt) t.appendChild(vt);
       var stt = { active: ["Listed · " + left(l.expires), "tag"], pending: ["Buyer on it", "tag hold"], sold: ["Sold", "tag closed"], cancelled: ["Taken down", "tag closed"], expired: ["Ended", "tag closed"] }[l.status] || [l.status, "tag"];
       t.appendChild(el("span", stt[1], stt[0])); if (l.source === "discord") t.appendChild(el("span", "tag", "From #selling"));
       var sn = seenTag(l); if (sn) t.appendChild(sn); var tt = tradesTag(l.seller); if (tt) t.appendChild(tt); p.appendChild(t);
-      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)], ["Typical on the board", refOf(ROWS[l.item]) ? meso(refOf(ROWS[l.item])) + (l.stats ? " (clean)" : "") : "not enough sales yet"]].forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
+      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)], ["Typical on the board", refOf(ROWS[l.item]) ? meso(refOf(ROWS[l.item])) + (l.stats || ROWS[l.item].equip ? " (clean)" : "") : (ROWS[l.item] || {}).check ? "unclear right now" : "not enough sales yet"]].forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
       p.appendChild(kv);
       if (l.shot || l.detail) {
         var tw = el("div", "tipwrap");
@@ -405,7 +469,7 @@ body{padding-bottom:70px}
         p.appendChild(tw);
       }
       if (l.note) { p.appendChild(el("h3", null, "Seller's note")); p.appendChild(el("div", "note", l.note)); }
-      var bl = el("p", "hint"); var ba = el("a", null, "See " + shown(l.item) + " on the price board →"); ba.href = "/#item=" + encodeURIComponent(l.item); bl.appendChild(ba); p.appendChild(bl);
+      var bl = el("p", "hint"); var ba = el("a", null, "See " + shown(l.item) + " on the price board →"); ba.href = "/?w=" + String(l.world || WORLD).toLowerCase() + "#item=" + encodeURIComponent(l.item); bl.appendChild(ba); p.appendChild(bl);
       if (l.ign) { var sh = el("p", "hint"), sa = el("a", null, "See " + l.ign + "'s shop as our scanners saw it →"); sa.href = "/shop.html#" + encodeURIComponent(l.ign); sh.appendChild(sa); p.appendChild(sh); }
       if (l.mine) ownerTools(p, l); else buyerTools(p, l);
       shareTools(p, l);
@@ -427,7 +491,7 @@ body{padding-bottom:70px}
       if (l.confirmed === 0 || l.confirmed == null) {
         cb.appendChild(el("p", null, "The seller marked this sold to you for " + M(l.dealPrice || l.price) + ". Did you get it?"));
         var ca = el("div", "acts"), yes = el("button", "btn ok", "Yes, I got it"), no = el("button", "btn bad", "No, it didn't happen"); yes.type = no.type = "button";
-        var ans = function (v) { yes.disabled = no.disabled = true; api("/market/" + l.id + "/confirm", { ok: v }).then(function (j) { if (!j.ok) { yes.disabled = no.disabled = false; return msg(cb, j.error); } refresh().then(function () { detail(l.id); }); }); };
+        var ans = function (v) { yes.disabled = no.disabled = true; send("/market/" + l.id + "/confirm", { ok: v }, "/market/" + l.id, function (z) { return z.iAmBuyer ? !!z.confirmed : null; }).then(function (j) { if (!j.ok) { yes.disabled = no.disabled = false; return msg(cb, j.error); } refresh().then(function () { detail(l.id); }); }); };
         yes.addEventListener("click", function () { ans(true); }); no.addEventListener("click", function () { ans(false); });
         ca.appendChild(yes); ca.appendChild(no); cb.appendChild(ca);
       } else cb.appendChild(el("p", null, l.confirmed === 1 ? "You confirmed this trade. Thanks." : "You said this trade didn't happen. Club FM has been told."));
@@ -440,26 +504,38 @@ body{padding-bottom:70px}
     if (l.iAmBuyer) p.appendChild(el("p", "msg ok", "You're the buyer on this one. The seller has your message: meet them in game, or message them below."));
     var f = el("form", "form"); p.appendChild(el("h3", null, "Buy or offer"));
     var lab = el("label", null, "Your in-game name"), ig = el("input"); ig.value = ME.ign || ""; ig.maxLength = 12; ig.placeholder = "IGN"; lab.appendChild(ig); f.appendChild(lab);
-    var lo = el("label", null, "Your offer (each)"), of = el("input"); of.placeholder = "Under " + meso(l.price) + ", like " + meso(Math.round(l.price * 0.9)); of.inputMode = "decimal"; lo.appendChild(of); f.appendChild(lo);
+    var lo = el("label", null, "Your offer (each)"), of = el("input"); of.placeholder = "Under " + meso(l.price) + ", like " + meso(Math.round(l.price * 0.9)); of.inputMode = "text"; lo.appendChild(of); f.appendChild(lo);
     var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many"); qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = String(l.qty); qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
     p.appendChild(f);
+    var had = ids(l.myOffers), dk = "offer:" + l.id, dr = draft(dk), madeOffer = function (z, was) { return (z.myOffers || []).some(function (o) { return o.status === "open" && was.indexOf(o.id) < 0; }); };
+    if (dr && dr.sent && madeOffer(l, dr.sent)) { draft(dk, null); dr = null; }   // sent before the reload, and it's there: below, under "Your offer"
+    if (dr) { ig.value = dr.ign; of.value = dr.price; if (qi && +dr.qty <= l.qty) qi.value = dr.qty; }
+    var keep = function (sent) { draft(dk, { ign: ig.value, price: of.value, qty: qi ? qi.value : 1, sent: sent || dr && dr.sent || null }); };
+    f.addEventListener("input", function () { keep(); }); f.addEventListener("submit", function (e) { e.preventDefault(); });
     var a = el("div", "acts"), buy = el("button", "btn go", "Buy it now · " + M(l.price)), off = el("button", "btn", "Send offer");
     buy.type = off.type = "button"; if (l.status === "pending") { buy.disabled = true; buy.textContent = "Someone's buying this"; }
     a.appendChild(buy); a.appendChild(off); p.appendChild(a);
+    // somebody else got it while this one's request was lost: trying again can't work, so it says that, in the server's words
+    var HELD = "Someone else is buying this right now. You can still make an offer in case it falls through.", over = function (z) { return z._s === 404 || z.status !== "active" && z.status !== "pending" ? "This listing isn't for sale anymore." : ""; }, taken = function (z) { return over(z) || (z.status === "pending" ? HELD : ""); };
     buy.addEventListener("click", function () {
       if (buy.dataset.arm !== "1") { buy.dataset.arm = "1"; rich(buy, "Tap again to buy for " + M(l.price)); return; }
       buy.disabled = true;
-      api("/market/" + l.id + "/buy", { ign: ig.value.trim() }).then(function (j) {
+      send("/market/" + l.id + "/buy", { ign: ig.value.trim() }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.iAmBuyer === undefined ? null : z.iAmBuyer; }, taken).then(function (j) {
+        if (j.found) { draft(dk, null); return refresh().then(function () { detail(l.id); }); }
+        if (j.gone) { buy.dataset.arm = ""; if (j.gone === HELD) buy.textContent = "Someone's buying this"; else rich(buy, "Buy it now · " + M(l.price)); return msg(p, j.error); }
         if (!j.ok) { buy.disabled = false; buy.dataset.arm = ""; rich(buy, "Buy it now · " + M(l.price)); return msg(p, j.error || "That didn't go through."); }
         msg(p, j.dm ? "Done. " + (l.seller.name || "The seller") + " got a Discord DM with your name. Message them to set up the trade." : "Done, it's held for you. The seller has Discord DMs closed, so message them on Discord or catch " + (l.ign || "them") + " in game.", true);
-        buy.textContent = "Held for you"; refresh();
+        draft(dk, null); buy.textContent = "Held for you"; refresh();
       });
     });
     off.addEventListener("click", function () {
-      off.disabled = true;
-      api("/market/" + l.id + "/offer", { price: of.value, qty: qi ? Number(qi.value) : undefined, ign: ig.value.trim() }).then(function (j) {
+      off.disabled = true; keep(had);
+      send("/market/" + l.id + "/offer", { price: of.value, qty: qi ? Number(qi.value) : undefined, ign: ig.value.trim() }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.myOffers ? madeOffer(z, had) : null; }, over).then(function (j) {
         off.disabled = false;
         if (!j.ok) return msg(p, j.error || "That didn't go through.");
+        draft(dk, null); dr = null;
+        if (j.found) return refresh().then(function () { detail(l.id); });
+        had.push(j.offer.id);
         msg(p, "Offer sent: " + meso(j.offer.price) + ". " + (j.dm ? "The seller got a Discord DM." : "The seller has Discord DMs closed; they'll see it here.") + " You'll get a DM when they answer.", true);
         of.value = ""; refresh();
       });
@@ -470,17 +546,24 @@ body{padding-bottom:70px}
       p.appendChild(el("h3", null, "Your offer"));
       var box = el("div", "offers"); mo.forEach(function (o) {
         var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.qty > 1 ? "for " + o.qty + " · " : "") + ago(o.created)));
-        var w = el("button", "btn bad", "Withdraw"); w.type = "button"; w.addEventListener("click", function () { w.disabled = true; api("/market/" + l.id + "/offer/" + o.id + "/withdraw", {}).then(function (j) { if (!j.ok) { w.disabled = false; return msg(p, j.error); } r.remove(); refresh(); }); });
+        var w = el("button", "btn bad", "Withdraw"); w.type = "button"; w.addEventListener("click", function () { w.disabled = true; send("/market/" + l.id + "/offer/" + o.id + "/withdraw", {}, "/market/" + l.id, function (z) { return z.myOffers ? !z.myOffers.some(function (x) { return x.id === o.id && x.status === "open"; }) : null; }).then(function (j) { if (!j.ok) { w.disabled = false; return msg(p, j.error); } r.remove(); refresh(); }); });
         r.appendChild(w); box.appendChild(r);
       }); p.appendChild(box);
     }
   }
   function ownerTools(p, l) {
     var open = l.status === "active" || l.status === "pending";
-    function act(path, body, done) { return api("/market/" + l.id + path, body || {}).then(function (j) { if (!j.ok) { msg(p, j.error || "That didn't go through."); return; } refresh().then(function () { done ? done(j) : detail(l.id); }); }); }
+    // what the listing looks like once each button has done its work
+    function did(path) { return function (z) {
+      if (path === "/delete") return z._s === 404 ? true : z.mine ? false : null;
+      if (!z.mine) return null; var m = /^\/offer\/(\w+)\/(\w+)$/.exec(path);
+      if (m) return !(z.offers || []).some(function (o) { return o.id === m[1]; }) && (m[2] === "decline" || z.status === "pending");
+      return path === "/sold" ? z.status === "sold" : path === "/cancel" ? z.status === "cancelled" : path === "/release" ? z.status === "active" : z.status === "active" && z.expires > l.expires;
+    }; }
+    function act(path, body, done) { return send("/market/" + l.id + path, body || {}, "/market/" + l.id, did(path)).then(function (j) { if (!j.ok) { msg(p, j.error || "That didn't go through."); return false; } refresh().then(function () { done ? done(j) : detail(l.id); }); return true; }); }
     function confirmBtn(label, cls, sure, path, done) {
       var b = el("button", "btn " + cls, label); b.type = "button";
-      b.addEventListener("click", function () { if (sure && b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = sure; b.className = "btn arm"; setTimeout(function () { b.dataset.arm = ""; b.textContent = label; b.className = "btn " + cls; }, 4000); return; } b.disabled = true; act(path, {}, done); });
+      b.addEventListener("click", function () { if (sure && b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = sure; b.className = "btn arm"; setTimeout(function () { b.dataset.arm = ""; b.textContent = label; b.className = "btn " + cls; }, 4000); return; } b.disabled = true; act(path, {}, done).then(function (ok) { if (!ok) b.disabled = false; }); });
       return b;
     }
     if (l.status === "pending" && l.buyer) {
@@ -493,14 +576,21 @@ body{padding-bottom:70px}
       p.appendChild(el("h3", null, "Change your listing"));
       var f = el("form", "form");
       function fld(lbl, val, attrs) { var la = el("label", null, lbl), i = el(attrs && attrs.tag || "input"); i.value = val == null ? "" : val; if (attrs) Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); la.appendChild(i); f.appendChild(la); return i; }
-      var pr = fld("Price each", meso(l.price), { inputmode: "decimal" }), qt = fld("How many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-game name", l.ign, { maxlength: "12" });
+      var pr = fld("Price each", meso(l.price), { inputmode: "text" }), qt = fld("How many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-game name", l.ign, { maxlength: "12" });
       var nt = fld("Note", l.note, { tag: "textarea", maxlength: "200" }); nt.parentNode.className = "wide";
       var sv = el("button", "btn go", "Save changes"); sv.type = "submit"; var fa = el("div", "acts"); fa.appendChild(sv); f.appendChild(fa); p.appendChild(f);
+      // only what this player changed is kept and put back, so a reload never brings an older value over a newer one
+      var F = { price: pr, qty: qt, stats: st, ign: ig, note: nt }, was = {}, dk = "edit:" + l.id, dr = draft(dk) || {};
+      Object.keys(F).forEach(function (k) { was[k] = F[k].value; if (dr[k] != null) F[k].value = dr[k]; });
+      f.addEventListener("input", function () { var d = {}, n = 0; Object.keys(F).forEach(function (k) { if (F[k].value !== was[k]) { d[k] = F[k].value; n++; } }); draft(dk, n ? d : null); });
       f.addEventListener("submit", function (e) {
         e.preventDefault(); sv.disabled = true;
-        api("/market/" + l.id + "/edit", { price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.value, ign: ig.value.trim(), note: nt.value }).then(function (j) {
+        // the price is shown short (1.23M), so it's only sent when it was changed
+        var body = { qty: qt.value === "" ? 1 : Number(qt.value), stats: st.value, ign: ig.value.trim(), note: nt.value }; if (pr.value !== was.price) body.price = pr.value;
+        send("/market/" + l.id + "/edit", body, "/market/" + l.id, function (z) { return !z.mine ? null : z.qty === body.qty && kept(z.stats) === kept(body.stats) && kept(z.note) === kept(body.note) && (!body.ign || z.ign === body.ign) && (body.price === undefined || z.price === amount(body.price)); }).then(function (j) {
           sv.disabled = false; if (!j.ok) return msg(p, j.error || "That didn't save.");
-          refresh().then(function () { detail(l.id); setTimeout(function () { var dp = document.querySelector(".dt"); if (dp) msg(dp, j.unchanged ? "Nothing changed." : "Saved. The #selling post is updated too.", true); }, 400); });
+          draft(dk, null);
+          refresh().then(function () { detail(l.id); setTimeout(function () { var dp = document.querySelector(".dt"); if (dp) msg(dp, j.found ? "Saved." : j.unchanged ? "Nothing changed." : "Saved. The #selling post is updated too.", true); }, 400); });
         });
       });
       var a = el("div", "acts");
@@ -547,7 +637,8 @@ body{padding-bottom:70px}
     var d = el("details"), s0 = el("summary", "hint", "Report this listing"); s0.style.cursor = "pointer"; d.appendChild(s0);
     var f = el("div", "form"), lb = el("label", "wide", "What's wrong with it?"), ta = el("textarea"); ta.maxLength = 300; ta.placeholder = "Fake, a scam, wrong item, already sold..."; lb.appendChild(ta); f.appendChild(lb);
     var go = el("button", "btn bad", "Send report"); go.type = "button"; var ga = el("div", "acts"); ga.appendChild(go); f.appendChild(ga); d.appendChild(f);
-    go.addEventListener("click", function () { go.disabled = true; api("/market/" + l.id + "/report", { why: ta.value }).then(function (j) { go.disabled = false; if (!j.ok) return msg(d, j.error || "That didn't send."); d.textContent = ""; d.appendChild(el("p", "msg ok", "Reported. Club FM will take a look.")); }); });
+    var dk = "report:" + l.id, dr = draft(dk); if (dr) { ta.value = dr; d.open = true; } ta.addEventListener("input", function () { draft(dk, ta.value || null); });
+    go.addEventListener("click", function () { go.disabled = true; send("/market/" + l.id + "/report", { why: ta.value }, "/market/" + l.id, function (z) { return z.reported === undefined ? null : z.reported; }).then(function (j) { go.disabled = false; if (!j.ok) return msg(d, j.error || "That didn't send."); draft(dk, null); d.textContent = ""; d.appendChild(el("p", "msg ok", "Reported. Club FM will take a look.")); }); });
     p.appendChild(d);
   }
   function adminTools(p, l) {

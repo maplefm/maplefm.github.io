@@ -46,8 +46,11 @@ const local = (p) => p.evaluate(() => { const o = {}; for (let i = 0; i < localS
 // months of use: moves seen on each past day, by the page's own naming of the days
 const ITEMS = ["Work Gloves", "Steel Slain", "Pan Lid", "Ilbi Throwing Stars", "Scroll for Gloves for ATT 60%", "White Label Ring", "Blue Chaos Robe", "Brown Lionheart Battle Mail"];
 const moves = (size, at) => { const o = {}; for (let d = 1; J(o).length < size; d++) { const day = new Date(at - d * 864e5).toDateString(); for (const n of ITEMS) for (const w of ["up", "down"]) o[n + "|" + day + "|" + w] = 1; } return J(o); };
-const TR = (n) => J(Array.from({ length: n }, (_, k) => ({ id: "t" + k, i: ITEMS[k % 3], s: "buy", q: 1, p: 1000 + k, t: 1790000000000 + k * 1000 })));
+const TR = (n) => J(Array.from({ length: n }, (_, k) => ({ id: "t" + k, i: ITEMS[k % 3], side: "buy", q: 1, p: 1000 + k, t: 1790000000000 + k * 1000 })));
 const MINE = { "fm-trades": TR(40), "fm-watch": J({ "Work Gloves": { t: 1 }, "Pan Lid": { t: 2 } }), "fm-sell": J([{ i: "Steel Slain", q: 3, t: 1790000000000 }]), "fm-sell-hide": J({ "Pan Lid|{}": 1790000000 }), "fm-watch-th": "20" };
+// every position is there, as many, at the price and since the day the trades say (they are all buys)
+const posKept = (o) => { const w = {}; for (const x of JSON.parse(o["fm-trades"] || "[]")) { const e = w[x.i] || (w[x.i] = { q: 0, c: 0, t: Infinity }); e.q += x.q; e.c += x.q * x.p; e.t = Math.min(e.t, x.t); }
+  let v; try { v = JSON.parse(o["fm-pos"]); } catch (e) {} return Array.isArray(v) && v.length === Object.keys(w).length && v.length > 2 && v.every((l) => w[l.i] && l.q === w[l.i].q && l.paid === Math.round(w[l.i].c / w[l.i].q) && l.t === w[l.i].t); };
 const mineKept = (o, extra) => { const t = JSON.parse(o["fm-trades"] || "[]"), ids = new Set(t.map((x) => x.id)); return JSON.parse(MINE["fm-trades"]).every((x) => ids.has(x.id)) && t.length === 40 + (extra || 0) && ["fm-watch", "fm-sell", "fm-sell-hide", "fm-watch-th"].every((k) => o[k] === MINE[k]); };
 const clock = await (async () => { const c = await b.newContext(), p = await c.newPage(); const t = await p.evaluate(() => Date.now()); await c.close(); return t; })();
 
@@ -61,7 +64,7 @@ const CASES = {
     const rig = await makeRig({}), st = {}, near = { ...MINE, "fm-watch-seen": moves(38000, clock) }; let s = await put(rig, near); ok("an account that is nearly full to start with", s === 200, s);
     const c = await browser(rig, st, { ...MINE, "fm-watch-seen": moves(56000, clock) }), p = await open(c); await trade(p, "Steel Slain"); const a = await acct(rig), last = st.posts && st.posts[st.posts.length - 1];
     ok("the next visit saves again, with nobody doing anything", last && last[0] === 200 && !st.posts.some((x) => x[0] === 413), st.posts); ok("the trade logged today is on the account", mineKept(a, 1), [JSON.parse(a["fm-trades"]).length]);
-    const l = await local(p); ok("trades, sell list, watchlist and what was removed from it are exactly as they were, here and there", mineKept(l, 1) && mineKept(a, 1), 0);
+    const l = await local(p); ok("trades, sell list, watchlist and what was removed from it are exactly as they were, here and there", mineKept(l, 1) && mineKept(a, 1), 0); ok("every position stays too, here and there", posKept(l) && posKept(a), [l["fm-pos"], a["fm-pos"]]);
     for (const k of Object.keys(GROWS)) if (typeof GROWS[k] === "number") ok(k + " stays under " + GROWS[k] + " characters", (a[k] || "").length < GROWS[k], (a[k] || "").length);
     const rest = Object.keys(a).filter((k) => GROWS[k] !== "own").reduce((n, k) => n + J(a[k]).length + k.length + 4, 0); ok("all that isn't the player's own work stays under 12,000 characters together", rest < 12000, rest); await c.close();
   },
