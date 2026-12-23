@@ -1,5 +1,5 @@
 {
- "at": 1798017612324,
+ "at": 1798022879661,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -9,51 +9,6 @@
   "min_rows": 300
  },
  "deals": {
-  "worlds": {
-   "Windia": {
-    "posted": 2,
-    "listed": 2,
-    "confirmed": 2,
-    "of": 2,
-    "hours": 10.3,
-    "found": 124,
-    "small": 46,
-    "unposted": 0,
-    "skipped": {
-     "cap": 46,
-     "late": 30
-    },
-    "doubled": 0,
-    "wait": {
-     "n": 2,
-     "half": 1.5,
-     "most": 1.5,
-     "p95": 1.5
-    },
-    "scans": 28670
-   },
-   "Zenith": {
-    "posted": 1,
-    "listed": 1,
-    "confirmed": 1,
-    "of": 1,
-    "hours": 10.3,
-    "found": 20,
-    "small": 9,
-    "unposted": 0,
-    "skipped": {
-     "late": 10
-    },
-    "doubled": 0,
-    "wait": {
-     "n": 1,
-     "half": 1.4,
-     "most": 1.4,
-     "p95": 1.4
-    },
-    "scans": 7965
-   }
-  },
   "flags": []
  },
  "current": "2026.12.3.1",
@@ -91,16 +46,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 28670,
-   "room24": 28670,
-   "ch24": 28670,
-   "rows7": 103125,
-   "room7": 103125,
+   "rows24": 28433,
+   "room24": 28433,
+   "ch24": 28433,
+   "rows7": 103053,
+   "room7": 103053,
    "late7": 0,
    "chat24": 0,
    "last": 1797982933,
    "ver": "",
-   "eq24": 11522,
+   "eq24": 11401,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -321,19 +276,19 @@
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 35,
-  "shops_last_hour": 534
+  "live_classic": 29,
+  "shops_last_hour": 546
  },
  "unread": {
-  "eq24": 11522,
+  "eq24": 11401,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 11522,
+    "eq24": 11401,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -359,7 +314,7 @@
    "bad row: 7dae (p range)": 81365
   },
   "2026-12-23": {
-   "bad row: 7dae (p range)": 4172
+   "bad row: 7dae (p range)": 4644
   }
  },
  "rejects": {
