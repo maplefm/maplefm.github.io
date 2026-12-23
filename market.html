@@ -347,7 +347,7 @@ body{padding-bottom:70px}
       if (window.fmReadTip) go();
       else { var sc = document.createElement("script"); sc.src = "/assets/tipread.js?v=2"; sc.onload = go; sc.onerror = function () { sbtn.disabled = false; sst.className = "msg err"; sst.textContent = "Couldn't load the reader. Check your connection."; }; document.head.appendChild(sc); }
     }
-    var pr = fld("Price each (mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "decimal", required: "" });
+    var pr = fld("Price each (mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "text", required: "" });
     var qt = fld("How many", "qty", { type: "number", min: "1", max: "9999", value: "1" });
     var st = fld("Stats (equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
     var ig = fld("Your in-game name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
@@ -440,7 +440,7 @@ body{padding-bottom:70px}
     if (l.iAmBuyer) p.appendChild(el("p", "msg ok", "You're the buyer on this one. The seller has your message: meet them in game, or message them below."));
     var f = el("form", "form"); p.appendChild(el("h3", null, "Buy or offer"));
     var lab = el("label", null, "Your in-game name"), ig = el("input"); ig.value = ME.ign || ""; ig.maxLength = 12; ig.placeholder = "IGN"; lab.appendChild(ig); f.appendChild(lab);
-    var lo = el("label", null, "Your offer (each)"), of = el("input"); of.placeholder = "Under " + meso(l.price) + ", like " + meso(Math.round(l.price * 0.9)); of.inputMode = "decimal"; lo.appendChild(of); f.appendChild(lo);
+    var lo = el("label", null, "Your offer (each)"), of = el("input"); of.placeholder = "Under " + meso(l.price) + ", like " + meso(Math.round(l.price * 0.9)); of.inputMode = "text"; lo.appendChild(of); f.appendChild(lo);
     var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many"); qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = String(l.qty); qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
     p.appendChild(f);
     var a = el("div", "acts"), buy = el("button", "btn go", "Buy it now · " + M(l.price)), off = el("button", "btn", "Send offer");
@@ -493,7 +493,7 @@ body{padding-bottom:70px}
       p.appendChild(el("h3", null, "Change your listing"));
       var f = el("form", "form");
       function fld(lbl, val, attrs) { var la = el("label", null, lbl), i = el(attrs && attrs.tag || "input"); i.value = val == null ? "" : val; if (attrs) Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); la.appendChild(i); f.appendChild(la); return i; }
-      var pr = fld("Price each", meso(l.price), { inputmode: "decimal" }), qt = fld("How many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-game name", l.ign, { maxlength: "12" });
+      var pr = fld("Price each", meso(l.price), { inputmode: "text" }), qt = fld("How many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-game name", l.ign, { maxlength: "12" });
       var nt = fld("Note", l.note, { tag: "textarea", maxlength: "200" }); nt.parentNode.className = "wide";
       var sv = el("button", "btn go", "Save changes"); sv.type = "submit"; var fa = el("div", "acts"); fa.appendChild(sv); f.appendChild(fa); p.appendChild(f);
       f.addEventListener("submit", function (e) {
