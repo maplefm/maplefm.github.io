@@ -41,5 +41,5 @@ for n, a, want in (("all read and fine", (True, []), FINE), ("refused", (False, 
 # the pump's health file, with its comparison of the Mega Deals
 health = cut("try:\n    hj = json.loads(body)", "# 4. ")
 for n, b, want in (("fine", {"at": NOW * 1000, "deals": {"flags": []}}, FINE), ("a fault", {"at": NOW * 1000, "deals": {"flags": ["made up"]}}, RED), ("not in the file", {"at": NOW * 1000}, UNKNOWN), ("no file", None, UNKNOWN)):
-    x = run(health, body=json.dumps(b) if b else "")["Mega Deals list"]; ok("Mega Deals: " + n, x[:2] == want, x)
+    x = run(health, body=json.dumps(b) if b else "").get("Mega Deals list", (None, None, "no line")); ok("Mega Deals: " + n, x[:2] == want, x)
 print("%d failed" % fails if fails else "all passed"); sys.exit(1 if fails else 0)
