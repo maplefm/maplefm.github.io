@@ -95,7 +95,8 @@ jobs:
       - name: Quest pages and quest log fall back to dated information
         run: |
           # and each world's prices only, by name (Dec 22 2026)
-          python3 tests/together.py "QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs" "QUEST_PAGES=/tmp/wp ITEM_PAGES=/tmp/ip node tests/world-names-ux.cjs"
+          python3 tests/together.py "QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs" "QUEST_PAGES=/tmp/wp ITEM_PAGES=/tmp/ip node tests/world-names-ux.cjs" \
+            "node tests/world-blocks-ux.cjs /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json chromium"
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
@@ -156,7 +157,7 @@ jobs:
       - run: node tools/smoke.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
-        run: node tests/quickcard-ux.cjs
+        run: python3 tests/together.py "node tests/quickcard-ux.cjs" "node tests/quickcard-world.cjs"   # and in the right world (Dec 22 2026)
       # Dec 22 2026 (SA-76): in older Safari any tap on the first screen of 499 pages opened the last row's link
       - name: A tap on a list row opens that row's page, also in older Safari
         run: node tests/row-taps.cjs
@@ -498,6 +499,13 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # Dec 22 2026: the link button gave a link without a world, so a friend saw their own world's price
+      - name: "A copied item link shows the friend the sender's world (phone and desktop)"
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-link-world.cjs phone
+          node tests/item-link-world.cjs desktop
       # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
       # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
       - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"

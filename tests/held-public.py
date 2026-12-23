@@ -11,7 +11,7 @@ scanned 16 minutes ago and never posted. The last two must be public.
 The Worker's rule (worker/src/hold.js) is asked about the same listings with the summary the build saved, so the two
 can't drift apart. Run: python3 tests/held-public.py [repo root] [out dir]
 Planted faults: tests/held-public-faults.py."""
-import json, os, subprocess, sys, tempfile, time
+import json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 root = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__))); outd = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp()
 ITEM, EQ, ROLL, HEAD = "Steel Plate", "Emerald Earrings", "Work Gloves", "Skull Shield"
@@ -207,7 +207,9 @@ for w, d, d0, files in (("Windia", S, S0, PUBLIC), ("Zenith", ZS, ZS0, ["snap.js
     texts = {f: open(os.path.join(d, f)).read() for f in files if os.path.isfile(os.path.join(d, f))}
     snap = texts["snap.json"]
     for c in CASES:
-        where = [f for f, x in texts.items() if c["s"] in x or any(str(v) in x for v in ([c["p"]] if c["p"] > 10000 else []))]
+        # (the price as a number of its own: the same digits inside a longer one are not a price. A board built at the very
+        # millisecond 1797999092522 "had" the price 92522 in its build time, Dec 23)
+        where = [f for f, x in texts.items() if c["s"] in x or (c["p"] > 10000 and re.search(r"(?<![\d.])%d(?!\d)" % c["p"], x))]
         ok(f"{w}: {c['why']}: " + ("public" if c["show"] else "in no public file"), (c["s"] in snap) if c["show"] else not where, where)
     for f in texts:
         df = diffs(load(d0, f), load(d, f)); ok(f"{w}, {f}: no count, cheapest price, typical or flag tells that the protected ones exist", not df, df[:6])

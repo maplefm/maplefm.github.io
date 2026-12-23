@@ -2,12 +2,13 @@
 so searches like "sleepy dungeon hidden portal", "zombie mushroom drops" or "where to train level 30 maplestory classic"
 land on Club FM. Built from the same daily data the live pages use:
 
-  python tools/worldpages.py WORLD.json ITEMGUIDE.json SUMMARY.json TRAINING_NOTES.json OUT_DIR
+  python tools/worldpages.py WORLD.json ITEMGUIDE.json SUMMARY.json TRAINING_NOTES.json OUT_DIR [ZENITH_SUMMARY.json]
 
 Writes OUT_DIR/map/<slug>/, monster/<slug>/, quest/<slug>/, training/<slug>/ and the hubs maps/, monsters/, quests/,
 training/. Returns (from build()) the list of page paths for the sitemap. Plain HTML: the facts are in the page, no script needed.
 """
 import html, json, math, os, re, sys, datetime, shutil, urllib.parse
+from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nav import nav_html as NAV, foot_html as FOOT
 import itempages
@@ -222,6 +223,13 @@ OTHER_WORLD = """<style>.fm-ow [data-fmi],.fm-ow [data-fmtot],.fm-ow .fpnote{vis
 OTHER_WORLD_ERR = "var h=document.documentElement;if(h.classList.contains('fm-ow')){document.querySelectorAll('[data-fmi]').forEach(function(e){e.textContent='price didn’t load'});document.querySelectorAll('[data-fmtot],.fpnote').forEach(function(e){e.hidden=true});h.classList.remove('fm-ow')}"
 
 
+# Monster, map, training and quest list pages carry both worlds' prices (Dec 22 2026): each part with a price is built
+# twice, from one world's prices alone, Windia's on the page and Zenith's in a <template> beside it, and the visitor's
+# world is put in before the page shows. Nothing more to download, and one world's numbers can never be added to or
+# ranked with the other's. A page left open loads again when the world changes, the rule on every page.
+WORLD_NOW = """<style>.fw>h2:first-child{margin-top:0}.fm-fw .fw{visibility:hidden}</style><script>(function(){function z(){try{var m=/[?&]w=([a-z]+)/i.exec(location.search);return(m?m[1]:localStorage.getItem("fm-world")||"").toLowerCase()==="zenith"}catch(e){return false}}var Z=z(),r=document.documentElement,again=function(){if(z()!==Z)location.reload()};if(Z)r.classList.add("fm-fw");window.fmBlocks=function(){if(!Z)return;document.querySelectorAll("template.fz").forEach(function(t){var b=t.parentNode;b.replaceChildren(t.content)});r.classList.remove("fm-fw")};addEventListener("storage",function(e){if(e.key==="fm-world")again()});addEventListener("pageshow",function(e){if(e.persisted)again()})})()</script>"""
+
+
 # The day the wiki facts were last read, for the line at the foot of every page. The daily job keeps the last good facts
 # when the wiki is down, so "refreshed daily" was untrue from Nov 30 2026 on. Empty (nothing is claimed) when unknown.
 WIKI_NOTE = ""
@@ -252,11 +260,11 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/item/world.css?v=11"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
-{OTHER_WORLD if one else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
+{OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
-{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
+{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{f'<script src="/assets/fmprice.js?v=4" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=1" defer></script>{f'<script src="/assets/fmprice.js?v=4" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
@@ -266,10 +274,26 @@ def write(out, path, text):
     open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(itempages.noicon(text))
 
 
-def build(world, guide, summary, notes, out):
+def build(world, guide, summary, notes, out, zenith=None):
     M, MOB, POTS = world["maps"], world["mobs"], world.get("pots", {})
     QS = guide.get("quests") or []; ITEMS = guide.get("items") or {}; IDS = guide.get("ids") or {}
     PRICE = {r["item"]: r["typ"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") and r.get("typ")}
+    ZPRICE = {r["item"]: r["typ"] for r in ((zenith or {}).get("rows") or []) if isinstance(r, dict) and r.get("item") and r.get("typ")}
+    # the day (Eastern) each world's prices were read, said beside them; nothing is claimed when a file has no time
+    def asof(sm):
+        try: d = datetime.datetime.fromtimestamp(int(sm.get("at")) / 1000, ZoneInfo("America/New_York"))
+        except (TypeError, ValueError, AttributeError): return ""
+        return f' as of {d.strftime("%b")} {d.day}'
+    ASOF = {"Windia": asof(summary), "Zenith": asof(zenith)}
+    NOPRICE = lambda n: "–" if n in COINS else "<small>no price yet</small>"   # the mesos a monster drops are no item
+    COINS = {"Meso", "Mesos"}
+    def worlds(part, tag="div"):
+        """A part of the page with prices in it: part(name, prices, live) for each world, never both in one. Without
+        Zenith's prices to build with, the part is Windia's alone, by name."""
+        w = part("Windia", PRICE, lambda n: live(n))
+        if not ZPRICE: return w
+        z = part("Zenith", ZPRICE, lambda n: live(n, "Zenith"))
+        return f'<{tag} class="fw">{w}<template class="fz">{z}</template></{tag}>' if w or z else ""
     # When the built prices are from: assets/fmprice.js swaps in today's when the page opens, and if it can't, the note
     # says how old the built ones are instead of calling them today's (quest page incident, Dec 20 2026)
     PRICE_AT = int(summary.get("at") or 0) if isinstance(summary.get("at"), (int, float)) else 0
@@ -288,8 +312,8 @@ def build(world, guide, summary, notes, out):
         t = E(itempages.shown(n)) + (f" ×{c:,}" if c else "")
         ic = f'<img class="gi" src="https://maplefm.gg/i/{IDS[n]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{IDS[n]}/icon&#39;" alt="" loading="lazy">' if n in IDS else ""
         return f'{ic}<a href="/item/{itempages.slug(n)}/">{t}</a>' if n in ITEMPAGE else f'{ic}{t}'
-    def live(n):   # straight to the item on the live board: who is selling it right now, and where
-        return f' <a class="lv" href="/#item={urllib.parse.quote(n)}" title="Live listings for {E(itempages.shown(n))} on the price board">live</a>' if n in PRICE else ""
+    def live(n, w="Windia"):   # straight to the item on the live board: who is selling it right now, and where
+        return f' <a class="lv" href="/{"" if w == "Windia" else "?w=" + w.lower()}#item={urllib.parse.quote(n)}" title="Live listings for {E(itempages.shown(n))} on the price board">live</a>' if n in (PRICE if w == "Windia" else ZPRICE) else ""
     def recipe(n):
         c = (ITEMS.get(n) or {}).get("c"); return c[0] if c else None
     def plan(n, q, seen, acc):
@@ -394,7 +418,7 @@ def build(world, guide, summary, notes, out):
         for pre in q.get("pre") or []: nextq.setdefault(pre, []).append(q)
 
     # ---------------------------------------------------------- damage and potion cost, the same estimate as map.html
-    def best_hp():
+    def best_hp(PRICE):
         best = None
         for n, p in POTS.items():
             if not p.get("hp") or p.get("pct"): continue
@@ -403,7 +427,7 @@ def build(world, guide, summary, notes, out):
             per = price / p["hp"]
             if not best or per < best[1]: best = (n, per)
         return best or ("Red Potion", 0.5)
-    HP = best_hp()
+    HP, HPZ = best_hp(PRICE), best_hp(ZPRICE)
 
     def touch(mb, L, cls):
         g = GEAR.get(cls, GEAR["Bowman"]); DEF = g[0] * L; raw = mb["atk"] * 1.3
@@ -568,14 +592,15 @@ def build(world, guide, summary, notes, out):
                 f'<tr><td>{mlink(x[0])}{f" <small>×{c}</small>" if c > 1 else ""}{f'<small class="where">{w}</small>' if w else ""}</td><td>{"Door" if x[1] == "door" else "Portal"}{f" · Lv {x[5]}+" if x[5] else ""}</td><td><small>{w}</small></td><td>{navbtn(x[0])}</td></tr>' for x, c, w in pgroup(walk)) + "</table>"
         if mobs_sorted:
             mo = "<h2>Monsters</h2><p class=\"note\">×N is the number of spawn points.</p><div class=\"mobs\">" + "".join(mobcard(n, f" ×{c}") for n, c in mobs_sorted if n in MOB) + "</div>"
-            dr = []
-            for n, _ in mobs_sorted:
-                for it, rate, qo in drops.get(n, []):
-                    if not qo and it in PRICE and rate: dr.append((rate / 100 * PRICE[it], it, n, rate))
-            if dr:
-                dr.sort(key=lambda x: -x[0])
-                dv = "<h2>Most valuable drops here</h2><table class=\"rows\"><tr><th>Item</th><th>From</th><th>Rate</th><th>Windia price</th></tr>" + "".join(
-                    f'<tr><td>{ilink(it)}{live(it)}</td><td>{blink(n)}</td><td>{rate:g}%</td><td class="n">{mzs(PRICE[it])}</td></tr>' for _, it, n, rate in dr[:8]) + "</table>"
+            def top_drops(w, P, live):   # ranked by price times drop rate, so a drop without either can't be placed: say how many
+                can = {(it, n) for n, _ in mobs_sorted for it, _, qo in drops.get(n, []) if not qo and it not in COINS}
+                dr = sorted(((rate / 100 * P[it], it, n, rate) for n, _ in mobs_sorted for it, rate, qo in drops.get(n, []) if not qo and it in P and rate), key=lambda x: -x[0])
+                out = len(can) - len({(it, n) for _, it, n, _ in dr})
+                if not dr: return f'<h2>Most valuable drops here</h2><p class="note">No {w} prices for these drops yet.</p>' if w != "Windia" else ""
+                return f"<h2>Most valuable drops here</h2><table class=\"rows\"><tr><th>Item</th><th>From</th><th>Rate</th><th>{w} price</th></tr>" + "".join(
+                    f'<tr><td>{ilink(it)}{live(it)}</td><td>{blink(n)}</td><td>{rate:g}%</td><td class="n">{mzs(P[it])}</td></tr>' for _, it, n, rate in dr[:8]) + "</table>" + (
+                    f'<p class="note">{w} prices{ASOF[w]}, ranked by price times drop rate.' + (f" {out} drop{'s' if out != 1 else ''} not ranked: no {w} price or no drop rate yet." if out else "") + "</p>")
+            if top_drops("Windia", PRICE, live): dv = worlds(top_drops)
         vm = [(n, c) for n, c in m.get("vmobs") or [] if n in MOB]
         if vm:
             vmh = ("<h2>Party quest and job test monsters</h2><p class=\"note\">Copies made for this map, with their own stats.</p><div class=\"mobs\">" +
@@ -634,7 +659,10 @@ def build(world, guide, summary, notes, out):
         if mb.get("variant"): continue
         if not homes.get(n) and not drops.get(n) and not qkill.get(n) and n not in ONLY_WHERE: continue
         sp = sprite_url(n)
-        ev = sum(r / 100 * PRICE[i] for i, r, qo in drops.get(n, []) if not qo and i in PRICE and r)
+        def worth(w, P, _):
+            can = [(i, r) for i, r, qo in drops.get(n, []) if not qo and i not in COINS]; got = [(i, r) for i, r in can if i in P and r]; ev = sum(r / 100 * P[i] for i, r in got)
+            if ev < 1: return ""
+            return f" Drops worth {'about' if len(got) == len(can) else 'at least'} {mzs(ev)} a kill at {w} Free Market prices{ASOF[w]}" + ("." if len(got) == len(can) else f", counting {len(got)} of its {len(can)} item drops: the rest have no {w} price or no drop rate yet.")
         desc = (f"{n} in MapleStory Classic World: level {mb['lv']}, {fmt(mb['hp'])} HP, {fmt(mb['exp'])} EXP. " +
                 (f"Found in {', '.join(p for p, _ in sorted(homes.get(n, []), key=lambda x: -x[1])[:3])}. " if homes.get(n) else f"Found in {mb['region']}. " if mb.get("region") else "") +
                 ("Drops, drop rates and what they sell for." if drops.get(n) else ""))
@@ -644,7 +672,7 @@ def build(world, guide, summary, notes, out):
             ("Defense", "Changed in the " + datetime.date.fromisoformat(mb["defnew"]).strftime("%b %-d") + " update · new numbers not out yet" if mb.get("defnew") else f'{fmt(mb.get("wdef"))} / {fmt(mb.get("mdef"))} magic'), ("Weak to", E(mb.get("weak") or "Nothing")), ("Resists", E(mb.get("resist") or "Nothing"))]) + "</div>")
         mz = mb.get("meso")
         head += f'<p>{E(n)} gives {mb["exp"] / max(1, mb["hp"]) * 100:.1f} EXP per 100 HP.' + (
-            (f" Drops {fmt(mz[0])} to {mzf(mz[1])}" + (f" {mz[2]}% of the time" if mz[2] else "") + (f" (measured over {mz[4]} kills on the wiki)." if mz[3] == "wiki" and mz[4] else " (wiki measurement)." if mz[3] == "wiki" else " (player reports).")) if mz else "") + (f" Drops worth about {mzs(ev)} a kill at today's Windia Free Market prices." if ev >= 1 else "") + (" Undead: Heal damages it." if mb.get("undead") else "") + "</p>"
+            (f" Drops {fmt(mz[0])} to {mzf(mz[1])}" + (f" {mz[2]}% of the time" if mz[2] else "") + (f" (measured over {mz[4]} kills on the wiki)." if mz[3] == "wiki" and mz[4] else " (wiki measurement)." if mz[3] == "wiki" else " (player reports).")) if mz else "") + worlds(worth, "span") + (" Undead: Heal damages it." if mb.get("undead") else "") + "</p>"
         wh = dr = qs = ""
         if homes.get(n):
             wh = "<h2>Where to find it</h2><p class=\"note\">×N is the number of spawn points on that map.</p><table class=\"rows\"><tr><th>Map</th><th>Levels</th><th></th></tr>" + "".join(
@@ -655,9 +683,9 @@ def build(world, guide, summary, notes, out):
             wh = f'<h2>Where to find it</h2><p>{E(mb["region"])}. The exact maps go up once the region is mapped.</p>'
         if drops.get(n):
             hasrate = any(r is not None for _, r, _ in drops[n])
-            dr = f"<h2>Drops <small>{len(drops[n])}, highest price first</small></h2><table class=\"rows\"><tr><th>Item</th>" + ("<th>Rate</th>" if hasrate else "") + "<th>Windia price</th></tr>" + "".join(
-                f'<tr><td>{ilink(i)}{live(i)}{" <span class=\"qtag\" title=\"Drops only while you have the quest\">quest only</span>" if qo else ""}</td>' + (f'<td>{f"{r:g}%" if r is not None else ""}</td>' if hasrate else '') + f'<td class="n">{mzs(PRICE[i]) if i in PRICE else ""}</td></tr>'
-                for i, r, qo in sorted(drops[n], key=lambda x: (x[0] not in PRICE, -PRICE.get(x[0], 0), -(x[1] or 0)))) + "</table><p class=\"note\">" + (
+            dr = worlds(lambda w, P, live: f"<h2>Drops <small>{len(drops[n])}, highest price first</small></h2><table class=\"rows\"><tr><th>Item</th>" + ("<th>Rate</th>" if hasrate else "") + f"<th>{w} price</th></tr>" + "".join(
+                f'<tr><td>{ilink(i)}{live(i)}{" <span class=\"qtag\" title=\"Drops only while you have the quest\">quest only</span>" if qo else ""}</td>' + (f'<td>{f"{r:g}%" if r is not None else ""}</td>' if hasrate else '') + f'<td class="n">{mzs(P[i]) if i in P else NOPRICE(i)}</td></tr>'
+                for i, r, qo in sorted(drops[n], key=lambda x: (x[0] not in P, -P.get(x[0], 0), -(x[1] or 0)))) + f'</table><p class="note">{w} prices{ASOF[w]}.</p>') + "<p class=\"note\">" + (
                 "Drop rates measured by players on the wiki." if all(r is not None for _, r, _ in drops[n]) else
                 "Reported by players, no drop rates measured yet." if all(r is None for _, r, _ in drops[n]) else
                 "Drop rates measured by players on the wiki. Drops without a rate are player reports.") + "</p>"
@@ -844,7 +872,7 @@ def build(world, guide, summary, notes, out):
         mobs = "".join(mobcard(n, f" ×{c}") for n, c in sorted(m["mobs"], key=lambda x: -x[1]) if n in MOB and not MOB[n].get("boss"))
         return (f'<div class="pick"><h3>{mlink(p)}{navbtn(p)}</h3><p class="note">{E(m.get("region") or "")}{" · nearest town " + mlink(m["near"]) if m.get("near") else ""} · {st["n"]} spawn points{(" · slow respawns: " + timers(m)) if timers(m) else ""}</p>'
                 + (f"<p>{E(why)}</p>" if why else "") + f'<div class="mobs">{mobs}</div>'
-                f'<p class="note">Touch from {blink(st["worst"])}: about {fmt(dmg)} damage at level {L} in typical gear, hits {round(hit * 100)}% of the time, about {mzf(cost)} of {E(HP[0])} each.</p></div>')
+                f'<p class="note">Touch from {blink(st["worst"])}: about {fmt(dmg)} damage at level {L} in typical gear, hits {round(hit * 100)}% of the time, about {worlds(lambda w, P, _: f"{mzf(cost * (HP if w == 'Windia' else HPZ)[1])} of {E((HP if w == 'Windia' else HPZ)[0])}", "span")} each.</p></div>')
     BAR = '<p class="note"><b>Typical gear estimates.</b> Clean shop weapon for the level, usual stats and skill order. Every map shown lets that build land 80% of its attacks or more and kill each common monster in 8 s or less. <a href="/map.html#train">Enter your own build</a> for your numbers.</p>'
     # a patch changed these monsters' defense without publishing the numbers: say the ranks use the old values
     _dn = sorted(n for n, v in MOB.items() if v.get("defnew") and not v.get("base") and not v.get("region"))
@@ -865,7 +893,7 @@ def build(world, guide, summary, notes, out):
             st = stats(M[x["map"]])
             if not st: continue
             dmg, hit = touch(MOB[st["worst"]], L, "Bowman")
-            b += pick_html(x["map"], st, dmg, hit, dmg * hit * HP[1], L, x["why"] + (f" Best for: {', '.join(x['classes'])}." if x.get("classes") else ""))
+            b += pick_html(x["map"], st, dmg, hit, dmg * hit, L, x["why"] + (f" Best for: {', '.join(x['classes'])}." if x.get("classes") else ""))
         rk = f"<h2>Best maps for each job at level {L}</h2>" + BAR + "".join(rank_list(k, L) for k in keys_at(L))
         hd += "<p><b>By class:</b> " + " · ".join(f'<a href="/training/{c.lower()}/">{c}</a>' for c in CLASSES) + "</p>"
         # wide: the players' picks on the left (two across on big screens), each job's best maps on the right
@@ -958,16 +986,20 @@ def build(world, guide, summary, notes, out):
                 quiet.append(f"/quest/{s_old}/")   # kept, but not in the sitemap
 
     # ---------------------------------------------------------- quests by level: what people search for ("maplestory classic quests level 30")
-    def qcost(q): return sum(PRICE[i] * c for i, c in q.get("need") or [] if i in PRICE)
+    def qcost(q, P):   # what the priced items cost, with a + when some have no price yet
+        need = q.get("need") or []; t = sum(P[i] * c for i, c in need if i in P)
+        return f'<span class="mz">{meso(t)}{"" if all(i in P for i, _ in need) else "+"}</span>' if t else ""
     for lo, hi in QBANDS:
         band = sorted([q for q in QS if lo <= max(q["lv"], 1) < hi and not q.get("ended")], key=lambda q: (-(q.get("exp") or 0), q["n"]))
         if not band: continue
         lab = f"level {lo} to {hi}" if hi < 200 else f"level {lo} and up"
-        rows = "".join(f'<tr><td>{qlink(q)}<br><small>Lv {q["lv"]} · {E(q["g"])}{(" · " + E(q.get("town"))) if q.get("town") else ""}</small></td><td class="n">{fmt(q.get("exp"))}</td>'
-                       f'<td class="n">{"–" if q.get("src") == "game" and not q.get("need") and not q.get("kill") else "talk only" if not q.get("need") and not q.get("kill") else (mzs(qcost(q)) if qcost(q) else "gather")}</td></tr>' for q in band)
+        table = worlds(lambda w, P, _: f"<table class=\"rows\"><tr><th>Quest</th><th>EXP</th><th>Buy it all in {w}</th></tr>" + "".join(
+            f'<tr><td>{qlink(q)}<br><small>Lv {q["lv"]} · {E(q["g"])}{(" · " + E(q.get("town"))) if q.get("town") else ""}</small></td><td class="n">{fmt(q.get("exp"))}</td>'
+            f'<td class="n">{"–" if q.get("src") == "game" and not q.get("need") and not q.get("kill") else "talk only" if not q.get("need") and not q.get("kill") else (qcost(q, P) or "gather")}</td></tr>' for q in band) + "</table>"
+            + f'<p class="note">{w} prices{ASOF[w]}.' + (" A + means at least: some of the items have no price yet." if any("+" in qcost(q, P) for q in band) else "") + "</p>")
         b = (f"<h1>MapleStory Classic quests for {lab}</h1><p class=\"sub\">{len(band)} quests, most EXP first · updated {qupd(band)}</p>"
              f'<p>Tap a quest for what to bring, crafted items broken down to base materials, and rewards. <a href="/quests.html">Track them in your Quest Log</a>.</p>'
-             f"<table class=\"rows\"><tr><th>Quest</th><th>EXP</th><th>Buy it all in Windia</th></tr>{rows}</table>"
+             + table
              + '<p class="note">' + " · ".join(f'<a href="/quests/level-{a}-{z}/">Level {a} to {z if z < 200 else str(a) + "+"}</a>'.replace(f"{a} to {a}+", f"{a}+") for a, z in QBANDS if (a, z) != (lo, hi)) + "</p>")
         top = ", ".join(q["n"] for q in band[:3])
         write(out, f"quests/level-{lo}-{hi}", page(itempages.fit_title(f"MapleStory Classic quests for {lab}", "best EXP", "Club FM"),
@@ -1033,7 +1065,7 @@ def build(world, guide, summary, notes, out):
 
 if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    w, g, s, n, out = sys.argv[1:6]
+    w, g, s, n, out = sys.argv[1:6]; z = sys.argv[6] if len(sys.argv) > 6 else ""
     ld = lambda p, d: json.load(open(p, encoding="utf-8")) if os.path.exists(p) else d
-    paths = build(ld(w, {}), ld(g, {}), ld(s, {}), ld(n, {}), out)[0]
+    paths = build(ld(w, {}), ld(g, {}), ld(s, {}), ld(n, {}), out, ld(z, {}))[0]
     print(len(paths), "world pages")

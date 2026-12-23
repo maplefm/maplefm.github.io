@@ -179,7 +179,7 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
   let kills = 0, tables = 0, bad = [];
   for (const f of all("monster").concat(all("map"))) {
     const h = bare(fs.readFileSync(f, "utf8"));
-    if (/a kill at today&#x27;s|a kill at today's/.test(h)) { kills++; if (!/a kill at today(&#x27;|')s Windia Free Market prices/.test(h)) bad.push(f); }
+    if (/<\/span> a kill at /.test(h)) { kills++; if (!/<\/span> a kill at Windia Free Market prices as of /.test(h)) bad.push(f); }
     if (/Windia price<\/th>/.test(h)) tables++; if (/<th>Sells for<\/th>/.test(h)) bad.push(f);
   }
   ok("monster and map pages: every price column and drop value names Windia (" + kills + " values, " + tables + " tables)", kills > 5 && tables > 100 && !bad.length, bad.slice(0, 3));
@@ -192,10 +192,11 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
   for (const d of ["item", "c"]) for (const x of fs.readdirSync(path.join(IP, d))) {
     const f = path.join(IP, d, x, "index.html"); if (!fs.existsSync(f)) continue;
     const h = fs.readFileSync(f, "utf8"), og = (/og:title" content="([^"]*)"/.exec(h) || [])[1] || "";
+    const t = (/<title>([^<]*)</.exec(h) || [])[1] || ""; if (/ price: ?~?\d/.test(t)) bad.push(d + "/" + x + " (title): " + t);
     if (/ price: ?~?\d/.test(og)) bad.push(d + "/" + x + ": " + og); if (/ price in Windia: /.test(og)) priced++;
     if (/og:image" content="[^"]*\/og\/[^"]*\.png\?v=/.test(h)) pics++;
   }
-  ok("link previews: every title with a price names Windia (" + priced + " titles, " + pics + " pictures)", priced > 500 && !bad.length, bad.slice(0, 3));
+  ok("titles and link previews: every one with a price names Windia (" + priced + " titles, " + pics + " pictures)", priced > 500 && !bad.length, bad.slice(0, 3));
   const og = fs.readFileSync(path.join(ROOT, "tools/ogimages.py"), "utf8");
   ok("link preview pictures: the price line names Windia", /"Typical price in Windia"/.test(og) && !/"Typical Free Market price"/.test(og));
   const st = fs.readFileSync(path.join(ROOT, "builds/tools/starspage.py"), "utf8");

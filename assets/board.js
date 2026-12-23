@@ -2311,7 +2311,9 @@
     var link = el("button", "sh", "🔗"); link.type = "button"; link.title = "Copy a link to this item: it opens this card, and shows the picture and price when pasted in Discord";
     var img = el("button", "sh", "🖼️"); img.type = "button"; img.title = "Copy a price card image (or download it)";
     function flash(b, t) { var o = b.textContent; b.textContent = t; b.classList.add("done"); setTimeout(function () { b.textContent = o; b.classList.remove("done"); }, 1400); }
-    link.addEventListener("click", function (e) { e.stopPropagation(); var url = ITEMPAGES[i.item] ? "https://maplefm.gg/c/" + itemSlug(i.item) : "https://maplefm.gg/#item=" + encodeURIComponent(i.item); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { flash(link, "✓"); }, function () { prompt("Copy this link", url); }); });
+    // the link names the world: without it a friend saw their own world's price, not the one that was shared. Zenith's goes
+    // to the board, because the /c/ preview carries Windia's price
+    link.addEventListener("click", function (e) { e.stopPropagation(); var w = "?w=" + WORLD.toLowerCase(), url = !ALTW && ITEMPAGES[i.item] ? "https://maplefm.gg/c/" + itemSlug(i.item) + "/" + w : "https://maplefm.gg/" + w + "#item=" + encodeURIComponent(i.item); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { flash(link, "✓"); }, function () { prompt("Copy this link", url); }); });
     img.addEventListener("click", function (e) { e.stopPropagation(); priceCard(i).then(function (blob) {
       var ok = window.ClipboardItem && navigator.clipboard && navigator.clipboard.write;
       var p = ok ? navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]) : Promise.reject();
