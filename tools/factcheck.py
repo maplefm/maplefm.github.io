@@ -230,8 +230,8 @@ def main():
             for fld, val in (("from", t_from), ("to", t_to)):
                 want = val.strftime("%Y-%m-%dT%H:%M") if val else None
                 # an event that ends at midnight may be listed by its last minute (tools/questgame.py): the same end
-                same = fld == "to" and val and (val.hour, val.minute) == (0, 0) and o.get(fld) == (val - datetime.timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M")
-                if o.get(fld) != want and not same: D("quest", qid, fld, o.get(fld), want, url)
+                lastmin = fld == "to" and val and (val.hour, val.minute) == (0, 0) and o.get(fld) == (val - datetime.timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M")
+                if o.get(fld) != want and not lastmin: D("quest", qid, fld, o.get(fld), want, url)
             lv = st.get("levelMinimum")
             if lv is not None and o["lv"] != lv: D("quest", qid, "lv", o["lv"], lv, url)
             lv2 = rc.get("levelMinimum")
