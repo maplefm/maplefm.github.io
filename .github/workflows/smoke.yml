@@ -142,6 +142,10 @@ jobs:
       # that does the same things on the same map, so the ticks players made still show. Uses /tmp/*.json from above.
       - name: Quest route builds the same twice and keeps ticked steps
         run: python3 tests/questroute-stable.py && python3 tests/questroute-stable.py faults
+      # two route steps that shared a tick key (a pick-up and its hand-in on one map) are ticked apart; old ticks and
+      # an older copy of the page in another tab keep working. Chromium, made-up route plus the real one's keys
+      - name: Quest route never ticks a hand-in with its pick-up
+        run: node tests/route-ticks.cjs && node tests/route-ticks.cjs faults
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts
       - name: Accuracy checks
         run: python3 tests/accuracy.py
