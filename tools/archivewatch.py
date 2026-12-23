@@ -13,9 +13,10 @@ GitHub not answering, or too busy for us (its rate limits answer 403 as well as 
 part is "missed", not failed. tools/watchdog.py turns red once something was missed for 6 hours on end.
 
 It also passes on, from the pump's private scan report (tools/sourcewatch.py), how long each world's main scan feed has been
-silent: one number per world, nothing else. The watchdog's "Windia listings" and "Zenith listings" read it.
+silent: one number per world, nothing else. The watchdog's "Windia listings" and "Zenith listings" read it. And from the
+report on every other source (tools/scanwatch.py), which steps are failing: world, tool and step names, nothing else.
 
-  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail", "missed", "scans"} for tools/watchdog.py
+  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail", "missed", "scans", "steps"} for tools/watchdog.py
 
 The token is sent to api.github.com only. It is never printed or written, nor is anything GitHub answers beyond the times
 and yes/no facts above: watchdog.json and the job log are public. It changes nothing."""
@@ -72,6 +73,18 @@ def silence(ask, missed):
     except Exception: return {"at": 0, "min": {}}
 
 
+def scan_steps(ask, missed):
+    """{"at": when the report was made, "bad": [[world, tool, step]]}, only the steps that failed two reports in a row. None
+    when GitHub didn't answer, "off" when no report was ever made. A report that can't be read is {"at": 0}."""
+    st, c, _ = ask("/contents/data/scan-stages.json?ref=live")
+    if st == 404: return "off"
+    if st != 200: missed.append("scan steps"); return None
+    try:
+        r = json.loads(base64.b64decode(c["content"]))
+        return {"at": int(r["at"]), "bad": [[str(y) for y in x["id"]] for x in r["steps"] if x["sure"]]}
+    except Exception: return {"at": 0, "bad": []}
+
+
 def busy(e):
     """A 403 that is GitHub's rate limit, not a refusal: no calls left, asked to wait, or said in words."""
     if e.code != 403: return False
@@ -101,10 +114,10 @@ def asker(token):
 
 def main(out):
     token = os.environ.get("ARCHIVE_TOKEN", "")
-    missed, scans = [], None
+    missed, scans, steps = [], None, None
     ok, detail = verdict(asker(token), time.time(), missed) if token else (False, "the archive token is not set")
-    if token: scans = silence(asker(token), missed)
-    json.dump({"at": int(time.time()), "ok": ok, "detail": detail, "missed": missed, "scans": scans}, open(out, "w"))
+    if token: scans, steps = silence(asker(token), missed), scan_steps(asker(token), missed)
+    json.dump({"at": int(time.time()), "ok": ok, "detail": detail, "missed": missed, "scans": scans, "steps": steps}, open(out, "w"))
     print("Private archive:", "ok" if ok else "BAD", "|", detail)
 
 

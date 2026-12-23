@@ -194,6 +194,11 @@ jobs:
               timeout 60 python3 $T/sourcewatch.py --inbox data/inbox.json --other data/inbox-zenith.json --out data/source-watch.json || true
               git add -A data
             fi
+            # a made-up scan through the real front door each hour, for each tool and world (tools/scantest.py), and every
+            # 5 passes whether each source's scans pass every step (tools/scanwatch.py). Both reports are private, counts and
+            # times only. They change no price, row or listing. Rollback: remove the two files on main.
+            if [ -f $T/scantest.py ]; then SCAN_TEST=1 timeout 150 python3 $T/scantest.py data/scan-test.json /tmp/main/download/version.json || true; git add -A data; fi
+            if [ $(( n % 5 )) -eq 0 ] && [ -f $T/scanwatch.py ]; then timeout 60 python3 $T/scanwatch.py data data/scan-stages.json || true; git add -A data; fi
             # after the board: the hour-by-hour pulse for the morning scoreboard and the 7-day coverage file
             # (pulse.json stays private; covhours.json, spots and counts only, goes public). Rewritten only on change.
             python3 $T/pulse.py data data/pulse.json || true; git add -A data
