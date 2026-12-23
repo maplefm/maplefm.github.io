@@ -25,7 +25,8 @@ for (const p of pages) {
     // a map whose drops only Zenith has a price for shows none, never Windia's: nothing to compare there
     if (want !== got && !(w === "Zenith" && p.startsWith("map/") && !/Most valuable drops/.test(text(h)) && /Mostvaluabledrops/.test(want))) wrong[w].push(p);
   }
-  if (/Windia (price|Free)|in Windia</.test(view(h, "Zenith").replace(/<(style|script)[\s\S]*?<\/\1>/g, ""))) left.push(p);
+  // the footer's links name both worlds' price pages, on purpose
+  if (/Windia (price|Free)|in Windia</.test(view(h, "Zenith").replace(/<(style|script|footer)[\s\S]*?<\/\1>/g, ""))) left.push(p);
 }
 ok(`${pages.length} pages built, ${two} with both worlds' prices`, pages.length > 300 && two > 150, [pages.length, two]);
 for (const w of ["Windia", "Zenith"]) ok(`${w}'s view of every page reads as one built with only ${w}'s prices`, !wrong[w].length, [wrong[w].length, wrong[w].slice(0, 5)]);
