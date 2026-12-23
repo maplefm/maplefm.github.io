@@ -81,6 +81,17 @@ async function places(b, s) {
   { const k = () => p.evaluate(() => document.querySelector("#act .kpis").innerText), two = await p.locator("#aseg button").count(), wk = await k(); if (two) { await p.locator("#aseg button").nth(1).click(); await p.waitForTimeout(400); } ok(s, "its period is true: 30 days is never the same week again", two ? (await k()) !== wk : /Last 7 days/.test(await p.locator("#aseg").innerText()), [two, wk]); }
   ok(s, "no errors on the way", !p.errs.length, p.errs); await p.context().close();
 }
+// every word and number in an item's window can be read, the chart's too, upright and after the phone is turned
+async function small(b, s) {
+  for (const it of ["Steely Throwing Knives", "Work Gloves"]) { const p = await open(b, s, { at: "#item=" + encodeURIComponent(it) }); await card(p, it);
+    for (const t of ["Price history", "More stats"]) { const e = p.locator("#ip button:visible", { hasText: t }).first(); if (await e.count()) { await e.click(); await p.waitForTimeout(500); } }
+    const tiny = () => p.evaluate(() => { const o = [], w = document.createTreeWalker(document.getElementById("ip"), 4); let n; while ((n = w.nextNode())) { const e = n.parentElement; if (!/[a-z0-9]/i.test(n.data) || !e.getClientRects().length || e.closest(".sr, .dl-sr")) continue; let z = parseFloat(getComputedStyle(e).fontSize); const v = e.closest("svg"); if (v && v.viewBox.baseVal.width) z *= v.getBoundingClientRect().width / v.viewBox.baseVal.width; if (z < 11) o.push([Math.round(z * 10) / 10, n.data.trim().slice(0, 20)]); } const t = document.querySelector("#ip .bchart text"), c = document.querySelector("#ip .bchart"); return { tiny: o.slice(0, 6), chart: t && c ? c.getBoundingClientRect().width : 0, cut: c ? [...c.querySelectorAll("text")].filter((e) => { const a = e.getBoundingClientRect(), r = c.getBoundingClientRect(); return a.left < r.left - 1 || a.right > r.right + 1; }).length : 0 }; });
+    // a turned phone lays the card out again: the picture settles within a few frames, on a busy machine a little later
+    const calm = async () => { let x; for (let k = 0; k < 8; k++) { await p.waitForTimeout(400); x = await tiny(); if (!x.tiny.length && !x.cut) break; } return x; };
+    let r = await tiny(); ok(s, it + ": nothing in the window is under 11 px, the chart's numbers too", r.chart > 100 && !r.tiny.length && !r.cut, r);
+    if (s === "phone") { await p.setViewportSize({ width: 664, height: 390 }); r = await calm(); ok(s, it + ": nor after the phone is turned", r.chart > 100 && !r.tiny.length && !r.cut, r); await p.setViewportSize({ width: 320, height: 568 }); r = await calm(); ok(s, it + ": nor on a small phone", r.chart > 100 && !r.tiny.length && !r.cut, r); }
+    ok(s, "no errors on the way", !p.errs.length, p.errs); await p.context().close(); }
+}
 async function links(b, s) {
   for (const [at, t, f] of [["#item=Steely%20Throwing%20Knives", "an item", (p) => card(p, "Steely Throwing Knives")], ["?q=work%20gloves", "a search", async (p) => (await p.locator("#q").inputValue()) === "work gloves" || /item=Work/.test(p.url())], ["#deals", "Best deals", (p) => p.locator("#deals-view").isVisible()], ["#sell", "Sell my items", (p) => p.locator("#sell-view").isVisible()], ["#positions", "My positions", (p) => p.locator("#pos-view").isVisible()], ["?w=zenith", "Zenith's prices", (p) => p.evaluate(() => document.querySelector('[data-world="Zenith"]').getAttribute("aria-pressed") === "true")], ["#scan-tab", "the scanner", async (p) => { await p.waitForTimeout(700); return p.locator("#scandlg").isVisible(); }]]) {
     const p = await open(b, s, { at }); ok(s, "a shared link still opens " + t, await f(p), p.url()); await p.context().close(); }
@@ -172,7 +183,7 @@ async function loading(b, s) {
   ok(s, "deals that can't load say so", true); await p.context().unroute(/\/assets\/deals\.js/, no); await press(p, h + " button"); await p.waitForSelector(h + " .fd", { timeout: 15000 }); ok(s, "and Try again brings them", true); await p.context().close();
 }
 (async () => {
-  const b = await pw[ENG].launch(), PARTS = { finding, choosing, places, links, watching, worlds, back, loading, dealing, outage, reader }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
+  const b = await pw[ENG].launch(), PARTS = { small, finding, choosing, places, links, watching, worlds, back, loading, dealing, outage, reader }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
   for (const s of (process.argv[2] || "phone,desk").split(",")) for (const k of only) { try { await PARTS[k](b, s); } catch (e) { ok(s, k + " ran to its end", false, String(e.message).slice(0, 300)); } }
   await b.close(); console.log(bad ? bad + " of " + n + " FAILED" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
 })();

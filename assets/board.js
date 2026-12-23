@@ -3416,7 +3416,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "411ad788", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "f1d39116", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3478,12 +3478,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // from Deals to every price: the words stay in the box, only the list changes
   function lookWord() { var q = boardQ().trim(); return "See \u201c" + (q.length > 24 ? q.slice(0, 23) + "\u2026" : q) + "\u201d in all prices"; }
-  function lookAll() { $("tab-prices").click(); window.scrollTo(0, 0); var v = $("prices-view"); v.tabIndex = -1; v.style.outline = "none"; v.focus({ preventScroll: true }); }
+  function lookAll() { NBAT.prices = { t: "prices", y: 0 }; window.FMNAV("prices", function () {}); var v = $("prices-view"); v.tabIndex = -1; v.style.outline = "none"; v.focus({ preventScroll: true }); }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     $("count").textContent = "";
     var wait = dealsWait(), find = !wait && MEGA && MEGA.length && boardQ().trim(); RSMEMO = null;
-    dealsInto($("mega-list"), "mega", function () { return wait ? [] : megaFind(MEGA || []).map(megaRow); }, { tags: find ? [searchTag()] : [], look: find ? [lookWord(), lookAll] : null, msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
+    dealsInto($("mega-list"), "mega", function () { return wait ? [] : megaFind(MEGA || []).map(megaRow); }, { look: find ? [lookWord(), lookAll, boardQ().trim()] : null, msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
   function bestRows(basel, all) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
@@ -3507,10 +3507,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // those controls sit in the closed Filter here, and Prices shares them: each one that leaves deals out shows as a tag
   // beside the count, so a kind picked on Prices never shortens this list unsaid (Dec 22 2026)
-  function searchTag() { return ["Search: " + boardQ().trim(), function () { $("q").value = CARD_Q = ""; render(); }]; }
   function dealTags() {
     var a = [], lr = lvRange(), c = $("cls"), add = function (t, f) { a.push([t, function () { f(); syncPresets(); render(); }]); };
-    if (boardQ().trim()) a.push(searchTag());   // words left in the search box shorten this list too
     if (state.cat !== "All") add((CATNAME[state.cat] || state.cat) + (state.sub ? ": " + state.sub : ""), function () { state.cat = "All"; state.sub = ""; });
     if (c.value) add(c.options[c.selectedIndex].text, function () { c.value = ""; });
     if (lr[0] != null || lr[1] != null) add("Level " + (lr[0] == null ? "up to " + lr[1] : lr[1] == null ? lr[0] + " or more" : lr[0] + " to " + lr[1]), function () { $("lv-min").value = ""; $("lv-max").value = ""; });
@@ -3521,7 +3519,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function renderDeals() {
     var basel = visible(); renderChips(basel); $("count").textContent = "";
-    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), look: boardQ().trim() ? [lookWord(), lookAll] : null, msg: wait ? ["Loading deals\u2026", ""] : ["No deals in view", "Nothing for sale under typical in the last day."] });
+    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), look: !wait && boardQ().trim() ? [lookWord(), lookAll, boardQ().trim()] : null, msg: wait ? ["Loading deals\u2026", ""] : ["No deals in view", "Nothing for sale under typical in the last day."] });
     // searching on this tab: say which matching items exist but aren't under typical right now, so none seem missing
     var also = $("deal-also"); also.textContent = ""; also.hidden = true;
     if (boardQ().trim()) {
@@ -5648,12 +5646,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (id) { c.appendChild(document.createTextNode(" · Item data from ")); var a = el("a", null, "maplestory.io"); a.href = IO + id; a.target = "_blank"; a.rel = "noopener"; c.appendChild(a); }
   }
   // the card's price chart: every sale and asking price we saw, with the daily typical price as a line
-  function bigChart(i) {
+  function bigChart(i, wide) {
     var pts = (i.sales || []).map(function (x) { return [x.t, x.u, 1]; }).concat((i.asks || []).map(function (x) { return [x.t, x.u, 0]; }));
     var dl = (i.daily || []).filter(function (d) { return d && d[1] > 0; });
     if (pts.length < 3 && dl.length < 2) return null;
     if (pts.length < 3) pts = [];
-    var W = 560, Hh = 210, pl = 46, pr = 14, pt = 12, pb = 24;
+    // drawn at the width it gets on a phone: a 560 wide picture made smaller left its price numbers 5 px high (Dec 23 2026)
+    var room = Math.round(wide || Math.min(560, ($("ip") && $("ip").clientWidth || 560) - 24)), W = room < 560 ? Math.max(220, room) : 560, small = W < 560 ? { "font-size": "11.5" } : {}, Hh = 210, pl = W < 560 ? 52 : 46, pr = 14, pt = 12, pb = 24;
     var ys = pts.map(function (p) { return p[1]; }).concat(dl.map(function (d) { return d[1]; }));
     var lo = quant(ys, .03), hi = quant(ys, .97); if (hi <= lo) { lo *= .8; hi = hi * 1.2 + 1; }
     var span = hi - lo; lo = Math.max(0, lo - span * .06); hi = hi + span * .06;
@@ -5661,7 +5660,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts); if (t1 - t0 < H) { t0 -= H / 2; t1 += H / 2; }
     var X = function (t) { return pl + (t - t0) / (t1 - t0) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (Hh - pt - pb); };
     var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + Hh, role: "img", "aria-label": "Prices over time", "class": "bchart" });
-    [0, 1, 2, 3].forEach(function (k) { var v = lo + (hi - lo) * k / 3; svg.appendChild(svgEl("line", { x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), stroke: "var(--line)" })); svg.appendChild(txt(pl - 5, Y(v) + 3, short(v), { "text-anchor": "end" })); });
+    [0, 1, 2, 3].forEach(function (k) { var v = lo + (hi - lo) * k / 3; svg.appendChild(svgEl("line", { x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), stroke: "var(--line)" })); svg.appendChild(txt(pl - 5, Y(v) + 4, short(v), Object.assign({ "text-anchor": "end" }, small))); });
     if (i.hi > i.lo) svg.appendChild(svgEl("rect", { x: pl, y: Y(i.hi), width: W - pl - pr, height: Math.max(2, Y(i.lo) - Y(i.hi)), fill: "rgba(124,77,230,.13)" }));
     pts.forEach(function (p) { svg.appendChild(p[2] ? svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3.2, fill: "var(--orange)", "fill-opacity": ".6" }) : svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3.2, fill: "none", stroke: "var(--wood)", "stroke-width": "1.3", "stroke-opacity": ".8" })); });
     if (dl.length >= 2) svg.appendChild(svgEl("polyline", { points: dl.map(function (d) { return X(Math.min(t1, Math.max(t0, d[0] + DAY / 2))).toFixed(1) + "," + Y(d[1]).toFixed(1); }).join(" "), fill: "none", stroke: "var(--orange-lo)", "stroke-width": "2.4", "stroke-linejoin": "round", "stroke-linecap": "round" }));
@@ -5681,11 +5680,13 @@ function holdNote(seen, post, bits, t, open, rec) {
       });
     }
     var multi = t1 - t0 > 1.5 * DAY;
-    [t0, (t0 + t1) / 2, t1].forEach(function (t, k) { svg.appendChild(txt(k === 0 ? pl : k === 1 ? (pl + W - pr) / 2 : W - pr, Hh - 6, new Date(t).toLocaleString("en-US", multi ? { month: "short", day: "numeric" } : { hour: "numeric", minute: "2-digit" }), { "text-anchor": k === 0 ? "start" : k === 1 ? "middle" : "end" })); });
+    [t0, (t0 + t1) / 2, t1].forEach(function (t, k) { svg.appendChild(txt(k === 0 ? pl : k === 1 ? (pl + W - pr) / 2 : W - pr, Hh - 6, new Date(t).toLocaleString("en-US", multi ? { month: "short", day: "numeric" } : { hour: "numeric", minute: "2-digit" }), Object.assign({ "text-anchor": k === 0 ? "start" : k === 1 ? "middle" : "end" }, small))); });
     var box = el("div", "subw bchartw"), hd = el("h4"); hd.appendChild(document.createTextNode("Price over time"));
     var sm0 = el("small", null, pts.length ? "dots: sales and asks · line: typical by day" : "typical price by day");
     glines.forEach(function (gl) { var k0 = el("span", "glk"); k0.style.color = gl[1]; k0.textContent = " · " + gl[0]; sm0.appendChild(k0); });
     hd.appendChild(sm0); box.appendChild(hd); box.appendChild(svg);
+    // turned, or opened in a narrower place than guessed: drawn again at the width it has
+    if (window.ResizeObserver) { var ro = new ResizeObserver(function () { if (!box.isConnected) { ro.disconnect(); return; } var w = Math.round(svg.getBoundingClientRect().width); if (!w || Math.abs(Math.min(560, w) - W) < 9) return; ro.disconnect(); requestAnimationFrame(function () { var now = box.isConnected && Math.round(svg.getBoundingClientRect().width), nc = now && bigChart(i, Math.min(560, now)); if (nc) box.replaceWith(nc); }); }); ro.observe(svg); }
     return box;
   }
 
@@ -7391,7 +7392,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
       box.hidden = false; q.setAttribute("aria-expanded", "true");
     }
-    q.addEventListener("input", function () { clearTimeout(t); t = setTimeout(show, 90); });
+    q.addEventListener("input", function () { clearTimeout(t); t = setTimeout(show, 90); if (dealSearch() && window.scrollY > 0) window.scrollTo(0, 0); });   // typed far down the deals: what the words find starts at the top, never above the screen
     q.addEventListener("focus", function () { if (q.value.trim() && KFROM !== q) show(); });   // not when a closing card hands the focus back
     document.addEventListener("fm-abbr", function () { if (!box.hidden && q.value.trim()) show(); });
     q.addEventListener("blur", function () { setTimeout(close, 120); });

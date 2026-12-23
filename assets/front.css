@@ -210,3 +210,6 @@
 #q:not(:placeholder-shown) + .qclr { display: block; }
 .fr .hero.v2 .hsearch .search #q:not(:placeholder-shown) { padding-right: calc(66px + var(--qr)); }
 .qclr:hover { text-decoration: underline; } .qclr:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+/* the smallest words in an item's window: 9.6 to 10.9 px before, under what can be read on a phone */
+.fr #ip :is(.vend .tg, .lsarr, .stt, h4 small, .glk, .inf, .stat small, .guide .src, .guide .src a, .qtag, .gtag) { font-size: 11.5px; }
+.fr #ip .bchartw h4 { gap: 2px 10px; flex-wrap: wrap; } .fr .dealalso .dai span { text-align: left; }

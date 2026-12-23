@@ -121,6 +121,7 @@
     V.next = btn("dl-next", "Show more deals", function () { more(V); }); V.next.hidden = true; h.appendChild(V.next);
     if (window.IntersectionObserver) { V.io = new IntersectionObserver(function (L) { if (L[L.length - 1].isIntersecting && !V.next.hidden) { more(V); V.io.unobserve(V.next); V.io.observe(V.next); } }, { rootMargin: "900px 0px" }); V.io.observe(V.next); }
     V.none = E("div", "empty dl-none"); V.none.hidden = true; h.appendChild(V.none);
+    V.out = E("div", "dl-out"); V.out.hidden = true; h.appendChild(V.out);   // after the last deal, or under "No deals match"
     // the layout follows the width there is and the size text is set to
     V.probe = E("span", "dl-probe", "M"); V.probe.setAttribute("aria-hidden", "true"); h.appendChild(V.probe);
     if (window.ResizeObserver) { var due = 0; V.ro = new ResizeObserver(function () { if (!due) due = requestAnimationFrame(function () { due = 0; layout(V); }); });   // next frame: changing the layout inside the callback makes Safari report a loop
@@ -159,7 +160,7 @@
   }
   function changed(V) { keep(V); redo(V); }
   function sortBy(V, k) { var S = V.S; if (S.k === k) S.dir = -S.dir; else { S.k = k; S.dir = KEY[k][2]; } keep(V); redo(V); }
-  function clear(V) { var S = V.S; S.budget = 0; S.age = 0; S.f = {}; if (H.clearTools && V.tools) H.clearTools(); else V.tags.slice().forEach(function (t) { t[1](); }); keep(V); redo(V); }
+  function clear(V) { var S = V.S; S.budget = 0; S.age = 0; S.f = {}; if (H.clearTools && V.tools) H.clearTools(); keep(V); redo(V); }
   function chips(V) {
     var S = V.S, a = (V.tags || []).slice(), add = function (t, f) { a.push([t, f]); };   // what the board's own controls leave out comes first
     if (S.budget) add("Budget " + M(S.budget), function () { S.budget = 0; });
@@ -250,21 +251,22 @@
       if (R.off.length) { var sh = btn("dl-all", S.all ? "Hide older and sold" : "Show " + R.off.length + " older or sold", function () { S.all = !S.all; keep(V); redo(V); V.info.querySelector(".dl-all").focus({ preventScroll: true }); }); sh.setAttribute("aria-pressed", S.all); inf.appendChild(sh); }
     }
     C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
-    if (C.length > 1 || C.length && !V.look) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
-    if (V.look) inf.appendChild(btn("dl-look", V.look[0], V.look[1]));   // the search shortens the deals; this is the way to every price for the same words
+    if (C.length) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
     inf.hidden = !V.rows.length && !C.length; V.seg.hidden = !V.rows.length; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;
-    var cut = C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
-    if (none) { V.none.textContent = ""; var ms = cut ? null : V.msg, st = E("strong", null, ms && !V.rows.length ? ms[0] : cut ? "No deals match your filters" : "Nothing available right now"); V.none.appendChild(st);
+    var find = V.look && V.look[2], cut = C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
+    var lost = none && !cut && find && !V.rows.length ? "No deals match \u201c" + (find.length > 40 ? find.slice(0, 39) + "\u2026" : find) + "\u201d" : "";   // or the words in the search box are
+    V.out.textContent = ""; V.out.hidden = !find; if (find) V.out.appendChild(btn("dl-look", V.look[0], V.look[1]));
+    if (none) { V.none.textContent = ""; var ms = cut ? null : lost ? [lost, "Nothing on this list has these words right now."] : V.msg, st = E("strong", null, ms && !V.rows.length ? ms[0] : cut ? "No deals match your filters" : "Nothing available right now"); V.none.appendChild(st);
       V.none.appendChild(document.createTextNode(ms && !V.rows.length ? ms[1] || "" : cut ? (S.budget ? "Raise your budget or clear a filter." : "Clear a filter to see more.") : "New deals show here as soon as a scanner finds them."));
       if (ms && ms[2] && !V.rows.length) V.none.appendChild(btn("dl-again", "Try again", ms[2])); }
-    V.say.textContent = V.rows.length ? R.on.length + " deals available, " + KEY[S.k][S.dir < 0 ? 3 : 4].toLowerCase() + " first" : "";
+    V.say.textContent = V.rows.length ? R.on.length + " deals available, " + KEY[S.k][S.dir < 0 ? 3 : 4].toLowerCase() + " first" : cut ? "No deals match your filters" : lost ? "No deals match" : "";
     V.shown = { on: R.on, off: old }; if (H.count) H.count(V.kind, !V.rows.length ? null : R.on.length, V.rows.length);
   }
   window.FMDEALS = {
     init: function (h) { H = h; },
     // kind: mega or best. rows: see board.js dealRow(). opt.msg: what to say when there are none. opt.tools: the board's
-    // own kind, class and watchlist controls, shown inside Filter. opt.tags: what those controls leave out, [words, undo]. opt.look: a way out of the deals, [words, go]
+    // own kind, class and watchlist controls, shown inside Filter. opt.tags: what those controls leave out, [words, undo]. opt.look: the search shortens the deals, and this is the way to every price for the same words, [button, go, words]
     render: function (kind, host, rows, opt) {
       var V = VIEWS[kind]; opt = opt || {};
       if (!V || V.host !== host) { V = VIEWS[kind] = { kind: kind, host: host, S: saved(kind), open: false, exp: null, rows: [] }; build(V); }
