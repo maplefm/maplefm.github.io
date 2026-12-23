@@ -22,7 +22,7 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW, etDay, KEEP_PUB_S } from "./fast.js";
 import { dmSend } from "./dm.js";
-import { holdTable, holdSure, holdDeals, holdPosts, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold } from "./hold.js";
+import { holdTable, holdSure, holdDeals, holdPosts, holdStreams, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -1671,7 +1671,9 @@ export async function pipeFile(resp, w, enc, hp, mk, ak = 0, ib = null) {
   await eachDoc(resp, async (t) => {
     if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
     // a document that should be read and can't be is left out: it could hold a deal
-    if (hp && mayHold(t, docAt(t), hp.table, Date.now())) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts, 0, hp.looks); t = JSON.stringify(d); } catch (e) { return; } }
+    // hp.zenith: for the stream reads, Zenith's rule as well
+    const z = hp && hp.zenith ? await hp.zenith() : null, one = hp && mayHold(t, docAt(t), hp.table, Date.now()), two = z && mayHold(t, docAt(t), z.table, Date.now());
+    if (one || two) { try { const d = JSON.parse(t); if (one) holdDeals([d], hp.table, hp.posts, 0, hp.looks); if (two) holdStreams(d, z.windia, z.table, z.posts, 0, z.looks); t = JSON.stringify(d); } catch (e) { return; } }
     if (ib) t = await ib(t);
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
@@ -1699,6 +1701,12 @@ export function inboxMasker(secret) {
 // (48 MB) ran the Worker out of resources, error 1102 on about half of all calls (Dec 8 2026).
 function docU(t) { const i = t.lastIndexOf('],"who"'), m = i < 0 ? null : /"u":(\d+)/.exec(t.slice(i)); return m ? Number(m[1]) * 1000 : 0; }
 
+// Zenith's side of the stream reads (hold.js, holdStreams): its rule, what its fast lane knows, and the channels known as
+// Windia's. The list says when it was made: one that is 12 hours old counts for nothing, as on the board
+async function streamRule(env, ref) {
+  const [h, looks, v] = await Promise.all([holdRule(env, "Zenith"), fastLooks(env, "Zenith"), archFetch(env, "data/stream-worlds.json", 300, ref).then((r) => (r ? r.json() : null)).catch(() => null)]);
+  return { table: h.table, posts: h.posts, looks, windia: v && Array.isArray(v.windia) && Date.now() - Date.parse(v.at) < 12 * 3600e3 ? new Set(v.windia) : null };
+}
 async function dataLive(req, env) {
   // Open to everyone: the board shows every listing without signing in. Discord sign-in is for contributing and
   // earning. Bulk pulling is still held back per address (and per account when signed in), and every copy carries
@@ -1724,6 +1732,7 @@ async function dataLive(req, env) {
   // the fast lane is read first: what it knows about a listing counts for the archive's rows of it too
   const fd = hp || !WORLD_FILES[world] ? (await fastDocs(env, WORLD_FILES[world] ? "Zenith" : undefined, { publicKeys: true, keepS: hp ? KEEP_PUB_S : 0 })).docs : [];
   if (hp) hp.looks = listings(fd, Math.floor(Date.now() / 1000));
+  let zr = null; const zenith = () => zr || (zr = streamRule(env, ref));
   const ib = inboxMasker(env.SESSION_SECRET);
   const { readable, writable } = new TransformStream();
   (async () => {
@@ -1734,7 +1743,7 @@ async function dataLive(req, env) {
       if (!parts[i]) continue;
       await w.write(enc.encode((first ? "" : ",") + JSON.stringify("data/" + FILES[i]) + ":")); first = false;
       // everyone but deal holders: fresh deals stay out for their first 10 minutes (hp)
-      try { await pipeFile(parts[i], w, enc, hp, mk, after, ib); } catch (e) { await w.write(enc.encode("]")); }
+      try { await pipeFile(parts[i], w, enc, hp && /^streams/.test(FILES[i]) ? Object.assign({ zenith }, hp) : hp, mk, after, ib); } catch (e) { await w.write(enc.encode("]")); }
     }
     // the fast lane: new rows the pump hasn't folded in yet (Windia's board only), with the public keys (no tag)
     if (!WORLD_FILES[world]) {
