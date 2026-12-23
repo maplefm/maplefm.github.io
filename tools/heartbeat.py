@@ -31,8 +31,8 @@ CHECKS = {
     "watchdog": (H, 5 * H, "The hourly health check ran and its result is online"),
     "prices-windia": (H // 4, 3 * H // 4, "Windia prices are online and under 30 minutes old"),
     "prices-zenith": (H // 4, 3 * H // 4, "Zenith prices are online and under 30 minutes old"),
-    "scans-windia": (H, 5 * H, "The main scan feed sent Windia shops in the last 6 hours"),
-    "scans-zenith": (H, 5 * H, "The main scan feed sent Zenith shops in the last 6 hours"),
+    "scans-windia": (H, 2 * H, "The main scan feed sent Windia shops in the last 3 hours"),
+    "scans-zenith": (H, 2 * H, "The main scan feed sent Zenith shops in the last 3 hours"),
     "site": (H, 12 * H, "The board, item pages, !price and the server's board work in a real browser"),
     "jobs": (H, 12 * H, "The daily and weekly jobs ran on time and none keeps failing"),
     "account-backups": (H, 12 * H, "The newest copy of players' accounts is recent and intact"),
@@ -40,9 +40,9 @@ CHECKS = {
     "discord": (H, 12 * H, "Discord feeds and roles report no error"),
     "vault": (24 * H, 14 * H, "Last night's copy of every scan and stream was saved and read back"),
 }
-# the scan feed: 6 hours is tools/sourcewatch.py's "down". Nov 28 to Dec 22 it was silent for longer 5 times in Windia and 6 in
-# Zenith (up to 73 h), real stops and no nightly pause: nothing over 1 hour from Dec 18 to 22
-MIN_ROWS, PRICE_MIN, SCAN_MIN = 100, 30, 360
+# the scan feed: from Nov 28 to Dec 22 it was silent for over 3 hours 9 times in Windia and 10 in Zenith, and each of those
+# lasted 4 to 73 hours: real stops, no nightly pause. The owner's DM (watchdog, "Zenith listings") comes after 2 hours
+MIN_ROWS, PRICE_MIN, SCAN_MIN = 100, 30, 180
 # what each job may spend on a monitor that doesn't answer: (tries, seconds each). The pump asks again 10 minutes later anyway
 PATIENCE = {"pump": (1, 4)}
 

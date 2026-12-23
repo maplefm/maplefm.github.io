@@ -2,7 +2,7 @@ import { shownName } from "./names.js";
 
 // the Eastern day (daylight time included), as tools/ranks.py counts it
 const ETF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
-function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); }
+export function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); }
 
 // Fast lane for new listings. A watcher's upload lands in the inbox at once, but the pump folds uploads into the
 // board every few minutes (it rebuilds the whole board and commits it). New open shop listings from a verified upload
@@ -11,6 +11,7 @@ function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d
 // board for sure, and its rows stop being served from here.
 
 const KEEP_S = 20 * 60;            // only rows the watcher saw in the last 20 minutes
+export const KEEP_PUB_S = 40 * 60; // visitors' copy: longer, or a listing that had to wait 25 minutes (hold.js) would never show
 const SHOW_S = 60 * 60;            // a scanner's fast copy is sent (maybe empty) for an hour, so browsers drop old rows
 
 let made = false;
@@ -88,7 +89,7 @@ export async function fastPut(env, msg, blocked) {
     await ensure(env);
     // nobody but the partner shows under the partner's names (worker/src/names.js, Dec 20 2026)
     const nm = String(await shownName(String(m.nm || m.ign || "").replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 16), h, sha)).slice(0, 21);
-    const st = env.INBOX_DB.prepare("INSERT OR REPLACE INTO fast (h, k, posted, row, nm) VALUES (?, ?, ?, ?, ?)");
+    const st = env.INBOX_DB.prepare("INSERT INTO fast (h, k, posted, row, nm) VALUES (?, ?, ?, ?, ?) ON CONFLICT (h, k) DO UPDATE SET posted = excluded.posted, nm = excluded.nm, row = json_set(excluded.row, '$.f', COALESCE(json_extract(fast.row, '$.f'), fast.posted))");      // f: when it first came
     const batch = rows.slice(0, 400).map((r) => st.bind(h, JSON.stringify((r.w ? ["Z"] : []).concat(r.chat ? ["c", r.s, r.i, r.p] : [r.s, r.i, r.p, r.q, r._o || 0])), Date.now(), JSON.stringify(r), nm));
     batch.push(env.INBOX_DB.prepare("DELETE FROM fast WHERE posted < ?").bind(Date.now() - 2 * SHOW_S * 1000));
     await env.INBOX_DB.batch(batch);
@@ -137,7 +138,7 @@ export async function fastDocs(env, world, opts) {
       }
       SEEN = { at: nowMs, keys: Object.values(keys) };
     }
-    const from = Math.min(SEEN.at - 1, Math.max(cut, nowMs - (KEEP_S + 180) * 1000));
+    const keep = (opts && opts.keepS) || KEEP_S, from = Math.min(SEEN.at - 1, Math.max(cut, nowMs - (keep + 180) * 1000));
     const r = await env.INBOX_DB.prepare("SELECT h, posted, row, nm FROM fast WHERE posted > ? ORDER BY posted").bind(from).all();
     const by = {}, day = etDay(nowMs);
     let ver = 0;
@@ -153,8 +154,9 @@ export async function fastDocs(env, world, opts) {
       const d = doc(x.h, !!row.chat, x.nm);
       d._m = Math.max(d._m, x.posted); ver = Math.max(ver, x.posted);
       if (x.posted <= cut) continue;
-      if (nowMs / 1000 - row.t > KEEP_S) continue;
-      delete row.chat; d.rows.push(row);
+      if (nowMs / 1000 - row.t > keep) continue;
+      Object.defineProperty(row, "came", { value: row.f || x.posted });      // for the hold only: not listed, so never sent
+      delete row.f; delete row.chat; d.rows.push(row);
     }
     const docs = Object.values(by).map((d) => { d.at = new Date(d._m).toISOString(); d.u = Math.floor(d._m / 1000); delete d._m; return d; });
     if (opts && opts.publicKeys) {

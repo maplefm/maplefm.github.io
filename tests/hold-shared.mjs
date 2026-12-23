@@ -237,7 +237,7 @@ if (!process.env.HOLD_FAULT && !process.env.WORKER_SRC) {
     ["a link's code opened by its own clock", "index.js", "held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS)", "held = !rec.sold && nowS - t < 600", /FAIL Zenith \/link \(private message\): could still be posted/],
     ["a job that went quiet read as not posted", "hold.js", "if (rec.asof < start + WIN_S) return start + MAX_S;", "", /FAIL Windia: the posting job last reported before minute 12/],
     ["a restart forgotten", "hold.js", "rec.gaps.forEach(", "[].forEach(", /FAIL Zenith: restarted 7 minutes ago/],
-    ["one second early", "hold.js", "if (!h || nowS >= h.end) return false;", "if (!h || nowS + 1 >= h.end) return false;", /FAIL Windia: never posted: held at 14:59(?=[^]*FAIL Zenith: accepted at 15:00)/],
+    ["one second early", "hold.js", "if (nowS >= h.end) return false;", "if (nowS + 1 >= h.end) return false;", /FAIL Windia: never posted: held at 14:59(?=[^]*FAIL Zenith: accepted at 15:00)/],
     ["a sold copy shown while another is held", "hold.js", "return !r.so || !!(h.seen && h.seen[2] > 0);", "return !r.so;", /FAIL Windia \/data\/fast: one copy sold, another still protected/],
     ["older looks at a held listing left in", "hold.js", "  if (!table || !table.old.size) return false;", "  return false;", /FAIL an upload from hours ago/],
     ["no prices read as nothing to hold", "hold.js", "if (!e) return B_COULD;", "if (!e) return 0;", /FAIL with no prices to judge by(?=[^]*)|FAIL Windia \/data\/fast: a name with no price/],

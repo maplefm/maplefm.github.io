@@ -28,6 +28,9 @@
 //    sent it: it becomes a real deal (25% under), or its stats are read and it is a real deal on its own line.
 // 5. A copy that sold is public at once, unless the same seller still has another at the same price under protection.
 // 6. When in doubt it holds: no prices to judge by, a name the board doesn't know yet, or stats read only in part.
+// 7. The server judges a listing by prices it knows were the newest when the listing reached us (SURE below). While it
+//    can't know (GitHub doesn't answer, the prices stopped coming), a new listing waits, whatever it looks like, until
+//    newer prices or an answer arrive, and never longer than 25 minutes after it first reached us.
 
 /* HOLD CORE: copied into assets/board.js by tools/bust.py. Plain old JavaScript, no imports. */
 var HOLD_S = 600;                // members have a posted deal to themselves this long
@@ -146,15 +149,34 @@ function look(r, table, rec, nowS) {
   return start ? { start, seen, end: holdEnd(start, post, rec) } : null;
 }
 // when a listing goes public (epoch seconds), 0 for "it was never protected"
-export function heldUntil(r, table, rec, nowS) { const h = look(r, table, rec, nowS); return h ? h.end : 0; }
+export function heldUntil(r, table, rec, nowS) { const h = look(r, table, rec, nowS); return h ? h.end : unsure(r, table, nowS) ? nowS + 60 : 0; }      // unsure: ask again in a minute
 // may the public not see this row yet? table: holdTable(...), rec: holdPosts(...), both of the row's own world
-export function isHeld(r, table, rec, nowS) {
+export function isHeld(r, table, rec, nowS, came) {
   if (!r || r.k === "b") return false;
   // a row this old with nothing written down is public, whatever it looks like
   if (nowS - (r.t || nowS) >= MAX_S && !(table && table.old.has(r.s))) return false;
+  // nor is one that came 25 minutes ago while nobody could be sure of the prices, however often it is scanned again
+  const first = r.came || came;
+  if (first && (!table || first > table.sure) && nowS * 1000 - first >= MAX_S * 1000) return false;
   const h = look(r, table, rec, nowS);
-  if (!h || nowS >= h.end) return false;
+  if (!h) return unsure(r, table, nowS, came);
+  if (nowS >= h.end) return false;
   return !r.so || !!(h.seen && h.seen[2] > 0);
+}
+// Rule 7. table.sure: the moment (ms) up to which these prices are known to have been the newest. Without it (the pump,
+// which makes the prices itself) every listing is judged as it looks.
+// named: when GitHub named the commit these prices were read at (0: it didn't). was: the table used until now.
+const STALE_MS = 30 * 60e3;            // builds come every 6 to 9 minutes. Older prices than this prove nothing
+export function holdSure(table, was, named, nowMs) {
+  const made = table.at > 0 && table.at <= nowMs + 60e3 ? Math.min(table.at, nowMs) : 0;      // a date in the future is no date
+  table.sure = Math.max((was && was.sure) || 0, made, named && made ? Math.min(named, made + STALE_MS) : 0);
+  return table;
+}
+// r.came: when the listing first reached us (ms, fast.js); came: when its document did; with neither, its scan's own time
+function unsure(r, table, nowS, came) {
+  if (!table || table.sure == null || r.so) return false;
+  const at = r.came || came || (r.t || nowS) * 1000;
+  return at > table.sure;
 }
 // takes the held rows out of a list of upload documents, in place
 export function holdDeals(docs, table, rec, nowMs) {
@@ -163,7 +185,7 @@ export function holdDeals(docs, table, rec, nowMs) {
   const own = (r, d) => (r && !r.t ? Object.assign({}, r, { t: Math.floor((Date.parse(d.at) || nowS * 1000) / 1000) }) : r);   // a row without its own time has its upload's
   for (const d of docs) if (d && Array.isArray(d.rows)) d.rows = d.rows.filter((r) => {
     if (!r || r.so) return true;
-    const o = own(r, d), h = isHeld(o, table, rec, nowS), k = holdKey(r.s, r.i, r.p); if (h) open.set(k, Math.max(open.get(k) || 0, o.t));
+    const o = own(r, d), h = isHeld(o, table, rec, nowS, Math.max(Date.parse(d.at) || 0, (d.u || 0) * 1000)), k = holdKey(r.s, r.i, r.p); if (h) open.set(k, Math.max(open.get(k) || 0, o.t));
     return !h;
   });
   // the same seller sold one at that price and still has another under protection: seen open in the same look, or later
@@ -188,7 +210,7 @@ export function markHeld(k, firstMs, worlds, nowMs) {
   return worlds.some(({ table, posts }) => {
     if (table && [...marked(table, posts, nowS)].some((x) => x.startsWith(pre))) return true;
     if (nowMs - firstMs >= MAX_S * 1000) return false;
-    if (!table) return true;
+    if (!table || firstMs > table.sure) return true;      // (no sure, as in the pump: never)
     const e = itemOf(i, table);
     return !!e && u < Math.max(e.typ, e.top, ...(e.hl || []).map((l) => l[0])) * HOLD_CUT;
   });
