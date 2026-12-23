@@ -32,7 +32,7 @@ jobs:
     concurrency:
       group: smoke-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
+    timeout-minutes: 45       # Dec 23 2026: the job now runs 34-37 min (world switch ~5.5, smoke.cjs ~6.5, ledger ~3.3) and the limit alone cut it at 35. More time, no test dropped; a hung step still stops at 45. (Dec 20: 25 -> 35 for the same reason.)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
