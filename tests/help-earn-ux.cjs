@@ -79,12 +79,25 @@ srv.listen(PORT, async () => {
     ok(`${tag} help: nothing found says so and offers the Discord`, s2.none && s2.discord && s2.groups === 0, JSON.stringify(s2));
     ok(`${tag} help: the menu has no second search box here`, await p.evaluate(() => !document.querySelector(".sitenav .sn-search")));
     const pl = await p.evaluate(() => { const a = document.getElementById("hpl"), r = a.getBoundingClientRect(); return { href: a.getAttribute("href"), text: a.textContent, h: r.height, shown: r.width > 0 }; });
-    ok(`${tag} help: the same box offers the price list for what was typed`, pl.href === "/?q=qwertyzz" && pl.text === "Search prices for “qwertyzz”" && pl.shown && pl.h >= 24, JSON.stringify(pl));
+    ok(`${tag} help: the same box offers the site search for what was typed`, pl.href === "/?q=qwertyzz" && pl.text === "Search the site for “qwertyzz”" && pl.shown && pl.h >= 24, JSON.stringify(pl));
+    // an iPhone draws no clear mark: the word Clear does it, and the browser's own mark is hidden
+    const cl = await p.evaluate(() => { const b = document.getElementById("hclr"), r = b.getBoundingClientRect(); return { shown: !b.hidden && r.width >= 24 && r.height >= 24, text: b.textContent, mark: [...document.styleSheets].some((ss) => { try { return [...ss.cssRules].some((r) => /\.hs input::-webkit-search-cancel-button/.test(r.selectorText || "") && r.style.display === "none"); } catch (e) { return false; } }) ? "none" : "shown" }; });
+    ok(`${tag} help: a Clear word at the end of the box, the browser's mark hidden`, cl.shown && cl.text === "Clear" && cl.mark === "none", JSON.stringify(cl));
+    await p.click("#hclr");
+    const cl2 = await p.evaluate(() => ({ q: document.getElementById("hq").value, focus: document.activeElement.id, hid: document.getElementById("hclr").hidden, rows: [...document.querySelectorAll(".hg li")].filter((l) => !l.hidden).length }));
+    ok(`${tag} help: Clear empties the box, keeps the cursor there and shows every answer again`, cl2.q === "" && cl2.focus === "hq" && cl2.hid && cl2.rows >= 14, JSON.stringify(cl2));
+    await p.fill("#hq", "x".repeat(300)); await p.waitForTimeout(100);
+    ok(`${tag} help: a very long word doesn't make the page slide sideways`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     if (scheme === "light") {
-      await p.fill("#hq", "steely throwing"); await p.press("#hq", "Enter"); await p.waitForURL((u) => u.pathname === "/"); await p.waitForTimeout(1500);
-      const pq = await p.evaluate(() => ({ path: location.pathname, box: (document.getElementById("q") || {}).value }));
-      ok(`${tag} help: an item name + Enter searches the price list for it`, pq.path === "/" && /steely throwing/i.test(pq.box || "") , JSON.stringify(pq) + " " + p.url());
-      c.snapAsked.length = 0;   // the price list itself loads the board; only Earn's own fetches count below
+      // no help answer: Enter opens the site's own search (items with prices, quests, maps, monsters) with the words in it
+      for (const [w, want] of [["roger's apple", /^\/quest\//], ["orange mushroom", /^\/monster\//], ["henesys", /^\/map\//]]) {
+        await p.fill("#hq", w); await p.press("#hq", "Enter");
+        await p.waitForFunction(() => { const d = document.querySelector("dialog.ss-dlg"); return d && d.open && document.querySelectorAll("#ss-list a").length > 0; }, null, { timeout: 8000 }).catch(() => {});
+        const ss = await p.evaluate(() => { const d = document.querySelector("dialog.ss-dlg"); return { open: !!(d && d.open), box: (document.getElementById("ss-q") || {}).value, first: [...document.querySelectorAll("#ss-list a")].map((a) => a.getAttribute("href")), path: location.pathname }; });
+        ok(`${tag} help: "${w}" + Enter opens the site search with it, which offers ${want.source.replace(/\\/g, "")}`, ss.open && ss.box === w && ss.path === "/help/" && ss.first.some((t) => want.test(t)), JSON.stringify(ss));
+        // the site search box is a search field: the first Escape empties it, the second closes the window
+        await p.keyboard.press("Escape"); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+      }
       await p.goto(U("/help/")); await p.waitForTimeout(200);
     }
     await p.fill("#hq", "shortcuts"); await p.press("#hq", "Enter"); await p.waitForURL(/shortcuts\.html/);
@@ -108,8 +121,9 @@ srv.listen(PORT, async () => {
       }
       await p.goto(U("/help/")); await p.waitForTimeout(200);
       await p.fill("#hq", "how do i scan"); await p.waitForTimeout(150); await p.keyboard.press("Tab");
+      const tab1 = await p.evaluate(() => document.activeElement.id); await p.keyboard.press("Tab");
       const tabbed = await p.evaluate(() => (document.activeElement.querySelector("b") || {}).textContent || document.activeElement.textContent);
-      ok("help: after a search, Tab reaches the first row shown", tabbed === "How to scan and earn", tabbed);
+      ok("help: after a search, Tab goes to Clear, then to the first row shown", tab1 === "hclr" && tabbed === "How to scan and earn", tab1 + " / " + tabbed);
       const said = await p.textContent("#hcount");
       ok("help: the page says how many were found and what Enter opens", /^\d+ answers? found\. Enter opens How to scan and earn$/.test(said), said);
       await p.fill("#hq", ""); await p.waitForTimeout(150);
