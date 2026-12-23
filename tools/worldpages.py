@@ -27,10 +27,10 @@ CSS = """.wn{display:flex;gap:10px;flex-wrap:wrap;font-weight:700;font-size:.906
 .lg{display:flex;gap:12px;flex-wrap:wrap;font-size:.8125rem;color:var(--muted)}.lg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .mobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:8px 0}
 .mob{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:6px 10px 6px 6px;text-decoration:none;color:var(--ink)}
-.mob img{width:56px;height:56px;object-fit:contain;image-rendering:pixelated}.mob b{display:block}.mob small{color:var(--muted)}
+.mob img{width:56px;height:56px;object-fit:contain;image-rendering:pixelated}.mob>span:only-child{grid-column:1/-1}.mob b{display:block}.mob small{color:var(--muted)}
 .hid{background:#b45cff22;border-left:4px solid #b45cff;border-radius:10px;padding:8px 12px;margin:8px 0}
 .tip{background:var(--panel2);border-left:4px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0}
-.pick{border:1px solid var(--line2);border-radius:16px;padding:12px 14px;margin:10px 0;background:var(--panel2)}.pick h3{margin:0 0 4px;font-size:1rem}
+.pick{border:1px solid var(--line2);border-radius:16px;padding:12px 14px;margin:10px 0;background:var(--panel2)}.pick h3{display:flex;flex-wrap:wrap;align-items:center;gap:16px 10px;margin:0 0 4px;font-size:1rem}.pick h3 .navh{margin-left:0}
 .toc{columns:2;column-gap:20px;padding-left:18px}@media (max-width:560px){.toc{columns:1}}.toc li{break-inside:avoid;margin:2px 0}
 .sprite{width:96px;height:96px;object-fit:contain;image-rendering:pixelated;background:var(--panel2);border-radius:16px;padding:6px}
 main .card .toplv a{text-decoration:none;display:grid;grid-template-columns:8.5rem minmax(0,1fr) auto;gap:2px 12px;align-items:center;min-height:44px;padding:8px 4px;border-top:1px solid var(--line);color:var(--ink)}main .card .toplv a:first-child{border-top:0}main .card .toplv a:hover b{color:var(--accent)}.toplv b{font-weight:700}.toplv span{color:var(--muted);font-size:.875rem;min-width:0}.toplv i{font-style:normal;color:var(--muted)}
