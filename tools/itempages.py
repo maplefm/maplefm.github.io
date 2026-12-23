@@ -207,6 +207,9 @@ main .card table small a:not([class]){color:var(--accent);font-weight:600}
 main .card table.rows tr{position:relative}
 main .card table.rows tr:hover td{background:var(--panel2,#f7f2ff)}
 main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{content:"";position:absolute;inset:0}
+/* Safari's engine: the first cell holds the tap area, not the row. See the note in world.css (SA-76, Dec 22 2026) */
+@supports (-webkit-hyphens:none){main .card table.rows tr{position:static}main .card table.rows td:first-child{position:relative}main .card table.rows.fitting td:first-child a:first-child::after{display:none}}
+@supports (-webkit-hyphens:none) and (width:1cqw){main .card:has(>table.rows),main .card :has(>table.rows){container-type:inline-size}main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{right:auto;width:100cqw}}
 main .card table.rows small a,main .card table.rows td:not(:first-child) a{position:relative;z-index:1}
 main .card table.rows td:first-child>a:first-child img{vertical-align:-6px;margin-right:4px}
 .backrow{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 10px}
@@ -416,6 +419,14 @@ def card_jump(name):
     """Links people share end in #card: the page sends the visitor straight to the item's live card on the board.
     Discord and search engines never see the part after #, so they still read this page's own title, price and picture."""
     return "<script>if(location.hash===\"#card\")location.replace(\"/#item=\"+encodeURIComponent(" + json.dumps(name).replace("<", "\\u003c") + "))</script>"
+
+
+# The page is built with Windia's numbers and item/live.js takes them off for a visitor of another world, but on a slow
+# connection the page is drawn before that file arrives. Until it has run, such a visitor sees the item's name and
+# "Loading", never Windia's numbers (owner, Dec 22 2026: no temporary display of the wrong world's prices). Sits right
+# after the name, before the first number, and names the worlds the way live.js does (FM_WORLDS there).
+OTHER_WORLD = """<style>.fm-ow .lay-item section>:not(.hd):not(#owl),.fm-ow .lay-item .hd .sub,.fm-ow #upd{visibility:hidden}</style><script>(function(d){try{var m=/[?&]w=([a-z]+)/i.exec(location.search),w=(m?m[1]:localStorage.getItem("fm-world")||"").toLowerCase(),W={zenith:"Zenith"}[w];if(!W)return;d.documentElement.classList.add("fm-ow");d.title=d.querySelector(".hd h1").textContent+" in "+W+" · Club FM";d.currentScript.insertAdjacentHTML("beforebegin",'<p class="note" id="owl">Loading '+W+"'s price.</p>");window.FM_OW=W}catch(e){}})(document)</script>"""
+OTHER_WORLD_ERR = "var o=document.getElementById(&#39;owl&#39;);if(o)o.textContent=FM_OW+&#39;\\&#39;s price didn\\&#39;t load. Reload the page to try again.&#39;"
 
 
 def og_url(s, r):
@@ -869,7 +880,7 @@ def main():
         v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) == 2 and all(r["v2p"]) else None
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
-{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
+{OTHER_WORLD}{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else ("Sells for" if v2p else "Typical") if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
 {f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in lines)}</ul>
@@ -888,7 +899,7 @@ def main():
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=9" defer></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=10" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},

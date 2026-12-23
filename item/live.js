@@ -4,8 +4,15 @@
 // prices-<world>.json (cut from summary-<world>-public.json, which is read instead when it is missing), records in
 // records-<world>.json.
 var FM_WORLDS = ["Windia", "Zenith"];
-var FM_WORLD = (function () {
+function fmWorldNow() {
   try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = m ? m[1] : localStorage.getItem("fm-world") || ""; w = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); return FM_WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; }
+}
+var FM_WORLD = fmWorldNow();
+// the other world picked on the board since this page opened (Back to it, or another tab): the page starts over in it
+(function () {
+  var again = function () { if (fmWorldNow() !== FM_WORLD) location.reload(); };
+  addEventListener("pageshow", function (e) { if (e.persisted) again(); });
+  addEventListener("storage", function (e) { if (e.key === "fm-world") again(); });
 })();
 var FM_LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/";
 function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD === "Windia" ? "summary-public.json" : "summary-" + FM_WORLD.toLowerCase() + "-public.json") : kind + "-" + FM_WORLD.toLowerCase() + ".json"); }
@@ -19,13 +26,14 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     return n >= 10 ? Math.round(n).toLocaleString("en-US") : f(n, 2);
   }
   function full(n) { return n > 0 && n < 10 && Math.round(n) !== n ? meso(n) : Math.round(n || 0).toLocaleString("en-US"); }
+  function rowsOf(kind) { return fetch(fmWorldFile(kind)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.rows) throw 0; return j; }); }
+  function prices() { return rowsOf("prices").catch(function () { return rowsOf("summary"); }); }      // the small file, else the big one, of the same world
   function set(id, v) { var e = document.getElementById(id); if (e && v) e.textContent = v; }
-  var other = FM_WORLD !== "Windia";
-  fetch(fmWorldFile("prices")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.rows) throw 0; return j; }).catch(function () { return fetch(fmWorldFile("summary")).then(function (r) { return r.ok ? r.json() : null; }); }).then(function (s) {
+  if (FM_WORLD !== "Windia") { otherWorld(); return; }
+  prices().then(function (s) {
     if (!s || !s.rows) return;
     var r = s.rows.filter(function (x) { return x && x.item === name; })[0];
-    // another world with no price for this item yet: say so, and leave the page's Windia numbers labeled as Windia's
-    if (!r || !r.typ) { if (other) set("upd", "No " + FM_WORLD + " price for this yet. The prices shown are Windia's."); return; }
+    if (!r || !r.typ) return;
     var rng = r.hi > r.lo && meso(r.lo) !== meso(r.hi) ? meso(r.lo) + " to " + meso(r.hi) : meso(r.typ), top = null;
     // the same headline as the live card and tools/itempages.py card_top: an equip whose typical is a clean copy's
     // leads with Clean at that typical; anything else with its plain typical (Dec 1 2026: the busiest grade led
@@ -41,8 +49,67 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     set("rng", rng); if (sure) { set("typ", full(tv)); set("t2", meso(tv)); } set("sn", full(r.salesN)); set("ln", full(r.n));
     if (r.best) set("ba", meso(r.best));
     if (r.v2p && sure && !top) { set("la", meso(r.v2p[0])); set("gb", meso(r.v2p[1])); }
-    set("upd", (other ? FM_WORLD + " prices, live" : "Live") + " as of " + new Date(s.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "." + (other && /Price by grade|Typical price by day/.test(document.body.textContent) ? " The grade and daily tables are Windia's." : ""));
+    set("upd", "Live as of " + stamp(s.at) + ".");
   }).catch(function () {});
+  function stamp(t) { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+
+  // Another world (Dec 22 2026, SA-57). The page is built from Windia's numbers, and only some of them used to be
+  // swapped: with an unsure Zenith price the range was Zenith's beside Windia's "Sells for", "List at" and "Good buy
+  // under", and with no Zenith price every number was Windia's. Now every number that belongs to Windia comes off
+  // first, before anything is fetched, and only this world's own numbers go in. What can't be had is said, never
+  // filled in from Windia. What an NPC pays, drops, quests, crafting and base stats are the same in every world.
+  // Runs before assets/pagetabs.js, so a phone gets no tab for a part that was taken off.
+  function otherWorld() {
+    var W = FM_WORLD, lay = document.querySelector(".lay-item"), head = lay && lay.querySelector("section.head"), upd = document.getElementById("upd");
+    if (!head) return;
+    var all = function (q, box) { return [].slice.call((box || head).querySelectorAll(q)); }, off = function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); };
+    var title = (head.querySelector("h1") || {}).textContent || name + " price", big = head.querySelector(".big"), sub = head.querySelector(".sub"), cta = head.querySelector("a.cta"), grid = head.querySelector(".grid");
+    var note = all("p.note").filter(function (e) { return e.id !== "owl" && !/\b(v2p|rec)\b/.test(e.className); })[0], how = note && note.querySelector('a[href^="/how-it-works"]');
+    document.title = title + " in " + W + " · Club FM";
+    if (sub) sub.textContent = sub.textContent.replace("· Windia ·", "· " + W + " ·");
+    if (cta) cta.setAttribute("href", "/?w=" + W.toLowerCase() + "#item=" + encodeURIComponent(name));
+    all(".ans, .v2p").forEach(off);
+    // the bullets are Windia's prices and sales; the one that says where it drops stays
+    all(".sum li").forEach(function (e) { if (!/^(Drops from|Best measured drop)/.test(e.textContent)) off(e); });
+    all(".sum").forEach(function (e) { if (!e.children.length) off(e); });
+    ["t2", "sn", "ln", "ba"].forEach(function (id) { var e = document.getElementById(id); if (e) off(e.parentNode); });
+    all('section[data-tab="Zenith"], section[data-tab="Stacks"], section[data-tab="History"], section[data-tab="Grades"]', lay).forEach(off);
+    all(".faq h3", lay).forEach(function (e) { if (/^How much is /.test(e.textContent)) { off(e.nextElementSibling); off(e); } });
+    all(".faq", lay).forEach(function (e) { if (!e.querySelector("h3")) off(e); });
+    all(".rel a", lay).forEach(function (e) { var t = e.lastChild, i = t && t.nodeType === 3 ? t.data.lastIndexOf(" · ") : -1; if (i > 0) t.data = t.data.slice(0, i); });
+    all('section[data-tab="More"] h2', lay).forEach(function (e) { e.textContent = e.textContent.replace(/ prices$/, " items"); });
+    all(".col", lay).forEach(function (e) { if (!e.children.length) off(e); });
+    lay.className = lay.className.replace(/\bn\d\b/, "n" + lay.querySelectorAll(".col").length);
+    function span(id, v) { var e = document.createElement("span"); e.className = "mz"; e.id = id; e.textContent = v; return e; }
+    function put(e, parts) { e.textContent = ""; parts.forEach(function (x) { e.appendChild(typeof x === "string" ? document.createTextNode(x) : x); }); }
+    function say(top, text, foot) { if (big) put(big, [top]); if (note) put(note, [text]); if (upd) { upd.textContent = foot ? foot + " " : ""; var a = document.createElement("a"); a.href = "?w=windia"; a.setAttribute("data-nocard", ""); a.textContent = "See Windia's price"; upd.appendChild(a); } gridDone(); }
+    function gridDone() { if (grid) grid.style.display = grid.children.length ? "" : "none"; }
+    function cell(label, v, id, before) { var d = document.createElement("div"), s = document.createElement("span"), b = document.createElement("b"); s.textContent = label; b.id = id; if (/^\d.*[\dKMB]$|^\d$/.test(v) && id !== "sn" && id !== "ln") b.className = "mz"; b.textContent = v; d.appendChild(s); d.appendChild(b); grid.insertBefore(d, before); }
+    say("…", "Loading " + W + "'s price.");
+    // Windia's numbers are off: the page can be seen (tools/itempages.py OTHER_WORLD hid it until here)
+    off(document.getElementById("owl")); document.documentElement.classList.remove("fm-ow");
+    prices().then(function (s) {
+      if (!s || !s.rows || (s.world && s.world !== W)) throw 0;
+      var r = s.rows.filter(function (x) { return x && x.item === name; })[0], live = W + " prices, live as of " + stamp(s.at) + ".";
+      if (!r || !r.typ) { say("No " + W + " price yet", "It fills in as players scan " + W + ".", live); return; }
+      // the same rules as tools/itempages.py: card_top, firm and asked
+      var clean = !!(r.equip && r.basis === "clean"), lo = r.lo || r.typ, hi = r.hi || r.typ, flags = r.flags || [];
+      if (clean && !(lo <= r.typ && r.typ <= hi)) lo = hi = r.typ;
+      var sure = clean || (r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !flags.some(function (f) { return /^Rough price/.test(f); }));
+      var v2 = sure && !clean && r.v2p && r.v2p[0] && r.v2p[1] ? r.v2p : null, label = clean ? "Typical clean" : v2 ? "Sells for" : "Typical";
+      var asks = r.kind !== "sale" || /^(asknow|ask|asks)$/.test(r.basis || ""), conf = { verified: "Verified", watched: "Watched", lead: "Lead" }[r.conf];
+      say(span("rng", hi > lo && meso(lo) !== meso(hi) ? meso(lo) + " to " + meso(hi) : meso(r.typ)), "", live);
+      if (clean && big) { var sm = document.createElement("small"); sm.textContent = "Clean"; big.appendChild(sm); }
+      if (note) put(note, (sure ? [label + " ", span("typ", full(r.typ)), (asks && !clean ? ", from asking prices" : "") + (conf ? " · " + conf : "")] : ["No sure typical yet, the range is what was seen"]).concat(how ? [" · ", how] : []));
+      if (v2 && note) { var p = document.createElement("p"), la = document.createElement("b"), gb = document.createElement("b"); p.className = "note v2p"; la.className = gb.className = "mz"; la.id = "la"; gb.id = "gb"; la.textContent = meso(v2[0]); gb.textContent = meso(v2[1]); put(p, ["List at ", la, " · Good buy under ", gb]); note.parentNode.insertBefore(p, note.nextSibling); }
+      if (grid) {
+        var first = grid.firstElementChild;
+        cell(clean ? "Typical, clean" : label, sure ? meso(r.typ) : "not sure yet", "t2", first); cell("Sales seen", full(r.salesN), "sn", first); cell("Listings seen", full(r.n), "ln", first);
+        if (r.best) cell("Cheapest ask now", meso(r.best), "ba", first);
+        gridDone();
+      }
+    }).catch(function () { say(W + "'s price didn't load", "Reload the page to try again, or open the live card."); });
+  }
 })();
 // A record sale (Nov 29 2026): the highest sale our scanners caught for this item, from the sales job's records file.
 (function () {

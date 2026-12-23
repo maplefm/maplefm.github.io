@@ -1,7 +1,7 @@
 // Names on one line (assets/fitline.js) must come out exactly as the first version laid them out, and without freezing
 // a phone. The first version is kept below as the yardstick: it measured after every name.
 // For each page and width this lays the tables out both ways and compares every cell.
-//   node tests/fitline-same.cjs [pages=all|N] [shard=i/n] [widths=390,1440]
+//   node tests/fitline-same.cjs [pages=all|N] [shard=i/n] [widths=390,1440]      ENGINE=webkit or firefox where installed
 // PLANT=1 plants a fault (one name too few wrapped); the check must then fail.
 const fs = require("fs"), path = require("path"), http = require("http");
 let pw; try { pw = require("playwright"); } catch (e) { pw = require(path.join(process.cwd(), "node_modules/playwright")); }
@@ -27,7 +27,7 @@ const OLD = `(function () {
     }
     if (over(t, W) || t.offsetHeight > h0 + 2) { t.classList.remove("one"); cells.forEach(function (td) { td.style.fontSize = ""; td.style.whiteSpace = ""; }); }
   }
-  [].forEach.call(document.querySelectorAll("main table.rows"), function (t) { if (t.parentElement && t.parentElement.clientWidth) fitTable(t); });
+  [].forEach.call(document.querySelectorAll("main table.rows"), function (t) { if (!t.parentElement || !t.parentElement.clientWidth) return; t.classList.add("fitting"); fitTable(t); t.classList.remove("fitting"); });
 })()`;
 // what a visitor sees of it: which tables keep one line, and each name's size and wrapping
 const SHOT = () => [].map.call(document.querySelectorAll("main table.rows"), (t) => [t.classList.contains("one"), t.offsetWidth, t.offsetHeight, [].map.call(t.querySelectorAll("tr > td:first-child"), (td) => td.style.fontSize + "/" + td.style.whiteSpace).join(" ")].join("|"));
@@ -49,7 +49,7 @@ const SHOT = () => [].map.call(document.querySelectorAll("main table.rows"), (t)
   const [si, sn] = arg("shard", "0/1").split("/").map(Number); list = list.filter((_, i) => i % sn === si);
   const srv = http.createServer((q, r) => { const p = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { "Content-Type": TYPES[path.extname(p)] || "application/octet-stream" }); r.end(fs.readFileSync(p)); });
   await new Promise((ok) => srv.listen(0, "127.0.0.1", ok)); const port = srv.address().port;
-  const b = await pw.chromium.launch(); let bad = 0, tables = 0, wrapped = 0, worst = 0, done = 0;
+  const b = await pw[process.env.ENGINE || "chromium"].launch(); let bad = 0, tables = 0, wrapped = 0, worst = 0, done = 0;
   for (const w of arg("widths", "390,1440").split(",").map(Number)) {
     const c = await b.newContext({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1 }), p = await c.newPage();
     // only the page, its styles and its pictures: no scripts, nothing from other sites

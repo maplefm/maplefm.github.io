@@ -121,6 +121,10 @@ def prev_day(d):
     return (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat()
 
 MOVER_MIN = 10   # prices seen on each of the two days before an item can be a top gainer or loser
+# Weapons and armor are left out of the gainers and losers (Dec 22 2026): an item's day price here mixes clean and scrolled
+# copies, asking and sold, so a day with more scrolled copies on sale read as a rise (Red Shouldermail +196% in a week
+# while clean copies sold about 10% lower). They come back when movers compare clean sales with clean sales.
+MOVER_SKIP = {"Weapon", "Armor"}
 
 def move(d, cat=None):
     """Geometric mean of each item's change from the day before, and how many rose and fell."""
@@ -136,7 +140,7 @@ def move(d, cat=None):
             # a top mover needs enough prices on both days to mean something (a handful of listings swings 100%
             # on one odd ask), and a move past 4x either way is a misread, not a market
             raw = v[d][0] / v[p][0]
-            if min(v[d][1], v[p][1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name):
+            if min(v[d][1], v[p][1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name) and category(name) not in MOVER_SKIP:
                 movers.append((name, raw - 1, v[d][0], v[p][0], v[d][1]))
     if not logs:
         return None
@@ -267,7 +271,7 @@ def make_range(key, label, n):
         if not a or not b: continue
         pa = statistics.median(v[d][0] for d in a); pb = statistics.median(v[d][0] for d in b)
         na = sum(v[d][1] for d in a); nb = sum(v[d][1] for d in b)
-        if min(na, nb) < MOVER_MIN or not pa or not (0.25 <= pb / pa <= 4) or not firm(name): continue
+        if min(na, nb) < MOVER_MIN or not pa or not (0.25 <= pb / pa <= 4) or not firm(name) or category(name) in MOVER_SKIP: continue
         movers.append((name, pb / pa - 1, pb, pa, na + nb))
     movers.sort(key=lambda x: x[1])
     fmt = lambda x: {"item": x[0], "chg": round(x[1], 4), "price": round(x[2]), "was": round(x[3]), "seen": x[4], "cat": category(x[0])}
