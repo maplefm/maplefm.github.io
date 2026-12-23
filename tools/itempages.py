@@ -8,7 +8,7 @@ OUT_DIR/sitemap.xml. Pages are plain HTML with the numbers in them, no script ne
 """
 import math, urllib.parse, json, os, re, sys, html, datetime, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nav import nav_html as NAV, foot_html as FOOT, THEME_JS
+from nav import nav_html as NAV, foot_html as FOOT, THEME_JS, LETTERS
 
 SITE = "https://maplefm.gg"
 TIER = {"Lesser": "100%", "Intermediate": "60%", "Greater": "10%"}
@@ -271,9 +271,9 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
     t, d = html.escape(title), html.escape(desc)
     if robots: ld = f'<meta name="robots" content="{robots}">' + (ld or "")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{fit_named(t)}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
+<title>{fit_named(t)}</title>{LETTERS}<meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=4">{ld or ''}</head><body><main>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=17"><link rel="stylesheet" href="/assets/pages.css?v=4">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=3" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""

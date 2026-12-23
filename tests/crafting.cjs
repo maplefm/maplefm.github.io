@@ -20,9 +20,15 @@ function price(rows, n) {   // {v, kind: sure | about | missing}
   const weak = r.check || r.conf === "lead" || (r.salesN || 0) < 3 || (r.flags || []).some((f) => f.startsWith("Rough price"));
   return { v: r.typ, kind: weak ? "about" : "sure" };
 }
+// a material: the shop in town where one sells it and players don't sell it for less; equipment is never an exact price
+function material(rows, n) {
+  const p = price(rows, n), r = rows[board(n)], s = ((guide.items[n] || guide.items[board(n)] || {}).s || []).filter((x) => x[2] && !x[3]).map((x) => x[2]), shop = s.length ? Math.max(...s) : 0;
+  if (shop && !(p.kind === "sure" && p.v < shop)) return { v: shop, kind: "sure", shop };
+  return p.kind === "sure" && r.equip ? { ...p, kind: "about" } : p;
+}
 const RECIPES = []; for (const [n, g] of Object.entries(guide.items)) for (const r of g.c || []) RECIPES.push({ n, prof: r[0], lv: r[1], mats: r[2], fee: r[3] || 0, makes: r[4] || 1 });
 function want(rows, r, times = 1) {
-  const p = r.mats.map(([n, c]) => ({ ...price(rows, n), c })), miss = p.filter((x) => x.kind === "missing").length, sum = p.reduce((a, x) => a + x.v * x.c, r.fee) * times, own = price(rows, r.n);
+  const p = r.mats.map(([n, c]) => ({ ...material(rows, n), c })), miss = p.filter((x) => x.kind === "missing").length, sum = p.reduce((a, x) => a + x.v * x.c, r.fee) * times, own = price(rows, r.n);
   return { cost: miss ? "missing" : (p.some((x) => x.kind === "about") ? "about " : "") + meso(sum), sells: own.kind === "sure" ? meso(own.v * r.makes * times) : "none" };
 }
 // some items are shown under another name than the board's ("Hat Accuracy Scroll: Lesser" is "... Scroll 100%"): the page says which
@@ -67,7 +73,7 @@ const rowsOf = (j) => Object.fromEntries(j.rows.map((r) => [r.item, r]));
       if (i < 0) wrong.push(g); else { const x = want(rows, left[i]).cost; kinds[x === "missing" ? x : /^about/.test(x) ? "about" : "sure"]++; left.splice(i, 1); }
     }
     ok(`${w}: all ${RECIPES.length} recipes show the right materials, amounts, cost and price (${kinds.sure} sure, ${kinds.about} about, ${kinds.missing} without a price)`, got.length === RECIPES.length && !wrong.length && !left.length && kinds.sure && kinds.about && kinds.missing, { shown: got.length, wrong: wrong.slice(0, 2), left: left.slice(0, 2) });
-    ok(`${w}: named on the page, and the button of that world is on`, await p.locator(`.k-sg [aria-pressed=true]`).innerText() === w && /^Prices from [A-Z][a-z]+ \d+$/.test(await p.locator("#cd").innerText()), await p.locator("#cd").innerText());
+    ok(`${w}: named on the page, and the button of that world is on`, await p.locator(`.k-sg [aria-pressed=true]`).innerText() === w && /^Prices worked out [A-Z][a-z]+ \d+$/.test(await p.locator("#cd").innerText()), await p.locator("#cd").innerText());
     const nums = got.map((g) => (g.sells.match(/\d/) ? parse(g.sells) : 0)); ok(`${w}: highest price first, those without one last`, nums.every((x, i) => !i || nums[i - 1] >= x * 0.995));
     await p.context().close();
   }
@@ -80,8 +86,8 @@ const rowsOf = (j) => Object.fromEntries(j.rows.map((r) => [r.item, r]));
       const r = RECIPES.filter((r) => is(want(rows, r).cost) && RECIPES.filter((x) => x.n === r.n).length === 1).sort((a, b) => b.mats.length - a.mats.length || b.makes - a.makes)[0];
       const at = p.locator(".k-rb", { has: p.locator("b", { hasText: exact(r) }) }).first(); await at.click(); await p.fill("#cn", "7"); await p.keyboard.press("Tab");
       const d = await p.evaluate(() => ({ lines: [...document.querySelectorAll(".k-ml li")].map((l) => [l.querySelector("small").textContent, l.querySelector(".k-mt").textContent.trim()]), tot: [...document.querySelectorAll(".k-tt b")].map((x) => x.textContent.trim()), makes: (document.querySelector(".k-mk") || {}).textContent || "" }));
-      const x = want(rows, r, 7), lines = r.mats.every(([n, c], i) => { const q = price(rows, n), [need, sum] = d.lines[i]; return need.startsWith((c * 7).toLocaleString("en-US") + " needed") && (q.kind === "missing" ? !/\d/.test(sum) : sum === (q.kind === "about" ? "about " : "") + meso(q.v * c * 7)); });
-      ok(`${w}, ${phone ? "phone" : "computer"}: ${board(r.n)} ×7 (${k}): every line, the fee and the sum`, lines && d.lines[r.mats.length][1] === (r.fee ? meso(r.fee * 7) : "Free") && (x.cost === "missing" ? /^No price for /.test(d.tot[0]) && !/^\D*0\b/.test(d.tot[0]) : d.tot[0] === x.cost) && (x.sells === "none" ? !/\d/.test(d.tot[1]) : d.tot[1] === x.sells) && (r.makes === 1 || d.makes === "Makes " + (r.makes * 7).toLocaleString("en-US")), { d, x });
+      const x = want(rows, r, 7), lines = r.mats.every(([n, c], i) => { const q = material(rows, n), [need, sum] = d.lines[i]; return need.startsWith((c * 7).toLocaleString("en-US") + " needed") && / in a town shop/.test(need) === !!q.shop && (q.kind === "missing" ? !/\d/.test(sum) : sum === (q.kind === "about" ? "about " : "") + meso(q.v * c * 7)); });
+      ok(`${w}, ${phone ? "phone" : "computer"}: ${board(r.n)} ×7 (${k}): every line, the fee and the sum`, lines && d.lines[r.mats.length][1] === (r.fee ? meso(r.fee * 7) : "None listed") && (x.cost === "missing" ? /^No price for /.test(d.tot[0]) && !/^\D*0\b/.test(d.tot[0]) : d.tot[0] === x.cost) && (x.sells === "none" ? !/\d/.test(d.tot[1]) : d.tot[1] === x.sells) && (r.makes === 1 || d.makes === "Makes " + (r.makes * 7).toLocaleString("en-US")), { d, x });
       await at.click();
     }
     await p.context().close();
@@ -133,6 +139,9 @@ const rowsOf = (j) => Object.fromEntries(j.rows.map((r) => [r.item, r]));
     const p = await open("/crafting/?o=fairy-wand", { phone: ph }); await p.fill("#cn", "5"); await p.press("#cn", "Tab"); await p.mouse.click(...await p.evaluate(() => { const r = document.querySelector(".k-hm").getBoundingClientRect(); return [r.left + 12, r.top + r.height / 2]; }));
     ok(`${ph ? "phone" : "computer"}: a press on the words "How many" changes nothing, and the box says its name`, await p.inputValue("#cn") === "5" && await p.getByRole("textbox", { name: "How many" }).count() === 1, await p.inputValue("#cn")); await p.context().close();
   }
+  // the button "or craft it for ..." never covers the price beside it, on the narrowest phones too
+  for (const w of [320, 360, 390]) { const p = await open("/crafting/?m=400", { w }), over = await p.evaluate(() => { const out = []; let n = 0; for (const i of [...document.querySelectorAll(".k-rb")].map((x) => x.dataset.i)) { document.querySelector('.k-rb[data-i="' + i + '"]').click(); for (const l of document.querySelectorAll(".k-ml>li")) { const g = l.querySelector(".k-tx"); if (!g) continue; n++; const R = document.createRange(); R.selectNodeContents(l.querySelector(".k-mt")); if (g.getBoundingClientRect().right > R.getBoundingClientRect().left + 1) out.push(i); } } return [n, out.length]; });
+    ok(`${w} px wide: no button covers a price`, over[0] > 100 && !over[1], over); await p.context().close(); }
   // tablets: rows stay low, an amount stays beside its material, every profession can be reached
   for (const w of [768, 900, 1000, 1001, 1100]) {
     const p = await open("/crafting/", { w }), x = await p.evaluate(() => ({ h: Math.max(...[...document.querySelectorAll(".k-rw")].slice(0, 12).map((e) => e.offsetHeight)), split: [...document.querySelectorAll(".k-m1>span")].filter((e) => e.getClientRects().length && e.firstChild && (() => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map((c) => Math.round(c.top))).size > 1; })()).length, wide: document.documentElement.scrollWidth - innerWidth, pf: (() => { const e = document.querySelector(".k-pf"); return e && e.offsetParent ? e.scrollWidth - e.clientWidth : 0; })() }));
@@ -142,7 +151,7 @@ const rowsOf = (j) => Object.fromEntries(j.rows.map((r) => [r.item, r]));
   { const at = Date.now() - 45 * 6e4, p = await open("/crafting/", { read: at }), t = await p.locator("#cd").innerText(); ok("the newest shop read is named", /^Prices from shops read up to .*\d+:\d\d [AP]M$/.test(t), t); await p.context().close();
     const n = await open("/crafting/", { read: at, phone: true }); await n.setViewportSize({ width: 320, height: 800 }); const m = await n.locator("#cd").innerText(); ok("... on a narrow phone in fewer words, all on the screen", /^Windia prices up to .*\d+:\d\d [AP]M$/.test(m) && await n.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById("cd")); return r.getBoundingClientRect().right <= innerWidth - 16; }), m); await n.context().close();
     const q = await open("/crafting/", { read: Date.now() - 9 * 36e5 }), u = await q.locator("#cd").innerText(); ok("prices worked out ten minutes ago from shops read 9 hours ago are not called fresh", /^No Windia shops read since .*may be out of date\.$/.test(u), u); await q.context().close();
-    const z = await open("/crafting/?w=zenith", { read: at }), v = await z.locator("#cd").innerText(); ok("Zenith never shows Windia's reading time", /^Prices from [A-Z][a-z]+ \d+$/.test(v), v); await z.context().close(); }
+    const z = await open("/crafting/?w=zenith", { read: at }), v = await z.locator("#cd").innerText(); ok("Zenith never shows Windia's reading time", /^Prices worked out [A-Z][a-z]+ \d+$/.test(v), v); await z.context().close(); }
   ok("no script errors", !GUARD.length, GUARD.slice(0, 3));
   await b.close(); console.log(bad ? bad + " FAILED" : "all passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("CRASHED", e.message); process.exit(3); });

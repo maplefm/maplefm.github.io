@@ -48,6 +48,7 @@
       if (j.cells.length) jobs.push(j);
     });
     if (!jobs.length) return;
+    jobs.forEach(function (j) { if (j.t.parentElement.style.overflowX) j.t.parentElement.style.overflowX = ""; });
     jobs.forEach(plain);
     jobs.forEach(function (j) { j.h0 = j.t.offsetHeight; });
     jobs.forEach(function (j) { j.t.classList.add("one"); });
@@ -72,6 +73,8 @@
     halve(live.filter(function (j) { return j.hi <= j.cells.length; }), wrap);     // the rest: every name wrapped and still too wide
     // still too wide, or the other columns got squeezed onto more lines than before: put the table back the way it was
     jobs.filter(function (j) { return over(j) || j.t.offsetHeight > j.h0 + 2; }).forEach(plain);
+    // with very large text even that is wider than its box: the box scrolls, the page doesn't
+    jobs.filter(over).forEach(function (j) { j.t.parentElement.style.overflowX = "auto"; });
   }
 
   // a table is fitted again only when its box changed width, or something in it did (rows added or folded, a new price,

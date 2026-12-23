@@ -1,8 +1,8 @@
 // Crafting recipes (Dec 2026): search, sort, what the materials cost and what the result sells for.
 // tools/worldpages.py writes the recipes and both worlds' prices of that moment into the page (#crd) and a plain table for
 // readers without scripts. This draws the list over it and then puts today's prices in (assets/fmprice.js fmPrices).
-// A price is one of three things and always looks like it: sure ("1,410"), about ("about 1,410": few sales, or a reading
-// our sources disagree on) or missing ("No price for Dark Crystal"). A missing price is never counted as nothing.
+// A price is one of three things and always looks like it: sure ("1,410"), about ("about 1,410": few sales, a reading our
+// sources disagree on, or equipment, whose copies differ) or missing ("No price for Dark Crystal"). A missing price is never counted as nothing.
 (function () {
   var box = document.getElementById("cr"), src = document.getElementById("crd"), root = document.documentElement;
   if (!box || !src) return;
@@ -27,16 +27,22 @@
     var rough = (r.flags || []).some(function (f) { return /^Rough price/.test(f); });
     return r.typ > 0 ? [r.typ, r.salesN || 0, (r.kind !== "sale" ? 1 : 0) | (r.equip ? 2 : 0) | (r.basis === "clean" ? 4 : 0) | (r.check ? 8 : 0) | (r.conf === "lead" || rough ? 16 : 0)] : 0;
   }
-  var sure = function (p) { return p[1] === "ok" || p[1] === "clean"; };
+  var sure = function (p) { return p[1] === "ok" || p[1] === "clean" || p[1] === "shop"; };
+  // what a material costs: from the shop in town where one sells it and players don't ask less. Of equipment any copy may
+  // do, and one with worse stats is often cheaper than the unscrolled copies this price is made of: never an exact price
+  function buy(i) {
+    var p = grade(i), s = ITEMS[i][7]; if (s && !(sure(p) && p[0] < s)) return [s, "shop"];
+    return p[1] === "clean" ? [p[0], "any"] : p;
+  }
   // what n crafts cost: v the sum of what has a price, no: the materials without one, un: those with an unsure one
   function cost(r, n) {
     var v = (r[4] || 0) * n, no = [], un = [];
-    r[3].forEach(function (m) { var p = grade(m[0]); if (!p[0]) no.push(ITEMS[m[0]][0]); else { v += p[0] * m[1] * n; if (!sure(p)) un.push(ITEMS[m[0]][0]); } });
+    r[3].forEach(function (m) { var p = buy(m[0]); if (!p[0]) no.push(ITEMS[m[0]][0]); else { v += p[0] * m[1] * n; if (!sure(p)) un.push(ITEMS[m[0]][0]); } });
     return { v: v, no: no, un: un };
   }
   function sell(r, n) { var p = grade(r[0]); return { v: sure(p) ? p[0] * r[5] * n : 0, why: p[1] }; }
   var SHORT = { none: "No sales yet", ask: "No sales yet", stack: "Price unclear", mixed: "No unscrolled sales", unsure: "Price unclear", few: "Too few sales" };
-  var LONG = { none: "Nobody has been seen selling this.", ask: "It is listed, but no sale has been seen.", stack: "Usually sold in bundles, so the price of one is unclear.", mixed: "Only scrolled or unclear copies have sold.", unsure: "Our sources disagree on this price.", few: "Fewer than three sales seen, or a rough reading." };
+  var LONG = { none: "Nobody has been seen selling this.", ask: "It is listed, but no sale has been seen.", stack: "Usually sold in bundles, so the price of one is unclear.", mixed: "Only scrolled or unclear copies have sold.", unsure: "Our sources disagree on this price.", few: "Fewer than three sales seen, or a rough reading.", any: "The price of an unscrolled copy. One with worse stats can cost less." };
 
   // ---- the recipes: an address for each, by name; a second recipe for the same item gets "-2"
   var BY = {}, KEY = [], AT_KEY = {};
@@ -69,14 +75,14 @@
     var r = RECIPES[i], notes = [], mine = grade(r[0]), makes = r[5] * n;
     var h = '<div class="k-dt"><div class="k-d1"><div class="k-dh"><span role="status" class="k-vh" id="cy"></span><span class="k-hm">How many<span class="k-st"><button type="button" data-n="-1" aria-label="One fewer"' + (n < 2 ? " disabled" : "") + '>−</button><input id="cn" aria-label="How many" inputmode="numeric" autocomplete="off" value="' + n + '"><button type="button" data-n="1" aria-label="One more">+</button></span></span>' + (r[5] > 1 ? '<span class="k-mk">Makes ' + num(makes) + "</span>" : "") + '</div><ul class="k-ml">';
     r[3].forEach(function (m) {
-      var p = grade(m[0]), q = m[1] * n, ab = sure(p) ? "" : "about ", own = craftIt(m[0]);
+      var p = buy(m[0]), q = m[1] * n, ab = sure(p) ? "" : "about ", own = craftIt(m[0]);
       if (!sure(p)) notes.push("<b>" + esc(ITEMS[m[0]][0]) + ":</b> " + LONG[p[1]]);
-      h += "<li>" + pic(m[0]) + '<span class="k-mn">' + link(m[0]) + "<small>" + num(q) + " needed" + (p[0] ? ", " + ab + M(p[0]) + " each" : "") + (own ? ' <button type="button" class="k-tx" data-go="' + own[0] + '">' + (own[1] ? "or craft it for " + own[2] + M(own[1]) : "or craft it") + "</button>" : "") + '</small></span><span class="k-mt">' + (p[0] ? (ab && '<span class="k-ab">about </span>') + M(p[0] * q) : '<span class="k-np">' + SHORT[p[1]] + "</span>") + "</span></li>";
+      h += "<li>" + pic(m[0]) + '<span class="k-mn">' + link(m[0]) + "<small>" + num(q) + " needed" + (p[0] ? ", " + ab + M(p[0]) + (p[1] === "shop" ? " each in a town shop" : " each") : "") + (own ? ' <button type="button" class="k-tx" data-go="' + own[0] + '">' + (own[1] ? "or craft it for " + own[2] + M(own[1]) : "or craft it") + "</button>" : "") + '</small></span><span class="k-mt">' + (p[0] ? (ab && '<span class="k-ab">about </span>') + M(p[0] * q) : '<span class="k-np">' + SHORT[p[1]] + "</span>") + "</span></li>";
     });
-    h += '<li><span class="k-sl fee" aria-hidden="true"></span><span class="k-mn">Crafting fee<small>paid in the game</small></span><span class="k-mt">' + (r[4] ? M(r[4] * n) : "Free") + "</span></li></ul></div>";
+    h += '<li><span class="k-sl fee" aria-hidden="true"></span><span class="k-mn">Crafting fee<small>paid in the game</small></span><span class="k-mt">' + (r[4] ? M(r[4] * n) : "None listed") + "</span></li></ul></div>";
     h += '<div class="k-d2"><div class="k-tt"><span>Materials and fee</span><b>' + costHtml(r, n) + '</b></div><div class="k-tt s"><span>' + (mine[1] === "clean" ? "Unscrolled, it usually sells for" : "Usually sells for") + (makes > 1 && sure(mine) ? " <small>(" + num(makes) + ")</small>" : "") + "</span><b>" + sellHtml(r, n) + "</b></div>";
     if (!sure(mine)) notes.push("<b>" + esc(ITEMS[r[0]][0]) + ":</b> " + LONG[mine[1]]); else if (mine[1] === "clean") notes.push("Your copy can be worth more or less, because its stats vary.");
-    if (r[6]) { var cp = grade(r[6][0]); notes.push("<b>Optional:</b> " + esc(ITEMS[r[6][0]][0]) + (r[6][1] > 1 ? " ×" + r[6][1] : "") + " can change the bonus stats" + (cp[0] ? ", about " + M(cp[0] * r[6][1]) : "") + ". Not counted here."); }
+    if (r[6]) { var cp = buy(r[6][0]); notes.push("<b>Optional:</b> " + esc(ITEMS[r[6][0]][0]) + (r[6][1] > 1 ? " ×" + r[6][1] : "") + " can change the bonus stats" + (cp[0] ? ", about " + M(cp[0] * r[6][1]) : "") + ". Not counted here."); }
     return h + (notes.length ? '<div class="k-nt">' + notes.map(function (x) { return "<p>" + x + "</p>"; }).join("") + "</div>" : "") + (ITEMS[r[0]][5] ? '<a class="cta" href="/item/' + ITEMS[r[0]][2] + '/">Prices of ' + esc(ITEMS[r[0]][0]) + "</a>" : "") + "</div></div>";
   }
   // another amount: only the numbers change, so the keyboard keeps its place
@@ -117,7 +123,7 @@
     var at = d.toDateString() === new Date().toDateString() ? time : day + ", " + time, t = OLD && !AT ? "" : OLD ? day + ", " + time : at;
     p.classList.toggle("k-old", !!old);
     p.textContent = OLD === "failed" ? "Today's " + W + " prices didn't load. " + (t ? "These are from " + t + "." : "") : OLD ? "The newest " + W + " prices we have are from " + t + "."
-      : old ? "No " + W + " shops read since " + t + ". Prices may be out of date." : (phone() ? W + " prices" : "Prices") + (READ ? (phone() ? " up to " : " from shops read up to ") + t : day ? " from " + day : "");
+      : old ? "No " + W + " shops read since " + t + ". Prices may be out of date." : (phone() ? W + " prices" : "Prices") + (READ ? (phone() ? " up to " : " from shops read up to ") + t : day ? " worked out " + day : "");
   }
 
   // ---- the page

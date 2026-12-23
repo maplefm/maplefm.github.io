@@ -10,7 +10,7 @@ training/. Returns (from build()) the list of page paths for the sitemap. Plain 
 import html, json, math, os, re, sys, datetime, shutil, urllib.parse
 from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from nav import nav_html as NAV, foot_html as FOOT, THEME_JS
+from nav import nav_html as NAV, foot_html as FOOT, THEME_JS, LETTERS
 import itempages
 
 SITE = "https://maplefm.gg"
@@ -64,7 +64,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0 18px;padding:0;list-style:none}
 .tile{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line2);border-radius:16px;background:var(--panel);text-decoration:none;color:var(--ink);min-width:0}
 .tile:hover,.tile:focus-visible{border-color:var(--accent);background:var(--panel2)}
-.tile b{font:800 .90625rem/1.25 Inter,system-ui,sans-serif}
+.tile b{font:800 .90625rem/1.25 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
 .tile small{font:600 .75rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
 .tile .lvb{align-self:flex-start;font:800 .75rem Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent-ink)}
 .tile.ended .lvb{background:var(--panel2);color:var(--muted)}
@@ -76,12 +76,12 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .chips button{font:700 .8125rem Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
 .chips button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 .qnone{color:var(--muted);font-weight:600}
-@media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:.90625rem}}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{padding:10px 11px}.tile b{font-size:.90625rem}}
 @media (max-width:360px){.tiles{grid-template-columns:1fr}}
 @media (max-width:380px){main table.rows td,main table.rows th{padding-left:3px;padding-right:3px;font-size:.8125rem}main table.rows .gi{width:22px;height:22px;object-fit:contain}main table.rows .il{min-width:0}main table.rows td a:not(.lv):not(.navh){font-size:.78125rem}}
 @media (max-width:345px){main table.rows td,main table.rows th{padding-left:1px;padding-right:2px}main table.rows .gi{width:18px;height:18px;margin-right:3px}}
 .tiles.sm{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.tiles.sm .tile{padding:9px 12px;border-radius:10px}
-@media (max-width:560px){.tiles.sm{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.tiles.sm{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile[hidden],.qarea[hidden]{display:none}
 /* all maps: one row a map, its level at the right edge, a tap anywhere opens it */
 .mlist{columns:4;column-gap:24px;margin:6px 0 18px}.mlist>*{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:4px 6px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);break-inside:avoid;box-sizing:border-box}
@@ -281,9 +281,9 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     nav = f'<a class="backchip" href="{up[1]}" aria-label="Back to {E(up[0])}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
     body = body.replace('.gif" alt="', '.gif" onerror="this.remove()" alt="')   # a monster with no picture on file: no broken frame
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
+<title>{E(title)}</title>{LETTERS}<meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=4">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=17"><link rel="stylesheet" href="/assets/pages.css?v=4">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
@@ -297,9 +297,10 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 CRAFT_HEAD = """<link rel="stylesheet" href="/assets/craft.css?v=1"><style>.cr-wait #cr{visibility:hidden;max-height:100vh;overflow:hidden}</style><script>(function(){var r=document.documentElement;r.classList.add("cr-wait");setTimeout(function(){r.classList.remove("cr-wait")},6000)})()</script>"""
 
 
-def craft_data(profs, ids, dbid, itempage, sums):
+def craft_data(profs, ids, dbid, itempage, sums, shops={}):
     """every recipe and what is known of its items' prices, for assets/craft.js. at: when each world's prices are from.
-    i: [name, picture, address, 1 when usually sold in bundles, [Windia, Zenith], 1 with a page of its own, name on the board]
+    i: [name, picture, address, 1 when usually sold in bundles, [Windia, Zenith], 1 with a page of its own, name on the board when that
+       is another one (or 0), what a shop in town asks for it]; the last two only where there is something to say
     r: [item, profession, level, [[material, how many], ...], fee, makes, [catalyst, how many] or 0]
     A price is [typical, sales seen, marks]; the marks are read by grade() in assets/craft.js, the only place that judges them."""
     rows = [{r["item"]: r for r in (s.get("rows") or []) if isinstance(r, dict) and r.get("item")} for s in sums]
@@ -315,7 +316,10 @@ def craft_data(profs, ids, dbid, itempage, sums):
         if b not in at:
             iid = int(ids.get(n) or ids.get(b) or dbid.get(b) or 0); w = [x.get(b) for x in rows]; name = itempages.shown(b)
             bundle = 2060000 <= iid < 2070000 or any((r or {}).get("ub") for r in w)      # arrows and bolts, and what the board knows is sold in stacks
-            at[b] = len(items); items.append([name, iid, itempages.slug(b), int(bundle), [price(r) for r in w], int(b in itempage)] + ([b] if name != b else []))
+            at[b] = len(items); items.append([name, iid, itempages.slug(b), int(bundle), [price(r) for r in w], int(b in itempage)])
+            # the dearest of the shops that sell it: nobody pays more than that
+            shop = max([int(x[2]) for x in (shops.get(n) or shops.get(b) or {}).get("s") or [] if x[2] and not x[3]] or [0])
+            if name != b or shop: items[-1] += [b if name != b else 0] + ([shop] if shop else [])
         return at[b]
     recipes = [[item(n), r[0], r[1], [[item(i), c] for i, c in r[2]], r[3] or 0, r[4] or 1, [item(r[5][0]), r[5][1]] if r[5] else 0]
                for recs in profs.values() for n, r in recs]
@@ -1076,7 +1080,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         for r in g.get("c") or []: profs.setdefault(r[0], []).append((n, r))
     if profs:
         for recs in profs.values(): recs.sort(key=lambda x: (x[1][1], x[0]))
-        data = json.dumps(craft_data(profs, IDS, DBID, ITEMPAGE, [summary, zenith or {}]), separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+        data = json.dumps(craft_data(profs, IDS, DBID, ITEMPAGE, [summary, zenith or {}], ITEMS), separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
         def craft(pf, body):
             return f'{CRAFT_HEAD}<div id="cr" data-p="{E(pf)}">{body}</div><script type="application/json" id="crd">{data}</script>'
         for pf, recs in profs.items():

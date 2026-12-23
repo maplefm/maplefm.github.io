@@ -43,7 +43,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0 18px;padding:0;list-style:none}
 .tile{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line2);border-radius:16px;background:var(--panel);text-decoration:none;color:var(--ink);min-width:0}
 .tile:hover,.tile:focus-visible{border-color:var(--accent);background:var(--panel2)}
-.tile b{font:800 .90625rem/1.25 Inter,system-ui,sans-serif}
+.tile b{font:800 .90625rem/1.25 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
 .tile small{font:600 .75rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
 .tile .lvb{align-self:flex-start;font:800 .75rem Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent-ink)}
 .tile.ended .lvb{background:var(--panel2);color:var(--muted)}
@@ -55,12 +55,12 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .chips button{font:700 .8125rem Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
 .chips button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
 .qnone{color:var(--muted);font-weight:600}
-@media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:.90625rem}}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{padding:10px 11px}.tile b{font-size:.90625rem}}
 @media (max-width:360px){.tiles{grid-template-columns:1fr}}
 @media (max-width:380px){main table.rows td,main table.rows th{padding-left:3px;padding-right:3px;font-size:.8125rem}main table.rows .gi{width:22px;height:22px;object-fit:contain}main table.rows .il{min-width:0}main table.rows td a:not(.lv):not(.navh){font-size:.78125rem}}
 @media (max-width:345px){main table.rows td,main table.rows th{padding-left:1px;padding-right:2px}main table.rows .gi{width:18px;height:18px;margin-right:3px}}
 .tiles.sm{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.tiles.sm .tile{padding:9px 12px;border-radius:10px}
-@media (max-width:560px){.tiles.sm{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.tiles.sm{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile[hidden],.qarea[hidden]{display:none}
 /* all maps: one row a map, its level at the right edge, a tap anywhere opens it */
 .mlist{columns:4;column-gap:24px;margin:6px 0 18px}.mlist>*{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:4px 6px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);break-inside:avoid;box-sizing:border-box}

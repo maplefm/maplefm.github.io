@@ -752,6 +752,12 @@ jobs:
         run: |
           mkdir -p /tmp/cp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/cp /tmp/summary-zenith-public.json
           node tests/crafting.cjs /tmp/cp /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
+      # the site's own two letter types on every kind of page, Dec 2026. Uses the pages built above. New, so report only
+      - name: "Report only: our own letters load, nothing moves, and every page still fits when they are blocked or the text is twice as large"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/letters.cjs /tmp/cp:/tmp/ip
       # the page for streamers, Dec 2026. New, so report only
       - name: "Report only: the page for streamers answers first, names the world and the age, and never pretends"
         continue-on-error: true
