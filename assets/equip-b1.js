@@ -132,9 +132,24 @@
     var sort = "cheap"; try { sort = localStorage.getItem(LS_SORT) || "cheap"; } catch (e) {}
     return { pk: o.pk || null, cond: o.cond || "clean", sel: o.sel != null ? String(o.sel) : null, sort: sort === "recent" ? "recent" : "cheap", f: { mode: "min", v: null, max: null, left: null, sec: {}, fresh: 0, listed: false }, open: false, more: false, rowsAll: false };
   }
+  // the stats to choose between: only those a copy of the chosen condition really has. Clean gloves have no attack until a
+  // scroll adds it, so Clean offers neither ATT nor M.ATT there. Read from the copies, never from a list kept here: a clean
+  // copy that does show one brings its button back. With nothing to choose every copy is listed, and the visitor's pick
+  // waits for the next condition that has it
+  function hasCond(s, c) { return s.cond === "any" || c.cond === s.cond; }
+  function kinds(m, s) { return m.fam.filter(function (k) { return m.copies.some(function (c) { return c.P === k && c.read.value != null && hasCond(s, c); }); }); }
+  function pkOf(m, s) { var K = kinds(m, s); return K.length < 2 ? "all" : K.indexOf(s.pk) >= 0 ? s.pk : MAINS(m) || !s.pk ? "all" : K[0]; }
+  // a clean copy of an item whose own stats hold none of these: nothing was missed, there is nothing to read
+  function bare(m, c) { return c.read.value == null && c.cond === "clean" && m.verified && !m.fam.some(function (k) { return m.rg.base && m.rg.base[k]; }) && Object.keys(c.stats).length > 0; }
+  function onlyBare(m, s) { return s.cond === "clean" && !kinds(m, s).length && m.copies.some(function (c) { return bare(m, c); }); }
+  function mainWord(m, s) { var k = pkOf(m, s), K = kinds(m, s); return k !== "all" ? SN[k] : K.length === 1 ? SN[K[0]] : m.fam.length > 2 ? "Stat" : m.multi && K.length ? m.fam.map(function (x) { return SN[x]; }).join("/") : SN[m.P]; }
+  // clean copies without a first stat are listed by the stats they do have (gloves by crit)
+  function byRest(m, s, R) { return onlyBare(m, s) && R.some(function (o) { return m.sec.some(function (k) { return o.c0.sec[k] && o.c0.sec[k].value != null; }); }); }
+  // the first stat of a row. A clean copy with none reads "Clean", or leaves the place to the rest (all of them)
+  function lead(m, c, named, rest, more) { return !bare(m, c) || (rest && !more) ? cell(c.read, m.P, false, named) : rest ? "" : '<span class="b2-v b2-base"><b>Clean</b></span>'; }
   function activeFilters(m, s) {
     var f = s.f, a = [];
-    if (f.v != null) a.push({ k: "v", t: SN[m.P] + (f.mode === "exact" ? " = " : " \u2265 ") + f.v });
+    if (f.v != null) a.push({ k: "v", t: mainWord(m, s) + (f.mode === "exact" ? " = " : " \u2265 ") + f.v });
     if (f.max != null) a.push({ k: "max", t: "\u2264 " + fmt(f.max) });
     if (f.left != null) a.push({ k: "left", t: f.left + "+ slots left" });
     Object.keys(f.sec).forEach(function (k) { if (f.sec[k] != null) a.push({ k: "sec:" + k, t: SN[k] + " \u2265 " + f.sec[k] }); });
@@ -142,9 +157,9 @@
     if (f.listed) a.push({ k: "listed", t: "listed now" });
     return a;
   }
-  function passStat(m, s, c) {
+  function passStat(m, s, c, pk) {
     var f = s.f, v = c.read.value;
-    if (s.pk && s.pk !== "all" && c.P !== s.pk) return false;
+    if (pk !== "all" && c.P !== pk) return false;
     if (s.cond === "clean" && c.cond !== "clean") return false;
     if (s.cond === "scrolled" && c.cond !== "scrolled") return false;
     if (f.v != null && (v == null || (f.mode === "exact" ? v !== f.v : v < f.v))) return false;
@@ -157,9 +172,9 @@
   var MAINS = function (m) { return m.fam.some(function (k) { return ["STR", "DEX", "INT", "LUK"].indexOf(k) >= 0; }); };
   function rowKey(m, s, c) { var k = (m.multi ? c.P + ":" : "") + c.read.value; m.sec.forEach(function (q) { k += "|" + (c.sec[q] ? c.sec[q].value : "?"); }); if (s.cond !== "clean") k += "|L" + (c.left == null ? "?" : c.left); return k; }
   function rows(m, s) {
-    var g = {};
+    var g = {}, pk = pkOf(m, s);
     m.copies.forEach(function (c) {
-      if (!passStat(m, s, c)) return;   // copies whose headline was not read get their own row at the end: unknown, never 0
+      if (!passStat(m, s, c, pk)) return;   // copies whose headline was not read get their own row at the end: unknown, never 0
       var k = rowKey(m, s, c), o = g[k] || (g[k] = { k: k, c0: c, asks: [], sold: [] });
       if (c.kind === "sold") o.sold.push(c); else if (passAsk(s, c)) o.asks.push(c);
     });
@@ -169,8 +184,8 @@
       o.low = o.asks[0] || null; o.last = o.sold[0] || null; return o;
     }).filter(function (o) { return !s.f.listed || o.asks.length; })
       .sort(function (a, b) {
-        var av = a.c0.read.value, bv = b.c0.read.value; if (av == null || bv == null) return (av == null) - (bv == null);
-        var d = better * (bv - av); if (d) return d;
+        var av = a.c0.read.value, bv = b.c0.read.value; if ((av == null) !== (bv == null)) return (av == null) - (bv == null);
+        var d = av == null ? 0 : better * (bv - av); if (d) return d;
         for (var i = 0; i < m.sec.length; i++) { var q = m.sec[i], x = (b.c0.sec[q] || {}).value || 0, y = (a.c0.sec[q] || {}).value || 0; if (x !== y) return x - y; }
         return (b.c0.left || 0) - (a.c0.left || 0);
       });
@@ -219,15 +234,16 @@
   function table(m, s, R, opt) {
     // a secondary column only when a copy on screen has it (clean Pan Lids have no ACC; scrolled ones may)
     var SS = m.sec.filter(function (k) { return R.some(function (o) { return o.c0.sec[k] && o.c0.sec[k].value != null; }); });
+    var rest = byRest(m, s, R), named = m.multi && pkOf(m, s) === "all" && kinds(m, s).length > 1;
     var cap = opt.view === "phone" ? 9 : 12, at = R.map(function (o) { return o.k; }).indexOf(s.sel), show = s.rowsAll ? R : R.slice(0, Math.max(cap, at + 1));   // the chosen value is never hidden
-    var th = '<div class="b2-tr b2-th" role="row"><span role="columnheader">' + (s.pk && s.pk !== "all" ? SN[s.pk] : m.multi ? (m.fam.length > 2 ? "Stat" : m.fam.map(function (k) { return SN[k]; }).join("/")) : SN[m.P]) + (SS.length ? " \u00b7 " + SS.map(function (k) { return SN[k]; }).join(" \u00b7 ") : "") + '</span><span role="columnheader">Lowest ask</span><span role="columnheader">Last sold</span><span role="columnheader">Listed</span></div>';
+    var th = '<div class="b2-tr b2-th" role="row"><span role="columnheader">' + (rest ? [] : [mainWord(m, s)]).concat(SS.map(function (k) { return SN[k]; })).join(" \u00b7 ") + '</span><span role="columnheader">Lowest ask</span><span role="columnheader">Last sold</span><span role="columnheader">Listed</span></div>';
     var body = show.map(function (o) {
       var on = s.sel === o.k, c = o.c0, sec = SS.map(function (k) { return cell(c.sec[k], k, true); }).join("");
       var left = s.cond !== "clean" ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "";
       var fk = o.asks.concat(o.sold).some(function (x) { return x.fake; }) ? '<i class="b2-fk" title="made-up example">\u25c7</i>' : "";
-      var say = sayCell(c.read) + (m.sec.length ? ", " + m.sec.map(function (k) { return sayCell(c.sec[k]); }).join(", ") : "") + (s.cond !== "clean" ? ", " + slotsLeft(c.left) : "") + ". Lowest ask " + (o.low ? spoken(o.low.u) : "none") + ", last sold " + (o.last ? spoken(o.last.u) : "none") + ", " + o.asks.length + " listed.";
+      var say = (bare(m, c) ? "Clean" : sayCell(c.read)) + (m.sec.length ? ", " + m.sec.map(function (k) { return sayCell(c.sec[k]); }).join(", ") : "") + (s.cond !== "clean" ? ", " + slotsLeft(c.left) : "") + ". Lowest ask " + (o.low ? spoken(o.low.u) : "none") + ", last sold " + (o.last ? spoken(o.last.u) : "none") + ", " + o.asks.length + " listed.";
       var tr = '<div class="b2-tr' + (on ? " on" : "") + (o.asks.length ? "" : " none") + '" role="row" tabindex="0" data-row="' + esc(o.k) + '" aria-expanded="' + on + '" aria-label="' + esc(say) + '">' +
-        '<span class="b2-stat" role="gridcell">' + fk + cell(c.read, m.P, false, m.multi && (!s.pk || s.pk === "all")) + sec + left + "</span>" +
+        '<span class="b2-stat" role="gridcell">' + fk + lead(m, c, named, rest, sec) + sec + left + "</span>" +
         '<span class="b2-ask" role="gridcell">' + (o.low ? fmt(o.low.u) : "\u2014") + "</span>" +
         '<span class="b2-sold" role="gridcell">' + (o.last ? fmt(o.last.u) + '<small>' + ago(o.last.t) + "</small>" : "\u2014") + "</span>" +
         '<span class="b2-n" role="gridcell">' + (o.asks.length || '<span class="b2-mut">0</span>') + '<i class="b2-chev" aria-hidden="true">' + (on ? "\u25be" : "\u203a") + "</i></span></div>";
@@ -249,13 +265,12 @@
   }
   function panel(m, s) {
     if (!s.open) return "";
-    var f = s.f, vals = {}; m.copies.forEach(function (c) { if (c.read.value != null) vals[c.read.value] = 1; });
-    var vs = Object.keys(vals).map(Number).sort(function (a, b) { return a - b; });
+    var f = s.f, W = mainWord(m, s);
     var step = function (k, v, lo, hi, lab) { return '<div class="b2-step" data-step="' + k + '"><button type="button" data-d="-1" aria-label="' + lab + ' lower">\u2212</button><output aria-live="polite">' + (v == null ? "Any" : v) + '</output><button type="button" data-d="1" aria-label="' + lab + ' higher">+</button></div>'; };
     var h = '<div class="b2-fp" id="b2-fp" role="group" aria-label="Filters">';
-    h += '<div class="b2-frow"><span class="b2-fl">' + SN[m.P] + "</span>" + seg("fmode", [["min", "At least"], ["exact", "Exactly"]], f.mode, SN[m.P] + " filter") + step("v", f.v, vs[0], vs[vs.length - 1], SN[m.P]) + "</div>";
+    if (!onlyBare(m, s)) h += '<div class="b2-frow"><span class="b2-fl">' + W + "</span>" + seg("fmode", [["min", "At least"], ["exact", "Exactly"]], f.mode, W + " filter") + step("v", f.v, 0, 0, W) + "</div>";
     m.sec.forEach(function (k) { h += '<div class="b2-frow"><span class="b2-fl">' + SN[k] + ' at least</span>' + step("sec:" + k, f.sec[k], 0, 99, SN[k]) + "</div>"; });
-    h += '<div class="b2-frow"><label class="b2-fl" for="b2-max">Max price</label><input id="b2-max" class="b2-in" inputmode="decimal" placeholder="e.g. 3m or 800k" value="' + (f.max != null ? fmt(f.max) : "") + '"></div>';
+    h += '<div class="b2-frow"><label class="b2-fl" for="b2-max">Max price</label><input id="b2-max" class="b2-in" inputmode="text" placeholder="e.g. 3m or 800k" value="' + (f.max != null ? fmt(f.max) : "") + '"></div>';
     if (s.cond !== "clean") h += '<div class="b2-frow"><span class="b2-fl">Slots left at least</span>' + step("left", f.left, 0, m.slots || 10, "Slots left") + "</div>";
     h += '<div class="b2-frow"><span class="b2-fl">Seen within</span>' + seg("fresh", [["0", "Any"], ["3600000", "1h"], ["21600000", "6h"], ["86400000", "24h"]], String(f.fresh), "Seen within") + "</div>";
     h += '<div class="b2-frow"><label class="b2-fl" for="b2-listed">Only values listed now</label><input type="checkbox" id="b2-listed" data-listed' + (f.listed ? " checked" : "") + "></div>";
@@ -277,15 +292,16 @@
   }
   function shops(m, s, R, opt) {
     var L = listings(m, s, R), row = L.row, ls = L.ls, n = ls.length, cap = s.more || (CAME && CAME.item === m.name && ls.slice(8).some(CAME.is)) ? n : 8;
+    var rsec = row ? m.sec.map(function (k) { return cell(row.c0.sec[k], k, true); }).join("") : "";
     var title = row
-      ? '<div class="b2-for"><span class="b2-forl">Shops for</span>' + cell(row.c0.read, m.P, false, true) + m.sec.map(function (k) { return cell(row.c0.sec[k], k, true); }).join("") + '<span class="b2-cond">' + (s.cond === "clean" ? "clean" : slotsLeft(row.c0.left)) + "</span>" + '<button type="button" class="b2-link b2-all" data-act="all">All listings</button>' + vsBase(m, s, R, row) + "</div>"
+      ? '<div class="b2-for"><span class="b2-forl">Shops for</span>' + lead(m, row.c0, true, byRest(m, s, R), rsec) + rsec + '<span class="b2-cond">' + (s.cond === "clean" ? "clean" : slotsLeft(row.c0.left)) + "</span>" + '<button type="button" class="b2-link b2-all" data-act="all">All listings</button>' + vsBase(m, s, R, row) + "</div>"
       : '<div class="b2-for"><span class="b2-forl">All listings</span><span class="b2-cond">' + (s.cond === "any" ? "any condition" : s.cond) + '</span><span class="b2-mut">Pick a value to narrow</span></div>';
     // per-copy differences only: stats every listing here shares are said once, in the title
     var vary = {}; if (!row) vary[m.P] = 1;
     m.sec.forEach(function (k) { var v = {}; ls.forEach(function (c) { v[c.sec[k] ? c.sec[k].value : "?"] = 1; }); if (Object.keys(v).length > 1) vary[k] = 1; });
     var showLeft = s.cond !== "clean" && (!row || ls.some(function (c) { return c.left !== ls[0].left; }));
     var items = ls.slice(0, cap).map(function (c) {
-      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
+      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : bare(m, c) ? (s.cond === "clean" ? "" : '<span class="b2-v b2-base b2-sm"><b>Clean</b></span>') : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
       var hot = CAME && CAME.item === m.name && CAME.is(c);
       return '<li class="b2-shop' + (hot ? " b2-came" : "") + '"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
         '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + (hot ? '<small class="b2-camet">This deal</small>' : "") + "</span>" +
@@ -300,8 +316,8 @@
     var R = rows(m, s);
     if (s.sel != null && !R.some(function (o) { return o.k === s.sel; })) s.sel = null;   // a filter took the chosen value away
     // gloves: ATT or M.ATT, never mixed in one list; earrings and armour: any main stat, or just the one a class wants
-    var pks = m.fam.filter(function (k) { return m.copies.some(function (c) { return c.P === k && c.read.value != null; }); });
-    var famSeg = pks.length > 1 ? seg("pk", (MAINS(m) ? [["all", "All"]] : []).concat(pks.map(function (k) { return [k, SN[k]]; })), s.pk, "Stat") : "";
+    var pks = kinds(m, s);
+    var famSeg = pks.length > 1 ? seg("pk", (MAINS(m) ? [["all", "All"]] : []).concat(pks.map(function (k) { return [k, SN[k]]; })), pkOf(m, s), "Stat") : "";
     var condSeg = (m.band > 0 || m.verified) ? seg("cond", [["clean", "Clean"], ["scrolled", "Scrolled"], ["any", "All"]], s.cond, "Condition") : "";
     var left = '<div class="b2-main">' + header(m, opt) + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
     var html = opt.view === "phone" ? left + (s.sel == null ? shops(m, s, R, opt) : "") : '<div class="b2-split">' + left + '<div class="b2-side">' + shops(m, s, R, opt) + "</div></div>";
@@ -330,13 +346,13 @@
       if (t.hasAttribute("data-row")) { var k = t.getAttribute("data-row"); s.sel = s.sel === k && opt.view === "phone" ? null : k; s.more = false; return redraw(); }
       if (t.hasAttribute("data-sort")) return setSort(t.getAttribute("data-sort"));
       if (t.hasAttribute("data-pk")) { s.pk = t.getAttribute("data-pk"); s.sel = null; s.f.v = null; return redraw(); }
-      if (t.hasAttribute("data-cond")) { s.cond = t.getAttribute("data-cond"); s.sel = null; s.f.left = null; return redraw(); }
+      if (t.hasAttribute("data-cond")) { s.cond = t.getAttribute("data-cond"); s.sel = null; s.f.left = null; s.f.v = null; return redraw(); }
       if (t.hasAttribute("data-fresh")) { s.f.fresh = +t.getAttribute("data-fresh"); return redraw(); }
       if (t.hasAttribute("data-fmode")) { s.f.mode = t.getAttribute("data-fmode"); return redraw(); }
       if (t.hasAttribute("data-unset")) { var u = t.getAttribute("data-unset"); if (u === "v") s.f.v = null; else if (u === "max") s.f.max = null; else if (u === "left") s.f.left = null; else if (u === "fresh") s.f.fresh = 0; else if (u === "listed") s.f.listed = false; else if (u.indexOf("sec:") === 0) s.f.sec[u.slice(4)] = null; return redraw(); }
       if (t.hasAttribute("data-d")) {
         var key = t.closest("[data-step]").getAttribute("data-step"), d = +t.getAttribute("data-d");
-        var vals = {}; m.copies.forEach(function (c) { var v = key === "v" ? c.read.value : key === "left" ? c.left : c.sec[key.slice(4)] && c.sec[key.slice(4)].value; if (v != null) vals[v] = 1; });
+        var vals = {}, pk = pkOf(m, s); m.copies.forEach(function (c) { if (!hasCond(s, c) || (pk !== "all" && c.P !== pk)) return; var v = key === "v" ? c.read.value : key === "left" ? c.left : c.sec[key.slice(4)] && c.sec[key.slice(4)].value; if (v != null) vals[v] = 1; });
         var vs = Object.keys(vals).map(Number).sort(function (a, b) { return a - b; });
         var cur = key === "v" ? s.f.v : key === "left" ? s.f.left : s.f.sec[key.slice(4)];
         // step through the values copies really have, so every press changes what is shown

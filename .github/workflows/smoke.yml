@@ -433,6 +433,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/phone-taps.cjs phone,side,desk
+      - name: The search box can be cleared, and in Deals it searches the deals
+        env:
+          FIXTURE: market-a
+        run: node tests/search-box.cjs phone,desk
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a

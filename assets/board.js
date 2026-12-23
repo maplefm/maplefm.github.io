@@ -2646,8 +2646,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     return b;
   }
   // a search or a popular pick always lands on the board, whatever tab was open (My positions, Best deals...)
+  // but a search made in Deals stays there: the card opens over the deals, and closing it goes back to them (Dec 23 2026)
   function jumpToCard() {
-    if (state.tab !== "prices") $("tab-prices").click();
+    if (state.tab !== "prices" && !inDealTabs()) $("tab-prices").click();
   }
   var POP = null, POP_AT = 0;
   function loadPopular() {
@@ -2807,6 +2808,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
 
   var QHIT = {};
+  function inDealTabs() { return state.tab === "deals" || state.tab === "mega"; }
+  function dealSearch() { return inDealTabs() && !cardOpen(); }   // with a card open the search looks up another item, as everywhere
   function lvRange() { var a = $("lv-min").value, b = $("lv-max").value; return [a === "" ? null : +a, b === "" ? null : +b]; }
   function visible() {
     var q = boardQ().trim().toLowerCase(), low = $("f-low").checked, onlySold = $("f-sold").checked, onlyBids = $("f-bids").checked, cash = $("f-cash").checked, cls = +$("cls").value || 0, lr = lvRange();
@@ -3137,7 +3140,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var cc = el("td", "clubonly"), wb0 = i ? shownBest(i) : null; if (i && cleanTyp(i)) { if (wb0 && wb0.u) cc.appendChild(money(wb0.u)); } else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
       var ac = el("td");
       if (WATCH[name]) {
-        var ai = el("input"); ai.type = "text"; ai.inputMode = "numeric"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
+        var ai = el("input"); ai.type = "text"; ai.inputMode = "text"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
         // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
         ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
         if (WATCH[name].under) ai.title = "Notify me at or under " + fmt(WATCH[name].under) + " mesos (100k, 1.5m and 1,500,000 work)";
@@ -3413,7 +3416,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "8b55c5b2", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "2295aa4e", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3467,11 +3470,20 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!D || !D.preview || DWAIT < 0) return false;
     if (!DWAIT) DWAIT = setTimeout(function () { DWAIT = -1; if (state.tab === "deals" || state.tab === "mega") render(); }, 1e4); return true;
   }
+  // the words in the search box, on Mega Deals: the same items they find on the other lists
+  function megaFind(L) {
+    var q = boardQ().trim(), hit = {}; if (!q) return L;
+    searchItems.inner = true; try { searchItems(q).forEach(function (r) { hit[r.n] = 1; }); } finally { searchItems.inner = false; }
+    return L.filter(function (d) { return hit[d.item] || String(d.item).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+  }
+  // from Deals to every price: the words stay in the box, only the list changes
+  function lookWord() { var q = boardQ().trim(); return "See \u201c" + (q.length > 24 ? q.slice(0, 23) + "\u2026" : q) + "\u201d in all prices"; }
+  function lookAll() { $("tab-prices").click(); window.scrollTo(0, 0); var v = $("prices-view"); v.tabIndex = -1; v.style.outline = "none"; v.focus({ preventScroll: true }); }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     $("count").textContent = "";
-    var wait = dealsWait(); RSMEMO = null;
-    dealsInto($("mega-list"), "mega", function () { return wait ? [] : (MEGA || []).map(megaRow); }, { msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
+    var wait = dealsWait(), find = !wait && MEGA && MEGA.length && boardQ().trim(); RSMEMO = null;
+    dealsInto($("mega-list"), "mega", function () { return wait ? [] : megaFind(MEGA || []).map(megaRow); }, { tags: find ? [searchTag()] : [], look: find ? [lookWord(), lookAll] : null, msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
   function bestRows(basel, all) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
@@ -3495,9 +3507,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // those controls sit in the closed Filter here, and Prices shares them: each one that leaves deals out shows as a tag
   // beside the count, so a kind picked on Prices never shortens this list unsaid (Dec 22 2026)
+  function searchTag() { return ["Search: " + boardQ().trim(), function () { $("q").value = CARD_Q = ""; render(); }]; }
   function dealTags() {
     var a = [], lr = lvRange(), c = $("cls"), add = function (t, f) { a.push([t, function () { f(); syncPresets(); render(); }]); };
-    var q = $("q").value.trim(); if (q) add("Search: " + q, function () { $("q").value = ""; });   // words left in the search box shorten this list too
+    if (boardQ().trim()) a.push(searchTag());   // words left in the search box shorten this list too
     if (state.cat !== "All") add((CATNAME[state.cat] || state.cat) + (state.sub ? ": " + state.sub : ""), function () { state.cat = "All"; state.sub = ""; });
     if (c.value) add(c.options[c.selectedIndex].text, function () { c.value = ""; });
     if (lr[0] != null || lr[1] != null) add("Level " + (lr[0] == null ? "up to " + lr[1] : lr[1] == null ? lr[0] + " or more" : lr[0] + " to " + lr[1]), function () { $("lv-min").value = ""; $("lv-max").value = ""; });
@@ -3508,7 +3521,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function renderDeals() {
     var basel = visible(); renderChips(basel); $("count").textContent = "";
-    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), msg: wait ? ["Loading deals\u2026", ""] : ["No deals in view", "Nothing for sale under typical in the last day."] });
+    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), look: boardQ().trim() ? [lookWord(), lookAll] : null, msg: wait ? ["Loading deals\u2026", ""] : ["No deals in view", "Nothing for sale under typical in the last day."] });
     // searching on this tab: say which matching items exist but aren't under typical right now, so none seem missing
     var also = $("deal-also"); also.textContent = ""; also.hidden = true;
     if (boardQ().trim()) {
@@ -5918,9 +5931,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     pop.appendChild(head);
     var mapw = el("div", "ppmap"); pop.appendChild(mapw);
     if (x.sh) pop.appendChild(el("small", "ppf", x.sh));
-    // inside the open item card, or on the page itself. The card slides away when it is shut, and a map put into it then was
-    // outside the screen: a tap on a place in a deals list showed nothing (Dec 23 2026)
-    (b.closest("#side") || document.body).appendChild(pop);
+    // on the page itself, never in the item card: the card slides away when it is shut, so a map put into it was outside the
+    // screen (a tap on a place in a deals list showed nothing), and with the card open the search stood over it (Dec 23 2026)
+    document.body.appendChild(pop);
     placePin(pop, b);
     fmRooms().then(function (R) {
       if (PINPOP !== pop) return;
@@ -7354,7 +7367,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     function kindLabel(kq) { var pl = /s$/i.test(kq.k) ? kq.k : kq.k + "s"; return kq.hi == null ? "All " + pl.toLowerCase() : pl + ", level " + kq.lo + " to " + kq.hi; }
     function mark() { if (at >= 0) q.setAttribute("aria-activedescendant", "so" + at); box.querySelectorAll(".so").forEach(function (o, k) { o.setAttribute("aria-selected", k === at ? "true" : "false"); if (k === at) { var t0 = o.offsetTop, t1 = t0 + o.offsetHeight; if (t0 < box.scrollTop) box.scrollTop = t0; else if (t1 > box.scrollTop + box.clientHeight) box.scrollTop = t1 - box.clientHeight; } }); }
     function show() {
-      var v = q.value.trim(); advTyped(v); if (!v || !D) { close(); return; }
+      var v = q.value.trim(); advTyped(v); if (!v || !D || dealSearch()) { close(); return; }
       hits = searchItems(v, 5); box.textContent = ""; at = -1; q.removeAttribute("aria-activedescendant");
       var kq = kindQuery(v); if (kq) { hits = hits.filter(function (r) { return r.score >= 450; }).slice(0, 4); hits.unshift({ kind: kq, n: "" }); }
       if (!hits.length) { box.appendChild(el("div", "sh", "No item matches \u201c" + v + "\u201d")); }
@@ -7391,7 +7404,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       go.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep the box focused and its list open
       go.addEventListener("click", function (e) { if (!q.value.trim()) { q.focus(); return; } if (box.hidden) show(); if (hits.length) choose(at < 0 ? 0 : at, !e.detail); else q.focus(); });
     }
+    // in Deals the words shorten the deals themselves, so no list of items covers them and Enter only puts the keyboard away
+    $("qclr").addEventListener("mousedown", function (e) { e.preventDefault(); });   // the box keeps the focus, and a phone its keyboard
+    $("qclr").addEventListener("click", function (e) { e.preventDefault(); clearTimeout(t); q.value = ""; close(); q.dispatchEvent(new Event("input", { bubbles: true })); q.focus(); });
     q.addEventListener("keydown", function (e) {
+      if (dealSearch()) { if (e.key === "Enter") { e.preventDefault(); if (matchMedia("(pointer: coarse)").matches) q.blur(); } return; }
       if (box.hidden && e.key === "ArrowDown") { show(); return; }
       if (e.key === "ArrowDown") { e.preventDefault(); at = Math.min(hits.length - 1, at + 1); mark(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); at = Math.max(0, at - 1); mark(); }
@@ -8333,7 +8350,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "f26eaafc", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "35789a23", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

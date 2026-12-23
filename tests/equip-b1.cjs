@@ -87,6 +87,26 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   ok("desktop: with no picture the header text uses the full width", !!tw && tw[0] > tw[1] * 0.8, JSON.stringify(tw));
   ok("desktop: no page errors", p.errs.length === 0, p.errs.join(" | ").slice(0, 200));
   await p.context().close();
+  // Dec 23 2026: Clean offered ATT and M.ATT on gloves, whose clean copies have neither, so one choice listed "not read"
+  // and the other nothing at all. Every stat offered must list something, whatever the item and the condition
+  p = await page("phone", WG);
+  const dead = await p.evaluate(async () => { const out = [], seen = { items: 0, choices: 0 }, h = document.querySelector("#ip > .eqb1");
+    for (const i of window.fmD().list.filter((x) => x.equip)) { await window.FMEQB.render(i.item, { host: h, view: "phone", fresh: true }).catch(() => {}); const c0 = window.FMEQB.current(); if (!c0 || c0.name !== i.item || c0.fam.length < 2) continue; seen.items++;
+      for (const c of ["clean", "scrolled", "any"]) { const b = h.querySelector('[data-cond="' + c + '"]'); if (b) b.click(); for (const k of [...h.querySelectorAll("[data-pk]")].map((x) => x.dataset.pk)) { h.querySelector('[data-pk="' + k + '"]').click(); seen.choices++; if (!h.querySelector("[data-row]") || (k !== "all" && window.FMEQB.rows().every((o) => o.c0.read.value == null))) out.push(i.item + " " + c + " " + k); } } }
+    return { out, seen }; });
+  ok("every stat a card offers, clean or scrolled, has copies to show (" + dead.seen.items + " items, " + dead.seen.choices + " choices)", dead.seen.items > 5 && dead.seen.choices > 20 && !dead.out.length, dead.out.slice(0, 8).join("; "));
+  const wg = (cond, pk) => p.evaluate(([n, c, k]) => { const h = document.querySelector("#ip > .eqb1"), go = (s) => { const b = h.querySelector(s); if (b) b.click(); }; go('[data-cond="' + c + '"]'); if (k) go('[data-pk="' + k + '"]');
+    return { stats: [...h.querySelectorAll("[data-pk]")].map((b) => b.dataset.pk), on: (h.querySelector("[data-pk].on") || { dataset: {} }).dataset.pk, head: h.querySelector(".b2-th span").textContent, rows: [...h.querySelectorAll("[data-row] .b2-stat")].map((e) => e.innerText.replace(/\s+/g, " ").trim()) }; }, [WG, cond, pk]);
+  await p.evaluate((n) => window.FMEQB.render(n, { host: document.querySelector("#ip > .eqb1"), view: "phone", fresh: true }), WG);
+  let g = await wg("scrolled", "MATT"); ok("scrolled gloves offer ATT and M.ATT", g.stats.join() === "ATT,MATT" && g.on === "MATT", JSON.stringify(g).slice(0, 200));
+  g = await wg("clean"); ok("clean gloves offer neither: they are listed by the crit they have, best first", !g.stats.length && g.head === "Crit" && /^Crit 2 \(\+1\)$/.test(g.rows[0]) && /^Crit 1 \(Base\)$/.test(g.rows[1]), JSON.stringify(g).slice(0, 200));
+  g = await wg("scrolled"); ok("back on Scrolled the stat picked before is still picked", g.on === "MATT", g.on);
+  // nothing is ruled out: a clean copy that really shows the stat brings its choice back
+  await p.evaluate((n) => { const it = window.fmD().byName[n], now = Date.now(); [["ATT", 1], ["MATT", 2]].forEach(([k, v], j) => it.buy.push({ i: n, s: "SynthClean" + j, u: 5e6, p: 5e6, q: 1, t: now - 6e5, c: 3, r: "FM3", st: "up", who: "Partner", x: { [k]: v, CRIT: 1, SLOTS: 5, UP: 0 } })); return window.FMEQB.render(n, { host: document.querySelector("#ip > .eqb1"), view: "phone" }); }, WG);
+  g = await wg("clean", "MATT"); const kept2 = await p.evaluate(() => ({ held: window.FMEQB.current().held.length, seen: window.FMEQB.current().copies.filter((c) => /^SynthClean/.test(c.seller || c.ign || "")).map((c) => c.cond + c.P + c.read.value) }));
+  ok("a clean glove read with M.ATT is listed, and its choice is offered", g.stats.join() === "ATT,MATT" && g.rows.length === 1 && /^2 /.test(g.rows[0]), JSON.stringify([g, kept2]).slice(0, 400));
+  ok("phone: no page errors on the gloves", p.errs.length === 0, p.errs.join(" | ").slice(0, 200));
+  await p.context().close();
   // ---- the card before B1: on ?equip=cur, and whenever B1 can't load
   p = await page("phone", SL, "?equip=cur");
   ok("?equip=cur shows the card before B1", !!(await p.$("#ip > .ih")) && !(await p.$("#ip > .eqb1")));

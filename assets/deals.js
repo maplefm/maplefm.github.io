@@ -159,7 +159,7 @@
   }
   function changed(V) { keep(V); redo(V); }
   function sortBy(V, k) { var S = V.S; if (S.k === k) S.dir = -S.dir; else { S.k = k; S.dir = KEY[k][2]; } keep(V); redo(V); }
-  function clear(V) { var S = V.S; S.budget = 0; S.age = 0; S.f = {}; if (H.clearTools && V.tools) H.clearTools(); keep(V); redo(V); }
+  function clear(V) { var S = V.S; S.budget = 0; S.age = 0; S.f = {}; if (H.clearTools && V.tools) H.clearTools(); else V.tags.slice().forEach(function (t) { t[1](); }); keep(V); redo(V); }
   function chips(V) {
     var S = V.S, a = (V.tags || []).slice(), add = function (t, f) { a.push([t, f]); };   // what the board's own controls leave out comes first
     if (S.budget) add("Budget " + M(S.budget), function () { S.budget = 0; });
@@ -250,7 +250,8 @@
       if (R.off.length) { var sh = btn("dl-all", S.all ? "Hide older and sold" : "Show " + R.off.length + " older or sold", function () { S.all = !S.all; keep(V); redo(V); V.info.querySelector(".dl-all").focus({ preventScroll: true }); }); sh.setAttribute("aria-pressed", S.all); inf.appendChild(sh); }
     }
     C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
-    if (C.length) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
+    if (C.length > 1 || C.length && !V.look) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
+    if (V.look) inf.appendChild(btn("dl-look", V.look[0], V.look[1]));   // the search shortens the deals; this is the way to every price for the same words
     inf.hidden = !V.rows.length && !C.length; V.seg.hidden = !V.rows.length; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;
     var cut = C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
@@ -263,12 +264,12 @@
   window.FMDEALS = {
     init: function (h) { H = h; },
     // kind: mega or best. rows: see board.js dealRow(). opt.msg: what to say when there are none. opt.tools: the board's
-    // own kind, class and watchlist controls, shown inside Filter. opt.tags: what those controls leave out, [words, undo]
+    // own kind, class and watchlist controls, shown inside Filter. opt.tags: what those controls leave out, [words, undo]. opt.look: a way out of the deals, [words, go]
     render: function (kind, host, rows, opt) {
       var V = VIEWS[kind]; opt = opt || {};
       if (!V || V.host !== host) { V = VIEWS[kind] = { kind: kind, host: host, S: saved(kind), open: false, exp: null, rows: [] }; build(V); }
       // two scanners reading one deal at the same moment can record it twice: one row for it
-      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; }); V.msg = opt.msg; V.tools = opt.tools || null; V.tags = opt.tags || [];
+      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; }); V.msg = opt.msg; V.tools = opt.tools || null; V.tags = opt.tags || []; V.look = opt.look || null;
       if (V.tools && V.tools.parentNode !== V.fp) V.fp.insertBefore(V.tools, V.fp.firstChild);
       draw(V);
     },

@@ -29,6 +29,7 @@
 .dl-n { font-weight: 700; color: var(--ink); }
 .dls .dl-info button { font-size: 13px; min-height: 36px; border-radius: 999px; background: none; }
 .dls .dl-all, .dls .dl-clr { border: 0; padding: 0; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+.dls .dl-info .dl-look { border: 0; padding: 0; min-height: 44px; text-align: left; color: var(--accent-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .dls .dl-chip { border: 1px solid var(--line2); padding: 0 12px; color: var(--ink); }
 .dl-fp { border: 1px solid var(--line); border-width: 1px 0; background: var(--panel2); padding: 12px; margin-bottom: 10px; display: grid; gap: 14px 24px; }
 .dl-g > b, .dl-g > .dl-l, .dl-fee b { display: block; font-size: 13px; margin-bottom: 6px; font-weight: 700; }
