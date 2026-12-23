@@ -72,6 +72,23 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   p = await page("desktop", WG);
   t = await card(p);
   ok("desktop: Work Gloves opens the B1 card with Crit beside ATT", !!(await p.$("#ip > .eqb1 .b2")) && /Crit/i.test(await p.$eval("#ip .eqb1 .b2-th", (e) => e.innerText).catch(() => "")), t.split("\n").slice(0, 2).join(" / "));
+  // Dec 22 2026: gloves with M.ATT read and no ATT anywhere (Blue Arten) offered no choice of stat, yet still listed ATT
+  // only, so every M.ATT copy was left out. Whatever the item: with no choice of stat on the card, every copy is listed.
+  const all = await p.evaluate(async () => {
+    const h = document.querySelector("#ip > .eqb1"), left = [], magic = []; let n = 0;
+    const count = () => { const more = h.querySelector('[data-act="rows"]'); if (more) more.click(); let k = 0; h.querySelectorAll("[data-row] .b2-n").forEach((e) => { k += parseInt(e.textContent, 10) || 0; }); return k; };
+    for (const i of window.fmD().list.filter((x) => x.equip)) {
+      await window.FMEQB.render(i.item, { host: h, view: "phone", fresh: true }); const m = window.FMEQB.current(); if (!m || m.name !== i.item || h.querySelector("[data-pk]")) continue;
+      for (const c of [...h.querySelectorAll("[data-cond]")].map((b) => b.dataset.cond)) {
+        h.querySelector('[data-cond="' + c + '"]').click(); n++;
+        const want = m.copies.filter((x) => x.kind !== "sold" && (c === "any" || x.cond === c)).length, got = count(); if (got !== want) left.push(i.item + " " + c + ": " + got + " of " + want);
+      }
+      const read = [...new Set(m.copies.filter((x) => x.read.value != null).map((x) => x.P))]; if (read.join() === "MATT") magic.push([i.item, h.querySelector(".b2-th").innerText.split(/\s/)[0]]);
+    }
+    return { n, left, magic };
+  });
+  ok("with no choice of stat on the card, every listed copy is in the table (" + all.n + " tables)", all.n > 100 && !all.left.length, all.left.slice(0, 6).join(" | "));
+  ok("gloves with only M.ATT read say M.ATT over the numbers, not ATT", all.magic.length > 0 && all.magic.every((x) => x[1] === "M.ATT"), JSON.stringify(all.magic).slice(0, 300));
   // Dec 22 2026: 999,999 read "1000K" on the card (Steel Slain 39 ATT's lowest ask): a price that rounds up to 1000 of a
   // unit is said in the next unit, the way the board's short() does
   const F = await p.evaluate(() => [999999, 999500, 99999, 9995000, 999999999, 999499, 2700000].map((v) => window.FMEQB.fmt(v)));

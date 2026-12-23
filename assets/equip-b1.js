@@ -96,6 +96,9 @@
     var sec = secAll.filter(function (k) { var v = {}; copies.forEach(function (c) { if (c.sec[k] && c.sec[k].value != null) v[c.sec[k].value] = 1; }); return Object.keys(v).length > 1; }).slice(0, 2);
     var base = rg && rg.base_status && /^VERIFIED/.test(rg.base_status) ? (rg.base || {})[P] || 0 : null;
     var fams = {}; copies.forEach(function (c) { if (c.read.value != null) fams[c.P] = 1; });
+    // gloves with M.ATT read and no ATT anywhere are M.ATT gloves: the card names that stat, also on copies without one
+    var only = Object.keys(fams);
+    if (only.length === 1 && only[0] !== P && MAIN.indexOf(P) < 0) { P = only[0]; copies.forEach(function (c) { if (c.read.value == null) { c.P = P; c.read.stat = P; } }); }
     return { held: held, name: name, it: it, rg: rg, P: P, fam: fam, multi: Object.keys(fams).length > 1 || fam.length > 1 && MAIN.indexOf(P) >= 0, sec: sec, base: base, band: base != null ? EquipRoll.band(base) : null, slots: rg ? rg.slots : null, copies: copies,
       hide: HIDE, verified: !!(rg && /^VERIFIED/.test(rg.base_status || "")), lv: rg && rg.req_level, cls: rg && rg.classes, cat: rg && rg.category };
   }
@@ -296,10 +299,12 @@
     return '<section class="b2-shops" aria-label="Where to buy">' + title + controls(m, s, opt) + panel(m, s) + count + '<ul class="b2-list">' + items + "</ul>" + more + none + "</section>";
   }
   function draw(root, m, s, opt) {
-    var R = rows(m, s);
-    if (s.sel != null && !R.some(function (o) { return o.k === s.sel; })) s.sel = null;   // a filter took the chosen value away
     // gloves: ATT or M.ATT, never mixed in one list; earrings and armour: any main stat, or just the one a class wants
     var pks = m.fam.filter(function (k) { return m.copies.some(function (c) { return c.P === k && c.read.value != null; }); });
+    // fewer than two stats: no choice is drawn, so none may filter, or copies are left out with no way to reach them
+    if (pks.length < 2) s.pk = "all";
+    var R = rows(m, s);
+    if (s.sel != null && !R.some(function (o) { return o.k === s.sel; })) s.sel = null;   // a filter took the chosen value away
     var famSeg = pks.length > 1 ? seg("pk", (MAINS(m) ? [["all", "All"]] : []).concat(pks.map(function (k) { return [k, SN[k]]; })), s.pk, "Stat") : "";
     var condSeg = (m.band > 0 || m.verified) ? seg("cond", [["clean", "Clean"], ["scrolled", "Scrolled"], ["any", "All"]], s.cond, "Condition") : "";
     var left = '<div class="b2-main">' + header(m, opt) + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
