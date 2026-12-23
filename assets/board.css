@@ -1915,7 +1915,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .lsort.on { color: var(--accent, var(--ink)); }
 .lsarr.off { opacity: .55; font-size: .72rem; }
 @media (max-width: 640px) { .lsortm { margin-left: 0; width: 100%; } .lsortm select { flex: 1; min-height: 44px; } }
-@media (max-width: 640px) { .lhead.lhbuy { display: none; } .lhead.lhbuy + .list { border-top: 1px solid var(--line); border-radius: 12px; } }
+@media (max-width: 640px) { .lhead:is(.lhbuy, .lhsales) { display: none; } .lhead:is(.lhbuy, .lhsales) + .list { border-top: 1px solid var(--line); border-radius: 12px; } }
+@media (min-width: 641px) { .lsortm.lsortsold { display: none; } }   /* the headings sort there */
 /* the in-game minimap with the shop's spot (owner's call, Nov 28 2026: the picture says it, no words) */
 .ppmap { min-height: 0; background: #1c1a24; display: flex; justify-content: center; padding: 10px; }
 .rmini { position: relative; display: inline-block; line-height: 0; }

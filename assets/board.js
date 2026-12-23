@@ -3517,7 +3517,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // the whole of that shop is on the screen when the item opens, also on a short phone: move only as far as it takes
   function showCame() {
     var at = null, go = function () {
-      var c = $("side"), e = document.querySelector("#ip .came"); if (!e || (at !== null && Math.abs(c.scrollTop - at) > 1)) return;   // moved by hand since: leave it
+      var c = $("side"), e = document.querySelector("#ip .came, #ip .b2-came"); if (!e || (at !== null && Math.abs(c.scrollTop - at) > 1)) return;   // moved by hand since: leave it
       var l = e.closest(".list"), low = function (box) { return Math.ceil(e.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().top - box.clientHeight); };
       if (l && low(l) > 0 && l.scrollHeight > l.clientHeight) l.scrollTop += low(l);
       if (low(c) > 0) c.scrollTop += low(c); at = c.scrollTop;
@@ -3535,7 +3535,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!w) return clearInterval(t);
       var find = function () { return [].filter.call(document.querySelectorAll("#ip [data-row]"), function (e) { return e.getAttribute("data-row") === w.k; })[0]; }, e = find();
       if (!e) { var all = document.querySelector('#ip [data-act="rows"]'); if (all) all.click(); e = find(); }
-      if (e) { clearInterval(t); if (B.state().sel === w.k) e.click(); e = find(); if (e) e.click(); e = find(); if (e && matchMedia("(max-width: 999px)").matches) e.scrollIntoView({ block: "center" }); }
+      if (e) { clearInterval(t); if (B.state().sel === w.k) e.click(); e = find(); if (e) e.click(); e = find(); if (e && matchMedia("(max-width: 999px)").matches) { e.scrollIntoView({ block: "center" }); showCame(); } }
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
@@ -5913,12 +5913,13 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // the same sorts as the column headings, as a menu people can see: "Sort by  Last seen"
   var SORTMENU = [["seen", "Last seen"], ["price", "Lowest price"], ["-price", "Highest price"], ["stock", "Most in stock"], ["where", "Channel and room"], ["shop", "Shop name"]];
-  function sortMenu() {
-    var lab = el("label", "lsortm"); lab.appendChild(el("span", null, "Sort by"));
-    var sel = el("select"); sel.setAttribute("aria-label", "Sort Where to buy");
-    SORTMENU.forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; if (BUYSORT === o[0]) op.selected = true; sel.appendChild(op); });
-    if (!SORTMENU.some(function (o) { return o[0] === BUYSORT; })) { var cur = el("option", null, "Custom (" + (SORTS[BUYSORT.replace(/^-/, "")] || ["column"])[0].toLowerCase() + ")"); cur.value = BUYSORT; cur.selected = true; sel.appendChild(cur); }
-    sel.addEventListener("change", function () { BUYSORT = sel.value; renderItem(); });
+  var SALEMENU = [["seen", "Last sold"], ["-seen", "Oldest sale"], ["price", "Lowest price"], ["-price", "Highest price"], ["stock", "Most in stock"], ["where", "Channel and room"], ["shop", "Seller name"]];   // phones: the five headings don't fit there
+  function sortMenu(sales) {
+    var menu = sales ? SALEMENU : SORTMENU, now = sales ? SALESORT : BUYSORT, lab = el("label", "lsortm" + (sales ? " lsortsold" : "")); lab.appendChild(el("span", null, "Sort by"));
+    var sel = el("select"); sel.setAttribute("aria-label", sales ? "Sort Recent sales" : "Sort Where to buy"); sel.dataset.fk = sales ? "sortsales" : "sortbuy";
+    menu.forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; if (now === o[0]) op.selected = true; sel.appendChild(op); });
+    if (!menu.some(function (o) { return o[0] === now; })) { var cur = el("option", null, "Custom (" + (SORTS[now.replace(/^-/, "")] || ["column"])[0].toLowerCase() + ")"); cur.value = now; cur.selected = true; sel.appendChild(cur); }
+    sel.addEventListener("change", function () { if (sales) SALESORT = sel.value; else BUYSORT = sel.value; renderItem(); });
     lab.appendChild(sel); return lab;
   }
   function listHead(mode) {
@@ -6229,7 +6230,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       tabs.appendChild(b);
     });
     wt.appendChild(tabs);
-    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu());
+    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu()); if (soldView && sales.length > 1) wt.appendChild(sortMenu(true));
     ip.appendChild(wt);
     buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
     ip.appendChild(listHead("buy"));
