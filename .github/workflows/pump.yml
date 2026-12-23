@@ -162,7 +162,7 @@ jobs:
             # shadow week for the new pricing: both numbers logged and scored against the next day's sales (private)
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/pricev2log.py data/summary.json data/pricev2-log.json data/pricev2-report.json || true; git add -A data; fi
             # Zenith's own prices: the same board run on Zenith's scans alone, when they change (tools/snapshot.py)
-            zsig=$(sha1sum data/inbox-zenith.json 2>/dev/null | cut -c1-12)
+            zsig=$( [ -f data/inbox-zenith.json ] && cat data/inbox-zenith.json data/streams.json data/streams-vods.json 2>/dev/null | sha1sum | cut -c1-12)   # Zenith counts its stream reads too (PR 1164)
             if [ -n "$zsig" ] && { [ "$zsig" != "$lastz" ] || [ $(( n % 15 )) -eq 0 ]; }; then SNAP_WORLD=zenith timeout 180 python3 $T/snapshot.py /tmp/main . data/summary-zenith.json && lastz="$zsig"; git add -A data; fi
             quick_deals
             # price integrity, REPORT ONLY (owner OK Dec 19 2026, Cycle 5): every 15 passes, each world's board checked against
