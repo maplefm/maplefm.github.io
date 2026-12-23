@@ -30,11 +30,11 @@ jobs:
           cp data/report-store.json /tmp/report-store.before.json 2>/dev/null || echo '{}' > /tmp/report-store.before.json
           python3 /tmp/main/tools/report.py data /tmp/main/data/itemdb.json data/report.json
           timeout 240 python3 /tmp/main/tools/reportpdf.py /tmp/main data/report.json /tmp/market-close.pdf || echo "no PDF this time"
-          python3 /tmp/main/tools/discord.py report data/report.json data/discord_report.json /tmp/market-close.pdf || true
-          python3 /tmp/main/tools/discord.py coverage data data/discord_coverage.json || true
+          POSTS_LOUD=1 python3 /tmp/main/tools/discord.py report data/report.json data/discord_report.json /tmp/market-close.pdf || echo "Market Close" >> "$RUNNER_TEMP/posts-failed"
+          POSTS_LOUD=1 python3 /tmp/main/tools/discord.py coverage data data/discord_coverage.json || echo "coverage text" >> "$RUNNER_TEMP/posts-failed"
           # price of the day keeps its state here, with the other posts: the public branch copy never stuck, so the
           # same item went out on every run
-          MAIN_DIR=/tmp/main python3 /tmp/main/tools/discord.py potd "$GITHUB_WORKSPACE/data/summary-public.json" data/discord_potd.json || true
+          POSTS_LOUD=1 MAIN_DIR=/tmp/main python3 /tmp/main/tools/discord.py potd "$GITHUB_WORKSPACE/data/summary-public.json" data/discord_potd.json || echo "price of the day" >> "$RUNNER_TEMP/posts-failed"
           git add -A data
           if ! git diff --cached --quiet; then git commit -q -m "Market close report"; for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done; fi
           # red at the end (the report still goes out) when a saved day lost sales or disappeared
@@ -47,3 +47,9 @@ jobs:
             for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
           fi
           exit $DAYS
+      # Dec 22 2026: a Discord post that didn't go out turns the job red here, after everything else in the job has run
+      # (tools/discord.py ends with 4 when Discord refused or didn't answer; the step above writes down which post)
+      - name: Every Discord post went out
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/posts-failed" ]; then echo "::error::Not posted to Discord: $(sort -u "$RUNNER_TEMP/posts-failed" | paste -sd, - | sed 's/,/, /g')"; exit 1; fi

@@ -393,10 +393,10 @@ st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/
 try:
     hj = json.loads(body); hf = hj.get("flags") or []; hage = (NOW * 1000 - hj.get("at", 0)) / 3600000
     check("Scanner health", not hf and hage < 6, "all scanners within the bars" if not hf and hage < 6 else ("; ".join(hf)[:300] if hf else f"health check last ran {hage:.0f} h ago"), ms)
-    # and its comparison of the Mega Deals posted with the ones on the site's list (tools/dealcheck.py; counts only)
+    # and its comparison of the Mega Deals posted with the ones on the site's list (tools/dealcheck.py; what is wrong, no counts: those are in the private archive)
     if isinstance(hj.get("deals"), dict):
         df = hj["deals"].get("flags") or []
-        check("Mega Deals list", not df, "; ".join(df)[:300] if df else ", ".join(f"{w}: {r.get('listed')} of {r.get('posted')} posted deals on the site" for w, r in (hj["deals"].get("worlds") or {}).items()), ms)
+        check("Mega Deals list", not df, "; ".join(df)[:300] if df else "every posted deal is on the site's list", ms)
 except Exception:
     check("Scanner health", True, "no health file yet", ms)
 
@@ -501,6 +501,20 @@ if TOKEN:
     except Exception as e:
         qa, qa_loud = [{"key": "qawatch", "name": "QA outcome watch", "ok": None, "detail": "could not run: " + type(e).__name__}], []
 
+# 4e. Discord posts that didn't go out (tools/postwatch.py): read from every start of a job, kept 30 days, and in the next
+# morning summary also when a second start or a later run ended green
+posts, posts_new = old.get("posts") or {}, 0
+if TOKEN:
+    try:
+        import postwatch
+        posts, posts_new, _quiet = postwatch.run(lambda path: gh(path), posts, NOW)
+        _name, _ok, _detail = postwatch.check(posts, NOW)
+        check(_name, _ok, _detail + (" (GitHub didn't answer for %d jobs, asked again next time)" % len(_quiet) if _quiet else ""))
+    except ImportError:
+        pass    # not copied next to this file (older workflow)
+    except Exception as e:
+        print("failed posts: could not look, " + type(e).__name__)
+
 # 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
 failing = sorted(c["name"] for c in checks if not c["ok"])
 hist = old.get("history", [])
@@ -509,9 +523,9 @@ if failing != old.get("failing", []) or repairs:
 beat = old.get("beat", 0)
 # Dec 15 2026: the status is published about once an hour even when nothing changed (it was every 6 hours). Without it
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
-changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
+changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or bool(posts_new) or (bool(posts) and not old.get("posts")) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa, "archive_read": int(archive_read)}
+       "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read)}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")

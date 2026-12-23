@@ -229,7 +229,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .ask { margin: 8px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--panel2); border: 2px solid var(--accent); }
 .ask b.nm { font: 700 1.25rem var(--display); }
 .ask select { font: 700 .90625rem var(--body); padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); }
-.err { color: var(--no); font-weight: 800; margin: 6px 0 0; }
+.err, .track li p.err { color: var(--no); font-weight: 800; margin: 6px 0 0; }
 .party { margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--ok-soft); color: var(--ok); font: 700 1rem var(--display); }
 .mine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
 .mine div { background: var(--panel2); border-radius: 16px; padding: 10px 12px; }
@@ -448,7 +448,47 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       f.appendChild(document.createTextNode(str.slice(last))); t.parentNode.replaceChild(f, t);
     });
   }
-  function post(path, body) { return fetch(API + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); }
+  // a save: always ends, in an answer or in words for what went wrong ({error}). lost: the server may have done it all the
+  // same (no answer in 30 seconds, a dropped connection, an error page), so press() looks before it says anything. With the
+  // device offline from the start nothing was sent.
+  function post(path, body) {
+    var off = navigator.onLine === false, stop = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (stop) stop.abort(); }, 30000);
+    return fetch(API + path, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: stop ? stop.signal : undefined }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.status === 401 || (j && j.signedIn === false)) return { error: "You're signed out, so that didn't save.", out: true };
+        if (r.status >= 500 || !j) return { error: "That didn't save. Try again in a minute.", lost: true };
+        return j.error ? { error: j.error } : r.ok ? j : { error: "That didn't save. Try again in a minute." };
+      });
+    }, function () { return { error: "Couldn't reach Club FM, so that didn't save. Try again.", lost: !off }; }).then(function (j) { clearTimeout(t); return j; });
+  }
+  // the player's status as the server has it now, or null when it can't be read
+  function status() {
+    var stop = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (stop) stop.abort(); }, 10000), end = function (j) { clearTimeout(t); return j; };
+    return fetch(API + "/earn/status", { credentials: "include", cache: "no-store", signal: stop ? stop.signal : undefined }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(end);
+  }
+  // what went wrong, kept by place so a redraw doesn't wipe it, until that button is pressed again
+  var WRONG = {};
+  function wrong(k, box) {
+    var e = el("p", "err"), w = WRONG[k]; e.setAttribute("role", "alert"); e.hidden = !w; box.appendChild(e);
+    if (w) { e.textContent = w.error + " "; if (w.out) e.appendChild(Object.assign(el("a", null, "Sign in"), { href: API + "/login?back=earn" })); }
+  }
+  // press: say nothing while it's on its way, then either the page's news or what went wrong. did(status): is it done?
+  // Asked whenever the answer wasn't a yes. A save whose answer got lost is done, and pressed again the server refuses it
+  // ("You're already in a crew"), which is no failure either. still(status): what holds instead, in words.
+  function press(k, path, body, did, done, still) {
+    delete WRONG[k];
+    return post(path, body).then(function (j) {
+      if (!j.error) { if (done) done(j); draw(); mzify(document.body); return load(); }
+      return (j.out ? Promise.resolve(null) : status()).then(function (s) {
+        if (s && s.signedIn) { ST = s; if (did(s)) { if (done) done(j); draw(); mzify(document.body); return; } if (still) j.error += " " + still(s); }
+        else if (s && s.signedIn === false) j = { error: "You're signed out, so that didn't save.", out: true };
+        else if (j.lost) j = { error: "Club FM didn't answer. Reload to see if it went through before you try again." };
+        WRONG[k] = j; draw(); mzify(document.body);
+        var b = document.querySelector('[data-k="' + k + '"]'); if (b) b.focus({ preventScroll: true });   // the redraw made a new button: the keyboard stays where it was
+      });
+    });
+  }
+  function low(x) { return String(x || "").toLowerCase(); }
 
   // what 100 credits pays today, in mesos, for everyone
   var RATE = null;
@@ -492,11 +532,14 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         var d = el("div", "ask"); d.appendChild(document.createTextNode("Is ")); d.appendChild(el("b", "nm", c.ign)); d.appendChild(document.createTextNode(" yours? "));
         var sel = el("select"); ["Windia", "Zenith"].forEach(function (w) { var o = el("option", null, w); o.value = w; if ((c.world || "Windia") === w) o.selected = true; sel.appendChild(o); });
         d.appendChild(sel); d.appendChild(document.createTextNode(" "));
-        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), er = el("p", "err"); er.hidden = true;
+        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), k = "char:" + c.ign;
+        if (CHOSE[c.ign]) sel.value = CHOSE[c.ign];
         yes.type = no.type = "button";
-        yes.onclick = function () { yes.disabled = true; post("/earn/character", { ign: c.ign, world: sel.value }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; yes.disabled = false; return; } load(); }).catch(function () { yes.disabled = false; }); };
-        no.onclick = function () { post("/earn/character", { ign: c.ign, mine: false }).then(load); };
-        d.appendChild(yes); d.appendChild(document.createTextNode(" ")); d.appendChild(no); d.appendChild(er); a3.appendChild(d);
+        sel.onchange = function () { CHOSE[c.ign] = sel.value; keep(); };
+        yes.dataset.k = k;
+        yes.onclick = function () { yes.disabled = no.disabled = true; var w = sel.value; press(k, "/earn/character", { ign: c.ign, world: w }, function (s) { return (s.chars || []).some(function (x) { return low(x.ign) === low(c.ign) && x.world === w; }); }); };
+        no.onclick = function () { yes.disabled = no.disabled = true; press(k, "/earn/character", { ign: c.ign, mine: false }, function (s) { return !(s.pending || []).concat(s.chars || []).some(function (x) { return low(x.ign) === low(c.ign); }); }); };
+        d.appendChild(yes); d.appendChild(document.createTextNode(" ")); d.appendChild(no); wrong(k, d); a3.appendChild(d);
       });
     } else if (!k.character && k.scanner) a3.appendChild(el("p", "note", s.scanned ? "Your scanner is reading. Your name shows here after about 10 minutes of play with it running." : "Waiting for your first scan. Open a few shops with your scanner running."));
     step(3, k.character ? "done" : k.scanner ? "now" : "");
@@ -518,7 +561,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         var lab = { open: "claim by " + c.by, claimed: "claimed, Maya sends it within 3 days", paid: "sent", expired: "expired", setup: "finish setup by " + c.by }[c.status] || c.status;
         var ws = new Date(c.week + "T12:00:00Z"), we = new Date(ws.getTime() + 6 * 864e5), f = function (d) { return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
         li.appendChild(el("span", null, "· " + f(ws) + " to " + f(we) + " · " + lab));
-        if (c.status === "open") { var b = el("button", "btnx ok", "Claim"); b.type = "button"; b.onclick = function () { b.disabled = true; post("/earn/claim", { week: c.week }).then(load); }; li.appendChild(b); }
+        if (c.status === "open") { var b = el("button", "btnx ok", "Claim"); b.type = "button"; b.dataset.k = "claim:" + c.week; b.onclick = function () { b.disabled = true; press("claim:" + c.week, "/earn/claim", { week: c.week }, function (s) { return (s.claims || []).some(function (x) { return x.week === c.week && (x.status === "claimed" || x.status === "paid"); }); }, function () { c.status = "claimed"; }); }; li.appendChild(b); }
+        if (WRONG["claim:" + c.week]) wrong("claim:" + c.week, li);
         ul.appendChild(li);
       });
       cb.appendChild(ul);
@@ -527,8 +571,13 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     if ((s.chars || []).length > 1) {
       pb.appendChild(el("h3", null, "Paid to")); var sel = el("select");
       s.chars.forEach(function (c) { var o = el("option", null, c.ign + " on " + c.world); o.value = c.ign + "|" + c.world; if (s.payTo && s.payTo.ign === c.ign && s.payTo.world === c.world) o.selected = true; sel.appendChild(o); });
-      sel.onchange = function () { var v = sel.value.split("|"); post("/earn/payto", { ign: v[0], world: v[1] }).then(load); };
-      pb.appendChild(sel);
+      sel.onchange = function () {
+        var v = sel.value.split("|"); sel.disabled = true;
+        press("payto", "/earn/payto", { ign: v[0], world: v[1] }, function (z) { return !!z.payTo && z.payTo.ign === v[0] && z.payTo.world === v[1]; }, function () { s.payTo = { ign: v[0], world: v[1] }; },
+          function (z) { return z.payTo ? "Still paid to " + z.payTo.ign + " on " + z.payTo.world + "." : ""; });
+      };
+      sel.dataset.k = "payto"; sel.setAttribute("aria-label", "Paid to");
+      pb.appendChild(sel); wrong("payto", pb);
     }
     var t = $("lb"); t.textContent = ""; var hr = el("tr");
     ["#", "Scanner", "Mesos so far", "Sales caught", "Equips hovered"].forEach(function (x, i) { hr.appendChild(el("th", i === 4 ? "wide" : "", x)); }); t.appendChild(hr);
@@ -541,24 +590,32 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     });
     var sa = $("showall"); sa.hidden = rows.length <= 8; sa.textContent = SHOWALL ? "Show the top 8" : "Show all " + rows.length; sa.onclick = function () { SHOWALL = !SHOWALL; draw(); };
   }
+  // what's typed or picked and not sent yet: a redraw keeps it, and a reload too, in this tab and for this player only
+  var CODE = "", CHOSE = {}, DRAFT = "";
+  function drafts(s) {
+    var k = "fm-draft:" + (s.name || "") + ":earn", d; if (k === DRAFT) return; DRAFT = k; CODE = ""; CHOSE = {};
+    try { d = JSON.parse(sessionStorage.getItem(k) || "null"); if (d && Date.now() - d.at < 864e5) { CODE = d.code || ""; CHOSE = d.chose || {}; } } catch (e) {}
+  }
+  function keep() { try { sessionStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), code: CODE, chose: CHOSE })); } catch (e) {} }
   // joining a crew: from an invite link (one tap), or by typing a friend's code. Once joined it's locked.
   function crewDraw(s) {
     var cj = $("crewjoin"), cb = $("crewbox"); cj.textContent = ""; cj.hidden = true; if (cb) cb.textContent = "";
+    if (s.signedIn) drafts(s);
     var inCrew = s.crew && s.crew.in;
     if (s.signedIn && !inCrew) {
       cj.hidden = false;
-      var er = el("p", "err"); er.hidden = true;
-      var join = function (code) { post("/earn/crew/join", { code: code }).then(function (j) { if (j.error) { er.textContent = j.error; er.hidden = false; return; } try { localStorage.removeItem("fm-crew-ref"); } catch (e) {} load(); }); };
+      var join = function (code) { press("crew", "/earn/crew/join", { code: code }, function (s) { return !!(s.crew && s.crew.in); }, function () { CODE = ""; keep(); try { localStorage.removeItem("fm-crew-ref"); } catch (e) {} }); };
       if (REF && (!s.crew || REF !== s.crew.code)) {
         fetch(API + "/earn/crew/who?code=" + REF).then(function (r) { return r.json(); }).then(function (w) {
           if (!w.name) return; cj.appendChild(document.createTextNode("You were invited by ")); cj.appendChild(el("b", "nm", w.name)); cj.appendChild(document.createTextNode(". "));
-          var y = el("button", "btnx ok", "Join their crew"); y.type = "button"; y.onclick = function () { y.disabled = true; join(REF); }; cj.appendChild(y); cj.appendChild(er);
+          var y = el("button", "btnx ok", "Join their crew"); y.type = "button"; y.dataset.k = "crew"; y.onclick = function () { y.disabled = true; join(REF); }; cj.appendChild(y); wrong("crew", cj);
         }).catch(function () {});
       } else {
         cj.appendChild(document.createTextNode("Brought in by a friend? Enter their crew code: "));
         var inp = el("input"); inp.maxLength = 8; inp.placeholder = "ABC234"; inp.style.cssText = "font:700 .95rem var(--body);padding:7px 10px;border-radius:10px;border:1.5px solid var(--line);width:8em;background:var(--panel);color:var(--ink)";
-        var b = el("button", "btnx ghost", "Join"); b.type = "button"; b.onclick = function () { if (inp.value.trim()) join(inp.value.trim()); };
-        cj.appendChild(inp); cj.appendChild(document.createTextNode(" ")); cj.appendChild(b); cj.appendChild(er);
+        var b = el("button", "btnx ghost", "Join"); b.type = "button"; inp.value = CODE; inp.setAttribute("aria-label", "Crew code"); inp.oninput = function () { CODE = inp.value; keep(); };
+        b.dataset.k = "crew"; b.onclick = function () { if (inp.value.trim()) { b.disabled = true; join(inp.value.trim()); } };
+        cj.appendChild(inp); cj.appendChild(document.createTextNode(" ")); cj.appendChild(b); wrong("crew", cj);
       }
     }
     if (cb && s.signedIn && s.scanned && s.crew && s.crew.code) crewTab(s, cb, inCrew);
@@ -666,7 +723,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); mzify(document.body); }).catch(function () { draw(); }); }
   load();
   // the account page counts a scanner as linked a minute or two after its first start: check again while setting up
-  setInterval(function () { if (ST && ST.signedIn && !ST.ready && document.visibilityState === "visible") load(); }, 30000);
+  setInterval(function () { if (ST && ST.signedIn && !ST.ready && document.visibilityState === "visible" && !(document.activeElement && $("setup").contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) load(); }, 30000);
   if (/^#signed-in/.test(location.hash)) { history.replaceState(null, "", "#setup"); var e = $("setup"); if (e) e.scrollIntoView(); }
   $("dlbtn").addEventListener("click", function (ev) { if (!(ST && ST.signedIn)) { ev.preventDefault(); location.href = API + "/login?back=earn"; } });
 

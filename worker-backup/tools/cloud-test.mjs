@@ -65,9 +65,12 @@ finally {
   // deleted by the random name, which wrangler matches whole, never by an id
   if (madeKv || madeDb || madeBucket) {
     if (process.argv.includes("--keep")) console.log("kept: " + name);
-    else { let r = madeKv ? wrangler("kv", "namespace", "delete", name, "-y") : { code: 0 }; ok("the test accounts store is deleted", r.code === 0, r); r = madeDb ? wrangler("d1", "delete", name, "-y") : { code: 0 }; ok("the test database is deleted", r.code === 0, r);
-      // a bucket has to be empty first. The binding here can only be this test's own bucket
-      if (madeBucket) { if (look) await look(async (e) => { for (;;) { const l = await e.DATA.list(); if (!l.objects.length) break; for (const o of l.objects) await e.DATA.delete(o.key); } }).catch((x) => ok("the test bucket is emptied", false, x.message)); r = wrangler("r2", "bucket", "delete", name); ok("the test bucket is deleted", r.code === 0, r); } }
+    else { let r; const before = bad;
+      // the bucket goes first. It has to be empty, and it can't be opened any more once one of the other two is gone.
+      // The binding here can only be this test's own bucket
+      if (madeBucket) { if (look) await look(async (e) => { for (;;) { const l = await e.DATA.list(); if (!l.objects.length) break; for (const o of l.objects) await e.DATA.delete(o.key); } }).catch((x) => ok("the test bucket is emptied", false, x.message)); r = wrangler("r2", "bucket", "delete", name); ok("the test bucket is deleted", r.code === 0, r); }
+      r = madeKv ? wrangler("kv", "namespace", "delete", name, "-y") : { code: 0 }; ok("the test accounts store is deleted", r.code === 0, r); r = madeDb ? wrangler("d1", "delete", name, "-y") : { code: 0 }; ok("the test database is deleted", r.code === 0, r);
+      if (bad > before) console.log("     to delete by hand: whatever is still named " + name + " (made-up records only)"); }
   }
   try { rmSync(dir, { recursive: true, force: true }); } catch {}
 }

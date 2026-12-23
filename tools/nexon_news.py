@@ -91,4 +91,6 @@ def main(state_path):
 if __name__ == "__main__":
     if not hooks():
         print("DISCORD_HOOKS not set, skipping"); sys.exit(0)
-    sys.exit(0 if main(sys.argv[1]) else 1)
+    try: ok = main(sys.argv[1])
+    finally: discord.tell("gamenews")      # what didn't land stays noted with this run
+    sys.exit(0 if ok else 1)
