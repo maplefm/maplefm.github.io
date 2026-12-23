@@ -34,6 +34,8 @@ CSS = """.wn{display:flex;gap:10px;flex-wrap:wrap;font-weight:700;font-size:.906
 .toc{columns:2;column-gap:20px;padding-left:18px}@media (max-width:560px){.toc{columns:1}}.toc li{break-inside:avoid;margin:2px 0}
 .sprite{width:96px;height:96px;object-fit:contain;image-rendering:pixelated;background:var(--panel2);border-radius:16px;padding:6px}
 main .card .toplv a{text-decoration:none;display:grid;grid-template-columns:8.5rem minmax(0,1fr) auto;gap:2px 12px;align-items:center;min-height:44px;padding:8px 4px;border-top:1px solid var(--line);color:var(--ink)}main .card .toplv a:first-child{border-top:0}main .card .toplv a:hover b{color:var(--accent)}.toplv b{font-weight:700}.toplv span{color:var(--muted);font-size:.875rem;min-width:0}.toplv i{font-style:normal;color:var(--muted)}
+/* wide screens: two columns, or the arrow sits far from its words (same as map.html) */
+@media (min-width:900px){.toplv{display:grid;grid-template-columns:1fr 1fr;gap:0 36px}main .card .toplv a:nth-child(2){border-top:0}}
 @media (max-width:560px){main .card .toplv a{grid-template-columns:minmax(0,1fr) auto}.toplv span{grid-column:1;grid-row:2}.toplv i{grid-column:2;grid-row:1/3}}
 .mk.you{width:14px;height:14px;background:#2ee08a;border:3px solid #fff;box-shadow:0 0 0 2px #0a5}
 a.lv{font-size:.75rem;font-weight:800;text-decoration:none;background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
@@ -67,7 +69,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tile.ended .lvb{background:var(--panel2);color:var(--muted)}
 .qf{margin:10px 0 6px}
 .qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0 0 10px;background:var(--panel);color:var(--ink)}
-.qf input:focus{outline:none;border-color:var(--accent)}
+.qf input:focus{border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 @media (max-width:760px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}.chips::-webkit-scrollbar{display:none}}
 .chips button{font:700 .8125rem Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);cursor:pointer;min-height:36px}
@@ -90,12 +92,19 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 table.rows tr{position:relative}
 table.rows.one td:first-child{white-space:nowrap}
 table.exits .where{display:none}
+@media (max-width:760px){main li.tm{margin-bottom:8px}main li.tm>small{display:block;line-height:1.45}main li.tm>small>span{display:none}}
 table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);margin-left:3px}
 @media (max-width:560px),(min-width:760px) and (max-width:1060px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
 .qtag{font-size:.75rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
-@media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:8px;margin:-8px -8px -8px -4px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
+@media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:8px;margin:-8px -8px -8px -4px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}table.rows a.lv::after{content:"";position:absolute;inset:-10px 0}table.rows td:has(>a.lv)>.il{max-width:calc(100% - 24px)}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
 table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
+/* Safari before its spring 2026 repair ignores position:relative on a table row, so the tap area above covered the whole screen and
+   any tap opened the last row's link (SA-76, Dec 22 2026). For Safari's engine only (the one that knows -webkit-hyphens) the first
+   cell holds the area, and it is as wide as the box around the table. Without container units only the first cell is the button.
+   fitline.js takes the area away while it measures names. Test: tests/row-taps.cjs */
+@supports (-webkit-hyphens:none){table.rows tr{position:static}table.rows td:first-child{position:relative}table.rows.fitting td:first-child a::after{display:none}}
+@supports (-webkit-hyphens:none) and (width:1cqw){:has(>table.rows){container-type:inline-size}table.rows td:first-child a:not(.lv)::after{right:auto;width:100cqw}}
 table.rows tr:has(td:first-child a:not(.lv)){cursor:pointer}
 table.rows tr:has(td:first-child a:not(.lv)):hover td{background:var(--panel2,#f7f2ff)}
 table.rows tr:has(td:first-child a:not(.lv)) td:first-child{box-shadow:inset 3px 0 0 transparent}
@@ -257,13 +266,13 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=4">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=17"><link rel="stylesheet" href="/assets/pages.css?v=4">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
 {f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=2" defer></script>{'<script src="/assets/fmprice.js?v=2" defer></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
@@ -574,7 +583,7 @@ def build(world, guide, summary, notes, out):
             ex += "<h2>Hidden portals</h2>" + "".join(f'<div class="hid"><b>To {mlink(x[0])}</b>: stand on the purple spot ({w or "see the minimap"}) and press up.{f" There are {c} spots like this." if c > 1 else ""}{f" Needs level {x[5]}." if x[5] else ""} {navbtn(x[0])}</div>' for x, c, w in pgroup(hid))
         walk = [x for x in m["portals"] if x[1] != "hidden"]
         if walk:
-            ex += "<h2>Exits</h2><table class=\"rows exits\"><tr><th>Goes to</th><th>Kind</th><th>Where on the map</th><th></th></tr>" + "".join(
+            ex += "<h2>Exits</h2><table class=\"rows exits\"><tr><th>Goes to</th><th>Kind</th><th>Where on the map</th><td></td></tr>" + "".join(
                 f'<tr><td>{mlink(x[0])}{f" <small>×{c}</small>" if c > 1 else ""}{f'<small class="where">{w}</small>' if w else ""}</td><td>{"Door" if x[1] == "door" else "Portal"}{f" · Lv {x[5]}+" if x[5] else ""}</td><td><small>{w}</small></td><td>{navbtn(x[0])}</td></tr>' for x, c, w in pgroup(walk)) + "</table>"
         if mobs_sorted:
             mo = "<h2>Monsters</h2><p class=\"note\">×N is the number of spawn points.</p><div class=\"mobs\">" + "".join(mobcard(n, f" ×{c}") for n, c in mobs_sorted if n in MOB) + "</div>"
@@ -657,7 +666,7 @@ def build(world, guide, summary, notes, out):
             (f" Drops {fmt(mz[0])} to {mzf(mz[1])}" + (f" {mz[2]}% of the time" if mz[2] else "") + (f" (measured over {mz[4]} kills on the wiki)." if mz[3] == "wiki" and mz[4] else " (wiki measurement)." if mz[3] == "wiki" else " (player reports).")) if mz else "") + (f" Drops worth about {mzs(ev)} a kill at today's Free Market prices." if ev >= 1 else "") + (" Undead: Heal damages it." if mb.get("undead") else "") + "</p>"
         wh = dr = qs = ""
         if homes.get(n):
-            wh = "<h2>Where to find it</h2><p class=\"note\">×N is the number of spawn points on that map.</p><table class=\"rows\"><tr><th>Map</th><th>Levels</th><th></th></tr>" + "".join(
+            wh = "<h2>Where to find it</h2><p class=\"note\">×N is the number of spawn points on that map.</p><table class=\"rows\"><tr><th>Map</th><th>Levels</th><td></td></tr>" + "".join(
                 f'<tr><td>{mlink(p)}{f"&nbsp;<small class=\"spn\" title=\"{c} spawn points\">×{c}</small>" if c > 1 else ""}</td><td><small>{(str(M[p]["lv"][0]) + "–" + str(M[p]["lv"][1])) if M[p].get("lv") and M[p]["lv"][0] and M[p]["lv"][1] else ""}</small></td><td>{navbtn(p)}</td></tr>' for p, c in sorted(homes[n], key=lambda x: -x[1])) + "</table>"
         if not homes.get(n) and n in ONLY_WHERE:
             wh = f'<h2>Where to find it</h2><p>{ONLY_WHERE[n]}</p>'
@@ -829,7 +838,7 @@ def build(world, guide, summary, notes, out):
         if not top: return ""
         isl = '<p class="note">Only if you haven\'t sailed from Southperry yet: once you leave Maple Island you can\'t go back.</p>' if key == "Beginner (Maple Island)" else ""
         return (f'<h3>{E(key)} <small class="note">· {E(atk)}</small></h3>{isl}<ol>' +
-                "".join(f'<li>{mnav(p)} <small>· {fmt(e)} EXP an hour (est.) · {E(w)}</small></li>' for p, e, k, w in top) + "</ol>")
+                "".join(f'<li class="tm">{mnav(p)} <small><span>· </span>{fmt(e)} EXP an hour (est.) · {E(w)}</small></li>' for p, e, k, w in top) + "</ol>")
     def keys_at(L, fams=None):
         out = []
         for f in (["Beginner"] if L < 10 else []) + (fams or ["Warrior", "Magician", "Bowman", "Thief"]):

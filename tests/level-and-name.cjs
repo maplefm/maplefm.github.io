@@ -26,6 +26,8 @@ let n = 0, bad = 0; const ok = (t, c, x) => { n++; if (!c) { bad++; console.log(
       await lv.fill("24"); await lv.press("ArrowUp"); await lv.press("Tab"); await p.waitForTimeout(200); ok(t + "the arrow keys change the level", await lv.inputValue() === "25", await lv.inputValue());
       const row = await p.evaluate(() => ["lv", "cls", "ign"].map((i) => { const r = document.getElementById(i).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width)]; }));
       ok(t + "level, class and name fit the screen", row.every((r) => r[0] >= 0 && r[1] <= w && r[2] >= 56), row);
+      await ign.fill(""); const cut = await p.evaluate(() => { const q = document.getElementById("ign"), cs = getComputedStyle(q), x = document.createElement("canvas").getContext("2d"); x.font = cs.font; return [q.placeholder, Math.round(x.measureText(q.placeholder).width), Math.round(q.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))]; });
+      ok(t + "with the level set, the hint in the name box isn't cut off", cut[1] <= cut[2], cut);
       mode = "none"; await ign.fill("Nobody1"); await ign.press("Tab"); await p.waitForTimeout(300); ok(t + "a name nobody has says so", /No character named Nobody1/.test(await say.textContent()), await say.textContent());
       mode = "up"; await ign.fill("tester"); await ign.press("Tab"); await p.waitForTimeout(400); const said = await say.textContent();
       ok(t + "a name that is found shows its level", /Tester.*level 47/.test(said), said); if (u === "/map.html") ok(t + "and fills it in", await lv.inputValue() === "47", await lv.inputValue());

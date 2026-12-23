@@ -30,7 +30,7 @@
 :where(input,select):disabled{opacity:.55;cursor:default}
 html button:disabled:disabled{opacity:1;cursor:default;background:var(--soft);color:var(--muted);border-color:var(--line);box-shadow:none}
 @media (hover:hover){.btn.go:not(:disabled):hover,.btn.pri:not(:disabled):hover,.btnx:not(.ghost):not(.ok):not(:disabled):hover,.cta:not(.alt):hover,.hb.main:hover,a.b:hover,a.go:hover,.navh:hover,.code button:hover,.nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}
-@media (max-width:760px),(pointer:coarse){:where(button,select,summary,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.btn,.btnx,.hb,.cta,.chip,.b,.go,.seg a,.ptabs a){min-height:44px;box-sizing:border-box}.navh{padding-top:5px;padding-bottom:5px}}
+@media (max-width:760px),(pointer:coarse){:where(button,select,summary,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.btn,.btnx,.hb,.cta,.chip,.b,.go,.seg a,.ptabs a){min-height:44px;box-sizing:border-box}.navh{padding-top:5px;padding-bottom:5px}:where(p,li,h3,b,.il,.mchip,.npc,.wtip,.alts,.it,.bring)>:where(a:not(table *,.tile,.pchip,.btn,.navh)){position:relative}:where(p,li,h3,b,.il,.mchip,.npc,.wtip,.alts,.it,.bring)>a:where(:not(table *,.tile,.pchip,.btn,.navh))::after{content:"";position:absolute;top:-10px;bottom:-10px;left:-2px;right:-2px}main p:not(.foot):not(.sub):has(>a~a~a),main li:not(.stop):has(>a~a~a){line-height:44px}main p.note:has(>a~a),main li:has(>a~.navh),:is(li,p.foot):has(>a.lk~a.lk){line-height:40px!important}:is(main,.wrap,body) label:has(>input[type=checkbox]){min-height:44px;align-items:center}main table .il,main table .il>a{min-height:44px}main table td>a:where(:only-child):not(.lv,.navh){display:inline-flex;align-items:center;min-height:44px}}
 /*endlook*/
 [hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:.90625rem/1.45 Inter,system-ui,sans-serif}
@@ -52,7 +52,11 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .me #lv{width:64px;text-align:center;font:800 1rem Outfit,sans-serif}
 .me #ign{width:9em}
 /* phones, upright or sideways: level, class and name share one row; the class and the progress come once there is a level */
-@media (max-width:760px),(max-height:500px){.me .lvrow{flex-wrap:nowrap}.me #lv{flex:0 0 62px;padding-left:4px;padding-right:4px}.me #cls{flex:1 1 104px;min-width:0;padding-left:5px;padding-right:0}.me #ign{flex:1 1 100px;width:auto;min-width:0}.me.nolv #cls,.me.nolv .bar,.me.nolv #ptxt,.me.nolv #acct{display:none}#tabs.quiet,#tabs button.zero{display:none}#tabs.quiet+.ctl{margin-top:8px}}
+@media (max-width:760px),(max-height:500px){.me .lvrow{flex-wrap:nowrap}.me #lv{flex:0 0 62px;padding-left:4px;padding-right:4px}.me #cls{flex:1 1 104px;min-width:0;padding-left:5px;padding-right:0}.me #ign{flex:1 1 100px;width:auto;min-width:0}.me.nolv #cls,.me.nolv .bar,.me.nolv #ptxt,.me.nolv #acct{display:none}.ctl{margin-top:12px}
+/* with a level set the boxes fold into one button that says what they hold */
+.mebtn{display:inline-flex;align-items:center;gap:8px;justify-self:start;min-height:44px;padding:0 14px;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--ink);font:700 .90625rem Inter,system-ui,sans-serif;cursor:pointer}.mebtn i{font-style:normal;color:var(--accent)}
+.me:not(.nolv):not(.edit) .lvrow,.me.nolv .mebtn{display:none}.me #ptxt{align-self:center}.me:not(.nolv){grid-template-columns:auto minmax(0,1fr)}.me:not(.nolv)>:not(.mebtn):not(#ptxt){grid-column:1/-1}.me:not(.nolv) .mebtn{order:-2}.me:not(.nolv) #ptxt{order:-1}}
+@media (min-width:761px) and (min-height:501px){.mebtn{display:none}.tabs button.zero{display:none}}
 @media (max-height:500px){.hero p,.me #acct{display:none}}
 .me small{display:block;color:var(--muted);font-size:.75rem}
 .me a{color:var(--accent);font-weight:700}
@@ -62,7 +66,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 /* computers: level, class and name in one line, what they mean right beside them */
 @media (min-width:1180px){.me{grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}.me .lvrow{grid-column:1;grid-row:1/3}.me .bar{grid-column:1;grid-row:3}.me small{grid-column:2}}
 /* tabs and filters: one row each, nothing to scroll past */
-.tabs{display:flex;gap:6px;margin:12px 0 8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;min-height:35px;box-sizing:border-box}.tabs::-webkit-scrollbar{display:none}
+.tabs{display:flex;gap:6px;margin:12px 0 2px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;min-height:35px;box-sizing:border-box;flex:1 1 100%}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;font:700 .90625rem Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center;white-space:nowrap}
 .tabs button em{font-style:normal;color:var(--muted);font-size:.75rem}
 .tabs button[aria-pressed="true"]{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}.tabs button[aria-pressed="true"] em{color:rgba(255,255,255,.85)}
@@ -71,8 +75,8 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .ctl input[type=search]{flex:1 1 100%}
 .ctl select{flex:1 1 140px}
 /* phones: search and one Filters button, so the first quest is on the first screen */
-.fltb{display:none}
-@media (max-width:760px),(max-height:500px){.ctl input[type=search]{flex:1 1 calc(100% - 140px)}.fltb{display:inline-flex;align-items:center;gap:6px;flex:none;font:700 .90625rem Inter,system-ui,sans-serif;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--ink);padding:9px 13px;min-height:40px;cursor:pointer}.fltb[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}.fltb b{background:var(--fill);color:var(--on-fill);border-radius:99px;min-width:18px;padding:0 5px;font-size:.75rem;line-height:18px;box-sizing:border-box;text-align:center}.ctl:not(.open) select{display:none}.ctl select{flex:1 1 40%}}
+.fltb{display:none}.fltb i,.fltb em{font-style:normal}.fltb em{margin-left:auto;font-weight:600;color:var(--muted)}
+@media (max-width:760px),(max-height:500px){.ctl:not(.open):not(.hasq) #s:not(:focus){display:none}.fltb{display:inline-flex;align-items:center;gap:6px;flex:1 1 100%;order:-1;font:700 .90625rem Inter,system-ui,sans-serif;border:1px solid var(--field);border-radius:10px;background:var(--card);color:var(--ink);padding:9px 13px;min-height:44px;cursor:pointer}.fltb[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}.fltb b{background:var(--fill);color:var(--on-fill);border-radius:99px;min-width:18px;padding:0 5px;font-size:.75rem;line-height:18px;box-sizing:border-box;text-align:center}.ctl:not(.open) select,.ctl:not(.open) .tabs,.ctl:not(.open)~.layout .fill.later{display:none}.ctl .tabs{order:1;flex-wrap:wrap;margin:2px 0}.ctl select{order:2}.ctl select{flex:1 1 40%}}
 @media (min-width:761px){.ctl input[type=search]{flex:1 1 300px}.ctl select{flex:0 0 auto}}
 @media (min-width:761px) and (max-width:1000px){.ctl input[type=search]{flex-basis:11rem}}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
@@ -80,7 +84,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .lbl{font:700 .75rem Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:10px 2px 6px}
 /* one quest: a compact row; tap it for everything */
 .q{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);margin-bottom:8px;overflow:hidden}
-.q.doing{border-color:var(--accent)}.q.done .qrow{opacity:.62}
+.q.doing{border-color:var(--accent)}.q.done{background:none;box-shadow:none}.q.done .qt b{color:var(--muted)}.q.done .qrow img{opacity:.6}
 .q.win{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold-soft),var(--shadow)}
 .q.focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,169,28,.35),var(--shadow)}
 .qrow{all:unset;box-sizing:border-box;display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:8px 12px;cursor:pointer}
@@ -104,7 +108,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .acts button,.acts a{font:700 .8125rem Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 11px;border-radius:10px;cursor:pointer;text-decoration:none}
 .acts button.on{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
-.acts button.ok.on{background:var(--ok);border-color:var(--ok)}
+.acts button.ok.on{background:var(--ok);border-color:var(--ok);color:var(--panel)}
 .sec{margin-top:12px}
 .sec h4{margin:0 0 6px;font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .row{display:grid;grid-template-columns:22px 36px minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-top:1px solid var(--line)}
@@ -177,24 +181,25 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
-</style><link rel="stylesheet" href="/assets/nav.css?v=16"></head><body><main>
+</style><link rel="stylesheet" href="/assets/nav.css?v=17"></head><body><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html" aria-current="page"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Quests"><a href="/quests.html" aria-current="page">Quest log</a><a href="/quests/route/">Quest route</a><a href="/quests/">All quests</a><a href="/crafting/">Crafting</a></nav><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 <section class="hero">
   <div><h1>Quests</h1><p>What's open at your level, what to bring and what it costs.</p></div>
   <div class="me nolv">
-    <div class="lvrow"><label for="lv">Lv</label><input type="number" id="lv" min="1" max="250" placeholder="?" inputmode="numeric" aria-label="Your level"><select id="cls" aria-label="Class"><option value="0">Any class</option><option value="1">Warrior</option><option value="2">Magician</option><option value="3">Bowman</option><option value="4">Thief</option><option value="5">Pirate</option></select><input type="text" id="ign" placeholder="or name" data-ph="or your character name|or your name|or name" maxlength="16" autocomplete="off" aria-label="Your character name, fills your level from classicrank.com"></div>
+    <div class="lvrow"><label for="lv">Lv</label><input type="number" id="lv" min="1" max="250" placeholder="?" inputmode="numeric" aria-label="Your level"><select id="cls" aria-label="Class"><option value="0">Any class</option><option value="1">Warrior</option><option value="2">Magician</option><option value="3">Bowman</option><option value="4">Thief</option><option value="5">Pirate</option></select><input type="text" id="ign" placeholder="or name" data-ph="or your character name|or your name|or name|name" maxlength="16" autocomplete="off" aria-label="Your character name, fills your level from classicrank.com"></div>
     <small id="lvsrc" hidden></small>
+    <button type="button" class="mebtn" id="mebtn" aria-expanded="false"><span></span><i>Change</i></button>
     <div class="bar"><i id="pbar" style="width:0"></i></div>
     <small id="ptxt">Set your level to see what's open.</small>
     <small id="acct">Saved on this device. <a class="lk" href="https://api.maplefm.gg/login?back=quests">Sign in with Discord</a> to keep it everywhere.</small>
   </div>
 </section>
 
-<div class="tabs" id="tabs" role="group" aria-label="Show"></div>
 <div class="ctl">
+  <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
   <input type="search" id="s" placeholder="Search quests, items, NPCs or monsters" data-ph="Search quests, items, NPCs or monsters|Search quests, items or NPCs|Search quests" aria-label="Search quests" enterkeyhint="search">
-  <button type="button" class="fltb" id="fltb" aria-expanded="false">Filters <b hidden></b></button>
-  <select id="rg" aria-label="Town or area"><option value="">All towns and areas</option></select>
+  <button type="button" class="fltb" id="fltb" aria-expanded="false"><span>Open</span> <b hidden></b> <i aria-hidden="true">▾</i><em aria-hidden="true">Search and filter</em></button>
+  <select id="rg" aria-label="Town or area"><option value="">All towns</option></select>
   <select id="rw" aria-label="Rewards"><option value="">All rewards</option><option value="scroll">Scrolls</option><option value="equip">Equips</option><option value="potion">Potions</option><option value="meso">Mesos</option><option value="fame">Fame</option><option value="exp">EXP only</option></select>
   <select id="sort" aria-label="Sort"><option value="lv">Lowest level first</option><option value="reward">Highest value reward</option><option value="value">Best EXP for the cost</option><option value="exp">Most EXP first</option><option value="cost">Cheapest to buy first</option></select>
 </div>
@@ -537,7 +542,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
     return b;
   }
   function render() {
-    var s = $("s").value.trim().toLowerCase(), rg = $("rg").value, rw = $("rw").value, sort = $("sort").value, lv = LOG.level || 0;
+    var s = $("s").value.trim().toLowerCase(), rg = $("rg").value, rw = $("rw").value, sort = $("sort").value, lv = LOG.level || 0; $("s").parentNode.classList.toggle("hasq", !!s);   // phones: the box stays while it holds a search
     var counts = { open: 0, doing: 0, next: 0, done: 0, all: Q.length }, buckets = {};
     Q.forEach(function (q) { var b = bucket(q); buckets[q.id] = b; if (b === "locked") b = "open"; counts[b] = (counts[b] || 0) + 1; });
     var T = $("tabs"); T.textContent = "";
@@ -545,9 +550,9 @@ img.px{image-rendering:pixelated;object-fit:contain}
       var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", TAB === t[0]); b.appendChild(document.createTextNode(t[1])); b.appendChild(el("em", null, counts[t[0]] || 0)); if (!counts[t[0]] && TAB !== t[0]) b.className = "zero";
       b.addEventListener("click", function () { TAB = t[0]; SHOWN = 40; try { localStorage.setItem("fm-qtab", TAB); } catch (e) {} render(); }); T.appendChild(b);
     });
-    // a phone shows this row once there is something to switch between
-    T.classList.toggle("quiet", !lv && TAB === "open" && !counts.doing && !counts.done); document.querySelector(".me").classList.toggle("nolv", !lv);
-    fillBar(false); $("addq").hidden = TAB !== "doing";
+    // on a phone this row is behind the button beside the search, which says which one is on
+    var f0 = $("fltb").firstChild; f0.textContent = { open: "Open", doing: "Started", next: "Coming up", done: "Done", all: "All" }[TAB] + " " + (counts[TAB] || 0); fltN(); document.querySelector(".me").classList.toggle("nolv", !lv); $("mebtn").firstChild.textContent = "Lv " + lv + (LOG.fam ? " · " + $("cls").options[LOG.fam].text : ""); if (window.fitPh) fitPh();   // the class box takes room from the name box
+    fillBar(false); $("fill").classList.toggle("later", Object.keys(LOG.done).length > 0);   // phones: after the first use it moves behind the same button
     var inRange = Q.filter(function (q) { return (!lv || q.lv <= lv) && buckets[q.id] !== "other"; }), doneIn = inRange.filter(function (q) { return LOG.done[q.n]; }).length;
     $("pbar").style.width = inRange.length ? Math.round(doneIn / inRange.length * 100) + "%" : "0";
     $("ptxt").textContent = lv ? doneIn + " of " + inRange.length + " quests up to level " + lv + " done." : "Set your level to see what's open.";
@@ -559,7 +564,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
       if (!s && TAB !== "open" && TAB !== "all" && b !== TAB) return false;
       if (rg && q.a !== rg) return false;
       if (rw && !rewardKinds(q)[rw]) return false;
-      if (s && q._s.indexOf(s) < 0) return false;
+      if (s && (q._s || q.n.toLowerCase()).indexOf(s) < 0) return false;
       return true;
     });
     if (FOCUS && BYID[FOCUS]) { list = list.filter(function (q) { return q.id !== FOCUS; }); list.unshift(BYID[FOCUS]); }
@@ -576,6 +581,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
       wins = list.filter(function (q) { return buckets[q.id] === "open" && q.exp > 0 && !q.custom; }).sort(function (a, b) { return value(b) - value(a); }).slice(0, 3);
       if (wins.length) { box.appendChild(el("p", "lbl", "Quick wins for you")); wins.forEach(function (q) { box.appendChild(card(q, true)); }); box.appendChild(el("p", "lbl", "Everything open")); list = list.filter(function (q) { return wins.indexOf(q) < 0; }); }
     }
+    $("addq").hidden = TAB !== "doing" && !(s && !list.length);   // also where a player looks for a quest we don't have
     if (!list.length) box.appendChild(el("p", "empty", TAB === "doing" ? "Nothing started yet. Tap a quest, then Start, to track it here." : TAB === "done" ? "No quests marked done yet." : "No quests match."));
     if (!list.length && (TAB === "open" || TAB === "all") && [].some.call(document.querySelectorAll("#s, #rg, #rw"), function (e) { return e.tagName === "SELECT" ? e.selectedIndex > 0 : e.value; })) {
       var clr = el("button", "more", "Clear search and filters"); clr.type = "button";
@@ -627,12 +633,15 @@ img.px{image-rendering:pixelated;object-fit:contain}
     else if (!KEPT) a.appendChild(document.createTextNode("This browser's storage is full, so new marks aren't saved."));
     else { a.appendChild(document.createTextNode("Saved on this device. ")); var l = el("a", "lk", "Sign in with Discord"); l.href = ACCT + "/login?back=quests"; a.appendChild(l); a.appendChild(document.createTextNode(" to keep it everywhere.")); }
   }
-  $("lv").addEventListener("change", function () { HANDLV = true; var v = Math.max(0, Math.min(250, parseInt(this.value, 10) || 0)); LOG.level = v; saveLocal(); push(null, v); render(); });
+  // phones: the level, class and name boxes behind one button once a level is set; the first time they stay, for the class
+  function edit(on) { document.querySelector(".me").classList.toggle("edit", on); $("mebtn").setAttribute("aria-expanded", on ? "true" : "false"); $("mebtn").lastChild.textContent = on ? "Close" : "Change"; if (window.fitPh) fitPh(); }
+  $("mebtn").addEventListener("click", function () { var on = this.getAttribute("aria-expanded") !== "true"; edit(on); if (on) $("lv").focus(); });
+  $("lv").addEventListener("change", function () { if (!LOG.level) edit(true); HANDLV = true; var v = Math.max(0, Math.min(250, parseInt(this.value, 10) || 0)); LOG.level = v; saveLocal(); push(null, v); render(); });
   $("cls").addEventListener("change", function () { LOG.fam = +this.value || 0; saveLocal(); render(); });
   var tmr = 0;
   $("s").addEventListener("input", function () { FOCUS = 0; SHOWN = 40; clearTimeout(tmr); tmr = setTimeout(render, 120); });
   // phones: town, reward and order sit behind one button; its number says how many of them are set
-  function fltN() { var n = ["rg", "rw", "sort"].filter(function (id) { return $(id).selectedIndex > 0; }).length, b = $("fltb").querySelector("b"); b.hidden = !n; b.textContent = n || ""; $("fltb").setAttribute("aria-label", n ? "Filters, " + n + " set" : "Filters"); }
+  function fltN() { var n = ["rg", "rw", "sort"].filter(function (id) { return $(id).selectedIndex > 0; }).length, b = $("fltb").querySelector("b"); b.hidden = !n; b.textContent = n || ""; $("fltb").setAttribute("aria-label", $("fltb").firstChild.textContent + (n ? " " + n : "") + " Search and filter" + (n ? ", " + n + " set" : "")); }
   $("fltb").addEventListener("click", function () { var o = this.parentNode.classList.toggle("open"); this.setAttribute("aria-expanded", o ? "true" : "false"); });
   ["rg", "rw", "sort"].forEach(function (id) { $(id).addEventListener("change", fltN); $(id).addEventListener("change", function () { if (id !== "sort") FOCUS = 0; SHOWN = 40; render(); }); });
 

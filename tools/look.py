@@ -33,7 +33,12 @@ BLOCK = (f":root{{{LIGHT};\n{SAME};color-scheme:light}}\n"
          "@media (hover:hover){.btn.go:not(:disabled):hover,.btn.pri:not(:disabled):hover,.btnx:not(.ghost):not(.ok):not(:disabled):hover,.cta:not(.alt):hover,.hb.main:hover,a.b:hover,a.go:hover,.navh:hover,.code button:hover,"
          ".nextbar a:hover,.fill button.yes:hover,.dgo:hover{background:var(--fill-hover)}}\n"
          # fingers: buttons, boxes and lists to pick from are 44 px high on a phone; a page can still set its own size
-         "@media (max-width:760px),(pointer:coarse){:where(button,select,summary,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.btn,.btnx,.hb,.cta,.chip,.b,.go,.seg a,.ptabs a){min-height:44px;box-sizing:border-box}.navh{padding-top:5px;padding-bottom:5px}}")
+         "@media (max-width:760px),(pointer:coarse){:where(button,select,summary,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),.btn,.btnx,.hb,.cta,.chip,.b,.go,.seg a,.ptabs a){min-height:44px;box-sizing:border-box}.navh{padding-top:5px;padding-bottom:5px}"
+         # a link inside text keeps its size, but a finger may land up to 10 px above or below it
+         ":where(p,li,h3,b,.il,.mchip,.npc,.wtip,.alts,.it,.bring)>:where(a:not(table *,.tile,.pchip,.btn,.navh)){position:relative}"
+         ":where(p,li,h3,b,.il,.mchip,.npc,.wtip,.alts,.it,.bring)>a:where(:not(table *,.tile,.pchip,.btn,.navh))::after{content:\"\";position:absolute;top:-10px;bottom:-10px;left:-2px;right:-2px}"
+         # three links or more in one text wrap onto lines of their own, so those lines stand a finger apart
+         "main p:not(.foot):not(.sub):has(>a~a~a),main li:not(.stop):has(>a~a~a){line-height:44px}main p.note:has(>a~a),main li:has(>a~.navh),:is(li,p.foot):has(>a.lk~a.lk){line-height:40px!important}:is(main,.wrap,body) label:has(>input[type=checkbox]){min-height:44px;align-items:center}main table .il,main table .il>a{min-height:44px}main table td>a:where(:only-child):not(.lv,.navh){display:inline-flex;align-items:center;min-height:44px}}")
 MARKS = re.compile(r"/\*look\*/.*?/\*endlook\*/", re.S)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FILES = ["*.html", "assets/pages.css", "bot/index.html", "scan/index.html", "quests/route/index.html", "help/index.html"]
