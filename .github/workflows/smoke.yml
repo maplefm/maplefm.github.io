@@ -659,7 +659,7 @@ jobs:
     concurrency:
       group: stability-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 45       # Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, 30 with it. No test dropped
+    timeout-minutes: 45       # Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -711,7 +711,9 @@ jobs:
           FIXTURE: market-a
         run: |
           PHONE=1 node --experimental-sqlite tests/save-warning.mjs
-          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert survive
+      - name: "Every other button that saves something says so when it did not (Earn, training build, player market, quest reports)"
+        run: PHONE=1 node tests/save-everywhere.mjs && node --experimental-sqlite tests/market-lost.mjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
