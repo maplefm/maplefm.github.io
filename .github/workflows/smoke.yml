@@ -286,6 +286,8 @@ jobs:
         run: python3 tests/look.py
       - name: No page lost a control, a saved setting, a key or a link by accident (tests/functions.json)
         run: python3 tests/nothing-lost.py
+      - name: A screen reader gets a name for every control, and "up" or "down" for every price move
+        run: node tests/reader-names.cjs
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
       # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during

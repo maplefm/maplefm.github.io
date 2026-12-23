@@ -159,7 +159,7 @@ html.ss-open{overflow:hidden}
   border:0;border-radius:999px;padding:10px 15px;background:var(--fill,var(--accent,#6d3fd1));color:var(--on-fill,#fff);font:800 .88rem Inter,system-ui,sans-serif;cursor:pointer;
   box-shadow:0 6px 18px rgba(60,30,120,.28)}
 .sn-top[hidden]{display:none}
-.sn-top{transition:opacity .25s}.sn-top.sn-away{opacity:0;pointer-events:none}
+.sn-top{transition:opacity .25s}.sn-top.sn-away{opacity:0}
 @media (prefers-reduced-motion:reduce){.sn-top{transition:none}}
 .sn-top:focus-visible{outline:3px solid var(--gold,#e0a91c);outline-offset:2px}
 @media (min-width:701px){.sn-top{left:auto;bottom:92px;right:24px}}
@@ -255,5 +255,7 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
 }
 /* names in lists stand level with their prices */
 .wh td:first-child a,td.sit a{vertical-align:middle}
+/* a screen reader says "up" or "down" where the page shows only an arrow */
+:is(.chg,.mv,.dc).up::before{content:"up ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}:is(.chg,.mv,.dc).down::before{content:"down ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
 /* a link into a page lands below the pinned bar, not under it (Dec 22 2026) */
 html:has(.sitenav.sn-pin){scroll-padding-top:72px}

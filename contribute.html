@@ -287,8 +287,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .folds details { border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel2); margin: 8px 0; }
 .folds summary { cursor: pointer; padding: 11px 14px; font: 700 1rem var(--display); list-style: none; display: flex; justify-content: space-between; }
 .folds summary::-webkit-details-marker { display: none; }
-.folds summary::after { content: "+"; font-weight: 800; color: var(--muted); }
-.folds details[open] summary::after { content: "–"; }
+.folds summary::after { content: "+"; content: "+" / ""; font-weight: 800; color: var(--muted); }
+.folds details[open] summary::after { content: "–"; content: "–" / ""; }
 .folds details > .fb { padding: 0 14px 12px; }
 .folds .card { box-shadow: none; border: 0; padding: 0; margin: 0; background: none; }
 .hw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

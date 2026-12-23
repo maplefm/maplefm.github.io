@@ -35,6 +35,7 @@ CSS = G.CSS + r"""
 .gw .stt th{text-align:left;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gw-mute);padding:8px;border-bottom:1px solid var(--gw-line);white-space:nowrap}
 .gw .stt td{padding:10px 8px;border-bottom:1px solid var(--gw-line);vertical-align:middle;color:var(--gw-ink);text-align:left}
 .stt .snm{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap;text-decoration:none;color:inherit}a.snm:hover{color:var(--gw-acc)}main .card table .npc a:not([class]){color:var(--gw-acc);font-weight:700;text-decoration:none;background:none;border:0;padding:0}main .card table .npc a:not([class]):hover{opacity:.85}.gw .stt td.sit{min-width:280px}.stt .snm img{width:32px;height:32px;image-rendering:pixelated;flex:none}
+.stt .snm .pill::before{content:", ";position:absolute;clip-path:inset(50%)}
 .stt .snm small{display:block;font-weight:500;color:var(--gw-mute)}
 .stt .atk{font-weight:900;color:var(--gw-acc);font-size:1rem}.stt small{color:var(--gw-mute)}
 .stt .npc{color:var(--gw-ink)}.stt .none{color:var(--gw-mute)}
