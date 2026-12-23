@@ -1,14 +1,16 @@
 // The accounts backup Worker (worker-backup/), offline, with made-up accounts. No network, no real key.
 // Run: node --experimental-sqlite tests/backup-worker.mjs            planted faults: add "faults"
-import { readFileSync, readdirSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os"; import { join } from "node:path"; import { pathToFileURL } from "node:url";
 import { fakeEnv, fill, A, trades, ODD } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
 import { makeRecoveryKey, unlock, pubOf, fingerprint } from "../worker-backup/src/seal.js";
-import { openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
+import { leftOut, openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
 import { toDelete, makeId, idTime, V1, STATUS, stored } from "../worker-backup/src/copy.js";
 import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
+const wait = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...x) => wait(f, ms / 50, ...x);      // the pauses between tries, made short
 let bad = 0, n = 0; const ok = (what, x, seen) => { n++; if (!x) { bad++; console.log("FAIL " + what + (seen === undefined ? "" : "  saw: " + JSON.stringify(seen).slice(0, 300))); } else console.log("ok   " + what); };
 const throws = async (fn) => { try { await fn(); return ""; } catch (e) { return e.message; } };
 const owner = await makeRecoveryKey(), other = await makeRecoveryKey(), T0 = 1798000000;
@@ -101,9 +103,44 @@ r = await rig(small); x = await r.go(""); ok("no recovery key: it refuses, and r
 r = await rig(small); x = await r.go("CFMPUB1-nonsense"); ok("a damaged public key: it refuses", x.why === "no_recovery_key", x);
 r = await rig(small); r.env.ACCOUNTS.m.clear(); ok("an empty accounts store is a failure, not a copy", (await r.go()).why === "empty_store");
 
+// ---- one odd record can't cost everybody else the backup
+const open = (x) => (x.parts ? openCopy(x, r.get(x.id), owner.key) : []), tryBack = (...a) => putBack(...a).catch((e) => ({ threw: e.message })), raw = (v) => Buffer.from(v).toString("base64"), others = (x, not) => [...r.env.ACCOUNTS.m].filter(([k]) => keyKind(k)[1] === "copy" && !not.includes(k)).every(([k, v]) => { const y = x.find((z) => z.k === k); return y && raw(stored(y)) === raw(v.v); });
+const LOTS = "\u6f22\ud83c\udf41".repeat(400000), odds = { empty: "", nul: "a\0b", halfJSON: "{\"id\":", lines: "a\u2028b\r\nc\n", emoji: "\ud83c\udf41 \u202eabc", proto: "{\"__proto__\":{\"x\":1}}", mark: "\ufffd", long: LOTS, half: new Uint8Array([0x7b, 0xed, 0xa0, 0x80, 0x7d]), bytes: ODD, zeros: new Uint8Array(20000) };
+r = await rig(small); for (const [k, v] of Object.entries(odds)) await r.env.ACCOUNTS.put("acct:odd-" + k, v, { metadata: { k: "\ufffd\u0000" } }); await r.env.ACCOUNTS.put("acct:\u00fc \ud83c\udf41/..%00", "odd name"); await r.env.ACCOUNTS.put("settings:" + A(2), "not JSON at all");
+x = await r.go(); recs = await open(x); ok("eleven odd values, an odd name and settings that aren't JSON: a whole copy, everything exact", x.state === "ok" && x.unread === 0 && others(recs, []), [x.state, x.why]);
+e = fakeEnv(r.clock); rep = await tryBack(recs, e.env, { now: T0, apply: true }); ok("  and all of it goes back exactly", rep.failed === 0 && [...r.env.ACCOUNTS.m].filter(([k]) => keyKind(k)[1] === "copy").every(([k, v]) => { const g = e.env.ACCOUNTS.m.get(k); return g && raw(g.v) === raw(v.v) && JSON.stringify([g.exp, g.meta]) === JSON.stringify([v.exp, v.meta]); }), rep);
+rep = await tryBack(oneAccount(recs, A(2)).mine, e.env, { now: T0, apply: true, fresh: T0 + 9, keep: async () => {} }); ok("  one player whose saved settings are damaged can still be put back", rep.wrote > 0 && rep.failed === 0 && e.env.ACCOUNTS.m.get("settings:" + A(2)).v === "not JSON at all", rep);
+r = await rig(small); r.env.ACCOUNTS.bad = new Set(["acct:" + A(7)]); x = await r.go(); recs = await open(x); ok("a record that can't be read: left out and counted, everybody else is in the copy", x.state === "incomplete" && x.unread === 1 && !recs.some((y) => y.k === "acct:" + A(7)) && others(recs, ["acct:" + A(7)]), [x.state, x.unread, x.why]);
+ok("  it isn't silent: the marker and the page file say so, without naming it", r.marks().includes(x.id + ".incomplete") && r.last().last_copy.unread === 1 && /1 records could not be read/.test(r.logs.join()) && !/90000/.test([...r.b.keys()].join() + r.logs.join() + JSON.stringify([x, r.last()])), r.last());
+r.env.ACCOUNTS.bad = null; r.clock.t += 6 * 3600; x = await r.go(); ok("  once it can be read again, the next copy is whole", x.state === "ok" && x.unread === 0, x.state);
+r = await rig(small); r.env.ACCOUNTS.bad = new Set([1, 2, 3, 4, 5, 6].map((i) => "acct:" + A(i))); x = await r.go(); ok("six that can't be read looks like an outage: no copy, marked failed", x.why === "kv_get" && !r.copies().length && r.marks().some((k) => k.endsWith(".failed-kv_get")), x.why);
+r.clock.t += 3600; x = await r.go(); ok("  so does the next hour", x.why === "kv_get" && !r.copies().length, x);
+r.clock.t += 3600; x = await r.go(); recs = await open(x); const gone6 = [...r.env.ACCOUNTS.bad]; ok("  the third time everybody else is copied, and the six are counted", x.state === "incomplete" && x.unread === 6 && others(recs, gone6), [x.state, x.why, x.unread]);
+ok("  which six is in the copy, sealed, and nowhere else", JSON.stringify((await leftOut(x, owner.key).catch(() => [])).sort()) === JSON.stringify(gone6.sort()) && !/90000/.test(JSON.stringify([x, r.last()]) + r.logs.join()));
+r.clock.t += 6 * 3600; x = await r.go(); ok("  six hours later it doesn't wait two hours again", x.state === "incomplete" && r.copies().length === 2, [x.state, x.why]);
+r.env.ACCOUNTS.bad = new Set([...r.env.ACCOUNTS.m.keys()].filter((k) => /^(acct|quests):/.test(k))); r.clock.t += 6 * 3600; x = await r.go(); ok("  more than a tenth missing is never called a copy", x.state === "failed" && r.copies().length === 2, x);
+r = await rig(small); r.env.ACCOUNTS.bad = new Set([1, 2, 3, 4, 5].map((i) => "acct:" + A(i))); x = await r.go(); ok("five is still a copy", x.state === "incomplete" && x.unread === 5, [x.state, x.why]);
+r = await rig(small); r.env.INBOX_DB.bad = (y) => y.acct === A(6) && y.week; x = await r.go(); recs = await open(x); ok("a database row that can't be read: left out and counted, its table's other rows are in", x.state === "incomplete" && x.unread === 1 && recs.filter((y) => y.t === "claims" && y.row).length === 4 && others(recs, []), [x.state, x.unread, x.why]);
+r = await rig(small); r.env.INBOX_DB.sq.prepare("UPDATE claims SET note = ? WHERE acct = ?").run(ODD, A(12)); x = await r.go(); ok("raw bytes in a database row: said, not copied wrongly", x.state === "incomplete" && x.unread === 1 && x.kinds["d1.claims"].n === 4, [x.state, x.unread]);
+r = await rig(small); x = await r.go(); recs = await open(x); e = fakeEnv(r.clock); e.env.ACCOUNTS.refuse = (k) => k === "acct:" + A(4); rep = await tryBack(recs, e.env, { now: T0, apply: true }); ok("a restore where the store refuses one record: said, the rest is back", rep.failed === 1 && e.env.ACCOUNTS.m.has("acct:" + A(30)) && dump(r, "claims") === dump(e, "claims"), rep);
+e = fakeEnv(r.clock); e.env.ACCOUNTS.refuse = () => true; ok("  a store that refuses everything stops it", (await throws(() => putBack(recs, e.env, { now: T0, apply: true }))) === "made-up refusal");
+
 // ---- things nobody has classified, and a store that suddenly shrinks
-r = await rig(small); await r.env.ACCOUNTS.put("newthing:" + A(1), "secret words"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT)"); x = await r.go(); recs = await openCopy(x, r.get(x.id), owner.key);
+r = await rig(small); await r.env.ACCOUNTS.put("newthing:" + A(1), "secret words"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT)"); x = await r.go(); recs = await open(x).catch(() => []);
 ok("a new kind of record: the copy says incomplete, and its name and value stay out", x.state === "incomplete" && x.skipped.unknown === 1 && x.skipped.unknown_table === 1 && !recs.some((y) => JSON.stringify(y).includes("secret words")) && !JSON.stringify(x).includes("newthing"), x.skipped);
+const later = mkdtempSync(join(tmpdir(), "later-")); cpSync(new URL("../worker-backup/src", import.meta.url), later, { recursive: true }); const kf = join(later, "kinds.js");
+writeFileSync(join(later, "package.json"), '{"type":"module"}'); writeFileSync(kf, readFileSync(kf, "utf8").replace('all("acct: ', 'all("newthing: tb:newer: acct: ').replace('all("settings settings_old ', 'all("newtable settings settings_old '));
+r = await rig(small); await r.env.ACCOUNTS.put("newthing:" + A(1), "kept words"); await r.env.ACCOUNTS.put("tb:newer:1", "kept too"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT); INSERT INTO newtable VALUES ('row')");
+x = await (await import(pathToFileURL(join(later, "index.js")).href)).tick(r.env, { pub: owner.pub, now: () => r.clock.t, log: () => {} }); rmSync(later, { recursive: true }); recs = []; const late1 = await throws(async () => { recs = await openCopy(x, r.get(x.id), owner.key); });
+ok("a page saved today opens a copy made later, with kinds of record it has never heard of", x.state === "ok" && !late1 && recs.some((y) => y.k === "newthing:" + A(1) && y.v === "kept words") && recs.some((y) => y.k === "tb:newer:1") && recs.some((y) => y.t === "newtable" && y.row && y.row.a === "row"), [x.state, x.why, late1]);
+ok("  and still refuses one whose counts don't add up", (await throws(() => openCopy({ ...x, kinds: { ...x.kinds, "newthing:": { ...x.kinds["newthing:"], n: 2 }, "acct:": { ...x.kinds["acct:"], n: x.kinds["acct:"].n - 1 } } }, r.get(x.id), owner.key))) === "count_differs");
+// a copy whose contents its own list of kinds doesn't cover: forged in the test, everything else about it is in order
+const forged = async (list, kinds) => { const c = await sealKept(list, owner.pub, T0), f = Object.fromEntries(c.files); return throws(() => openCopy(kinds ? { ...c.man, kinds } : c.man, async (p) => f[p], owner.key)); };
+const fine = { k: "acct:" + A(1), v: "{}" };
+ok("a copy with a newer kind of record, kept before a restore, opens again", (await forged([fine, { k: "newthing:" + A(1), v: "x" }, { t: "newtable", row: { a: "row" } }])) === "");
+ok("a sign-in code in a copy is refused", (await forged([fine, { k: "code:123456", v: "x" }])) === "record_damaged" && (await forged([fine, { k: "tb:apptoken", v: "x" }], { "acct:": { n: 1 }, "tb:": { n: 1 } })) === "record_damaged");
+ok("a record of a kind the copy doesn't name is refused", (await forged([fine, { k: "newthing:1", v: "x" }], { "acct:": { n: 1 }, undefined: { n: 1 } })) === "record_damaged");
+ok("a row of a table the copy doesn't name, or of the database's own, is refused", (await forged([fine, { t: "newtable", row: { a: "x" } }], { "acct:": { n: 1 }, "d1.claims": { n: 1 } })) === "record_damaged" && (await forged([fine, { t: "sqlite_sequence", row: { name: "x" } }])) === "record_damaged");
 r = await rig(small); await r.go(); r.env.ACCOUNTS.m.forEach((v, k) => { if (k.startsWith("quests:")) r.env.ACCOUNTS.m.delete(k); }); r.clock.t += 6 * 3600; x = await r.go(); ok("a kind of record that vanished: marked for review, both copies kept", x.state === "review" && r.copies().length === 2, x.concerns);
 const first = r.copies()[0]; r.clock.t += 40 * 86400; x = await r.go(); ok("and while it is under review nothing old is deleted", x.state === "review" && r.copies().includes(first) && r.env.DATA.deletes === 0, x.concerns);
 await r.env.DATA.put("accounts-backup/accept/" + x.id, ""); r.clock.t += 6 * 3600; x = await r.go(); ok("once a person accepts it, it is the new normal", x.state === "ok", x.concerns);
@@ -116,6 +153,20 @@ const ids = []; for (let t = T0; t < T0 + 400 * 86400; t += 6 * 3600) ids.push(m
 ok("a year on: every copy of the last 31 days", ids.filter((i) => age(i) <= 31).every((i) => !gone.has(i)));
 ok("one a week back to 26 weeks, none older", left.filter((i) => age(i) > 31).length >= 20 && left.filter((i) => age(i) > 31).length <= 23 && left.every((i) => age(i) <= 182.01), [left.length, Math.max(...left.map(age))]);
 ok("if copies stopped long ago, the newest 8 stay", toDelete(ids.slice(0, 20), end).length === 12);
+// ---- an incomplete copy is never taken for a complete one, and never costs one
+r = await rig({ n: 30, big: [] }); x = await r.go(); const good1 = x.id; ok("a complete copy: called complete, nothing marked as left out", r.last().last_copy.complete === true && !r.marks().some((k) => k.includes(".left-")));
+r.env.ACCOUNTS.bad = new Set(["acct:" + A(7), "quests:" + A(1)]); await r.env.ACCOUNTS.put("newthing:1", "x"); r.env.INBOX_DB.sq.exec("CREATE TABLE newtable (a TEXT)"); r.clock.t += 6 * 3600; x = await r.go();
+ok("an incomplete one: the count is in the marker and the page file, and it isn't called complete", x.state === "incomplete" && r.marks().includes(x.id + ".left-3-1") && !r.marks().includes(x.id + ".ok") && r.last().last_copy.complete === false && r.last().last_copy.left_out.records === 3 && r.last().last_copy.left_out.tables === 1, [r.marks(), r.last()]);
+for (let d = 0; d < 40 * 4; d++) { r.clock.t += 6 * 3600; await r.go(); } ok("40 days of incomplete copies: nothing is deleted, the last complete one is still there", r.copies().includes(good1) && r.env.DATA.deletes === 0 && r.last().last_copy.complete === false, [r.copies().length, r.env.DATA.deletes]);
+r.env.ACCOUNTS.bad = null; r.env.ACCOUNTS.m.delete("newthing:1"); r.env.INBOX_DB.sq.exec("DROP TABLE newtable"); r.clock.t += 6 * 3600; x = await r.go(); ok("  once a complete one is made, old ones are thinned again", x.state === "ok" && r.last().last_copy.complete === true && r.env.DATA.deletes > 0, [x.state, r.env.DATA.deletes]);
+// 60 days in which the first copy of every week lacks a record, and in one week the first complete one is found damaged later
+r = await rig({ n: 8, big: [] }); { const wk = (t) => Math.floor((t / 86400 + 3) / 7), made = new Map(); let w0 = null, hurt = null;
+  for (let d = 0; d < 60 * 4; d++) { const w = wk(r.clock.t); r.env.ACCOUNTS.bad = w !== w0 ? new Set(["acct:" + A(2)]) : null; x = await r.go(); made.set(x.id, x.state); if (w0 !== null && !hurt && w !== w0 && d > 8) { hurt = "next"; } else if (hurt === "next") { hurt = x.id; await r.env.DATA.put(STATUS + x.id + ".damaged", ""); } w0 = w; r.clock.t += 6 * 3600; }
+  const old = r.copies().filter((i) => r.clock.t - idTime(i) > 32 * 86400), weeks = new Set([...made.keys()].filter((i) => r.clock.t - idTime(i) > 32 * 86400).map((i) => wk(idTime(i))));
+  ok("the copy that stands for an old week is a complete one, though the week began with an incomplete one", [...made.values()].filter((v) => v === "incomplete").length >= 8 && old.length >= 3 && [...weeks].filter((w) => !old.some((i) => wk(idTime(i)) === w && made.get(i) === "ok")).length === 0, [old.map((i) => made.get(i)), weeks.size]);
+  ok("  and not the one found damaged", made.get(hurt) === "ok" && !r.copies().includes(hurt), hurt);
+  ok("  a stored copy keeps the marker that says what it is; those of deleted copies go", old.every((i) => r.marks().includes(i + ".ok")) && r.marks().filter((k) => /\.(ok|incomplete)$/.test(k)).length < r.copies().length + 8, [r.marks().length, r.copies().length]); }
+ok("a week without a complete copy keeps its first", (() => { const a = ids.slice(0, 400), g = new Set(toDelete(a, idTime(a[0]) + 60 * 86400, () => false)); return !g.has(a[0]) && g.has(a[1]); })());
 r = await rig({ n: 10, big: [] }); for (let d = 0; d < 45 * 4; d++) { await r.go(); r.clock.t += 6 * 3600; } ok("45 days of running: old ones thinned, none in the window lost", r.copies().length >= 125 && r.copies().length <= 135 && r.last().state === "ok", r.copies().length);
 r.clock.t += 5 * 365 * 86400; const before = r.copies().length; await r.go(); ok("a clock years off can delete at most 8 copies in a run", before + 1 - r.copies().length <= 8, [before, r.copies().length]);
 
@@ -123,6 +174,9 @@ r.clock.t += 5 * 365 * 86400; const before = r.copies().length; await r.go(); ok
 ok("it answers nobody", (await worker.fetch()).status === 404 && /workers_dev = false/.test(readFileSync(new URL("../worker-backup/wrangler.toml", import.meta.url), "utf8")) && !/\broutes?\b\s*=/.test(readFileSync(new URL("../worker-backup/wrangler.toml", import.meta.url), "utf8")));
 const src = readdirSync(new URL("../worker/src/", import.meta.url)).map((f) => readFileSync(new URL("../worker/src/" + f, import.meta.url), "utf8")).join("\n");
 const names = [...src.matchAll(/ACCOUNTS\.(?:get|put|delete|getWithMetadata)\(\s*["'`]([a-z][a-zA-Z0-9_-]*:?)/g), ...src.matchAll(/prefix: ["'`]([a-z][a-zA-Z0-9_-]*:)/g), ...src.matchAll(/(?:^|[^a-zA-Z])(?:[A-Z]?KEY|kv) = \([a-z]*\) => ["'`]([a-z]+:)/g)].map((y) => y[1]);
+// a name built a line earlier and passed on as a variable: ACCOUNTS.put(restKey, ...) with restKey = "dm-off:" + id
+for (const v of new Set([...src.matchAll(/ACCOUNTS\.(?:get|put|delete|getWithMetadata)\(\s*([a-zA-Z_]\w*)\s*[,)]/g)].map((y) => y[1]))) for (const y of src.matchAll(new RegExp("[ ,;(]" + v + " = [\"'`]([a-z][a-zA-Z0-9_-]*:)", "g"))) names.push(y[1]);
+ok("  also one that is passed on as a variable", names.includes("dm-off:") && names.includes("ch2:"));
 ok("every kind of record the server's code names is classified (" + new Set(names).size + " names)", names.length > 60 && names.every((k) => keyKind(k)[1] !== "unknown"), [...new Set(names)].filter((k) => keyKind(k)[1] === "unknown"));
 const tables = [...src.matchAll(/CREATE TABLE IF NOT EXISTS ([a-z_]+)/g)].map((y) => y[1]); ok("and every table it makes (" + new Set(tables).size + ")", tables.length > 15 && tables.every((t) => tableKind(t) !== "unknown"), tables.filter((t) => tableKind(t) === "unknown"));
 console.log(`\n${n} checks, ${bad} failed`); process.exit(bad ? 1 : 0);
