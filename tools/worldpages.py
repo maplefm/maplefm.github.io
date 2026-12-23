@@ -935,6 +935,20 @@ def build(world, guide, summary, notes, out):
     b = b.replace('<p><a href="/quests.html">', '<p><b>By level:</b> ' + " · ".join(f'<a href="/quests/level-{lo}-{hi}/">{lo} to {hi if hi < 200 else str(lo) + "+"}</a>'.replace(f"{lo} to {lo}+", f"{lo}+") for lo, hi in QBANDS) + ' · <a href="/crafting/">Crafting recipes</a></p><p><a href="/quests.html">', 1)
     write(out, "quests", page("All MapleStory Classic quests · items, monsters and rewards · Club FM", "Every MapleStory Classic quest: level, who gives it, the items to bring, monsters to hunt and the rewards.", "/quests/", [("Quest guides", "/quests/")], b)); paths.append("/quests/")
 
+    # ---------------------------------------------------------- a quest that changed name keeps its earlier address
+    # (tools/questnames.py lists earlier names in "was"): a small forwarding page, never over another quest's page
+    taken = set(QSLUG.values())
+    for q in QS:
+        for old in q.get("was") or []:
+            for s_old in (slug(old), f"{slug(old)}-{q['id']}"):
+                if s_old in taken: continue
+                taken.add(s_old)
+                to = f"/quest/{QSLUG[q['id']]}/"
+                write(out, f"quest/{s_old}", f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{E(q["n"])} · Club FM</title>'
+                      f'<meta name="robots" content="noindex"><link rel="canonical" href="https://maplefm.gg{to}"><meta http-equiv="refresh" content="0; url={to}">'
+                      f'</head><body><p>This quest is now called <a href="{to}">{E(q["n"])}</a>.</p></body></html>')
+                quiet.append(f"/quest/{s_old}/")   # kept, but not in the sitemap
+
     # ---------------------------------------------------------- quests by level: what people search for ("maplestory classic quests level 30")
     def qcost(q): return sum(PRICE[i] * c for i, c in q.get("need") or [] if i in PRICE)
     for lo, hi in QBANDS:

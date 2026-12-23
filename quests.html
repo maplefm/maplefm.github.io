@@ -253,6 +253,23 @@ img.px{image-rendering:pixelated;object-fit:contain}
     if (st === "done") LOG.done[name] = Date.now(); else if (st === "doing") LOG.doing[name] = Date.now();
     saveLocal(); var o = {}; o[name] = st || null; push(o); render();
   }
+  // a quest that changed name (the full build spelling it the wiki's way, say) lists its earlier names in "was": a mark
+  // made under one moves to the current name, here and to the account, in one save. A mark already under the current
+  // name stays as it is, and the earlier name is cleared either way, so it runs once and never lists a second quest
+  function carryNames() {
+    var now = {}, up = {}; Q.forEach(function (q) { now[q.n] = 1; });
+    Q.forEach(function (q) {
+      (q.was || []).forEach(function (old) {
+        if (now[old] || !(LOG.done[old] || LOG.doing[old])) return;
+        if (!LOG.done[q.n] && !LOG.doing[q.n]) {
+          if (LOG.done[old]) { LOG.done[q.n] = LOG.done[old]; up[q.n] = "done"; }
+          else { LOG.doing[q.n] = LOG.doing[old]; up[q.n] = "doing"; }
+        }
+        delete LOG.done[old]; delete LOG.doing[old]; up[old] = null;
+      });
+    });
+    if (Object.keys(up).length) push(up);
+  }
   // "Nothing under Available in game": at your level everything else is done, except what's in progress, the steps
   // that come after an in-progress quest, and other classes' job quests
   function fillable() {
@@ -660,6 +677,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
       send();
       saveLocal();
     }
+    carryNames();
     addCustoms();
     // what search looks through: names, givers, towns, items, and every material inside a crafted item
     Q.forEach(function (q) { var acc = newAcc(); q.need.forEach(function (x) { plan(x[0], x[1], {}, acc); }); q._s = (q.n + " " + qname(q) + " " + (q.arc || "") + " " + q.g + " " + q.a + " " + (q.town || "") + " " + q.need.map(function (x) { return x[0] + " " + shown(x[0]); }).join(" ") + " " + Object.keys(acc.base).join(" ") + " " + q.kill.map(function (x) { return x[0]; }).join(" ") + " " + q.get.map(function (x) { return x[0]; }).join(" ")).toLowerCase(); });
