@@ -16,18 +16,23 @@ export const KEYS = new Map([
   // tb:apptoken is a sign-in token for Twitch; the longer name wins over tb:
   ...all("code: tb:apptoken", "code"),
   ...all("inbox:rej: wrongcnt: wrongdm: misscnt: miss: wrong: qrepcnt: qrepdm: mkdm: mkc: alertdm: alertday: dm: dm-day: sdm-day: kofi-hour: tbseen: tbmin: tbuse: ghsched: hit: stats_sent: stats_blank: clubroles clubroles2 morning: score: digest: dealfeed: rdraft: tipimg: mshot: partnermkt: ip: link:", "short"),
+  // messages: is a copy of the public data/messages.json; dmwait: a message Discord was too busy for, dropped after a day
+  // dm-off: this person takes no messages from the bot, not asked again for a day; ch2: a Discord channel looked up by name, kept a day
+  ...all("messages: dmwait: dm-off: ch2:", "short"),
   ...all("snap: zfast: stats popular acctcount speed: data: stream: traffic:", "made"),
 ]);
 export const TABLES = new Map([
-  ...all("settings settings_old saves_log claims paylog nxrate hud market_listings market_offers market_reports market_seen", "copy"),
-  ...all("turns fast fastmeta seen zposted presence gone", "short"),
+  ...all("settings settings_old saves_log claims paylog nxrate hud market_listings market_offers market_reports market_seen market_shops msgcount", "copy"),
+  ...all("turns fast fastmeta seen zposted presence gone dmwait", "short"),
   // scanner posts and refused rows have their own backup (tools/scanvault.py); signin and hits are visit counts
   ...all("posts heldrows heldstat rejlog scanhr hits signin speed ownerfeed", "made"),
 ]);
-const PREFIXES = [...KEYS.keys()].sort((a, b) => b.length - a.length);
+// The longest of these names that fits. A name without ":" has to match whole: "stats" must not swallow a new "statsheet:"
+const byLength = (names) => [...names].sort((a, b) => b.length - a.length), PREFIXES = byLength(KEYS.keys());
+const fits = (name, x) => (x.endsWith(":") ? name.startsWith(x) : name === x || name.startsWith(x + ":") || name.startsWith(x + "_"));
+export const matchKind = (name, names) => byLength(names).find((x) => fits(name, x));
 export function keyKind(name) {
-  // a name without ":" has to match whole: "stats" must not swallow a new "statsheet:"
-  const p = PREFIXES.find((x) => (x.endsWith(":") ? name.startsWith(x) : name === x || name.startsWith(x + ":") || name.startsWith(x + "_")));
+  const p = PREFIXES.find((x) => fits(name, x));
   return p ? [p, KEYS.get(p)] : ["?", "unknown"];
 }
 export const tableKind = (name) => (/^(sqlite_|_cf_|d1_)/.test(name) ? "made" : TABLES.get(name) || "unknown");
