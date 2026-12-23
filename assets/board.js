@@ -2885,13 +2885,15 @@ function holdNote(seen, post, bits, t, open, rec) {
   function getLS(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   // A browser with no room left (or none allowed) can't keep a change: it used to show as saved and be gone after a
   // refresh (Dec 22 2026). For the lists a player types in, the page now says so.
+  // Before that, the quest page's spare copy of its guide makes way: it is the one large thing kept here that loads again.
+  function setRoom(k, text) { try { localStorage.setItem(k, text); } catch (e) { if (getLS("fm-qguide") == null) throw e; localStorage.removeItem("fm-qguide"); localStorage.setItem(k, text); } }
   var NOROOM = {}, NOROOM_SAY = "This browser has no room to save this. It will be gone when you close the page.";
   function noRoom() { return Object.keys(NOROOM).length > 0; }
   function saveLS(k, v) {
     if (/^fm-(trades|sell|sell-hide|watch)$/.test(k) && !sameWho()) return;   // this browser's lists are someone else's by now: the page is loading again
     var was = noRoom();
-    try { if (LISTKEY.test(k)) putList(k, v, JSON.stringify(v)); else localStorage.setItem(k, JSON.stringify(v)); delete NOROOM[k]; } catch (e) { if (/^fm-(trades|sell|sell-hide|watch)$/.test(k)) NOROOM[k] = 1; }
-    if (noRoom() !== was && window.syncRoom) window.syncRoom();
+    try { if (LISTKEY.test(k)) putList(k, v, JSON.stringify(v)); else setRoom(k, JSON.stringify(v)); delete NOROOM[k]; } catch (e) { if (/^fm-(trades|sell|sell-hide|watch)$/.test(k)) NOROOM[k] = 1; }
+    if ((noRoom() || was) && window.syncRoom) window.syncRoom();
     if (window.syncTouch) syncTouch(k);
   }
   // What a player takes off a list is written down (fm-gone), so an entry that is merely missing is never read as removed:
@@ -2915,7 +2917,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function putList(k, v, text) {
     var now = byName(k, v), was = SNAP[k] || {}, to = sumOf(text), from = localStorage.getItem(k), had = from == null ? to : sumOf(from), odd = foreign(k);
     if (!odd) stamp(k, [to, had]);
-    try { localStorage.setItem(k, text); } catch (e) { if (!odd) stamp(k, [had]); throw e; }
+    try { setRoom(k, text); } catch (e) { if (!odd) stamp(k, [had]); throw e; }
     noteGone(k, Object.keys(was).filter(function (n) { return !now[n]; }), Object.keys(now).filter(function (n) { return !was[n]; })); SNAP[k] = now; stamp(k, [to]);
   }
   function foreign(k) { var by = loadLS("fm-lists-by", {})[k], v = getLS(k); return !!by && v != null && by.indexOf(sumOf(v)) < 0; }
@@ -6304,7 +6306,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var was = readJ(localStorage.getItem("fm-sync-left")) || [], at = Date.now(), J = JSON.stringify, had = {}; was.forEach(function (x) { had[J([x.k, x.mine, x.theirs])] = 1; });
     l = l.map(function (x) { return { k: x.k, mine: x.mine || null, theirs: x.theirs || null, at: at }; }).filter(function (x) { var n = J([x.k, x.mine, x.theirs]); return !had[n] && (had[n] = 1); });
     if (!l.length) return true;
-    try { localStorage.setItem("fm-sync-left", J(was.concat(l))); return true; } catch (e) { return false; }
+    try { setRoom("fm-sync-left", J(was.concat(l))); return true; } catch (e) { return false; }
   }
   function mergeSell(th, me, was, odd) {
     var by = function (l) { return byName("fm-sell", l); }, a = by(th), b = by(me), w = by(was), no = [], m = mergeMap(a, b, w, "fm-sell", odd, no);
@@ -6398,7 +6400,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Someone else signed in on this browser: the lists here belong to the last account. They are cleared for the new one
   // and never saved to it; what that account hadn't received yet is set aside here until it signs in again.
   function otherAccount(id) {
-    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left", "fm-trades-was", "fm-gone", "fm-lists-by", "fm-lists-odd", "fm-sync-left-done", "fm-worth", "fm-sync-chain", "fm-sync-undo"];
+    var was = localStorage.getItem("fm-sync-who"), M = ["fm-sync-at", "fm-sync-base", "fm-trades-base", "fm-sync-try", "fm-sync-left", "fm-trades-was", "fm-gone", "fm-lists-by", "fm-lists-odd", "fm-sync-left-done", "fm-worth", "fm-sync-chain", "fm-sync-undo", "fm-unsent-at"];
     if (was === id && PAGE_WHO && PAGE_WHO !== id) return true;   // another tab has already changed over, but this page was opened with the last person's lists
     if (!was || was === id) { saveLSRaw("fm-sync-who", id); PAGE_WHO = id; return false; }
     var mine = syncBlob(), base = readJ(localStorage.getItem("fm-sync-base")) || {}, L = tradesOf(mine["fm-trades"]) || [], ids = JSON.stringify(L.map(function (t) { return t.id; }));
@@ -6484,15 +6486,110 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // Saving says which copy it started from (base). If another device saved in between, the server sends that newer copy
   // back instead of losing it, and the changes here go on top of it. Until a save is confirmed the account menu says so.
-  var SYNC_BAD = "", syncWait = 0, syncBusy = false, syncAgain = false;
-  function syncState(bad) { if (bad === SYNC_BAD) return; SYNC_BAD = bad; acctMenu(); }
-  function syncPush() {
+  var SYNC_BAD = "", SYNC_KIND = "", syncWait = 0, syncBusy = false, syncAgain = false, syncDone = [], syncLast = 0;
+  function syncState(bad, kind) { SYNC_BAD = bad; SYNC_KIND = bad ? kind || "late" : ""; acctMenu(); }
+  // Which of a player's lists hold a change the account hasn't confirmed? Only what a player enters counts: the warning is
+  // about their changes, not about what the page keeps for itself.
+  function unsentLists() {
+    var base = readJ(localStorage.getItem("fm-sync-base")) || {}, L = tradesOf(localStorage.getItem("fm-trades")) || [], ids = JSON.stringify(L.map(function (t) { return t.id; })), l = [];
+    var wait = function (k) { var v = localStorage.getItem(k); return v != null && v !== base[k] && !(base[k] == null && /^(\{\}|\[\])$/.test(v)); };
+    if (ids !== (localStorage.getItem("fm-trades-base") || "[]") || L.length && tradeSums(ids, L) !== localStorage.getItem("fm-trades-was")) l.push("trades");
+    if (wait("fm-sell") || wait("fm-sell-hide")) l.push("sell list");
+    if (wait("fm-watch") || wait("fm-watch-th")) l.push("watchlist");
+    if (wait("fm-me")) l.push("ranking name"); if (wait("fm-club")) l.push("club code");
+    if (["fm-fee", "fm-min-profit", "fm-fast-pct", "fm-sell-src", "fm-pf-period", "fm-digest", "fm-night", "fm-sound", "fm-activity"].some(wait)) l.push("settings");
+    return l;
+  }
+  function unsent() { return unsentLists().length > 0; }
+  // A connection that hangs answers neither yes nor no, and used to leave the page silent. After a minute it counts as failed.
+  var askNow = null;
+  function ask(path, o) {
+    var c = askNow = window.AbortController ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, 60000), end = function () { clearTimeout(t); };
+    o = o || {}; o.credentials = "include"; if (c) o.signal = c.signal;
+    return fetch(ACCT + path, o).then(function (r) { return r.text().then(function (x) { end(); return { ok: r.ok, status: r.status, json: function () { return Promise.resolve().then(function () { return JSON.parse(x); }); } }; }); }).catch(function (e) { end(); throw e; });
+  }
+  // ---------- the warning when a save fails (Dec 22 2026)
+  // Until now only the closed account menu said so, which nobody on a phone could see. The bar stays while a change isn't
+  // in the account, says where that change is, and offers what helps. It says "saved" only after the server confirmed it.
+  // Closing it leaves the mark beside the name; the next change that isn't saved brings it back.
+  var SAVE_SAY = {
+    late: ["Not saved to your account yet", "Changes to your {lists} are kept in this browser. We keep trying.", "again"],
+    off: ["You're offline", "Changes to your {lists} are kept in this browser and go to your account when you're back.", "again"],
+    out: ["You're signed out", "Changes to your {lists} are only in this browser.", "login"],
+    big: ["Your account has no room for this", "Changes to your {lists} are only in this browser.", "copy", "again"],
+    full: ["This browser is out of space", "Changes to your {lists} can't go to your account. They are only in this browser.", "copy", "again"],
+    gone: ["This browser is out of space", "Your last change to your {lists} is lost if you close this page.", "copy", "again"],
+    ok: ["Saved to your account", ""], kept: ["Saved in this browser", ""]
+  }, SAVE_DO = { again: "Try again", login: "Sign in", copy: "Download a copy" };
+  var saveSeen = "", saveShut = false, saveTry = false, saveOk = 0, saveFrom = 0, saveSaid = 0;
+  // the second line: which lists, and from ten minutes on since when (it is remembered, so a page opened again knows it too)
+  function saveLine(k) {
+    var l = k === "gone" ? ["trades", "sell list", "watchlist"].filter(function (x, n) { return n === 0 ? NOROOM["fm-trades"] : n === 1 ? NOROOM["fm-sell"] || NOROOM["fm-sell-hide"] : NOROOM["fm-watch"]; }) : unsentLists();
+    var t = SAVE_SAY[k][1].replace("{lists}", l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0] || "lists"), d = new Date(saveFrom);
+    if (k === "gone" || k === "ok" || k === "kept" || !saveFrom || Date.now() - saveFrom < 6e5) return t;
+    return t + " Waiting since " + d.toLocaleString([], d.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) + ".";
+  }
+  function saveKind() {
+    if (noRoom()) return "gone";
+    if (SYNC_OFF) return SYNC_KIND === "full" ? "full" : "";
+    if (!SYNC_KIND || !unsent()) return "";
+    return SYNC_KIND === "late" && navigator.onLine === false ? "off" : SYNC_KIND;
+  }
+  function saveBar() {
+    var b = $("savebar"); if (!b) return;
+    var k = saveKind(), was = saveSeen, sp = $("signpill"); if (sp) sp.classList.toggle("unsaved", !!k);
+    if (k) { saveFrom = saveFrom || Number(getLS("fm-unsent-at")) || Date.now(); if (saveFrom > Date.now()) saveFrom = Date.now(); if (!getLS("fm-unsent-at")) saveLSRaw("fm-unsent-at", String(saveFrom)); }
+    else if (saveFrom || getLS("fm-unsent-at")) { if (!unsent()) { saveFrom = 0; try { localStorage.removeItem("fm-unsent-at"); } catch (e) {} } }
+    if (saveTry && k) return;   // while the button says "Trying" its own answer comes next (saveAgain)
+    if (k === was && (!k || !b.hidden)) { var line = k && b.querySelector("span"), now = k && saveLine(k); if (line && line.textContent !== now) { line.textContent = now; saveTall(); } return; }
+    if (k !== was) saveShut = false;
+    saveSeen = k; clearTimeout(saveOk);
+    if (k || b.hidden) return saveDraw(saveShut ? "" : k);
+    // gone from "not saved" to nothing left to say: "saved" only when that is what happened
+    var ok = was === "gone" ? "kept" : ME_ACCT && !unsent() ? "ok" : "";
+    saveDraw(ok); if (ok) saveOk = setTimeout(function () { saveDraw(""); }, 4000);
+  }
+  function saveDraw(k, still) {
+    var b = $("savebar"), sig = k + (still ? "+" : ""), at = b.contains(document.activeElement); if (b.dataset.k === sig) return; b.dataset.k = sig;
+    b.hidden = !k; var fine = k === "ok" || k === "kept"; b.className = "savebar" + (fine ? " ok" : ""); b.textContent = "";
+    if (k) {
+      var S = SAVE_SAY[k], t = el("p"); t.appendChild(el("b", null, still ? "Still not saved" : S[0])); if (S[1]) t.appendChild(el("span", null, saveLine(k))); b.appendChild(t);
+      S.slice(2).forEach(function (d, n) { var x = el(d === "login" ? "a" : "button", n ? "sbtn two" : "sbtn", SAVE_DO[d]); if (d === "login") x.href = ACCT + "/login?back=home"; else { x.type = "button"; x.addEventListener("click", function () { if (d === "copy") listsCopy(); else saveAgain(x); }); } b.appendChild(x); });
+      if (!fine) { var c = el("button", "sbx", "×"); c.type = "button"; c.setAttribute("aria-label", "Hide this warning"); c.addEventListener("click", function () { saveShut = true; saveDraw(""); $("signpill").focus({ preventScroll: true }); }); b.appendChild(c); }
+    }
+    if (at) (b.querySelector(".sbtn") || $("signpill")).focus({ preventScroll: true });
+    document.documentElement.classList.toggle("savebaron", !!k); saveTall();
+    // a screen reader hears it from a line of its own that is always on the page: one that appears together with its words is often skipped
+    var say = $("savesay"), words = k ? (still ? "Still not saved" : S[0]) + ". " + (S[1] ? saveLine(k) : "") : ""; clearTimeout(saveSaid); say.textContent = ""; if (words) saveSaid = setTimeout(function () { say.textContent = words; }, 80);
+  }
+  function saveTall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
+  // the player's own try: the lists in this browser first, then the account
+  function saveAgain(x) {
+    if (SYNC_OFF) { location.reload(); return; }
+    if (saveTry) return; saveTry = true; x.setAttribute("aria-disabled", "true"); x.textContent = "Trying…"; syncWait = 0;
+    var keep = { "fm-trades": TRADES, "fm-sell": SELL, "fm-watch": WATCH, "fm-sell-hide": HIDE }; Object.keys(NOROOM).forEach(function (k) { if (keep[k]) saveLS(k, keep[k]); });
+    var since = Date.now(), done = function () { setTimeout(function () { saveTry = false; var k = saveKind(); if (k) { $("savebar").dataset.k = ""; saveSeen = k; saveDraw(k, k !== "out"); } else saveBar(); }, Math.max(0, 500 - (Date.now() - since))); };
+    if (noRoom()) done(); else if (ME_ACCT) { syncPush(done); if (askNow && Date.now() - syncLast > 9000) askNow.abort(); /* the one that hangs makes way */ } else if (getLS("fm-sync-who")) acctLoad(done); else done();
+  }
+  // everything a player typed in, as a file: for when this browser or the account can't take it
+  function listsCopy() {
+    var day = function (t) { return t ? new Date(t).toISOString() : ""; };
+    csvFile("club-fm-lists.csv", [["list", "date", "item", "side", "qty", "price each"]].concat(TRADES.map(function (t) { return ["trades", day(t.t), t.i, t.side, t.q, t.p]; }), SELL.map(function (x) { return ["to sell", day(x.t), x.i, "", x.q || 1, ""]; }), Object.keys(WATCH).map(function (n) { return ["watchlist", day(WATCH[n].t), n, "", "", WATCH[n].p || ""]; })));
+  }
+  window.addEventListener("beforeunload", function (e) { if (noRoom() && !SYNC_OFF) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("offline", function () { if (ME_ACCT && !SYNC_BAD && unsent()) syncState("last change not saved to your account yet"); else saveBar(); });
+  // another tab got it saved. It notes that in several places, one after the other, and the last to arrive here settles it
+  window.addEventListener("storage", function (e) { if (/^fm-(sync-at|sync-base|trades-base|trades-was)$/.test(e.key || "") && SYNC_KIND === "late" && !unsent()) syncState(""); });
+  function syncPush(done) {
+    if (typeof done === "function") syncDone.push(done);
     if (!ME_ACCT || SYNC_OFF) return; if (syncBusy) { syncAgain = true; return; }
-    syncBusy = true; clearTimeout(syncTimer);
+    syncBusy = true; clearTimeout(syncTimer); syncLast = Date.now();
+    // no answer after ten seconds: said now, while this try goes on. If it still arrives, "saved" follows by itself
+    var slow = setTimeout(function () { syncState("last change not saved to your account yet"); syncDone.splice(0).forEach(function (f) { f(); }); }, 10000);
     // a save goes to whoever is signed in by now, and that can have changed in another tab. The server before Dec 22 2026
     // can't refuse it, so the page asks first
     var isMe = function () {
-      return fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
+      return ask("/me").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
         if (!m.signedIn) throw new Error("signed out"); if (String(m.account.id) === String(ME_ACCT && ME_ACCT.id) && sameWho()) return;
         if (!SYNC_OFF) { SYNC_OFF = true; location.reload(); } throw new Error("other account");
       });
@@ -6506,7 +6603,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (localStorage.getItem("fm-trades") == null && TRADES.length) keepList("fm-trades", JSON.stringify(TRADES));
       var sent = DIRTY_KEYS, blob = syncBlob(), id = markSave(blob, s.settings || {}); DIRTY_KEYS = {}; sending(blob);
       var back = function () { Object.keys(sent).forEach(function (k) { DIRTY_KEYS[k] = 1; }); };
-      return fetch(ACCT + "/me/settings", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0), who: ME_ACCT ? String(ME_ACCT.id) : undefined, again: left < 4 ? 1 : undefined }) })
+      return ask("/me/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: blob, base: Number(s.updated || 0), who: ME_ACCT ? String(ME_ACCT.id) : undefined, again: left < 4 ? 1 : undefined }) })
         .then(function (r) { return r.json().then(function (j) {
           if (r.ok && j.updated) {
             // cleared while the answer was on its way: noting what was sent would make the missing lists look removed
@@ -6518,19 +6615,27 @@ function holdNote(seen, post, bits, t, open, rec) {
           var e = new Error(j.error || "not saved"); e.big = r.status === 413; throw e;
         }); }).catch(function (e) { back(); throw e; });
     };
-    fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); })
+    ask("/me/settings").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); })
       .then(function (s) { if (!s.signedIn) throw new Error("signed out"); return post(s, 4); })
       .then(function () { syncWait = 0; syncState(""); }, function (e) {
-        if (SYNC_OFF) { syncState("signed in as someone else, reload the page"); return; }
-        syncState(e.message === "no room" ? "not saving, this browser is full" : e.big ? "too much to save, new changes are only in this browser" : "last change not saved to your account yet");
+        if (SYNC_OFF) { syncState("signed in as someone else, reload the page", "other"); return; }
+        if (e.message === "no room") syncState("not saving, this browser is full", "full");
+        else if (e.big) syncState("too much to save, new changes are only in this browser", "big");
+        else if (e.message === "signed out") syncState("signed out, new changes are only in this browser", "out");
+        else syncState("last change not saved to your account yet");
         if (!e.big) { syncWait = Math.min(600, (syncWait || 10) * 2); syncTimer = setTimeout(syncPush, syncWait * 1000); }
-      }).then(function () { syncBusy = false; if (syncAgain) { syncAgain = false; syncPush(); } });
+      }).then(function () { clearTimeout(slow); syncBusy = false; if (syncAgain) { syncAgain = false; syncPush(); return; } syncDone.splice(0).forEach(function (f) { f(); }); });
   }
-  window.addEventListener("online", function () { if (SYNC_BAD) syncPush(); });
+  // back on the page after a while, or connected again: tried now, not at the end of the longest wait
+  function syncNow() { if (!SYNC_BAD || SYNC_OFF) return; syncLast = Date.now(); if (ME_ACCT) syncPush(); else acctLoad(); }
+  window.addEventListener("online", syncNow);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - syncLast > 15000) syncNow(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) syncNow(); });
   function saveLSRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  window.syncTouch = function (k) { if (SYNC_KEYS.indexOf(k) < 0) return; DIRTY_KEYS[k] = 1; if (!ME_ACCT) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
+  window.syncTouch = function (k) { if (SYNC_KEYS.indexOf(k) < 0) return; DIRTY_KEYS[k] = 1; if (saveShut && saveSeen && saveSeen !== "out") { saveShut = false; saveBar(); } if (!ME_ACCT) { saveBar(); return; } clearTimeout(syncTimer); syncTimer = setTimeout(syncPush, 2500); };
   window.syncRoom = function () { acctMenu(); };
   function acctMenu() {
+    saveBar();
     var b = $("m-acct"); if (!b) return;
     var bad = noRoom() ? "last change not saved, this browser has no room" : SYNC_BAD;
     b.textContent = ME_ACCT ? "Signed in as " + ME_ACCT.name + (ME_ACCT.club ? " · club member" : "") + " · " + (bad || "settings saved") : "Sign in with Discord to keep your settings";
@@ -6548,28 +6653,40 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (ME_ACCT.club) { var ct = el("span", "clubtag", "Club"); ct.title = "Club role in the Club FM Discord"; sp.appendChild(ct); sp.title = "Signed in as " + ME_ACCT.name + " · Club member. " + (bad ? bad.charAt(0).toUpperCase() + bad.slice(1) + ". " : "") + "Opens your account page."; }
     } else { sp.classList.remove("in"); }
   }
-  function acctLoad() {
-    fetch(ACCT + "/me", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (m) {
-      if (!m.signedIn) { ME_ACCT = null; acctMenu(); return; }
+  var meWait = 0, meTimer = 0, meAsked = false;
+  function acctLoad(done) {
+    var first = !meAsked, late = function () { if (!ME_ACCT && getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("can't reach your account"); if (typeof done === "function") { var f = done; done = null; f(); } }, slow = setTimeout(late, 10000);
+    meAsked = true; clearTimeout(meTimer);
+    ask("/me").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
+      meWait = 0;
+      // signed out without asking to be (it ran out, or the browser dropped it): what changes from here stays here
+      if (!m.signedIn) { ME_ACCT = null; if (getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("signed out, new changes are only in this browser", "out"); else syncState(""); return; }
+      try { localStorage.removeItem("fm-signed-out"); } catch (e) {}
       var sw = otherAccount(String(m.account.id)); if (sw) { location.reload(); return; }
-      ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; } acctMenu(); try { digestBtn(); } catch (e) {}
+      ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; SYNC_KIND = "full"; } acctMenu(); try { digestBtn(); } catch (e) {}
       if (ME_ACCT.club && !DEALS_ON) setClub(true);   // the Club role in the Discord unlocks club features, no key needed
       if ((ME_ACCT.watchers || []).length) { try { localStorage.setItem("fm-gatherer", "1"); } catch (e) {} }   // a linked watcher makes you a gatherer on every PC
       if (SYNC_OFF) return;
-      return fetch(ACCT + "/me/settings", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (s) {
+      return ask("/me/settings").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (s) {
         if (s.id && String(s.id) !== String(ME_ACCT.id)) return;
         var mine = Number(localStorage.getItem("fm-sync-at") || 0), theirs = Number(s.updated || 0);
         if (theirs > mine && s.settings && Object.keys(s.settings).length) {
           var changed = takeNewer(s), now = syncBlob(), extra = Object.keys(now).some(function (k) { return k !== "fm-pos" && now[k] !== s.settings[k]; });
-          if (extra) syncPush();
-          if (changed && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
-        } else if (Object.keys(syncBlob()).length) syncPush();
+          if (extra) syncPush(); else syncState("");
+          if (changed && first && !sessionStorage.getItem("fm-synced")) { sessionStorage.setItem("fm-synced", "1"); location.reload(); }
+        } else if (Object.keys(syncBlob()).length) syncPush(); else syncState("");
       });
-    }).catch(function () {});
+    }).catch(function () {
+      // signed in, but the lists couldn't be read: what waits here is sent, and otherwise it is read again later
+      if (ME_ACCT) { if (unsent()) syncPush(); else { meWait = Math.min(600, (meWait || 10) * 2); meTimer = setTimeout(acctLoad, meWait * 1000); } return; }
+      // The server didn't answer who this is. Someone who was signed in here is told if a change is waiting, and it is asked again.
+      if (!getLS("fm-sync-who") || getLS("fm-signed-out")) return;
+      syncState("can't reach your account"); meWait = Math.min(600, (meWait || 10) * 2); meTimer = setTimeout(acctLoad, meWait * 1000);
+    }).then(function () { clearTimeout(slow); if (typeof done !== "function") return; if (syncBusy) syncDone.push(done); else done(); });
   }
   $("m-acct").addEventListener("click", function () {
     closeMenus();
-    if (ME_ACCT) { fetch(ACCT + "/logout", { method: "POST", credentials: "include" }).then(function () { ME_ACCT = null; acctMenu(); }); }
+    if (ME_ACCT) { fetch(ACCT + "/logout", { method: "POST", credentials: "include" }).then(function () { ME_ACCT = null; if (unsent()) syncState("signed out, new changes are only in this browser", "out"); else { saveLSRaw("fm-signed-out", "1"); syncState(""); } }); }
     else location.href = ACCT + "/login?back=home";
   });
   if (/^#signed-in/.test(location.hash)) history.replaceState(null, "", location.pathname);
@@ -6596,7 +6713,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!k || !window.crypto || !crypto.subtle) return Promise.resolve(false);
     return clubHash(k).then(function (hex) {
       var ok = hex === CLUB_HASH;
-      if (ok) { try { syncTouch("fm-club"); localStorage.setItem("fm-club", k); } catch (e) {} setClub(true); }
+      if (ok) { try { localStorage.setItem("fm-club", k); syncTouch("fm-club"); } catch (e) {} setClub(true); }
       return ok;
     });
   }
@@ -7037,9 +7154,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("pf-csv").addEventListener("click", function () {
     var lg = ledger(), byTr = {}; lg.closed.forEach(function (c) { byTr[c.tr.id] = c; });
     var rows = [["date", "item", "side", "qty", "price each", "profit"]].concat(TRADES.slice().sort(function (a, b) { return a.t - b.t; }).map(function (t) { var c = byTr[t.id]; return [new Date(t.t).toISOString(), t.i, t.side, t.q, t.p, c && c.matched ? Math.round(c.pl) : ""]; }));
-    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
-    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "club-fm-trades.csv"; document.body.appendChild(a); a.click(); a.remove();
+    csvFile("club-fm-trades.csv", rows);
   });
+  function csvFile(name, rows) {
+    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
   $("watch-th").value = loadLS("fm-watch-th", 15);
   $("watch-th").addEventListener("change", function () { saveLS("fm-watch-th", +this.value || 15); render(); });
   $("walert").addEventListener("click", function () { $("walert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle; state.tab = "pos"; render(); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); });
@@ -7054,7 +7174,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     GAME.forEach(function (g) { HIDE[gameKey(g)] = Math.max(g.t || 0, now); }); saveLS("fm-sell-hide", HIDE);
     SELL.length = 0; saveSell(); renderSell();
   });
-  $("sell-src").addEventListener("change", function () { try { syncTouch("fm-sell-src"); localStorage.setItem("fm-sell-src", this.value); } catch (e) {} loadGame().then(render); });
+  $("sell-src").addEventListener("change", function () { try { localStorage.setItem("fm-sell-src", this.value); syncTouch("fm-sell-src"); } catch (e) {} loadGame().then(render); });
   $("alert").addEventListener("click", function (e) {
     $("alert-new").hidden = true; clearInterval(titleTimer); document.title = baseTitle;
     // the row clicked, or the best deal when the headline was clicked
@@ -7282,7 +7402,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var pick = el("label", "rk-pick"); pick.appendChild(document.createTextNode(me ? "Not you?" : "Which one is you? Pick your name to track your climb:"));
     var sel = el("select"); sel.appendChild(new Option("Choose…", ""));
     all.forEach(function (w) { var o = new Option(w.name + (w.stream ? " (stream)" : ""), w.name); if (w.name === RK_ME) o.selected = true; sel.appendChild(o); });
-    sel.addEventListener("change", function () { RK_ME = sel.value; try { syncTouch("fm-me"); localStorage.setItem("fm-me", RK_ME); } catch (e) {} seenTiers(true); renderRanks(); });
+    sel.addEventListener("change", function () { RK_ME = sel.value; try { localStorage.setItem("fm-me", RK_ME); syncTouch("fm-me"); } catch (e) {} seenTiers(true); renderRanks(); });
     pick.appendChild(sel); mb.appendChild(pick);
     var pod = $("rk-pod"); pod.textContent = "";
     [1, 0, 2].forEach(function (k) {
@@ -7366,7 +7486,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("m-minprof").value = fmt(MINPROF);
   // an unreadable amount keeps the old setting and says so (it used to drop silently to 50,000)
   $("m-minprof").addEventListener("change", function () { var v = this.value.trim() ? parseMesos(this.value) : 0; if (!(v >= 0)) { this.classList.add("bad"); this.setAttribute("aria-invalid", "true"); this.title = "Couldn't read that as a price. The setting is still " + fmt(MINPROF) + "."; return; } this.classList.remove("bad"); this.removeAttribute("aria-invalid"); this.title = ""; MINPROF = v; saveLS("fm-min-profit", v); this.value = fmt(v); seenDeals = null; renderAlert(); });
-  $("sound").addEventListener("change", function () { if (this.checked) beep(); try { syncTouch("fm-sound"); localStorage.setItem("fm-sound", this.checked ? "1" : ""); } catch (e) {} });
+  $("sound").addEventListener("change", function () { if (this.checked) beep(); try { localStorage.setItem("fm-sound", this.checked ? "1" : ""); syncTouch("fm-sound"); } catch (e) {} });
   try { $("sound").checked = localStorage.getItem("fm-sound") === "1"; } catch (e) {}
   $("scrim").addEventListener("click", function () { closeCard(); });
   // searching again from an open item: start fresh instead of editing the last search

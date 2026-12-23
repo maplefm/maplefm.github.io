@@ -144,11 +144,21 @@ img.px{image-rendering:pixelated;object-fit:contain}
 #tabs:empty{min-height:35px}
 @media (prefers-reduced-motion: reduce){.qr .chev{transition:none}}
 @media (max-width:480px){.tk{margin-left:6px;padding-left:7px}.tm{margin-left:0}.tn .src{margin-left:0!important}.me #acct{display:none}}
+/* marks that aren't in the account yet: the same strip the price board has (.savebar in board.css). On a phone the line
+   under the level is hidden, so a failed save used to show nothing at all */
+.savebar{position:fixed;left:0;right:0;bottom:var(--bbh,0px);z-index:57;display:flex;align-items:center;justify-content:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:#8f2416;color:#fff;border-top:3px solid #ffb4a6;box-shadow:0 -6px 18px rgba(40,10,0,.28);font-size:.95rem}
+.savebar.ok{background:#13521f;border-color:#8fdca4}
+.savebar[hidden]{display:none}.savebar p{margin:0;line-height:1.35}.savebar b{font-weight:800;margin-right:8px}
+.savebar .sbtn{flex:none;min-height:40px;padding:8px 16px;border-radius:999px;border:2px solid #fff;background:#fff;color:#7a1c10;font:800 .95rem Inter,sans-serif;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.savebar :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.srsay{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar,0px))}
+@media (max-width:700px){.savebar{align-items:flex-end;justify-content:flex-start;font-size:.92rem}.savebar.ok{align-items:center}.savebar p{flex:1 1 180px;min-width:0}.savebar b{display:block;padding-bottom:2px}}
 .navh{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 9px 1px 7px;border-radius:999px;background:var(--accent);color:#fff!important;font-size:.72rem;font-weight:800;text-decoration:none!important;white-space:nowrap;vertical-align:1px}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
-</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><main>
+</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><div class="savebar" id="savebar" role="region" aria-label="Saving" hidden></div><p class="srsay" id="savesay" role="alert"></p><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html" aria-current="page"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Quests"><a href="/quests.html" aria-current="page">Quest log</a><a href="/quests/route/">Quest route</a><a href="/quests/">All quests</a><a href="/crafting/">Crafting</a></nav><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 <section class="hero">
   <div><h1>Quests</h1><p><b>What's open</b> at your level, <b>what to bring</b> down to the last ore, and <b>what it costs</b>.</p></div>
@@ -225,7 +235,8 @@ img.px{image-rendering:pixelated;object-fit:contain}
   readLog();
   try { var pl = JSON.parse(localStorage.getItem("fm-play") || "null"); if (pl) { if (!LOG.level && pl.lv) LOG.level = pl.lv; if (!LOG.fam && pl.fam) LOG.fam = pl.fam; } } catch (e) {}
   var CHECK = {}; try { CHECK = JSON.parse(localStorage.getItem("fm-qcheck") || "{}") || {}; } catch (e) {}
-  var SIGNED = false, KEPT = true, SENDING = false, FAILED = 0, AGAIN = 0;
+  var SIGNED = false, KEPT = true, SENDING = false, FAILED = 0, AGAIN = 0, NOACC = "";   // NOACC: why the account isn't here, "out" (signed out) or "down" (no answer)
+  function waiting() { return !!LOG.signed && (Object.keys(LOG.wait.set || {}).length > 0 || LOG.wait.level != null) && !localStorage.getItem("fm-signed-out"); }
   function saveLocal() { var k = true; try { localStorage.setItem("fm-qlog", JSON.stringify(LOG)); localStorage.setItem("fm-play", JSON.stringify({ lv: LOG.level || 0, fam: LOG.fam || 0 })); } catch (e) { k = false; } if (k !== KEPT) { KEPT = k; accountLine(); } }
   function saveCheck() { try { localStorage.setItem("fm-qcheck", JSON.stringify(CHECK)); } catch (e) {} }
   // another tab of this page saved: go on from what it saved, or the next mark here would undo it
@@ -234,20 +245,25 @@ img.px{image-rendering:pixelated;object-fit:contain}
     if (set) { LOG.wait.set = Object.assign(LOG.wait.set || {}, set); } if (level != null) LOG.wait.level = level;
     saveLocal(); send();
   }
+  // a connection that hangs answers neither yes nor no: after a while it counts as failed
+  var CUT = null, SENT = 0;
+  function ask(path, o, ms) { var c = CUT = window.AbortController ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, ms); if (c) o.signal = c.signal; o.credentials = "include"; return fetch(ACCT + path, o).then(function (r) { return r.text().then(function (x) { clearTimeout(t); return { ok: r.ok, status: r.status, body: x }; }); }).catch(function (e) { clearTimeout(t); throw e; }); }
   // one save at a time, and a mark leaves the waiting list only when the account has said yes to it
   function send() {
-    clearTimeout(AGAIN); if (!SIGNED || SENDING) return;
+    clearTimeout(AGAIN); if (!SIGNED && NOACC) accountLine(); if (!SIGNED || SENDING) return;
     var w = LOG.wait, names = Object.keys(w.set || {}).slice(0, 300), body = {}; if (!names.length && w.level == null) { if (FAILED) { FAILED = 0; accountLine(); } return; }
     if (names.length) { body.set = {}; names.forEach(function (n) { body.set[n] = w.set[n]; }); } if (w.level != null) body.level = w.level;
-    SENDING = true;
-    fetch(ACCT + "/me/quests", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(function (r) {
-      if (r.status === 401) { SIGNED = false; SENDING = false; accountLine(); return; }
+    SENDING = true; SENT = Date.now(); var slow = setTimeout(function () { FAILED = FAILED || 1; accountLine(); }, 10000);   // no answer yet: said now, while it goes on
+    ask("/me/quests", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 60000).then(function (r) {
+      clearTimeout(slow); if (r.status === 401) { SIGNED = false; NOACC = "out"; SENDING = false; accountLine(); return; }
       if (!r.ok) throw new Error(r.status);
       var left = LOG.wait; names.forEach(function (n) { if (left.set && left.set[n] === body.set[n]) delete left.set[n]; }); if (left.level === body.level) delete left.level;
       SENDING = false; if (FAILED) { FAILED = 0; accountLine(); } saveLocal(); send();
-    }).catch(function () { SENDING = false; FAILED++; accountLine(); AGAIN = setTimeout(send, Math.min(300, 5 * Math.pow(3, FAILED - 1)) * 1000); });
+    }).catch(function () { clearTimeout(slow); SENDING = false; FAILED++; accountLine(); AGAIN = setTimeout(send, Math.min(300, 5 * Math.pow(3, FAILED - 1)) * 1000); });
   }
-  window.addEventListener("online", send);
+  function now() { if (SIGNED) send(); else if (NOACC === "down") meet(); }
+  window.addEventListener("online", now);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && FAILED + ASKED && Date.now() - SENT > 15000) now(); });
   function setState(name, st) {
     delete LOG.done[name]; delete LOG.doing[name];
     if (st === "done") LOG.done[name] = Date.now(); else if (st === "doing") LOG.doing[name] = Date.now();
@@ -584,11 +600,45 @@ img.px{image-rendering:pixelated;object-fit:contain}
     }).catch(function () {});
   }
   $("ign").addEventListener("change", function () { pullLevel(this.value); });
+  var SAVED = 0, SAID = 0, FROM = 0;
+  // the second line names what waits, and from ten minutes on since when
+  function saveLine(k) {
+    var m = Object.keys(LOG.wait.set || {}).length > 0, l = LOG.wait.level != null, what = m && l ? "quest marks and level" : l ? "level" : "quest marks", d = new Date(FROM);
+    if (k === "gone") return "New marks are lost if you close this page."; if (k === "ok") return "";
+    return "Changes to your " + what + " are " + (k === "out" ? "only in this browser." : "kept in this browser. We keep trying.") + (Date.now() - FROM < 6e5 ? "" : " Waiting since " + d.toLocaleString([], d.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) + ".");
+  }
+  function tall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
+  function saveBar(tried) {
+    var b = $("savebar"), was = b.dataset.k || "", k = !KEPT && !(SIGNED && !FAILED) ? "gone" : SIGNED ? (FAILED ? "late" : "") : NOACC && waiting() ? (NOACC === "out" ? "out" : "late") : "", old = 0;
+    try { old = Number(localStorage.getItem("fm-qwait-at")); if (k) { FROM = Math.min(old || FROM || Date.now(), Date.now()); if (!old) localStorage.setItem("fm-qwait-at", String(FROM)); } else if (old && !waiting()) { FROM = 0; localStorage.removeItem("fm-qwait-at"); } } catch (e) { FROM = FROM || Date.now(); }
+    if (k === was && k && !tried) { var t = b.querySelector("span"), s = saveLine(k); if (t && t.textContent !== s) { t.textContent = s; tall(); } return; }
+    if (!k && (!was || was === "ok")) return;
+    if (!k && SIGNED && !FAILED) k = "ok";   // it was not saved, and now the account has confirmed it
+    var head = tried && k !== "ok" && k !== "out" ? "Still not saved" : { late: "Not saved to your account yet", out: "You're signed out", gone: "This browser is out of space", ok: "Saved to your account" }[k], line = k ? saveLine(k) : "", at = b.contains(document.activeElement);
+    b.dataset.k = k; b.hidden = !k; b.className = "savebar" + (k === "ok" ? " ok" : ""); b.textContent = ""; clearTimeout(SAVED);
+    if (k) {
+      var p = el("p"); p.appendChild(el("b", null, head)); if (line) p.appendChild(el("span", null, line)); b.appendChild(p);
+      if (k === "out") { var i = el("a", "sbtn", "Sign in"); i.href = ACCT + "/login?back=quests"; b.appendChild(i); }
+      else if (k !== "ok") { var g = el("button", "sbtn", "Try again"); g.type = "button"; g.addEventListener("click", function () { again(g); }); b.appendChild(g); if (at) g.focus({ preventScroll: true }); }
+      else SAVED = setTimeout(function () { b.hidden = true; b.dataset.k = ""; tall(); }, 4000);
+    }
+    tall(); var say = $("savesay"); clearTimeout(SAID); say.textContent = ""; if (k) SAID = setTimeout(function () { say.textContent = head + ". " + line; }, 80);
+  }
+  // the player's own try: its answer is shown when it is there, and never before
+  var TRYING = false;
+  function again(g) {
+    if (TRYING) return; TRYING = true; g.textContent = "Trying…"; g.setAttribute("aria-disabled", "true"); saveLocal();
+    var end = Date.now() + 11000, asked = false, done = function () { TRYING = false; saveBar(true); };
+    if (SENDING && CUT && Date.now() - SENT > 9000) CUT.abort();   // the one that hangs makes way
+    (function look() {
+      if (!SENDING && !ASKING && !asked && (SIGNED || NOACC === "down")) { asked = true; if (SIGNED) send(); else meet(); }
+      if (Date.now() > end || !SENDING && !ASKING) { setTimeout(done, 300); return; } setTimeout(look, 150);
+    })();
+  }
   function accountLine() {
-    var a = $("acct"); a.textContent = "";
-    if (SIGNED && FAILED) a.appendChild(document.createTextNode((KEPT ? "Saved on this device. " : "") + "Not on your Discord account yet, trying again."));
+    var a = $("acct"); a.textContent = ""; if (!TRYING) saveBar();
+    if (SIGNED && FAILED) a.appendChild(document.createTextNode("Not saved to your Discord account yet."));
     else if (SIGNED) a.appendChild(document.createTextNode("Synced to your Discord account."));
-    else if (!KEPT) a.appendChild(document.createTextNode("This browser's storage is full, so new marks aren't saved."));
     else { a.appendChild(document.createTextNode("Saved on this device. ")); var l = el("a", "lk", "Sign in with Discord"); l.href = ACCT + "/login?back=quests"; a.appendChild(l); a.appendChild(document.createTextNode(" to keep it everywhere.")); }
   }
   $("lv").addEventListener("change", function () { HANDLV = true; var v = Math.max(0, Math.min(250, parseInt(this.value, 10) || 0)); LOG.level = v; saveLocal(); push(null, v); render(); });
@@ -597,7 +647,15 @@ img.px{image-rendering:pixelated;object-fit:contain}
   $("s").addEventListener("input", function () { FOCUS = 0; SHOWN = 40; clearTimeout(tmr); tmr = setTimeout(render, 120); });
   ["rg", "rw", "sort"].forEach(function (id) { $(id).addEventListener("change", function () { if (id !== "sort") FOCUS = 0; SHOWN = 40; render(); }); });
 
-  var acct = fetch(ACCT + "/me/quests", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  // the account's quest log. No answer while this browser has marks for it: asked again until there is one, "we keep trying" has to be true
+  var ASKED = 0, ASKING = false;
+  function read() { SENT = Date.now(); return ask("/me/quests", { cache: "no-store" }, 15000).then(function (r) { NOACC = r.ok ? "" : r.status === 401 ? "out" : "down"; return r.ok ? JSON.parse(r.body) : null; }).catch(function () { NOACC = "down"; return null; }); }
+  function meet(said) {
+    if (ASKING || SIGNED) return; ASKING = true; clearTimeout(AGAIN);
+    read().then(function (a) { ASKING = false; if (a) { takeAcct(a); if (SIGNED) { if (LOG.level) $("lv").value = LOG.level; if (Q.length) render(); } } else later(); accountLine(); if (said) said(); });
+  }
+  function later() { if (NOACC !== "down" || !LOG.signed) return; ASKED++; clearTimeout(AGAIN); AGAIN = setTimeout(meet, Math.min(300, 5 * Math.pow(3, ASKED - 1)) * 1000); }
+  var acct = read();
   var meIgn = fetch(ACCT + "/me", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && m.signedIn && m.account ? m.account.ign || "" : ""; }).catch(function () { return ""; });
   var playP = fetch("/data/play.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) { if (p) PLAY = p; }).catch(function () {});
   // The quest list lives on the data host (raw.githubusercontent.com). If it doesn't answer, try once more, then fall back
@@ -627,15 +685,11 @@ img.px{image-rendering:pixelated;object-fit:contain}
     b.style.cssText = "background:#fff4d6;border:1px solid #e8c15a;color:#6b4a00;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600";
     $("qs").parentNode.insertBefore(b, $("qs"));
   }
-  Promise.all([guideP, sumP, acct, playP]).then(function (res) {
-    staleBanner();
-    var g = res[0]; G = g.items || {}; IDS = g.ids || {}; MOBIMG = g.mobimg || {}; Q = (g.quests || []).slice();
-    Q.sort(function (a, b) { return a.lv - b.lv || a.n.localeCompare(b.n); });
-    Q.forEach(function (q) { BYID[q.id] = q; q.pre.forEach(function (p) { (NEXT[p] = NEXT[p] || []).push(q); }); });
-    ((res[1] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if ((r.n || 0) >= 5) PAGE[r.item] = 1; } });
-    var a = res[2];
+  // what the account has, joined with what this browser still has to send
+  function takeAcct(a) {
+    if (a && !a.signedIn) NOACC = "out";
     if (a && a.signedIn) {
-      SIGNED = true;
+      SIGNED = true; ASKED = 0; try { localStorage.removeItem("fm-signed-out"); } catch (e) {}
       // a log last matched with someone else's account (a shared computer) is set aside, never sent to this one
       if (LOG.acct && a.id && LOG.acct !== a.id) { try { localStorage.setItem("fm-qlog-" + LOG.acct, JSON.stringify(LOG)); LOG = JSON.parse(localStorage.getItem("fm-qlog-" + a.id) || "null") || { fam: 0 }; } catch (e) { LOG = {}; } LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {}; LOG.wait = LOG.wait || {}; LOG.level = LOG.level || 0; }
       var has = Object.keys(a.done).length + Object.keys(a.doing).length, up = LOG.wait.set || {};
@@ -646,11 +700,19 @@ img.px{image-rendering:pixelated;object-fit:contain}
       var here = LOG.done, nd = Object.assign({}, a.done), ng = Object.assign({}, a.doing);
       Object.keys(up).forEach(function (n) { delete nd[n]; delete ng[n]; if (up[n] === "done") nd[n] = here[n] || Date.now(); else if (up[n] === "doing") ng[n] = LOG.doing[n] || Date.now(); });
       Object.keys(nd).forEach(function (n) { delete ng[n]; });
-      LOG.done = nd; LOG.doing = ng; LOG.wait.set = up; if (a.id) LOG.acct = a.id;
+      LOG.done = nd; LOG.doing = ng; LOG.wait.set = up; LOG.signed = 1; if (a.id) LOG.acct = a.id;
       if (LOG.wait.level == null) { if (a.level) LOG.level = a.level; else if (LOG.level) LOG.wait.level = LOG.level; }
       send();
       saveLocal();
     }
+  }
+  Promise.all([guideP, sumP, acct, playP]).then(function (res) {
+    staleBanner();
+    var g = res[0]; G = g.items || {}; IDS = g.ids || {}; MOBIMG = g.mobimg || {}; Q = (g.quests || []).slice();
+    Q.sort(function (a, b) { return a.lv - b.lv || a.n.localeCompare(b.n); });
+    Q.forEach(function (q) { BYID[q.id] = q; q.pre.forEach(function (p) { (NEXT[p] = NEXT[p] || []).push(q); }); });
+    ((res[1] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if ((r.n || 0) >= 5) PAGE[r.item] = 1; } });
+    if (res[2]) takeAcct(res[2]); else later();
     addCustoms();
     // what search looks through: names, givers, towns, items, and every material inside a crafted item
     Q.forEach(function (q) { var acc = newAcc(); q.need.forEach(function (x) { plan(x[0], x[1], {}, acc); }); q._s = (q.n + " " + qname(q) + " " + (q.arc || "") + " " + q.g + " " + q.a + " " + (q.town || "") + " " + q.need.map(function (x) { return x[0] + " " + shown(x[0]); }).join(" ") + " " + Object.keys(acc.base).join(" ") + " " + q.kill.map(function (x) { return x[0]; }).join(" ") + " " + q.get.map(function (x) { return x[0]; }).join(" ")).toLowerCase(); });

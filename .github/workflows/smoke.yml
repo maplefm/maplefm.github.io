@@ -236,6 +236,12 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/saved-quests.mjs
+      - name: "A save that fails is never silent: seen on a phone and a computer, kept, tried again, and saved only when it is"
+        env:
+          FIXTURE: market-a
+        run: |
+          PHONE=1 node --experimental-sqlite tests/save-warning.mjs
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed

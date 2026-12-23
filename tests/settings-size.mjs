@@ -5,6 +5,7 @@
 // Checks:
 //   1. the first save of a browser carrying 258 trades, months of old move marks and 750 scanners' tiers is accepted;
 //   2. the account keeps every trade;
+//      and every position: what is still held, worked out here from the trades: how many, at what price, since when;
 //   3. the account copy has no fm-tiers-seen, and this browser still has it (moves are still celebrated here);
 //   4. the account copy keeps today's move marks and none older than 3 days, also in this browser;
 //   5. a trade logged afterwards reaches the account; no page errors.
@@ -49,6 +50,11 @@ await until(async () => (J((await acct())["fm-trades"]) || []).length >= 258, 80
 ok("1. the first save is accepted", posts.length > 0 && posts.every((x) => x.status === 200), posts);
 const a = await acct(), at = J(a["fm-trades"]) || [];
 ok("2. the account keeps all 258 trades", at.length === 258 && trades.every((t) => at.some((x) => x.id === t.id)), at.length);
+// what is still held, by this test's own count: each sale takes the oldest copies, a sale of nothing takes nothing
+const held = (() => { const lots = []; for (const t of trades) { if (t.side !== "sell") { lots.push({ i: t.i, q: t.q, paid: t.p, t: t.t }); continue; } let n = t.q; for (const l of lots) if (l.i === t.i) { const k = Math.min(n, l.q); l.q -= k; n -= k; } } return items.map((i) => { const l = lots.filter((x) => x.i === i && x.q > 0), q = l.reduce((n, x) => n + x.q, 0); return { i, q, paid: Math.round(l.reduce((n, x) => n + x.q * x.paid, 0) / q), t: Math.min(...l.map((x) => x.t)) }; }).filter((x) => x.q > 0); })();
+const lots = (v) => (Array.isArray(v) ? v : [{ "not a list": typeof v }]).map((l) => [l.i, l.q, l.paid, l.t].join("|")).sort().join("\n");
+const pos = await p.evaluate(() => localStorage.getItem("fm-pos"));
+ok("2. every position stays, in the account and here (" + held.length + " of them)", held.length === 5 && lots(J(a["fm-pos"])) === lots(held) && lots(J(pos)) === lots(held), [held.length, (J(a["fm-pos"]) || []).length, (J(pos) || []).length, held[0], (J(a["fm-pos"]) || [])[0]]);
 const here = await p.evaluate(() => ({ tiers: localStorage.getItem("fm-tiers-seen"), seen: localStorage.getItem("fm-watch-seen") }));
 ok("3. the account has no fm-tiers-seen", !("fm-tiers-seen" in a), Object.keys(a));
 ok("3. this browser still has its tiers", !!J(here.tiers) && Object.keys(J(here.tiers)).length > 0, (here.tiers || "").length);
