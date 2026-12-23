@@ -1,6 +1,6 @@
 """Known bundle sizes (Dec 22 2026, board.js BUNDLE_KIN): fashion crates sell in stacks of 11, and a crate whose "11"
 has never been read sold its stacks priced as one crate, so its typical was the price of 11. Runs the real board
-(tools/snapshot.py) on made-up scans in four data sets, once with the switch off and once on (board.js served in place of
+(tools/snapshot.py) on made-up scans in five data sets, once with the switch off and once on (board.js served in place of
 board.min.js, the switch set in a temporary copy). Run: python3 tests/bundle-kin.py"""
 import json, os, re, subprocess, sys, tempfile, time
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,6 +59,15 @@ for k in range(6): row(BF, "Yb%d" % k, 1, 150000 + k * 5000, k)            # sin
 for k in range(2): row(MYS, "Ym%d" % k, 1, 1750000 + k * 5000, k)           # stacks only
 for k, p in enumerate((1700000, 1750000, 18500000, 19200000)): row(HOL, "Yh%d" % k, 1, p, k)   # two stacks, two jokes 11x over
 Y = save("inbox-zenith.json")
+# V (Windia): joke prices under the singles where the crate's own split can't decide (case 2), and one seller's many prices
+for k in range(9): row(MYS, "Va%d" % k, 11, 1100000 + k * 10000, k)        # price each 100K, learned
+for k in range(5): row(HOL, "Vj%d" % k, 1, 20000 + k * 2500, k)            # five jokes from five sellers,
+for k in range(3): row(HOL, "Vs%d" % k, 1, 150000 + k * 10000, k)           # three real singles, three stacks
+for k in range(3): row(HOL, "Vt%d" % k, 1, 1700000 + k * 100000, k)
+for k in range(6): row(BF, "Vjoker", 1, 15000 + k * 3000, k)               # ONE seller posts six joke prices,
+for k in range(4): row(BF, "Vb%d" % k, 1, 150000 + k * 6000, k)            # four real singles, three stacks
+for k in range(3): row(BF, "Vc%d" % k, 1, 1700000 + k * 100000, k)
+V = save("inbox.json")
 
 def site(on):
     """a site folder of links to the checkout, with board.js (the switch set to on) served as board.min.js"""
@@ -141,5 +150,13 @@ ok("Y on: two stacks and two jokes over them: Holiday's price each from its stac
 ok("Y on: the singles-only Black Friday crate is untouched", not (yon.get(BF) or {}).get("ub") and all(k(yon, BF, f) == k(yoff, BF, f) for f in ("typ", "lo", "hi", "best")), (yoff.get(BF), yon.get(BF)))
 ok("Y on: nothing flagged unclear", not any((yon.get(i) or {}).get("check") for i in (HOL, MYS, BF)), {i: (yon.get(i) or {}).get("flags") for i in (HOL, MYS, BF)})
 no_new_deal("Y", yoff, yon)
+voff, von = board(False, V), board(True, V)
+ok("V: both boards ran", voff is not None and von is not None)
+voff, von = voff or {}, von or {}
+ok("V on: five sellers' jokes under few singles: no bundle, flagged for a check (no price each from the jokes)", not (von.get(HOL) or {}).get("ub") and (von.get(HOL) or {}).get("check") is True, von.get(HOL))
+ok("V on: ...and no real single read as a stack (listings as before)", all(k(von, HOL, f) == k(voff, HOL, f) for f in ("typ", "lo", "hi", "best")), (voff.get(HOL), von.get(HOL)))
+ok("V on: one seller's six joke prices under the singles: no bundle, flagged for a check", not (von.get(BF) or {}).get("ub") and (von.get(BF) or {}).get("check") is True, von.get(BF))
+ok("V on: ...no Black Friday listing read as a stack (listings as before)", all(k(von, BF, f) == k(voff, BF, f) for f in ("typ", "lo", "hi", "best")), (voff.get(BF), von.get(BF)))
+no_new_deal("V", voff, von)
 print("\n%d failed" % fails if fails else "\nall passed")
 sys.exit(1 if fails else 0)

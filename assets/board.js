@@ -205,7 +205,7 @@
   //    listings explained, so a few joke prices, under the singles or over the stacks, can't decide it. When siblings
   //    have a price each, this one must be within 4 times of theirs, else case 2 decides.
   // 2. Otherwise, against the siblings' price each: every price must be a single (up to 2.5 times it) or a stack (5.5
-  //    to 22 times it); one in between, or more than 2 beyond, makes the item unclear. Its price each is then its
+  //    to 22 times it); one under 1/2.5 of it or in between, or more than 2 beyond, makes the item unclear. Its price each is then its
   //    singles' middle, or its stacks' middle / size when it shows only stacks.
   // Siblings' price each: learned bundles and case 1, else the cheapest item whose prices are one group (where no
   // count is ever read); any 4 times the cheapest or more is left out. With nothing to compare with, case 2 changes
@@ -250,7 +250,7 @@
       if (own[n] && (!fam || (own[n] <= fam * 4 && own[n] >= fam / 4))) { ub[n] = { n: size, each: own[n], kin: 1 }; return; }
       if (!fam) return;                                // nothing to compare with: left as it is
       var sg = [], st = [], odd = 0, far = 0;
-      prices(n).forEach(function (p) { var r = p / fam; if (r <= 2.5) sg.push(p); else if (r >= 5.5 && r <= 22) st.push(p); else if (r > 22) far++; else odd++; });
+      prices(n).forEach(function (p) { var r = p / fam; if (r < 0.4) odd++; else if (r <= 2.5) sg.push(p); else if (r >= 5.5 && r <= 22) st.push(p); else if (r > 22) far++; else odd++; });
       if (odd || far > 2) { KIN_UNCLEAR[n] = 1; return; }
       if (st.length) ub[n] = { n: size, each: sg.length ? median(sg) : median(st) / size, kin: 1 };
     });
