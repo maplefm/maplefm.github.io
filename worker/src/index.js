@@ -10,7 +10,7 @@
 //   GET  /twitch/login     connect a Twitch channel to the signed-in account (verified streamers earn)
 //   GET  /twitch/callback  Twitch sends the person back here
 //   POST /twitch/unlink
-//   GET  /public/links     scanner tag -> in-game name, for the earn page's ranking (no other data)
+//   GET  /public/links     scanner tag -> in-game name, for the pump only (its key; Dec 22 2026)
 //   GET  /admin            owner only: every account, for review and the weekly statement
 //   POST /admin/note       owner only: set a note or lock on an account
 //
@@ -20,9 +20,9 @@
 import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memberWorlds } from "./worlds.js";
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
-import { fastPut, fastPulled, fastDocs, LASTW, etDay } from "./fast.js";
+import { fastPut, fastPulled, fastDocs, LASTW, etDay, KEEP_PUB_S } from "./fast.js";
 import { dmSend } from "./dm.js";
-import { holdTable, holdDeals, holdPosts, heldUntil, isHeld, itemOf, markHeld, mayHold } from "./hold.js";
+import { holdTable, holdSure, holdDeals, holdPosts, holdStreams, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -167,7 +167,7 @@ async function route(req, env, url) {
   if (p === "/twitchbot/eventsub" && req.method === "POST") return tbEventsub(req, env);
   if (p === "/admin/twitchbot" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await tbStatus(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/refs" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await refStats(env, url), 200, { "Cache-Control": "no-store" }); }
-  if (p === "/public/links") return publicLinks(env);
+  if (p === "/public/links") return publicLinks(req, env);
   if (p === "/public/supporters") return publicSupporters(env);
   if (p === "/public/stats") return publicStats(env);
   if (p === "/public/scanners") return publicScanners(env);
@@ -431,8 +431,11 @@ async function newCode(env, id, old) {
   return code;
 }
 
-async function publicLinks(env) {
-  // scanner tag (first 4 of the hashed watcher id) -> in-game name the person chose to show
+async function publicLinks(req, env) {
+  // scanner tag (first 4 of the hashed watcher id) -> in-game name the person chose to show. Only the pump reads it,
+  // with its key (INBOX_PULL_KEY, Dec 22 2026); no key set, or a wrong one: refused.
+  const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (!want || got.length !== want.length || !(await same(got, want))) return json({ error: "no" }, 403, { "Cache-Control": "no-store" });
   const out = {};
   let cursor;
   do {
@@ -448,7 +451,7 @@ async function publicLinks(env) {
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  return json(out, 200, { "Cache-Control": "public, max-age=300" });
+  return json(out, 200, { "Cache-Control": "private, no-store" });
 }
 
 // Who supports Club FM on Ko-fi, by in-game name: the highest tier role each account holds in the Discord, plus
@@ -533,18 +536,24 @@ const LIVE_RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/li
 // one cached copy per file for ttl seconds, shared by every member on this Cloudflare location
 // The archive's newest commit, checked at most every 10 seconds. Files are then read at that exact commit, so a
 // watcher's upload reaches the site within seconds instead of waiting out GitHub's 5-minute raw file cache.
-async function archSig(env) {
-  const key = new Request("https://archive.cache/sig?b=" + Math.floor(Date.now() / 10000));
-  const cache = caches.default;
-  const hit = await cache.match(key);
-  if (hit) return (await hit.text()) || null;
+// When GitHub doesn't say, the last commit it named still stands for 5 minutes: the branch's own address can be a copy that
+// old. at: when GitHub was asked, for whoever must know how old the answer is (holdRule). Asking with the commit we have
+// costs nothing of GitHub's hourly allowance while it is still the newest.
+async function archNamed(env) {
+  const kept = new Request("https://archive.cache/named-last"), key = new Request("https://archive.cache/named?b=" + Math.floor(Date.now() / 10000));
+  const cache = caches.default, get = async (k) => { const r = await cache.match(k), [sha, at] = r ? (await r.text()).split("|") : []; return sha ? { sha, at: Number(at) } : null; };
+  const hit = await get(key);
+  if (hit) return hit;
   if (!env.ARCHIVE_READ) return null;
-  const r = await fetch("https://api.github.com/repos/maplefm/clubfm-archive/commits/live", { headers: { Authorization: "token " + env.ARCHIVE_READ, Accept: "application/vnd.github.sha", "User-Agent": "clubfm-worker" } }).catch(() => null);
-  const sha = r && r.ok ? (await r.text()).trim().slice(0, 40) : "";
-  if (!/^[0-9a-f]{40}$/.test(sha)) return null;
-  await cache.put(key, new Response(sha, { headers: { "Cache-Control": "public, max-age=10" } }));
-  return sha;
+  const last = await get(kept), at = Date.now();
+  const r = await fetch("https://api.github.com/repos/maplefm/clubfm-archive/commits/live", { headers: { Authorization: "token " + env.ARCHIVE_READ, Accept: "application/vnd.github.sha", "User-Agent": "clubfm-worker", ...(last ? { "If-None-Match": '"' + last.sha + '"' } : {}) } }).catch(() => null);
+  const sha = r && r.status === 304 && last ? last.sha : r && r.ok ? (await r.text()).trim().slice(0, 40) : "";
+  if (!/^[0-9a-f]{40}$/.test(sha)) return last && at - last.at < 300e3 ? last : null;
+  await cache.put(key, new Response(sha + "|" + at, { headers: { "Cache-Control": "public, max-age=10" } }));
+  await cache.put(kept, new Response(sha + "|" + at, { headers: { "Cache-Control": "public, max-age=300" } }));
+  return { sha, at };
 }
+async function archSig(env) { const n = await archNamed(env); return n && n.sha; }
 async function dataSig(env) {
   const sha = await archSig(env).catch(() => null);
   // the fast lane's newest row moves the stamp too, so open boards fetch a new deal as soon as it lands
@@ -618,7 +627,9 @@ async function inboxPost(req, env) {
   if (!m || ![1, 2, 3].includes(m.v) || !/^[0-9a-f]{16}$/.test(String(m.id || "")) || typeof m.z !== "string") { await inboxReject(env, "bad post", { tool: TOOL(), id: m && /^[0-9a-f]{16}$/.test(String(m.id || "")) ? m.id : "", nm: m && (m.nm || m.ign) }); return json({ error: "bad post" }, 400); }
   const viaB = new URL(req.url).searchParams.get("via") === "browser";
   if (viaB) { m.via = "b"; msg = JSON.stringify(m); }   // the browser scanner: kept with the post for the admin feed (not signed, never trusted)
-  await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run();
+  // not stored: counted, and the scanner is told, so it sends the same listings again
+  try { await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run(); }
+  catch (e) { await inboxReject(env, "not stored", { tool: TOOL(), id: m.id, nm: m.nm || m.ign }); return json({ error: "not stored" }, 503, { "Retry-After": "120" }); }
   // new shop rows also go to the fast lane, so a deal reaches the board in seconds instead of at the next pump pass
   const blocked = await blockedIds(env);
   await fastPut(env, msg, blocked);
@@ -1570,7 +1581,7 @@ async function dataCard(env, url) {
 // Mega Deals holders see a deal first; everyone else gets it 10 minutes later. The board hides those listings on
 // the page too, but the raw data leaves them out as well, so nobody can read them out of the download. What counts as
 // a deal and when it goes public is worker/src/hold.js, for every route here.
-// GET /data/fast: shop listings that came in during the last 20 minutes and aren't in the board yet (the fast lane),
+// GET /data/fast: shop listings that came in during the last 40 minutes and aren't in the board yet (the fast lane),
 // for visitors on the server-built board, which only refreshes after a pump pass. Listings that could be a
 // deal are held back (hold.js), as on the board, so Club and Mega Deals keep their head start. Shop rows only,
 // Windia only (the fast lane's own rule). One read of the fast lane per 10 seconds, whoever asks.
@@ -1581,12 +1592,20 @@ async function publicFast(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
   const c = FAST_PUB[world];
   if (!c || Date.now() - c.at > 10e3) {
-    const docs = ((await fastDocs(env, world, { publicKeys: true })).docs || []).filter((d) => d && d.src === "watcher-shop");   // no install tag for visitors (Dec 20 2026)
+    const docs = ((await fastDocs(env, world, { publicKeys: true, keepS: KEEP_PUB_S })).docs || []).filter((d) => d && d.src === "watcher-shop");   // no install tag for visitors (Dec 20 2026)
     const h = await holdRule(env, world);
     holdDeals(docs, h.table, h.posts);
     FAST_PUB[world] = { at: Date.now(), body: JSON.stringify({ at: Date.now(), docs: docs.filter((d) => d.rows && d.rows.length) }) };
   }
   return new Response(FAST_PUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10", "Access-Control-Allow-Origin": "*" } });
+}
+// what the fast lane knows about every listing (hold.js, listings), for a listing asked about by itself. Read once per 10 seconds
+const FAST_LOOKS = {};
+async function fastLooks(env, world) {
+  world = world === "Zenith" ? "Zenith" : "Windia";
+  const c = FAST_LOOKS[world], at = Date.now();
+  if (c && at - c.at <= 10e3 && at >= c.at) return c.m;
+  return (FAST_LOOKS[world] = { at, m: listings((await fastDocs(env, world, { keepS: KEEP_PUB_S })).docs, Math.floor(at / 1000)) }).m;
 }
 // Club and Mega Deals: the same fast lane without the 10-minute deal hold, for the signed-in board's live updates
 // (Nov 28 2026: /data/live?after= ran out of CPU on the grown inbox, so members get new listings this way, like
@@ -1608,20 +1627,26 @@ async function clubFast(req, env) {
 // and the members' own record of posted deals, both read at the archive's newest commit. Prices that can't be read are
 // the last ones that could; with none at all, table is null and hold.js holds everything fresh. The posting job says which
 // board it judged by (its report's "board"): when that is newer than ours, ours is read again at once.
+// How sure it is that these are the newest prices goes with them (hold.js, rule 7): they are read again whenever the
+// archive has a newer commit, and never replaced by older ones.
 const HOLD_T = {};
+const dated = (t) => (t.at <= Date.now() + 60e3 ? t.at : 0);
 export async function holdRule(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
-  const z = world === "Zenith" ? "-zenith" : "", ref = await archSig(env).catch(() => null);
+  const z = world === "Zenith" ? "-zenith" : "", named = await archNamed(env).catch(() => null), ref = named && named.sha;
   const read = (f, ttl) => archFetch(env, "data/" + f + ".json", ttl, ref).then((r) => (r ? r.json() : null)).catch(() => null);
   const feed = await read("discord_dealfeed" + z.replace("-", "_"), 30);
-  const job = Array.isArray(feed) ? feed.find((d) => d && !d.item && d.asof) : null, c = HOLD_T[world];
-  if (!c || Date.now() - c.at > 60e3 || (job && job.board > c.table.at)) {
-    const v = await read("summary" + z, 60), t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v) : null;
-    if (t) HOLD_T[world] = { at: Date.now(), table: t };
-  }
-  return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)), feed };
+  const job = Array.isArray(feed) ? feed.find((d) => d && !d.item && d.asof) : null; let c = HOLD_T[world];
+  if (!c || Date.now() - c.at > 60e3 || (ref && ref !== c.ref) || (job && job.board > c.table.at)) {
+    const v = await read("summary" + z, 60), t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v) : null, was = HOLD_T[world];
+    if (t) {
+      const older = was && dated(was.table) > t.at, use = older ? was.table : t;
+      c = HOLD_T[world] = { at: Date.now(), ref: ref && !older ? ref : null, table: holdSure(use, was && was.table, ref && !older ? named.at : 0, Date.now()) };
+    } else c = was;
+  } else if (ref) holdSure(c.table, c.table, named.at, Date.now());      // still the newest
+  return { table: c ? c.table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)), feed };
 }
-export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; }   // tests
+export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; delete FAST_LOOKS.Windia; delete FAST_LOOKS.Zenith; }   // tests
 
 // One archive file (a JSON array of upload docs) a doc at a time, straight off the network: inbox.json is past 45 MB and
 // reading it whole (text, parse, stringify, marks) ran the Worker out of memory, which cut the full bundle off
@@ -1655,7 +1680,9 @@ export async function pipeFile(resp, w, enc, hp, mk, ak = 0, ib = null) {
   await eachDoc(resp, async (t) => {
     if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
     // a document that should be read and can't be is left out: it could hold a deal
-    if (hp && mayHold(t, docAt(t), hp.table, Date.now())) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts); t = JSON.stringify(d); } catch (e) { return; } }
+    // hp.zenith: for the stream reads, Zenith's rule as well
+    const z = hp && hp.zenith ? await hp.zenith() : null, one = hp && mayHold(t, docAt(t), hp.table, Date.now()), two = z && mayHold(t, docAt(t), z.table, Date.now());
+    if (one || two) { try { const d = JSON.parse(t); if (one) holdDeals([d], hp.table, hp.posts, 0, hp.looks); if (two) holdStreams(d, z.windia, z.table, z.posts, 0, z.looks); t = JSON.stringify(d); } catch (e) { return; } }
     if (ib) t = await ib(t);
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
@@ -1683,6 +1710,12 @@ export function inboxMasker(secret) {
 // (48 MB) ran the Worker out of resources, error 1102 on about half of all calls (Dec 8 2026).
 function docU(t) { const i = t.lastIndexOf('],"who"'), m = i < 0 ? null : /"u":(\d+)/.exec(t.slice(i)); return m ? Number(m[1]) * 1000 : 0; }
 
+// Zenith's side of the stream reads (hold.js, holdStreams): its rule, what its fast lane knows, and the channels known as
+// Windia's. The list says when it was made: one that is 12 hours old counts for nothing, as on the board
+async function streamRule(env, ref) {
+  const [h, looks, v] = await Promise.all([holdRule(env, "Zenith"), fastLooks(env, "Zenith"), archFetch(env, "data/stream-worlds.json", 300, ref).then((r) => (r ? r.json() : null)).catch(() => null)]);
+  return { table: h.table, posts: h.posts, looks, windia: v && Array.isArray(v.windia) && Date.now() - Date.parse(v.at) < 12 * 3600e3 ? new Set(v.windia) : null };
+}
 async function dataLive(req, env) {
   // Open to everyone: the board shows every listing without signing in. Discord sign-in is for contributing and
   // earning. Bulk pulling is still held back per address (and per account when signed in), and every copy carries
@@ -1704,7 +1737,11 @@ async function dataLive(req, env) {
   const after = Number(new URL(req.url).searchParams.get("after")) || 0;
   // streamed a doc at a time like the full bundle: built whole in memory (parse, cache, parse, stringify, mark) it ran
   // the Worker out, error 1102, on most calls while the full bundle kept working (Dec 8 2026)
-  const hp = club ? null : await holdRule(env, WORLD_FILES[world] ? "Zenith" : "Windia");
+  const hp = club ? null : Object.assign({}, await holdRule(env, WORLD_FILES[world] ? "Zenith" : "Windia"));
+  // the fast lane is read first: what it knows about a listing counts for the archive's rows of it too
+  const fd = hp || !WORLD_FILES[world] ? (await fastDocs(env, WORLD_FILES[world] ? "Zenith" : undefined, { publicKeys: true, keepS: hp ? KEEP_PUB_S : 0 })).docs : [];
+  if (hp) hp.looks = listings(fd, Math.floor(Date.now() / 1000));
+  let zr = null; const zenith = () => zr || (zr = streamRule(env, ref));
   const ib = inboxMasker(env.SESSION_SECRET);
   const { readable, writable } = new TransformStream();
   (async () => {
@@ -1715,11 +1752,11 @@ async function dataLive(req, env) {
       if (!parts[i]) continue;
       await w.write(enc.encode((first ? "" : ",") + JSON.stringify("data/" + FILES[i]) + ":")); first = false;
       // everyone but deal holders: fresh deals stay out for their first 10 minutes (hp)
-      try { await pipeFile(parts[i], w, enc, hp, mk, after, ib); } catch (e) { await w.write(enc.encode("]")); }
+      try { await pipeFile(parts[i], w, enc, hp && /^streams/.test(FILES[i]) ? Object.assign({ zenith }, hp) : hp, mk, after, ib); } catch (e) { await w.write(enc.encode("]")); }
     }
     // the fast lane: new rows the pump hasn't folded in yet (Windia's board only), with the public keys (no tag)
     if (!WORLD_FILES[world]) {
-      const fd = (await fastDocs(env, undefined, { publicKeys: true })).docs; if (hp) holdDeals(fd, hp.table, hp.posts);
+      if (hp) holdDeals(fd, hp.table, hp.posts);
       const ft = JSON.stringify(fd);
       await w.write(enc.encode((first ? "" : ",") + '"data/fast.json":' + (mk === null ? ft : markTimes(ft, mk))));
     }
@@ -2180,7 +2217,9 @@ export async function linkOpen(req, env, code, deps) {
   // a sold copy is public (hold.js, rule 5), unless the same seller still has another at that price under protection, or
   // there are no records to tell by
   const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x };
-  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS);
+  // another copy of the same listing, or another look at it, can be what protects it (hold.js, listings)
+  const looks = looksOf(await (D.fastLooks || fastLooks)(env, rec.w), row);
+  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS, looks ? looks.came : 0, looks);
   let open = !held;
   if (held) {
     const id = await (D.sessionId || sessionId)(req, env);
@@ -2188,7 +2227,7 @@ export async function linkOpen(req, env, code, deps) {
     open = !!(acct && !acct.locked && await (D.isClub || isClub)(acct, env));
   }
   const out = { item: rec.item, w: rec.w || "Windia", t, sold: open && !!rec.sold };
-  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS); }      // until: when to ask again
+  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS, looks); }      // until: when to ask again
   return json(out, 200, H);
 }
 // Every bot link carries its world and a ref tag by post type and world (Nov 29 2026). A deal or sale link names the
