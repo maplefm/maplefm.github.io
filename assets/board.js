@@ -3063,7 +3063,9 @@ function holdNote(seen, post, bits, t, open, rec) {
         $("empty").hidden = false; $("count").textContent = "Showing 0 of " + fmt(D.list.length) + " items"; return;
       }
     }
-    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "Prices aren't loading right now")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Your connection or our price server may be down. This page keeps trying.")); }
+    // no answer yet is not an empty market and not a failure: it says Loading until ten seconds are up (then front.js speaks)
+    if (!shown.length && !D.list.length && !D.snap && performance.now() < 1e4) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, "Loading prices")); $("empty").appendChild(document.createTextNode("One moment.")); }
+    else if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "Prices aren't loading right now")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Your connection or our price server may be down. This page keeps trying.")); }
     if (!shown.length) $("count").textContent = countLine;
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === state.sortK) th.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });

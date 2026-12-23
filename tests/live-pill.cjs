@@ -11,12 +11,15 @@ const RAW = {}; const get = (u) => JSON.parse(RAW[u] = RAW[u] || String(FX.body(
 const HDR = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
 // a world's board, built a minute ago, whose newest shop scan is `age` seconds old. One trade chat or stream row is
 // always seconds old: it must not count
-function board(w, age, clk) {
+// plant: "chat" = a trade chat row that isn't from a stream, seconds old; "ahead" = a shop row an hour in the future
+function board(w, age, clk, plant) {
   const j = get(API + "snap" + (w === "Zenith" ? "?w=zenith" : "")), now = Math.floor(clk() / 1000) * 1000, talk = new Set(), t = j.cols.t;
   for (const k of ["stream", "chat"]) { const c = j.cols[k]; if (!c) continue; if (c.g) { let at = -1; c.g.forEach((g, n) => { at += g; if (c.v[n]) talk.add(at); }); } else c.forEach((v, n) => v && talk.add(n)); }
   if (!Array.isArray(t)) throw new Error("the pack keeps scan times another way now");
   const own = Math.min(...t.filter((v, n) => !talk.has(n))), first = [...talk][0];
   j.T = now; j.at = now - 6e4; j.cols.t = t.map((v, n) => talk.has(n) ? (n === first ? 5 : v) : v - own + age);
+  if (plant === "chat") { const at = (c) => { let k = -1; return c.g.map((g) => (k += g)); }, row = at(j.cols.chat).find((x, n) => j.cols.chat.v[n]); j.cols.t[row] = 5; at(j.cols.stream).forEach((x, n) => { if (x === row) j.cols.stream.v[n] = 0; }); }
+  if (plant === "ahead") j.cols.t[t.findIndex((v, n) => !talk.has(n))] = -3600;
   if (j.D._lst) { j.D._lst.at = j.at; j.D._lst.lastT = now - (talk.size ? 5e3 : age * 1e3); }
   return { body: JSON.stringify(j), talk: talk.size };
 }
@@ -30,7 +33,7 @@ async function open(s, o) {
   await FX.use(c, {});
   const J = async (r, ms, make) => { if (ms) await wait(ms); if (net.dead) return r.abort().catch(() => {}); return r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: make() }).catch(() => {}); };
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: '{"data":[]}' }));
-  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap(\?|$)/, (r) => { const z = /w=zenith/.test(r.request().url()); return J(r, z ? net.zenMs : net.snapMs, () => { const b = board(z ? "Zenith" : "Windia", z ? net.z : net.w, clk); if (!z) net.talk = b.talk; return b.body; }); });
+  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap(\?|$)/, (r) => { const z = /w=zenith/.test(r.request().url()); return J(r, z ? net.zenMs : net.snapMs, () => { const b = board(z ? "Zenith" : "Windia", z ? net.z : net.w, clk, net.plant); if (!z) net.talk = b.talk; return b.body; }); });
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap-status/, (r) => J(r, 0, () => "{}"));
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/fast/, (r) => J(r, 0, () => JSON.stringify({ at: clk(), docs: /zenith/.test(r.request().url()) ? [] : net.fast })));
   await c.route(/live\/data\/summary-public\.json/, (r) => J(r, net.sumMs, () => JSON.stringify(early(net.w, clk))));
@@ -66,6 +69,8 @@ async function run(s) {
     p = await open(s, { world, w: 2 * MIN, z: 2 * MIN, snapMs: 1500, zenMs: 1500 }); await full(p); await until(p, "Live green", 5000); L = await said(p);
     ok(s + " " + world + ": fresh scans go from Loading to Live, nothing between", only(L, ["Loading", "Live green"]) && L[L.length - 1] === "Live green", L); await p.context().close();
   }
+  for (const [plant, t] of [["chat", "a trade chat row seconds old, not from a stream"], ["ahead", "a shop row an hour in the future"]]) {   // (from thread 02's check)
+    p = await open(s, { w: 60 * MIN, z: 60 * MIN, snapMs: 1000, plant }); await full(p); await until(p, "Delayed", 5000); await wait(500); L = await said(p); ok(s + ": " + t + " doesn't make it Live", only(L, ["Loading", "Delayed"]) && L[L.length - 1] === "Delayed", L); await p.context().close(); }
   // a page kept in the browser from an earlier visit
   p = await open(s, { w: 60 * MIN, z: 60 * MIN, saved: 180 * MIN, sumMs: 3000, snapMs: 5000 }); await until(p, "Delayed", 4000); L = await said(p); await full(p); await wait(500); const L2 = await said(p);
   ok(s + ": prices kept from an earlier visit say Delayed at once, never Live", L[L.length - 1] === "Delayed" && only(L2, ["Loading", "Delayed"]), [L, L2]); await p.context().close();

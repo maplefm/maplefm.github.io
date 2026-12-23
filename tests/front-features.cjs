@@ -89,6 +89,8 @@ async function small(b, s) {
     // a turned phone lays the card out again: the picture settles within a few frames, on a busy machine a little later
     const calm = async () => { let x; for (let k = 0; k < 8; k++) { await p.waitForTimeout(400); x = await tiny(); if (!x.tiny.length && !x.cut) break; } return x; };
     let r = await tiny(); ok(s, it + ": nothing in the window is under 11 px, the chart's numbers too", r.chart > 100 && !r.tiny.length && !r.cut, r);
+    const four = await p.evaluate(() => [...document.querySelectorAll("#ip .panelbtns .pbtn")].filter((e) => e.offsetHeight).map((e) => [e.textContent, e.offsetHeight])), want = ["Watch", "Sell list", "Log a trade"].concat(it === "Work Gloves" ? ["Stat alert"] : []);
+    ok(s, it + ": Watch, Sell list, Log a trade" + (want[3] ? " and Stat alert are" : " are") + " there once" + (s === "phone" ? ", a finger high" : ""), want.every((w) => four.filter((x) => x[0].includes(w)).length === 1) && (s !== "phone" || four.every((x) => x[1] >= 44)), four);
     if (s === "phone") { await p.setViewportSize({ width: 664, height: 390 }); r = await calm(); ok(s, it + ": nor after the phone is turned", r.chart > 100 && !r.tiny.length && !r.cut, r); await p.setViewportSize({ width: 320, height: 568 }); r = await calm(); ok(s, it + ": nor on a small phone", r.chart > 100 && !r.tiny.length && !r.cut, r); }
     ok(s, "no errors on the way", !p.errs.length, p.errs); await p.context().close(); }
 }
@@ -170,6 +172,8 @@ async function outage(b, s) {
     const r = await p.evaluate(() => [document.querySelectorAll(":is(#rows, .rowg) tr[data-item]").length, document.getElementById("empty").innerText.split("\n")[0], document.body.classList.contains("noprices")]);
     ok(s, t + ": the page never says that prices aren't loading", at < 9500 && r[0] === 0 && !/loading/i.test(r[1]) && r[1] && !r[2], [at, r]); await p.context().close(); }));
   const p = await open(b, s); let dead = true; await p.context().route(/api\.maplefm\.gg|raw\.githubusercontent|\/data\/itemdb/, (r) => dead ? r.abort() : r.fallback()); await p.evaluate(() => localStorage.clear()); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
+  // still waiting is not a failure: the first ten seconds say Loading, in the list and nowhere in the header
+  await p.waitForFunction(() => performance.now() > 4000 && window.fmD && fmD()); ok(s, "while no answer has come yet it says Loading prices, not that they aren't loading", ...await p.evaluate(() => { const e = document.getElementById("empty"), t = e.innerText.split("\n")[0]; return [e.offsetHeight > 0 && t === "Loading prices" && !document.getElementById("livepill").offsetWidth, [t, Math.round(performance.now())]]; }));
   await p.locator("#empty button").waitFor({ timeout: 20000 }); ok(s, "no prices at all: the page says so, with a Try again", /keeps trying/.test(await p.locator("#empty").innerText())); dead = false;
   ok(s, "and brings them back by itself within a minute", await p.waitForFunction(() => document.querySelectorAll("#rows tr[data-item]").length > 5, null, { timeout: 60000 }).then(() => true, () => false)); await p.context().close();
 }
@@ -181,6 +185,11 @@ async function loading(b, s) {
   ok(s, "and no price moves when they arrive", d.length > 0 && w.length > 0 && Math.abs(d[0][2] - w[w.length - 1][2]) <= 1, [w[w.length - 1], d[0]]);
   const no = (r) => r.abort(); await p.context().route(/\/assets\/deals\.js/, no); await go(p, ""); const h = s === "phone" ? "#fstrip" : "#fdl"; await p.waitForFunction((q) => /didn't load/.test(document.querySelector(q).innerText), h, { timeout: 15000 });
   ok(s, "deals that can't load say so", true); await p.context().unroute(/\/assets\/deals\.js/, no); await press(p, h + " button"); await p.waitForSelector(h + " .fd", { timeout: 15000 }); ok(s, "and Try again brings them", true); await p.context().close();
+  // old prices: one line under the header says so on Prices, Deals and My Items, and its coming moves nothing in the top row
+  { const q = await open(b, s); await q.waitForFunction(() => window.fmD && fmD() && fmD().snap, null, { timeout: 60000 }); const top = () => q.evaluate(() => [...document.querySelectorAll("header.top a, header.top button, header.top p")].filter((e) => e.offsetWidth).map((e) => Math.round(e.getBoundingClientRect().left)).join());
+    const was = await top(), seen = []; await q.evaluate(() => { const l = document.getElementById("livepill"), t = String(Date.now() - 72e5), old = () => { if (l.dataset.last !== t) l.dataset.last = t; if (!l.classList.contains("stale")) l.classList.add("stale"); }; old(); new MutationObserver(old).observe(l, { attributes: true }); });
+    for (const h of ["", "#deals", "#sell"]) { await q.evaluate((h) => { location.hash = h; }, h); await q.waitForTimeout(700); seen.push(await q.evaluate(() => { const e = document.getElementById("oldline"), r = e.getBoundingClientRect(); return e.offsetHeight > 0 && r.top >= 0 && r.bottom < innerHeight && /^Prices may be out of date\. Last scan 2\s?h\s?ago\.$/.test(e.textContent) || e.textContent + " " + Math.round(r.top) + " " + e.offsetHeight; })); if (!h) seen.push(await top() === was); }
+    ok(s, "old prices are said in words under the header on every price page, and the top row stays still", seen.every((x) => x === true), seen); await q.context().close(); }
 }
 (async () => {
   const b = await pw[ENG].launch(), PARTS = { small, finding, choosing, places, links, watching, worlds, back, loading, dealing, outage, reader }, only = (process.env.PART || Object.keys(PARTS).join()).split(",");
