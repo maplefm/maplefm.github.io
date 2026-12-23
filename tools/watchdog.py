@@ -393,10 +393,10 @@ st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/
 try:
     hj = json.loads(body); hf = hj.get("flags") or []; hage = (NOW * 1000 - hj.get("at", 0)) / 3600000
     check("Scanner health", not hf and hage < 6, "all scanners within the bars" if not hf and hage < 6 else ("; ".join(hf)[:300] if hf else f"health check last ran {hage:.0f} h ago"), ms)
-    # and its comparison of the Mega Deals posted with the ones on the site's list (tools/dealcheck.py; counts only)
+    # and its comparison of the Mega Deals posted with the ones on the site's list (tools/dealcheck.py; what is wrong, no counts: those are in the private archive)
     if isinstance(hj.get("deals"), dict):
         df = hj["deals"].get("flags") or []
-        check("Mega Deals list", not df, "; ".join(df)[:300] if df else ", ".join(f"{w}: {r.get('listed')} of {r.get('posted')} posted deals on the site" for w, r in (hj["deals"].get("worlds") or {}).items()), ms)
+        check("Mega Deals list", not df, "; ".join(df)[:300] if df else "every posted deal is on the site's list", ms)
 except Exception:
     check("Scanner health", True, "no health file yet", ms)
 
