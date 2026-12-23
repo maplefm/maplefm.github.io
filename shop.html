@@ -116,7 +116,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
   function api(path, body) {
     var o = { credentials: "include", cache: "no-store" };
     if (body !== undefined) { o.method = "POST"; o.headers = { "Content-Type": "application/json" }; o.body = JSON.stringify(body); }
-    return fetch(API + path, o).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j._s = r.status; return j; }); }).catch(function () { return { _s: 0, error: "Couldn't reach Club FM. Try again." }; });
+    return fetch(API + path, o).then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!j || (r.status >= 500 && !j.error)) j = { error: "Couldn't reach Club FM. Try again." }; j._s = r.status; return j; }); }).catch(function () { return { _s: 0, error: "Couldn't reach Club FM. Try again." }; });
   }
   function icon(n) { var id = IDS[String(n).toLowerCase()]; if (!id || NOICON[id]) return null; var i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = "/i/" + id + ".png"; i.onerror = function () { if (i.dataset.io) { i.src = i.dataset.io; i.dataset.io = ""; } else i.remove(); }; i.dataset.io = "https://maplestory.io/api/MCW/1/item/" + id + "/icon"; return i; }
   var rowsP = fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) { (s && s.rows || []).forEach(function (r) { if (r && r.item) ROWS[r.item] = r; }); }).catch(function () {});
@@ -138,11 +138,13 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
     if (Math.abs(d) < 0.05) return el("span", "tag", "typical");
     return el("span", "tag " + (d < 0 ? "under" : "over"), Math.round(Math.abs(d) * 100) + "% " + (d < 0 ? "under" : "over"));
   }
+  var ASK = 0;
   function show(ign) {
-    var v = $("view"); v.textContent = ""; $("sugg").textContent = "";
+    var ask = ++ASK, v = $("view"); v.textContent = ""; $("sugg").textContent = "";
     if (!ign) { v.appendChild(el("div", "empty", "Type an in-game name to see that shop.")); return; }
     v.appendChild(el("p", "hint", "Looking up " + ign + "…"));
     Promise.all([api("/shop?ign=" + encodeURIComponent(ign)), rowsP, idsP, meP]).then(function (a) {
+      if (ask !== ASK) return;   // another name was looked up since
       var s = a[0]; v.textContent = ""; CUR = s;
       if (s.error) { v.appendChild(el("div", "empty", s.error)); return; }
       if (!s.found) {
@@ -196,13 +198,15 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
     if (known.length < s.rows.length) o.appendChild(el("p", "hint", (s.rows.length - known.length) + " item names didn't match the board and were left out."));
   }
   function suggest(q) {
-    if (!q || q.length < 2) return;
+    if (!q || q.length < 2) return; var ask = ASK;
     api("/shop?q=" + encodeURIComponent(q.slice(0, 3))).then(function (j) {
+      if (ask !== ASK) return;
       var box = $("sugg"); box.textContent = ""; (j.shops || []).filter(function (x) { return x.name.toLowerCase() !== q.toLowerCase(); }).slice(0, 8).forEach(function (x) { var a = el("a", "btn", x.name); a.href = "#" + encodeURIComponent(x.name); box.appendChild(a); });
       if (box.firstChild) box.insertBefore(el("span", "hint", "Close matches: "), box.firstChild);
     });
   }
-  function go() { var v = $("q").value.trim(); if (v) location.hash = "#" + encodeURIComponent(v); }
+  // the same name again asks again: the address doesn't change then, so nothing else would
+  function go() { var v = $("q").value.trim(), h = "#" + encodeURIComponent(v); if (v && location.hash === h) route(); else if (v) location.hash = h; }
   $("go").addEventListener("click", go);
   $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
   function route() { var h = decodeURIComponent(location.hash.slice(1)).replace(/^signed-in.*/, ""); if (h) $("q").value = h; show(h); }
