@@ -114,7 +114,7 @@
     V.seg = seg; V.sel = sel; V.info = E("div", "dl-info"); bar.insertBefore(V.info, V.fb); h.appendChild(bar);
     V.fp = panel(V); V.fp.id = "dl-fp-" + V.kind; h.appendChild(V.fp);
     var t = E("table", "dl-t"), th = E("thead"), tr = E("tr"); V.heads = {};
-    COLS.forEach(function (k) { var c = E("th", "c-" + k), b = btn("", "", function () { sortBy(V, k); }); c.scope = "col"; b.dataset.k = k; c.appendChild(b); V.heads[k] = c; tr.appendChild(c); });
+    COLS.forEach(function (k) { var c = E("th", "c-" + k), b = btn("", "", function () { sortBy(V, k); }); c.scope = "col"; b.dataset.k = k; c.appendChild(b); c.appendChild(E("span", "dl-hd")); V.heads[k] = c; tr.appendChild(c); });
     var x = E("th", "c-x"); x.appendChild(E("span", "dl-sr", "Details")); tr.appendChild(x); th.appendChild(tr); t.appendChild(th);
     V.tb = E("tbody"); V.tb.id = V.kind === "mega" ? "mega-rows" : "deal-rows"; t.appendChild(V.tb); h.appendChild(t);
     // more rows as the end of the list comes near; the button is there for a browser that can't watch for it, and for the keyboard
@@ -173,7 +173,7 @@
     var S = V.S, ar = S.dir < 0 ? " \u2193" : " \u2191", n = chips(V).length;
     [].forEach.call(V.seg.querySelectorAll("button"), function (b) { var on = b.dataset.k === S.k; b.textContent = KEY[b.dataset.k][1] + (on ? ar : ""); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", b.textContent + ", sort by " + KEY[b.dataset.k][0].replace("Est.", "estimated").toLowerCase() + (b.dataset.k === "net" ? " " + feeWord() : "") + (on ? S.dir < 0 ? ", now highest first" : ", now lowest first" : "")); });
     var m = MORE.indexOf(S.k) >= 0; V.sel.value = m ? S.k + ":" + S.dir : ""; V.sel.classList.toggle("on", m);
-    COLS.forEach(function (k) { var c = V.heads[k], on = k === S.k; c.firstChild.textContent = KEY[k][0] + (on ? ar : ""); if (k === "net" || k === "ret") c.firstChild.appendChild(E("small", null, feeWord())); c.classList.toggle("on", on); if (on) c.setAttribute("aria-sort", S.dir < 0 ? "descending" : "ascending"); else c.removeAttribute("aria-sort"); });
+    COLS.forEach(function (k) { var c = V.heads[k], on = k === S.k && !V.few; [c.firstChild, c.lastChild].forEach(function (e, n) { e.hidden = !n === !!V.few; e.textContent = KEY[k][0] + (on ? ar : ""); if (k === "net" || k === "ret") e.appendChild(E("small", null, feeWord())); }); c.classList.toggle("on", on); if (on) c.setAttribute("aria-sort", S.dir < 0 ? "descending" : "ascending"); else c.removeAttribute("aria-sort"); });
     V.fb.textContent = n ? "Filter (" + n + ")" : "Filter"; V.fb.classList.toggle("on", !!n || !!V.open); V.fb.setAttribute("aria-expanded", !!V.open); V.fp.hidden = !V.open;
     V.inputs.forEach(function (i) { i.fill(); }); V.ages.forEach(function (b) { var on = +b.dataset.age === S.age; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   }
@@ -238,7 +238,9 @@
   // a new order or filter starts again from the first page
   function redo(V) { V.drawn = 0; draw(V); }
   function draw(V) {
-    var S = V.S, R = pickRows(V), old = S.all ? R.off : [], tb = V.tb, a = document.activeElement, was = a && a.tagName === "TR" && tb.contains(a) ? a.dataset.id : null; if (!V.lay) layout(V); paint(V); tb.className = "dl-by-" + S.k;
+    var S = V.S, R = pickRows(V), old = S.all ? R.off : [], tb = V.tb, a = document.activeElement, was = a && a.tagName === "TR" && tb.contains(a) ? a.dataset.id : null; if (!V.lay) layout(V);
+    // one or two deals need no sorting. Never taken away while it has the focus, nor while the filters are open: they would jump under the finger
+    if (!V.open && !(a && a.closest && a.closest(".dl-seg, .dl-t thead") && V.host.contains(a))) V.few = R.on.length + old.length < 3; paint(V); tb.className = "dl-by-" + S.k;
     // the whole list, in order; a busy day holds over a thousand deals, so only the first PAGE are drawn and more() adds the rest on the way down
     var todo = R.on.slice();
     [["Not seen in the last 2 hours", function (w) { return !dead(w.r.st); }], ["Sold or gone", function (w) { return dead(w.r.st); }]].forEach(function (g) {
@@ -252,7 +254,7 @@
     }
     C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
     if (C.length) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
-    inf.hidden = !V.rows.length && !C.length; V.seg.hidden = !V.rows.length; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
+    inf.hidden = !V.rows.length && !C.length; V.seg.hidden = !V.rows.length || V.few; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;
     var find = V.look && V.look[2], cut = C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
     var lost = none && !cut && find && !V.rows.length ? "No deals match \u201c" + (find.length > 40 ? find.slice(0, 39) + "\u2026" : find) + "\u201d" : "";   // or the words in the search box are
@@ -260,7 +262,7 @@
     if (none) { V.none.textContent = ""; var ms = cut ? null : lost ? [lost, "Nothing on this list has these words right now."] : V.msg, st = E("strong", null, ms && !V.rows.length ? ms[0] : cut ? "No deals match your filters" : "Nothing available right now"); V.none.appendChild(st);
       V.none.appendChild(document.createTextNode(ms && !V.rows.length ? ms[1] || "" : cut ? (S.budget ? "Raise your budget or clear a filter." : "Clear a filter to see more.") : "New deals show here as soon as a scanner finds them."));
       if (ms && ms[2] && !V.rows.length) V.none.appendChild(btn("dl-again", "Try again", ms[2])); }
-    V.say.textContent = V.rows.length ? R.on.length + " deals available, " + KEY[S.k][S.dir < 0 ? 3 : 4].toLowerCase() + " first" : cut ? "No deals match your filters" : lost ? "No deals match" : "";
+    V.say.textContent = V.rows.length ? R.on.length + (R.on.length === 1 ? " deal" : " deals") + " available" + (V.few ? "" : ", " + KEY[S.k][S.dir < 0 ? 3 : 4].toLowerCase() + " first") : cut ? "No deals match your filters" : lost ? "No deals match" : "";
     V.shown = { on: R.on, off: old }; if (H.count) H.count(V.kind, !V.rows.length ? null : R.on.length, V.rows.length);
   }
   window.FMDEALS = {
