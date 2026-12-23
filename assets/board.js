@@ -2192,7 +2192,7 @@
   function shareBox(i) {
     var box = el("div", "share");
     var link = el("button", "sh", "🔗"); link.type = "button"; link.title = "Copy a link to this item: it opens this card, and shows the picture and price when pasted in Discord";
-    var img = el("button", "sh", "🖼️"); img.type = "button"; img.title = "Copy a price card image (or download it)";
+    var img = el("button", "sh", "🖼️"); img.type = "button"; img.title = "Copy a price card image (or download it)"; img.setAttribute("aria-label", "Copy a price card image");
     function flash(b, t) { var o = b.textContent; b.textContent = t; b.classList.add("done"); setTimeout(function () { b.textContent = o; b.classList.remove("done"); }, 1400); }
     link.addEventListener("click", function (e) { e.stopPropagation(); var url = ITEMPAGES[i.item] ? "https://maplefm.gg/c/" + itemSlug(i.item) : "https://maplefm.gg/#item=" + encodeURIComponent(i.item); (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { flash(link, "✓"); }, function () { prompt("Copy this link", url); }); });
     img.addEventListener("click", function (e) { e.stopPropagation(); priceCard(i).then(function (blob) {
@@ -7304,7 +7304,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // search suggestions: every item in the game, best match first, the shortcut it understood on top
   (function () {
     var q = $("q"), box = $("sugg"), hits = [], at = -1, t = null;
-    function close() { box.hidden = true; q.setAttribute("aria-expanded", "false"); at = -1; }
+    function close() { box.hidden = true; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); at = -1; }
     function choose(k, key) { var r = hits[k]; if (!r) return; close(); ev("#find:" + q.value.trim().toLowerCase().slice(0, 40)); if (r.kind) return useKind(r.kind); pick(r.n); jumpToCard(); if (key) cardFocus(q, r.n); }
     // "dagger 30", "lvl 35 claw", "1h sword", "hats": a type of weapon or equip, with a level if one is given, opens
     // the board on that type and level range, the same as tapping its type chip and filling the level boxes
@@ -7327,10 +7327,10 @@ function holdNote(seen, post, bits, t, open, rec) {
       renderView(); var pv = $("prices-view"); if (pv) pv.scrollIntoView({ block: "start", behavior: "smooth" });
     }
     function kindLabel(kq) { var pl = /s$/i.test(kq.k) ? kq.k : kq.k + "s"; return kq.hi == null ? "All " + pl.toLowerCase() : pl + ", level " + kq.lo + " to " + kq.hi; }
-    function mark() { box.querySelectorAll(".so").forEach(function (o, k) { o.setAttribute("aria-selected", k === at ? "true" : "false"); if (k === at) { var t0 = o.offsetTop, t1 = t0 + o.offsetHeight; if (t0 < box.scrollTop) box.scrollTop = t0; else if (t1 > box.scrollTop + box.clientHeight) box.scrollTop = t1 - box.clientHeight; } }); }
+    function mark() { if (at >= 0) q.setAttribute("aria-activedescendant", "so" + at); box.querySelectorAll(".so").forEach(function (o, k) { o.setAttribute("aria-selected", k === at ? "true" : "false"); if (k === at) { var t0 = o.offsetTop, t1 = t0 + o.offsetHeight; if (t0 < box.scrollTop) box.scrollTop = t0; else if (t1 > box.scrollTop + box.clientHeight) box.scrollTop = t1 - box.clientHeight; } }); }
     function show() {
       var v = q.value.trim(); advTyped(v); if (!v || !D) { close(); return; }
-      hits = searchItems(v, 5); box.textContent = ""; at = -1;
+      hits = searchItems(v, 5); box.textContent = ""; at = -1; q.removeAttribute("aria-activedescendant");
       var kq = kindQuery(v); if (kq) { hits = hits.filter(function (r) { return r.score >= 450; }).slice(0, 4); hits.unshift({ kind: kq, n: "" }); }
       if (!hits.length) { box.appendChild(el("div", "sh", "No item matches \u201c" + v + "\u201d")); }
       else {
@@ -7344,7 +7344,7 @@ function holdNote(seen, post, bits, t, open, rec) {
           var o = el("div", "so"); o.setAttribute("role", "option"); o.id = "so" + k;
           if (r.kind) { o.classList.add("kind"); o.appendChild(el("span", "sn", kindLabel(r.kind))); o.appendChild(el("span", "sp", "Show them →")); o.addEventListener("mousedown", function (e) { e.preventDefault(); }); o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); choose(k); }); box.appendChild(o); return; }
           o.appendChild(iconBox(r.n));
-          var nm = el("span", "sn", showName(r.n)); if (!r.it) nm.appendChild(el("small", null, "not seen yet")); o.appendChild(nm);
+          var nm = el("span", "sn", showName(r.n)); if (!r.it) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(el("small", null, "not seen yet")); } o.appendChild(nm);
           if (r.it && r.it.typ) { var sp = el("span", "sp"); sp.appendChild(money(r.it.typ)); o.appendChild(sp); } else o.appendChild(el("span", "sp none", "no price yet"));
           o.addEventListener("mousedown", function (e) { e.preventDefault(); });
           o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); choose(k); });

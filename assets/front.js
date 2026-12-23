@@ -38,7 +38,8 @@
     var b = btn("fd", null, function () { F.open(r); }), t = el("span", "fd-t"); b.dataset.item = r.item; b.appendChild(F.icon(r.item));
     var a = el("span", "fd-1"); a.appendChild(name(r.item)); a.appendChild(F.money(r.p)); t.appendChild(a);
     if (r.say) t.appendChild(el("span", "fd-s", said(r))); else if (noName(r)) t.appendChild(el("span", "fd-s fd-u", "Seller" + "\u2019s name not read"));
-    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : "") + (r.say && noName(r) ? " · name" + NB + "not" + NB + "read" : ""))); var g = el("span", "good", under(r)); if (PHONE.matches) g.appendChild(el("span", "ty", " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t); return b;
+    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : "") + (r.say && noName(r) ? " · name" + NB + "not" + NB + "read" : ""))); var g = el("span", "good", under(r)); if (PHONE.matches) g.appendChild(el("span", "ty", " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t);
+    b.setAttribute("aria-label", F.name(r.item) + ", " + a.querySelector(".num").textContent + ", " + under(r) + " typical, " + (r.say ? said(r) + ", " : "") + (noName(r) ? "seller\u2019s name not read, " : "") + place(r) + ", seen " + ago(r.seen)); return b;
   }
   function waiting(n) { var w = el("div", "fr-wait"); w.setAttribute("aria-hidden", "true"); while (n--) w.appendChild(el("i")); return w; }
   var box = $("fdl"), strip = $("fstrip"), sig = "wait";   // the page arrives with both places saying they are loading
@@ -53,7 +54,7 @@
     // drawn again only when something in it changed, so a pointer or a keyboard resting on a deal is left alone
     var s = [ph, innerHeight, innerWidth].concat(L.slice(0, 40).map(function (r) { return r.id + r.typ + ago(r.seen) + said(r); })).join("|"); if (s === sig && !force) return; sig = s;
     var was = document.activeElement, at = was && was.classList.contains("fd") ? was.dataset.item : ""; box.textContent = ""; strip.textContent = ""; strip.hidden = !L.length;
-    if (ph) { if (L[0]) { var o = dealRow(L[0]); o.setAttribute("aria-label", "Best deal now: " + F.name(L[0].item) + ", " + o.querySelector(".num").textContent + ", " + under(L[0]) + " typical, " + (L[0].say ? said(L[0]) + ", " : "") + (noName(L[0]) ? "seller\u2019s name not read, " : "") + place(L[0]) + ", seen " + ago(L[0].seen)); strip.appendChild(o); } }
+    if (ph) { if (L[0]) { var o = dealRow(L[0]); o.setAttribute("aria-label", "Best deal now: " + o.getAttribute("aria-label")); strip.appendChild(o); } }
     else {
       L.slice(0, 40).forEach(function (r) { box.appendChild(dealRow(r)); }); while (box.children.length > 3 && box.scrollHeight > box.clientHeight + 1) box.lastChild.remove();
       if (!L.length) box.appendChild(el("p", "fr-none", $("oldline").hidden ? "Nothing for sale well under its typical price right now." : "No fresh deals until new scans come in."));
@@ -124,8 +125,10 @@
   $("fbox").addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); $("fbtn").click(); $("fbtn").focus(); } });
 
   // ---------- one search box for the whole site: items first, then monsters, quests and maps
-  function hint() { var w = q.clientWidth, t = w > 330 ? "Search any item, monster, quest or map" : w > 230 ? "Search items, quests, maps" : "Search items"; if (q.placeholder !== t) q.placeholder = t; }
-  hint(); new MutationObserver(hint).observe(q, { attributes: true, attributeFilter: ["placeholder"] });
+  // the longest hint that fits between the glass and the box's edge, measured in the box's own letters
+  var pen = document.createElement("canvas").getContext("2d");
+  function hint() { var c = getComputedStyle(q), w = q.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 4, t; pen.font = c.fontWeight + " " + c.fontSize + " " + c.fontFamily; t = ["Search any item, monster, quest or map", "Search items, quests, maps", "Search items"].filter(function (x) { return pen.measureText(x).width <= w; })[0] || "Search"; if (q.placeholder !== t) q.placeholder = t; }
+  hint(); if (window.ResizeObserver) new ResizeObserver(hint).observe(q); if (document.fonts && document.fonts.ready) document.fonts.ready.then(hint); new MutationObserver(hint).observe(q, { attributes: true, attributeFilter: ["placeholder"] });
   var SS = null, sugg = $("sugg");
   function more() {
     var v = q.value.trim().toLowerCase(); if (sugg.hidden || v.length < 2) return;
@@ -135,10 +138,19 @@
       (SS[k[0]] || []).filter(function (r) { return at(r) >= 0; }).sort(function (x, y) { return at(x) - at(y) || x[0].length - y[0].length; }).slice(0, 2).forEach(function (r) { out.push([k[1], r[0], k[2] + r[1] + "/", k[0] !== "p" && r[2] ? " · Lv " + r[2] : ""]); });
     });
     var old = sugg.querySelector(".fmore"); if (old) old.remove(); if (!out.length) return;
-    var b = el("div", "fmore"); b.appendChild(el("div", "sh", "Elsewhere on Club FM"));
-    out.forEach(function (o) { var a = el("a"); a.href = o[2]; a.appendChild(el("span", "sn", o[1])); a.appendChild(el("small", null, o[0] + o[3])); a.addEventListener("mousedown", function (e) { e.preventDefault(); }); b.appendChild(a); }); sugg.appendChild(b);
+    var b = el("div", "fmore"); b.setAttribute("role", "group"); b.setAttribute("aria-label", "Elsewhere on Club FM"); b.appendChild(el("div", "sh", "Elsewhere on Club FM"));
+    out.forEach(function (o, k) { var a = el("a"); a.href = o[2]; a.id = "sm" + k; a.setAttribute("role", "option"); a.setAttribute("aria-selected", "false"); a.tabIndex = -1; a.appendChild(el("span", "sn", o[1])); a.appendChild(el("small", null, o[0] + o[3])); a.addEventListener("mousedown", function (e) { e.preventDefault(); }); b.appendChild(a); }); sugg.appendChild(b);
   }
   new MutationObserver(function (m) { if (m.some(function (x) { return [].some.call(x.addedNodes, function (n) { return n.className !== "fmore"; }); })) more(); }).observe(sugg, { childList: true });
+  // a screen reader is told what the letters found, once the typing rests: the list itself is only seen
+  var told = el("p", "sr"), tellT = 0; told.id = "ssay"; told.setAttribute("role", "status"); document.querySelector(".hsearch").appendChild(told);
+  function tell() {
+    clearTimeout(tellT); tellT = setTimeout(function () {
+      if (sugg.hidden) { told.textContent = ""; return; } var S = sugg.querySelectorAll(".so"), n = S.length + sugg.querySelectorAll(".fmore a").length, one = S[0] || sugg.querySelector(".fmore a");
+      var pr = one && one.querySelector(".sp"), t = !n ? "Nothing found" : n + (n === 1 ? " result. " : " results. First: ") + one.querySelector(".sn").textContent + (pr ? ", " + pr.textContent : ""); if (told.textContent !== t) told.textContent = t;
+    }, 700);
+  }
+  new MutationObserver(tell).observe(sugg, { childList: true, attributes: true, attributeFilter: ["hidden"] });
   // the list of matches hangs under the search box wherever the box is on the page
   function under2() { document.querySelector(".hsearch").style.setProperty("--sgt", Math.round(document.querySelector(".hsearch .search").getBoundingClientRect().bottom + 4) + "px"); }
   q.addEventListener("focus", under2); q.addEventListener("input", under2); addEventListener("scroll", function () { if (!sugg.hidden) under2(); }, { passive: true }); addEventListener("resize", under2);
@@ -146,11 +158,11 @@
   // it waits for them. The board draws its matches at once when the box gets a focus event
   var arrowed = false, want = 0, far = -1; q.addEventListener("input", function () { arrowed = false; far = -1; clearInterval(want); });
   // the arrow keys go on past the last item into the monsters, quests and maps under it
-  function reach(n, L) { far = n; L.forEach(function (a, k) { a.setAttribute("aria-current", k === n ? "true" : "false"); if (k === n) a.scrollIntoView({ block: "nearest" }); }); }
+  function reach(n, L) { far = n; L.forEach(function (a, k) { a.setAttribute("aria-selected", k === n ? "true" : "false"); if (k === n) { a.scrollIntoView({ block: "nearest" }); q.setAttribute("aria-activedescendant", a.id); } }); }
   q.addEventListener("keydown", function (e) {
     var L = sugg.hidden ? [] : [].slice.call(sugg.querySelectorAll(".fmore a")), S = [].slice.call(sugg.querySelectorAll(".so")), end = S[S.length - 1], stop = function () { e.preventDefault(); e.stopImmediatePropagation(); };
     if (L.length && e.key === "ArrowDown" && (far >= 0 || !S.length || end.getAttribute("aria-selected") === "true")) { stop(); if (end) end.setAttribute("aria-selected", "false"); return reach(Math.min(far + 1, L.length - 1), L); }
-    if (L.length && e.key === "ArrowUp" && far >= 0) { stop(); if (!far && end) end.setAttribute("aria-selected", "true"); return reach(far - 1, L); }
+    if (L.length && e.key === "ArrowUp" && far >= 0) { stop(); if (!far && end) { reach(-1, L); end.setAttribute("aria-selected", "true"); q.setAttribute("aria-activedescendant", end.id); return; } return reach(Math.max(0, far - 1), L); }
     if (L.length && e.key === "Enter" && (far >= 0 || !S.length)) { stop(); return L[Math.max(0, far)].click(); }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { arrowed = true; return; } if (e.key !== "Enter" || arrowed || !q.value.trim()) return;
     if (D() && D().list && D().list.length) { q.dispatchEvent(new Event("focus")); return; }
@@ -164,8 +176,8 @@
   PHONE.addEventListener("change", tipPlace);
 
   // ---------- keeping up: the deals follow the data and the world, a moment after they change
-  var last = null, lw = "", asked = false;
-  function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(again, again); else noDeals(); }); } if (d !== last || F.world() !== lw) { last = d; lw = F.world(); away(); drawDeals(); } }
+  var last = null, lw = "", sw = "", asked = false;   // sw = the world whose prices were said last
+  function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(again, again); else noDeals(); }); } if (d !== last || F.world() !== lw) { last = d; if (sw && sw !== F.world()) told.textContent = "Now showing " + F.world() + " prices"; sw = lw = F.world(); away(); drawDeals(); } }
   // scanning from this tab: the line that says so, and opens Stop, sits under the search box and never over the prices
   if ($("scanpill")) $("oldline").parentNode.insertBefore($("scanpill"), $("oldline"));
   // no new scans for half an hour: the page says how old its prices are, in words, on phones too
