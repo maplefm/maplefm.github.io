@@ -44,7 +44,7 @@
 .fr :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; } .fr :is(#rows, .rowg) tr:focus-visible, .fr .fd:focus-visible, .fr :is(.cchip, .fbtn, thead button, #btog, .tbox, #chips):focus-visible { outline-offset: -3px; }
 /* inside the boxes that cut off what reaches out of them; white on a button that is purple already */
 .fr .cchip[aria-pressed="true"]:focus-visible { outline-color: #fff; outline-offset: -5px; outline-width: 2px; }
-.fr .search:focus-within { outline: 3px solid var(--accent); outline-offset: 0; }
+.fr .hero.v2 .hsearch .search input:focus { outline: 3px solid var(--accent); outline-offset: -1px; box-shadow: none; }
 .fr .good { color: var(--up); font-weight: 600; }
 .fr .fr-none { margin: 0; padding: 16px; color: var(--muted); }
 /* the shop a player came for, in the item's window */
@@ -105,7 +105,7 @@
   .fr body[data-tab="prices"] .hsearch, .fr body[data-tab="prices"] .hsph { grid-column: 1; order: 2; } .fr body[data-tab="prices"] .main > section.window { grid-column: 1; order: 3; } .fr body[data-tab="prices"] .fdeals { order: 2; grid-column: 2; grid-row: span 2; }
   .fr body[data-tab="prices"] .wrap > .worldnote, .fr body[data-tab="prices"] .wrap > .ubar { order: 1; margin-bottom: 10px; } .fr body[data-tab="prices"] .main > .side { order: 4; }
   .fr .hsearch { margin: 4px 0 10px; padding: 0; } .fr .hsph { margin: 0 0 10px; }
-  .fr .hero.v2 .hsearch .search { box-shadow: none; } .fr .hero.v2 .hsearch .search input { height: 52px; padding: 0 16px 0 46px; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); font-size: 16.5px; box-shadow: none; } .fr .hero.v2 .hsearch .search input:focus { box-shadow: 0 0 0 3px var(--accent-soft); }
+  .fr .hero.v2 .hsearch .search { box-shadow: none; } .fr .hero.v2 .hsearch .search input { height: 52px; padding: 0 16px 0 46px; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); font-size: 16.5px; box-shadow: none; }
   .fr .main > section.window { background: none; border: 0; border-radius: 0; box-shadow: none; } .fr body[data-tab="prices"] .main > section.window, .fr .fdeals { margin-bottom: 22px; } .fr .main > section.window > .tabs { display: none; } .fr body[data-tab="deals"] .main > section.window > .tabs, .fr body[data-tab="mega"] .main > section.window > .tabs, .fr body[data-tab="sell"] .main > section.window > .tabs, .fr body[data-tab="pos"] .main > section.window > .tabs { display: flex; }
   .fr body:not([data-tab="prices"]) .main > section.window { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
   .fr body[data-tab="prices"] .main > section.window { display: flex; flex-direction: column; height: calc(var(--colh) - 62px); min-width: 0; }
@@ -140,7 +140,10 @@
 @media (max-width: 999px), (orientation: landscape) and (max-height: 600px) and (max-width: 1100px) {
   .fr .fdeals { display: none; } .fr .top .sitenav { display: none; }
   .fr .worldsw { height: 48px; box-sizing: border-box; padding: 1px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); } .fr .worldsw button { width: 44px; height: 44px; border-radius: 10px; } .fr .worldsw button[aria-pressed="true"] { width: auto; padding: 0 12px 0 8px !important; font: 600 14px var(--body) !important; gap: 6px; }
-  .fr .hero.v2 .hsearch .search { right: calc(166px + env(safe-area-inset-right, 0px)); } .fr .hero.v2 .hsearch .search input { padding-right: 12px; }
+  .fr .hero.v2 .hsearch .search { right: calc(166px + env(safe-area-inset-right, 0px)); }
+  /* beside the worlds the box is too narrow to type in on a small phone (98 px at 320): it takes their place while it is used */
+  .fr body:is(.sheet, :not([data-tab="prices"])) .hero.v2 .hsearch .search:focus-within { right: calc(12px + env(safe-area-inset-right, 0px)); z-index: 90; }
+  .fr .hero.v2 .hsearch .search input { padding-right: 12px; }
   .fr .main > section.window { background: none; }
 
   /* Prices: the name and the world on top, then a full-width search that stays while the list scrolls */

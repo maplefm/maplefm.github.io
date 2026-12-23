@@ -127,7 +127,8 @@
   // ---------- one search box for the whole site: items first, then monsters, quests and maps
   // the longest hint that fits between the glass and the box's edge, measured in the box's own letters
   var pen = document.createElement("canvas").getContext("2d");
-  function hint() { var c = getComputedStyle(q), w = q.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 4, t; pen.font = c.fontWeight + " " + c.fontSize + " " + c.fontFamily; t = ["Search any item, monster, quest or map", "Search items, quests, maps", "Search items"].filter(function (x) { return pen.measureText(x).width <= w; })[0] || "Search"; if (q.placeholder !== t) q.placeholder = t; }
+  function hint() { var c = getComputedStyle(q), w = q.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 4, t; pen.font = c.fontWeight + " " + c.fontSize + " " + c.fontFamily; t = ["Search any item, monster, quest or map", "Search items, quests, maps", "Search items", "Search"].filter(function (x) { return pen.measureText(x).width <= w; })[0] || "";   // only the glass, where not one word fits
+     if (q.placeholder !== t) q.placeholder = t; }
   hint(); if (window.ResizeObserver) new ResizeObserver(hint).observe(q); if (document.fonts && document.fonts.ready) document.fonts.ready.then(hint); new MutationObserver(hint).observe(q, { attributes: true, attributeFilter: ["placeholder"] });
   var SS = null, sugg = $("sugg");
   function more() {

@@ -124,9 +124,15 @@
 .dl-fw { white-space: nowrap; } .dl-w3 .dl-fw { display: none; } .dl-w3 thead .c-net small, .dl-w3 thead .c-ret small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 280px) { .dl-w1 .dl-info { flex-basis: 100%; } .dl-seg { flex-wrap: wrap; } }
-/* fingers: 44 px to hit, whatever the control looks like */
+/* fingers: 44 px, the control itself and not an invisible area around it. The row stays as high as it was: the button takes the space above and below it */
 @media (pointer: coarse) {
-  .dls .dl-all, .dls .pin, .dls .dl-x { position: relative; } .dls .dl-all::after, .dls .pin::after { content: ""; position: absolute; inset: -5px 0; } .dls td .pin::after { inset: 0 0 -9px; }   /* downwards only: upwards it took taps meant for the price */
-  .dls .dl-x::after { content: ""; position: absolute; inset: -2px 0 -2px -4px; }
+  .dls .dl-info button { min-height: 44px; } .dls .pin { min-height: 44px; } .dls .dl-x { width: 44px; height: 44px; }
+  .dl-w1 tr[data-item] { padding-bottom: 5px; } .dl-w1 tr[data-item] td.c-where { margin-top: -1px; } .dl-w1 .dl-info { margin: -4px 0; }
+  .dls .c-seen .tv { padding-left: 20px; margin-left: -15px; } .dl-nr .c-seen .tv { margin-left: -19px; }   /* wider towards the words beside it: nothing moves, and it stays inside the screen */
+  /* the filters: a kind's button is as wide as its word and the row breaks, so words never run into each other */
+  .dls .tools .chips { flex-wrap: wrap !important; overflow: visible !important; gap: 10px 8px; padding: 0; -webkit-mask-image: none; mask-image: none; }
+  .dls .tools .chips > .cchip { flex: 0 0 auto; width: auto; min-width: 44px; max-width: none; height: 44px; padding: 0 9px; }
+  .dls .tools .wbtn, .dls .tools select, .dls .tools .fchip, .dls .tools .fbtn, .dls .tools .presets button, .dls .tools .fbox label.tog, .dls .tools .fbox .linkbtn { min-height: 44px !important; } .dls .tools .fbtn { min-width: 44px; }
+  .dl-w2 tr[data-item] { grid-template-columns: minmax(0, 1.05fr) minmax(104px, auto) minmax(104px, auto) minmax(0, 1fr) 44px; padding-top: 3px; padding-bottom: 3px; }
 }
 @media (forced-colors: active) { .dl-st::before { forced-color-adjust: none; } .dl-up .dl-st::before { background: CanvasText; border-color: CanvasText; } .dl-recent .dl-st::before { border-color: CanvasText; } }
