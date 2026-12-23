@@ -2974,7 +2974,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   function foreign(k) { var by = loadLS("fm-lists-by", {})[k], v = getLS(k); return !!by && v != null && by.indexOf(sumOf(v)) < 0; }
   var ODD = {}; ["fm-trades", "fm-sell", "fm-watch"].forEach(function (k) { if (foreign(k) || loadLS("fm-lists-odd", {})[k]) ODD[k] = 1; SNAP[k] = byName(k, loadLS(k, null)); });
   if (Object.keys(ODD).length) try { localStorage.setItem("fm-lists-odd", JSON.stringify(ODD)); } catch (e) {}   // until the account's copy has settled it
-  var POS = loadLS("fm-pos", []), WATCH = loadLS("fm-watch", {}), WSEEN = loadLS("fm-watch-seen", {});
+  // fm-watch-seen marks the watchlist moves already shown today ("item|day|up"). Only today's marks matter,
+  // so marks older than 3 days are dropped: kept forever, they filled the account's saved settings past the
+  // server's 60,000-character limit, and then nothing more was saved.
+  function pruneSeen(o) { var cut = Date.now() - 3 * DAY, keep = {}; Object.keys(o || {}).forEach(function (k) { var p = k.split("|"), t = Date.parse(p[p.length - 2]); if (!(t < cut)) keep[k] = o[k]; }); return keep; }
+  var POS = loadLS("fm-pos", []), WATCH = loadLS("fm-watch", {}), WSEEN = pruneSeen(loadLS("fm-watch-seen", {}));
+  try { if (localStorage.getItem("fm-watch-seen") != null) localStorage.setItem("fm-watch-seen", JSON.stringify(WSEEN)); } catch (e) {}
   (function () { var x = document.querySelector("#eqnote .eqx"); if (x) x.addEventListener("click", function () { saveLS("fm-eqnote", 1); $("eqnote").hidden = true; }); })();
   // ---------- My positions: a trade journal. Every buy and sell is logged; each sale is matched to the oldest copies
   // still held (first in, first out), so a win or loss is counted once, and what's left is valued at today's price.
@@ -3161,7 +3166,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
     var fresh = moved.filter(function (i) { var k = i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); if (WSEEN[k]) return false; WSEEN[k] = 1; return true; });
     if (fresh.length) {
-      saveLS("fm-watch-seen", WSEEN);
+      WSEEN = pruneSeen(WSEEN); saveLS("fm-watch-seen", WSEEN);
       if (wArmed) {
         $("walert-new").hidden = false;
         var a = $("walert"); a.classList.remove("fresh"); void a.offsetWidth; a.classList.add("fresh");
@@ -6285,8 +6290,14 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Signed in, the board's own settings (watchlist, positions, filters, theme, club key...) are kept with the
   // account, so a cleared browser or another PC gets them back. Nothing is sent when you are not signed in.
   var ACCT = "https://api.maplefm.gg", ME_ACCT = null, syncTimer = null;
-  var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-sold", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-tiers-seen", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
-  function syncBlob() { var o = {}; SYNC_KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null) o[k] = v; } catch (e) {} }); return o; }
+  // fm-tiers-seen (every scanner's tier, to celebrate a move) is not kept with the account: it is a copy of public data,
+  // grew with every scanner to a quarter of a large account's settings, and was saved again on every board refresh.
+  var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-sold", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
+  function syncBlob() {
+    var o = {};
+    SYNC_KEYS.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null && k === "fm-watch-seen") try { var w = JSON.stringify(pruneSeen(JSON.parse(v))); if (w !== v) { v = w; localStorage.setItem(k, w); } } catch (e) {} if (v != null) o[k] = v; } catch (e) {} });
+    return o;
+  }
   // The trade journal is merged, never replaced (Dec 22 2026). The account used to keep whichever device saved last, so
   // a trade logged on a phone was gone for good once a PC left open saved its own older list. fm-trades-base holds the
   // trade ids both sides had at the last save: a trade in it that one side no longer has was deleted there, a trade not
@@ -7361,7 +7372,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function seenTiers(reset) {
     var cur = {}; (D.whoAll || []).forEach(function (w) { cur[w.name] = [tierIdx(w.sales), w.rank]; });
     var old = null; try { old = JSON.parse(localStorage.getItem("fm-tiers-seen") || "null"); } catch (e) {}
-    try { syncTouch("fm-tiers-seen"); localStorage.setItem("fm-tiers-seen", JSON.stringify(cur)); } catch (e) {}
+    try { localStorage.setItem("fm-tiers-seen", JSON.stringify(cur)); } catch (e) {}
     if (reset || !old) return;
     var ups = [];
     (D.whoAll || []).forEach(function (w) { var o = old[w.name]; if (!o) return; if (cur[w.name][0] > o[0]) ups.push({ w: w, kind: "tier" }); else if (w.rank <= 3 && w.rank < o[1]) ups.push({ w: w, kind: "rank" }); });
