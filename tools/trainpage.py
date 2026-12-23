@@ -82,6 +82,7 @@ def marks(m, mobs):
 
 def files(RANK, M, MOB, MSLUG, prices, mapinfo, root=ROOT):
     """prices(item) -> [Windia, Zenith] as in worldpages.craft_data; mapinfo(map name) -> what the page shows of a map"""
+    sys.path.insert(0, os.path.join(ROOT, "tools")); import buildchars; sys.path.pop(0)
     out = {}
     have = {s for s in RANK if RANK[s]}
     # which classes a map is also good for at a level: a class's own guide to 29, any of its jobs from 30
@@ -110,6 +111,11 @@ def files(RANK, M, MOB, MSLUG, prices, mapinfo, root=ROOT):
             kept = [x["skill"] for x in (e or {}).get("buffs") or []]; fa = any(" not counted: how often it follows" in x for x in (e or {}).get("flags") or [])
             if kept or fa: says[L] = [kept, int(fa)]
             for x in ((e or {}).get("left_out_low") or [])[:1]: low[L] = [at(x["map"]), x["exp_h"], x["monster_level"]]      # much lower monsters: listed apart
+        # the stars or arrows the estimate throws or shoots, from which level
+        shot = []
+        for c in buildchars.chars(slug, 10, last):
+            g = next(iter(c["gear"].values()))
+            if g["ammo"] and (not shot or shot[-1][1] != g["ammo"]): shot.append([c["lv"], g["ammo"], g["ammoAtk"]])
         rd = [[a, b, at(n), lo, hi] for a, b, n, lo, hi in road(R, last)]
         gear = []
         for g in D["gear"]:
@@ -117,7 +123,7 @@ def files(RANK, M, MOB, MSLUG, prices, mapinfo, root=ROOT):
             npc = [w for w in g["ways"] if w["k"] == "npc"]; other = [w for w in g["ways"] if w["k"] not in ("npc", "fm")]
             gear.append([g["level"], g["item"], g["id"], g["slug"] if g["link"] else "", g["attack"], g["akind"], g["needs"],
                          [npc[0]["t"], npc[0]["s"], npc[0]["p"]] if npc else 0, prices(g["item"]), [[w["k"], w["t"], w.get("s", "")] for w in other[:2]]])
-        out[slug] = {"n": name, "w": weapon, "c": cls, "last": last, "lv": levels, "low": low, "says": says, "road": rd, "maps": [mapinfo(n) for n in names], "gear": gear,
+        out[slug] = {"n": name, "w": weapon, "c": cls, "last": last, "lv": levels, "low": low, "says": says, "shot": shot, "road": rd, "maps": [mapinfo(n) for n in names], "gear": gear,
                      "stats": [[x["t"], x["ap"]] for x in D["stats"][:last]], "sp": {x["l"]: [x["put"], x["gone"], x["note"]] for x in D["spLevels"] if x["l"] <= last},
                      "have": {int(L): v["have"] for L, v in D["sp"].items() if 10 <= int(L) <= last}, "max": D["max"], "sid": D["sid"], "gearNote": "" if slug in CLASS else D.get("gearNote") or "",
                      "bad": [re.sub(r"\*\*", "", x) for x in G.get("mistakes") or []][:4],

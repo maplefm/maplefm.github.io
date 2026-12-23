@@ -8,7 +8,10 @@ For each of a guide's level ranges (its own, unchanged), in this order:
   2. then the maps with the most EXP an hour over the whole range (a level where a map isn't listed counts as 0)
 up to three maps. When more than three different maps are best somewhere in the range, the three best at the most
 levels are kept and the range says so in "split" (the page then points to the level-by-level table). Monster names
-come from the ranking, tips stay as written."""
+come from the ranking, tips stay as written.
+
+A range that has maps in the guide and none in the ranking means the ranking is broken, not that the maps are gone: it
+stops with an error and no guide is touched."""
 import collections, json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,7 +36,7 @@ def band_maps(rank, a, z):
 def main(argv):
     rank = json.load(open(argv[0], encoding="utf-8"))["builds"]; write = "--write" in argv
     W = json.load(open(argv[1], encoding="utf-8"))
-    changed = 0
+    changed, todo, gone = 0, [], []
     for slug in sorted(rank):
         p = os.path.join(ROOT, "builds", slug + ".json"); d = json.load(open(p, encoding="utf-8"))
         new = []
@@ -43,10 +46,12 @@ def main(argv):
             row = {"levels": t["levels"], "maps": [{"map": m, "monsters": monsters(m, W, e)} for m, e in maps], "tip": t.get("tip", "")}
             if split: row["split"] = True
             new.append(row)
+            if t["maps"] and not row["maps"]: gone.append(slug + " " + t["levels"])
             if [m["map"] for m in t["maps"]] != [m["map"] for m in row["maps"]]:
                 changed += 1; print(f"{slug} {t['levels']}: {[m['map'] for m in t['maps']]} -> {[m['map'] for m in row['maps']]}")
-        if write and new != d["train_ranges"]:
-            d["train_ranges"] = new; json.dump(d, open(p, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+        if new != d["train_ranges"]: d["train_ranges"] = new; todo.append((p, d))
+    if gone: sys.exit("no guide written: %d level ranges that have maps would lose them all (%s)" % (len(gone), ", ".join(gone[:3])))
+    for p, d in todo if write else []: json.dump(d, open(p, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
     print(changed, "level ranges changed" + ("" if write else " (not written)"))
 
 

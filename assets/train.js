@@ -94,6 +94,8 @@
     return '<p class="t-lo">' + (x[0].length ? "The estimates count " + E(x[0].join(" and ")) + " as always on. " : "") + (x[1] ? "Final Attack isn’t " + (x[0].length ? "in them" : "in the estimates") + ", because we haven’t confirmed how often it strikes. You may earn more." : "") + "</p>";
   }
   function skill(f, n) { return f.sid[n] ? '<img src="/sk/' + f.sid[n] + '.png" alt="">' : ""; }
+  // the stars or arrows the estimates count
+  function shot(f) { var s = null; f.shot.forEach(function (x) { if (x[0] <= LV) s = x; }); return s ? '<p class="t-nx">The estimates count <b>' + E(s[1]) + "</b>" + (s[2] ? " (attack " + s[2] + ")" : "") + ".</p>" : ""; }
   function gear(f) {
     var g = weapon(f), n = f.gear.filter(function (x) { return x[0] > LV; })[0], WAY = { drop: "Dropped by ", craft: "Craft: ", quest: "Quest: " };
     if (!g) return '<p class="t-no">Any weapon you find, until your job at 10.</p>';
@@ -101,7 +103,7 @@
       g[6].map(function (x) { return (x[0] === "LV" ? "level" : x[0]) + " " + x[1]; }).join(", ") + '</p></div></div><dl class="t-dl">' +
       (g[7] ? "<div><dt>" + E(g[7][0]) + "<small>" + E(g[7][1]) + "</small></dt><dd>" + mz(g[7][2]) + "</dd></div>" : "") +
       "<div><dt>Free Market<small>" + ["Windia", "Zenith"][W] + ", unscrolled</small></dt><dd data-fm>" + price(g) + "</dd></div>" +
-      g[9].map(function (w) { return "<div><dt>" + (WAY[w[0]] || "") + E(w[1]) + "<small>" + E(w[2]) + "</small></dt></div>"; }).join("") + "</dl>" +
+      g[9].map(function (w) { return "<div><dt>" + (WAY[w[0]] || "") + E(w[1]) + "<small>" + E(w[2]) + "</small></dt></div>"; }).join("") + "</dl>" + shot(f) +
       (n ? '<p class="t-nx">Next: <b>' + E(n[1]) + "</b> at level " + n[0] + "</p>" : f.gearNote ? '<p class="t-nx">Nothing better is in the game yet. Keep it to 70.</p>' : "");
   }
   function points(f) {

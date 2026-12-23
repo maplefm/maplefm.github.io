@@ -72,6 +72,12 @@ def skills(g, L):
     return {str(k): v for k, v in out.items() if v}
 
 
+def shots(kind, L):
+    """(what a claw or bow is counted with at a level, its attack)"""
+    if kind == "Claw": return ("Wolbi Throwing Stars", 17) if L >= 20 else ("Subi Throwing Stars", 15)
+    return {"Bow": ("Arrows for Bows", 0), "Crossbow": ("Arrows for Crossbows", 0)}.get(kind, (None, 0))
+
+
 def chars(slug, lo=10, hi=70, wpn=None):
     g = json.load(open(os.path.join(ROOT, "builds", slug + ".json"), encoding="utf-8")); g.setdefault("slug", slug)
     wpn = wpn or json.load(open(os.path.join(ROOT, "builds", "data", "weapons.json"), encoding="utf-8"))
@@ -83,8 +89,7 @@ def chars(slug, lo=10, hi=70, wpn=None):
     for L in range(lo, hi + 1):
         job = [j for j, lv in jobs if int(lv) <= L][-1]
         n = [i for lv, i in weapons if lv <= L][-1]; w = wpn[n]; cls = w["kind"]
-        ammo, aatk = {"Claw": (("Wolbi Throwing Stars", 17) if L >= 20 else ("Subi Throwing Stars", 15)), "Bow": ("Arrows for Bows", 0),
-                      "Crossbow": ("Arrows for Crossbows", 0)}.get(cls, (None, 0))
+        ammo, aatk = shots(cls, L)
         out.append({"lv": L, "job": job, "type": "bandit" if cls == "Dagger" else "assassin" if cls == "Claw" else "pure",
                     "str": st[L][0], "dex": st[L][1], "int": st[L][2], "luk": st[L][3], "w": cls,
                     "gear": {cls: {"name": n, "watk": w["watk"], "matk": w.get("incMAD") or 0, "spd": w["spd"], "ammo": ammo, "ammoAtk": aatk}},

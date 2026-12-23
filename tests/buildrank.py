@@ -123,12 +123,25 @@ def checks(root):
                     e = R[s].get(str(L))
                     if e and e["maps"] and not split: total += 1; miss += e["maps"][0]["map"] not in names
         ok(total and not miss, "each range holds every level's best map", (miss, total))
+        # 4. a game file with no maps: it stops with an error and every guide stays as it was, the ones it could write included
+        os.makedirs(os.path.join(d, "g", "tools")); os.makedirs(os.path.join(d, "g", "builds")); g2 = os.path.join(d, "g", "builds")
+        shutil.copy(os.path.join(root, "tools", "buildbands.py"), os.path.join(d, "g", "tools"))
+        for s in ("cleric", "hunter"): shutil.copy(os.path.join(ROOT, "builds", s + ".json"), g2)
+        read = lambda: {f: open(os.path.join(g2, f), encoding="utf-8").read() for f in sorted(os.listdir(g2))}
+        was = read(); r2 = os.path.join(d, "none.json"); one = {"map": "Made-up Field", "exp_h": 5000, "monster": "Made-up Snail"}
+        def bands(hunter):
+            json.dump({"builds": {"cleric": {str(L): {"maps": [one]} for L in range(1, 71)}, "hunter": {str(L): {"maps": hunter(L)} for L in range(1, 71)}}}, open(r2, "w"))
+            return subprocess.run([sys.executable, os.path.join(d, "g", "tools", "buildbands.py"), r2, WORLD, "--write"], capture_output=True, text=True)
+        q = bands(lambda L: []); ok(q.returncode == 1 and "no guide written" in q.stderr and read() == was, "a ranking without maps stops with an error and changes no guide", (q.returncode, q.stderr[-200:], [f for f in was if read()[f] != was[f]]))
+        q = bands(lambda L: [one] if L < 40 else []); ok(q.returncode == 1 and read() == was, "so does one that lost its maps from some level on", (q.returncode, q.stderr[-200:]))
+        q = bands(lambda L: [one]); ok(q.returncode == 0 and read() != was, "a full ranking is still written", (q.returncode, q.stderr[-200:]))
     finally:
         shutil.rmtree(d, ignore_errors=True)
     return res
 
 
 FAULTS = [
+    ("tools/buildbands.py", "guides emptied without an error", 'if t["maps"] and not row["maps"]: gone.append(', 'if 0: gone.append('),
     ("tools/buildrank.cjs", "Rage as weapon attack", "  for (const [k, g] of Object.entries(b.gear)) nb.gear[k] = Object.assign({}, g, { matk: g.matk != null ? g.matk + m : g.matk });",
      "  nb.apBuff = b.apBuff || 0; for (const [k, g] of Object.entries(b.gear)) nb.gear[k] = Object.assign({}, g, { watk: (g.watk || 0) + r, matk: g.matk != null ? g.matk + m : g.matk });"),
     ("tools/buildrank.cjs", "Rage not counted", 'const r = RAGE.map((id) => sv(id, "pad", b.skills[id]))', 'const r = RAGE.map((id) => 0 * sv(id, "pad", b.skills[id]))'),
