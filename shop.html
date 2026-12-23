@@ -104,7 +104,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 (function () {
   // items no source has an icon for (i/missing.json): never asked for
   var NOICON = {}; fetch("/i/missing.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) (Array.isArray(j) ? j : Object.keys(j)).forEach(function (i) { NOICON[i] = 1; }); }).catch(function () {});
-  var API = "https://api.maplefm.gg", ROWS = {}, NAMES = {}, IDS = {}, ME = null, CUR = null;
+  var API = "https://api.maplefm.gg", ROWS = {}, NAMES = {}, IDS = {}, BASES = {}, ME = null, CUR = null;
   function $(id) { return document.getElementById(id); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) { if (typeof x === "string" && x.indexOf("\uE000") >= 0) rich(e, x); else e.textContent = x; } return e; }
   // M(n) marks a meso amount in a sentence; el() and rich() draw it as the number plus the in-game meso coin (.mz in nav.css)
@@ -120,17 +120,20 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
   }
   function icon(n) { var id = IDS[String(n).toLowerCase()]; if (!id || NOICON[id]) return null; var i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = "/i/" + id + ".png"; i.onerror = function () { if (i.dataset.io) { i.src = i.dataset.io; i.dataset.io = ""; } else i.remove(); }; i.dataset.io = "https://maplestory.io/api/MCW/1/item/" + id + "/icon"; return i; }
   var rowsP = fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) { (s && s.rows || []).forEach(function (r) { if (r && r.item) ROWS[r.item] = r; }); }).catch(function () {});
-  var idsP = fetch("/data/itemdb.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { (m && m.items || []).forEach(function (r) { IDS[r[0].toLowerCase()] = r[1]; }); }).catch(function () {});
+  var idsP = fetch("/data/itemdb.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { (m && m.items || []).forEach(function (r) { IDS[r[0].toLowerCase()] = r[1]; if (r[7] && typeof r[7] === "object") BASES[r[0].toLowerCase()] = r[7]; }); }).catch(function () {});
   var meP = api("/market?mine=1").then(function (j) { ME = j.signedIn ? j.me : null; who(); });
   function who() {
     var w = $("who"); w.textContent = "";
     if (ME) { if (ME.ign) { var a = el("a", "btn gold", "My shop"); a.href = "#" + encodeURIComponent(ME.ign); w.appendChild(a); } var m = el("a", "btn", "Player market"); m.href = "/market.html"; w.appendChild(m); }
     else { var s = el("a", "btn gold", "Sign in with Discord"); s.href = API + "/login?back=shop"; w.appendChild(s); }
   }
-  // equips: the price of the grade most copies sell at (the item card's price ladder), not one number mixing grades
-  function refOf(r) { if (!r) return 0; var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || r.typ || 0; }
+  function refOf(r) { return r.typ || 0; }
+  // equipment is judged only as a plain copy with the item's own stats (the server says "base"), and only by what plain copies
+  // with those stats sold for. Scrolled, rolled, unread, or a server that says nothing: the price stands alone
+  function baseRef(n, row) { var b = BASES[n.toLowerCase()] || {}, t = 0; (row.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { var m = /^Clean(?: (\d+) (M?ATT))?$/.exec(g[0]); if (!t && m && g[1] === "sold" && g[4] > 0 && (!m[1] || +m[1] === b[m[2]])) t = g[4]; }); }); return t; }
   function vs(r) {
-    var row = ROWS[r.item], rt = refOf(row); if (!rt || r.stats) return null;
+    var row = ROWS[r.item]; if (!row || row.check || r.stats || ((row.equip || r.copy) && r.copy !== "base")) return null;   // check: our own sources disagree on the usual price
+    var rt = row.equip ? baseRef(r.item, row) : refOf(row); if (!rt) return null;
     var d = r.price / rt - 1;
     if (Math.abs(d) < 0.05) return el("span", "tag", "typical");
     return el("span", "tag " + (d < 0 ? "under" : "over"), Math.round(Math.abs(d) * 100) + "% " + (d < 0 ? "under" : "over"));

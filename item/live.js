@@ -1,7 +1,8 @@
 // Item pages are built once a day; this swaps in the board's current numbers when the page opens.
 // Worlds (Nov 29 2026): the page shows the visitor's world, the one they picked on the board (fm-world, or ?w=).
 // Each world's files follow one rule, so a new world needs only its name here and on the board: prices in
-// summary-<world>-public.json (Windia: summary-public.json), records in records-<world>.json.
+// prices-<world>.json (cut from summary-<world>-public.json, which is read instead when it is missing), records in
+// records-<world>.json.
 var FM_WORLDS = ["Windia", "Zenith"];
 function fmWorldNow() {
   try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = m ? m[1] : localStorage.getItem("fm-world") || ""; w = w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); return FM_WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; }
@@ -25,9 +26,11 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     return n >= 10 ? Math.round(n).toLocaleString("en-US") : f(n, 2);
   }
   function full(n) { return n > 0 && n < 10 && Math.round(n) !== n ? meso(n) : Math.round(n || 0).toLocaleString("en-US"); }
+  function rowsOf(kind) { return fetch(fmWorldFile(kind)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.rows) throw 0; return j; }); }
+  function prices() { return rowsOf("prices").catch(function () { return rowsOf("summary"); }); }      // the small file, else the big one, of the same world
   function set(id, v) { var e = document.getElementById(id); if (e && v) e.textContent = v; }
   if (FM_WORLD !== "Windia") { otherWorld(); return; }
-  fetch(fmWorldFile("summary")).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+  prices().then(function (s) {
     if (!s || !s.rows) return;
     var r = s.rows.filter(function (x) { return x && x.item === name; })[0];
     if (!r || !r.typ) return;
@@ -50,10 +53,8 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   }).catch(function () {});
   function stamp(t) { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
 
-  // Another world (Dec 22 2026, SA-57). The page is built from Windia's numbers, and only some of them used to be
-  // swapped: with an unsure Zenith price the range was Zenith's beside Windia's "Sells for", "List at" and "Good buy
-  // under", and with no Zenith price every number was Windia's. Now every number that belongs to Windia comes off
-  // first, before anything is fetched, and only this world's own numbers go in. What can't be had is said, never
+  // Another world (Dec 22 2026). The page is built from Windia's numbers. Every number that belongs to
+  // Windia comes off first, before anything is fetched, and only this world's own numbers go in. What can't be had is said, never
   // filled in from Windia. What an NPC pays, drops, quests, crafting and base stats are the same in every world.
   // Runs before assets/pagetabs.js, so a phone gets no tab for a part that was taken off.
   function otherWorld() {
@@ -85,7 +86,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     say("…", "Loading " + W + "'s price.");
     // Windia's numbers are off: the page can be seen (tools/itempages.py OTHER_WORLD hid it until here)
     off(document.getElementById("owl")); document.documentElement.classList.remove("fm-ow");
-    fetch(fmWorldFile("summary")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (s) {
+    prices().then(function (s) {
       if (!s || !s.rows || (s.world && s.world !== W)) throw 0;
       var r = s.rows.filter(function (x) { return x && x.item === name; })[0], live = W + " prices, live as of " + stamp(s.at) + ".";
       if (!r || !r.typ) { say("No " + W + " price yet", "It fills in as players scan " + W + ".", live); return; }

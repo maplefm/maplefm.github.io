@@ -3,7 +3,7 @@
 // Nothing leaves a copy until every part of it has been checked. Putting back is a dry run unless told otherwise, skips
 // records whose own expiry has passed, removes nothing the copy doesn't have, and writes over something only after what
 // was there has been kept.
-import { keyKind, tableKind } from "./kinds.js";
+import { keyKind, matchKind } from "./kinds.js";
 import { unlock, openPart, sealPart, lockTo, fingerprint, sha256 } from "./seal.js";
 import { FORMAT, VERSION, idTime, makeId, exact, stored } from "./copy.js";
 const td = new TextDecoder(), te = new TextEncoder();
@@ -25,10 +25,16 @@ export async function testKey(m, recoveryKey) {
   const k = await unlock(recoveryKey, m.id, m.locks);
   return td.decode(await openPart(k, m.id, "test", Uint8Array.from(atob(m.test), (c) => c.charCodeAt(0)))) === "Club FM recovery test " + m.id;
 }
+// the names of the records that could not be read when the copy was made
+export async function leftOut(m, recoveryKey) {
+  if (!m.left) return [];
+  return JSON.parse(td.decode(await openPart(await unlock(recoveryKey, m.id, m.locks), m.id, "left", Uint8Array.from(atob(m.left), (c) => c.charCodeAt(0)))));
+}
 // get(name) -> Uint8Array of that part, or null
 export async function openCopy(m, get, recoveryKey) {
   checkManifest(m);
-  const k = await unlock(recoveryKey, m.id, m.locks), out = [], kinds = {}, seen = new Set();
+  // The kinds are the ones this copy names itself, not today's list: a page saved years ago has to open tomorrow's copy.
+  const k = await unlock(recoveryKey, m.id, m.locks), out = [], kinds = {}, seen = new Set(), names = Object.keys(m.kinds).filter((x) => !x.startsWith("d1."));
   for (const p of m.parts) {
     const b = await get(p.name); if (!b) bad("part_missing");
     if (b.length !== p.bytes || (await sha256(b)) !== p.sha256) bad("part_damaged");
@@ -36,8 +42,8 @@ export async function openCopy(m, get, recoveryKey) {
     const lines = td.decode(plain).split("\n"); if (lines.pop() !== "" || lines.length !== p.records) bad("part_damaged");
     for (const l of lines) {
       const r = JSON.parse(l); let kind;
-      if (r.k != null) { const [name, what] = keyKind(r.k); if (what !== "copy" || typeof r.v !== "string" || (r.enc !== undefined && r.enc !== "base64") || seen.has(r.k)) bad("record_damaged"); seen.add(r.k); kind = name; }
-      else { if (tableKind(r.t) !== "copy" || (!r.sql && !r.row)) bad("record_damaged"); kind = r.sql ? "d1.schema" : "d1." + r.t; }
+      if (r.k != null) { const name = matchKind(r.k, names); if (!name || keyKind(r.k)[1] === "code" || typeof r.v !== "string" || (r.enc !== undefined && r.enc !== "base64") || seen.has(r.k)) bad("record_damaged"); seen.add(r.k); kind = name; }
+      else { if (typeof r.t !== "string" || /^(sqlite_|_cf_|d1_)/.test(r.t) || (!r.sql && !r.row) || (!r.sql && !m.kinds["d1." + r.t])) bad("record_damaged"); kind = r.sql ? "d1.schema" : "d1." + r.t; }
       kinds[kind] = (kinds[kind] || 0) + 1; out.push(r);
     }
   }
@@ -82,9 +88,9 @@ async function current(r, target, keys) {
 // putting its own older copy over them.
 // keep(records): called once, before the first write, with everything that would be written over (a player may have saved
 // since the copy). It must store them or throw. Without it nothing is written over. A record that changes again after
-// that is left alone and counted as moved.
+// that is left alone and counted as moved, one a store refuses is counted as failed.
 export async function putBack(records, target, { apply = false, now = Math.floor(Date.now() / 1000), fresh = 0, keep = null } = {}) {
-  const rep = { looked: 0, same: 0, wrote: 0, would: 0, over: 0, moved: 0, lapsed: 0 }, db = target.INBOX_DB, make = [], todo = [], keys = new Map(), count = {};
+  const rep = { looked: 0, same: 0, wrote: 0, would: 0, over: 0, moved: 0, lapsed: 0, failed: 0 }, db = target.INBOX_DB, make = [], todo = [], keys = new Map(), count = {};
   const have = new Set((await db.prepare("SELECT name FROM sqlite_master").all()).results.map((x) => x.name));
   for (const r of records.filter((x) => x.sql).sort((a, b) => /^CREATE (UNIQUE )?INDEX/i.test(a.sql) - /^CREATE (UNIQUE )?INDEX/i.test(b.sql))) {
     const name = (/^CREATE (?:UNIQUE )?(?:TABLE|INDEX) (?:IF NOT EXISTS )?["`\[]?([A-Za-z0-9_]+)/i.exec(r.sql) || [])[1] || bad("record_damaged");
@@ -94,7 +100,7 @@ export async function putBack(records, target, { apply = false, now = Math.floor
     if (r0.sql) continue; rep.looked++; let r = r0;
     if (r.k != null) {
       if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }
-      if (fresh && !r.enc && r.k.startsWith("settings:")) { const j = JSON.parse(r.v); if (j && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; r = { ...r, v: JSON.stringify(j) }; } }
+      if (fresh && !r.enc && r.k.startsWith("settings:")) { let j = null; try { j = JSON.parse(r.v); } catch {} if (j && typeof j === "object" && "updated" in j) { j.updated = fresh; if ("v" in j) j.v = fresh; r = { ...r, v: JSON.stringify(j) }; } }
       const old = await current(r, target, keys);
       if (old.length && old[0].v === r.v && old[0].enc === r.enc && JSON.stringify(old[0].meta ?? null) === JSON.stringify(r.meta ?? null)) { rep.same++; continue; }
       todo.push({ r, old });
@@ -114,8 +120,8 @@ export async function putBack(records, target, { apply = false, now = Math.floor
   for (const q of make) { await db.prepare(q).run(); rep.wrote++; }
   for (const { r, old } of todo) {
     if (JSON.stringify(await current(r, target, keys)) !== JSON.stringify(old)) { rep.moved++; continue; }
-    if (r.k != null) await target.ACCOUNTS.put(r.k, stored(r), { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) });
-    else { const cols = Object.keys(r.row); await db.prepare(`INSERT OR REPLACE INTO ${ident(r.t)} (${cols.map(ident).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...cols.map((c) => r.row[c])).run(); }
+    try { if (r.k != null) await target.ACCOUNTS.put(r.k, stored(r), { ...(r.exp ? { expiration: r.exp } : {}), ...(r.meta != null ? { metadata: r.meta } : {}) });
+    else { const cols = Object.keys(r.row); await db.prepare(`INSERT OR REPLACE INTO ${ident(r.t)} (${cols.map(ident).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...cols.map((c) => r.row[c])).run(); } } catch (e) { if (++rep.failed > 20) throw e; continue; }      // one record a store refuses can't keep the rest from coming back
     rep.wrote++;
   }
   return rep;
@@ -125,7 +131,7 @@ export async function putBack(records, target, { apply = false, now = Math.floor
 export async function sealKept(records, pub, now = Math.floor(Date.now() / 1000)) {
   const id = makeId(now), k = crypto.getRandomValues(new Uint8Array(32)), files = [], parts = [], kinds = {};
   for (let i = 0; i < records.length;) {
-    const lines = []; for (let size = 0; i < records.length && (!lines.length || size < 6e6); i++) { const l = JSON.stringify(records[i]) + "\n"; lines.push(l); size += l.length; const r = records[i], kind = r.k != null ? keyKind(r.k)[0] : "d1." + r.t, c = kinds[kind] || (kinds[kind] = { n: 0, size: 0 }); c.n++; c.size += l.length; }
+    const lines = []; for (let size = 0; i < records.length && (!lines.length || size < 6e6); i++) { const l = JSON.stringify(records[i]) + "\n"; lines.push(l); size += l.length; const r = records[i], kind = r.k == null ? "d1." + r.t : keyKind(r.k)[1] === "unknown" ? r.k.replace(/:.*/s, ":") : keyKind(r.k)[0], c = kinds[kind] || (kinds[kind] = { n: 0, size: 0 }); c.n++; c.size += l.length; }
     const name = "part-" + String(parts.length + 1).padStart(4, "0"), plain = te.encode(lines.join("")), blob = await sealPart(k, id, name, plain);
     parts.push({ name, records: lines.length, bytes: blob.length, sha256: await sha256(blob), plain: await sha256(plain) }); files.push([name, blob]);
   }

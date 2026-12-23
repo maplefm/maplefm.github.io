@@ -46,14 +46,16 @@
         Array.prototype.forEach.call(items.children, function (r) { var ins = r.querySelectorAll("input"), n = ins[1].value.trim(), c = Number(ins[0].value); if (!n) return; if (!(c >= 1) || Math.round(c) !== c) bad = "Check how many " + n + "."; body.get.push([n, c]); });
         msg.className = "qrep-msg" + (bad ? " bad" : ""); if (bad) { msg.textContent = bad; return; }
         send.disabled = true; msg.textContent = "Sending";
-        fetch((o.acct || "") + "/quest/report", { method: "POST", credentials: "include", headers: tokh(), body: JSON.stringify(body) }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); }).then(function (r) {
-          send.disabled = false;
+        // no answer in 30 seconds counts as not sent; the same player's report on the same quest is kept once
+        var stop = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (stop) stop.abort(); }, 30000);
+        fetch((o.acct || "") + "/quest/report", { method: "POST", credentials: "include", headers: tokh(), body: JSON.stringify(body), signal: stop ? stop.signal : undefined }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); }).then(function (r) {
+          clearTimeout(t); send.disabled = false;
           if (r.s === 401) { msg.className = "qrep-msg bad"; msg.textContent = "Sign in again to send this."; return; }
           if (r.s === 429) { msg.className = "qrep-msg bad"; msg.textContent = "That's a lot of reports. Try again in an hour."; return; }
           if (!r.j || !r.j.ok) { msg.className = "qrep-msg bad"; msg.textContent = "That didn't save. Check the numbers and try again."; return; }
           var wait = Object.keys(r.j.status).filter(function (k) { return r.j.status[k] !== "live"; });
           msg.textContent = wait.length ? "Saved. Thank you. It goes live when a second player reports the same." : "Saved. Thank you. It's confirmed and updates on the site within a day.";
-        }).catch(function () { send.disabled = false; msg.className = "qrep-msg bad"; msg.textContent = "Couldn't reach Club FM. Try again."; });
+        }).catch(function () { clearTimeout(t); send.disabled = false; msg.className = "qrep-msg bad"; msg.textContent = "Couldn't reach Club FM, so that didn't save. Try again."; });
       });
       wrap.appendChild(box);
     });
