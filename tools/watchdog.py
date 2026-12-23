@@ -445,7 +445,7 @@ if TOKEN:
              "maintenance.yml": 12, "news.yml": 34, "report.yml": 34, "seo.yml": 8 * 24 + 4, "weekly.yml": 8 * 24 + 4,
              "weeklyrecap.yml": 8 * 24 + 4, "speedwatch.yml": 34, "factcheck.yml": 8 * 24 + 4, "sitecheck.yml": 34,
              "partners.yml": 8 * 24 + 4, "scanvault.yml": 34}
-    late, failing_now, unread = [], [], []
+    late, failing_now, unread, unjudged = [], [], [], []
     for wf, hrs in EVERY.items():
         s2, rr = gh(f"/actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true")
         if s2 not in (200, 404):
@@ -462,15 +462,17 @@ if TOKEN:
         # a run that was cancelled or skipped proves nothing: the last one that ended by itself counts. Main only: a green try on
         # a working branch doesn't mean the job works again
         ended = [r for r in done if r.get("conclusion") in ("success", "failure", "timed_out", "startup_failure") and r.get("head_branch", "main") == "main"]
-        if ended and ended[0]["conclusion"] != "success":
+        if not ended:
+            unjudged.append(wf)    # nothing on file shows whether it works: not known, never "fine"
+        elif ended[0]["conclusion"] != "success":
             failing_now.append(ended[0]["name"])
         ok_runs = [r for r in done if r.get("conclusion") == "success"]
         last = calendar.timegm(time.strptime(ok_runs[0]["updated_at"], "%Y-%m-%dT%H:%M:%SZ")) if ok_runs else 0
         busy = any(r.get("status") in ("queued", "in_progress", "waiting", "pending") for r in rr)
         if NOW - last > hrs * 3600 and not busy:    # a run underway is on schedule, not late
             late.append(f"{(rr[0]['name'] if rr else wf)} (last success {'never' if not last else str(int((NOW - last) / 3600)) + 'h ago'})")
-    check("Jobs still failing", not failing_now, ", ".join(sorted(set(failing_now))) if failing_now else "GitHub didn't answer for %d jobs" % len(unread) if unread else "none",
-          unknown=not failing_now and bool(unread))
+    check("Jobs still failing", not failing_now, ", ".join(sorted(set(failing_now))) if failing_now else "GitHub didn't answer for %d jobs" % len(unread) if unread
+          else "no finished run on file for " + ", ".join(unjudged) if unjudged else "none", unknown=not failing_now and bool(unread or unjudged))
     check("Jobs on schedule", not late, ("all ran on time" if not late else "late: " + "; ".join(late))
           + (f" (GitHub didn't answer for {len(unread)} jobs, checked next run)" if unread else ""))
 

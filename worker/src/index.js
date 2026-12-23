@@ -3801,7 +3801,9 @@ function wdEmbeds(wd, prev, off = []) {
   const failing = wd.failing || [], was = (prev && prev.failing) || [], fixed = (wd.repairs || []).filter((r) => r.ok);
   const byName = {}; (wd.checks || []).forEach((c) => { byName[c.name] = c; });
   const when = "Checked <t:" + wd.at + ":t>";
-  const news = wdNews(wd, prev), held = news.held.map((n) => "**" + n + "**: can't be read right now, it was failing before");
+  const news = wdNews(wd, prev), held = news.held.map((n) => "**" + n + "**: " + (news.gone[n.toLowerCase()] ? "isn't in the health check's report right now" : "can't be read right now") + ", it was failing before");
+  if (news.lost.length) return [{ title: "\u2139\ufe0f No longer checked: " + news.lost.join(", ").slice(0, 200), color: 0xe67e22, fields: [], footer: { text: "Watchdog" },
+    description: "It was failing when it was last seen. Nothing shows that it is fixed, and the health check hasn't looked at it for 3 days. " + when }];
   // something is over while another check still fails: say what is over, and that the rest is known
   if (failing.length && !news.fresh.length && news.over.length) {
     const rest = off.filter((o) => !failing.includes(o.w + " listings")).map((o) => "**" + o.w + "**: " + offText([o])).concat(failing.map((n) => "**" + n + "**: " + ((byName[n] && byName[n].detail) || "failing")), held).join("\n").slice(0, 1000);
@@ -3945,7 +3947,7 @@ async function wdDM(env, ids, embeds) {
 // One DM per incident: when a check starts failing that wasn't failing before, when everything is green again after a
 // failure, or when the watchdog fixed something new. A failing check whose wording changes, or one of several clearing
 // while others still fail, sends nothing (Nov 15 to 29: 5 of 21 alerts were the same problem reworded).
-export function wdWorth(wd, prev) { const n = wdNews(wd, prev); return n.fresh.length > 0 || n.over.length > 0; }
+export function wdWorth(wd, prev) { const n = wdNews(wd, prev); return n.fresh.length > 0 || n.over.length > 0 || n.lost.length > 0; }
 // fresh: urgent checks that just started failing. over: what ended and the owner wasn't told yet. Ordinary checks share one
 // end message, sent when the last of them is fine again. A check of its own kind (OWN, or alert: "own" in the watchdog's
 // file) can stay red for days or weeks (a source offline, a weekly job that failed): it gets its own end, and never holds back the others'.
@@ -3961,11 +3963,24 @@ function wdNews(wd, prev) {
   const all = wd.checks || [];
   const OWN = new Set(["weekly fact check", "jobs still failing"].concat(((prev && prev.own) || []).filter((x) => !all.some((c) => key(c.name) === x)), all.filter((c) => c.alert === "own").map((c) => key(c.name))));
   const urgent = (list) => (list || []).filter((x) => !LATER.has(key(x))), has = (list, x) => list.some((y) => key(y) === key(x));
-  const before = urgent(prev && prev.failing), blind = all.filter((c) => c.unknown).map((c) => c.name);
-  const held = before.filter((x) => has(blind, x) && !has(wd.failing || [], x)), now = urgent(wd.failing).concat(held), was = ((prev && prev.open) || []).concat(before);
+  // held: it was failing, and this report doesn't show how it is: its line can't be read, or isn't there at all (gone: since
+  // when). A reminder ("Accounts backup, day 3") goes by the line it belongs to.
+  const before = urgent(prev && prev.failing), line = (x) => key(x).replace(/, day \d+$/, ""), gone = {};
+  let held = before.filter((x) => {
+    if (has(wd.failing || [], x)) return false;
+    const c = all.filter((y) => key(y.name) === line(x));
+    if (!c.length) gone[key(x)] = (prev.gone || {})[key(x)] || wd.at;
+    return !c.length || c.some((y) => y.unknown);
+  });
+  const now = urgent(wd.failing).concat(held), was = ((prev && prev.open) || []).concat(before);
   const ended = was.filter((x, i) => !has(now, x) && !has(was.slice(0, i), x)), left = now.some((x) => !OWN.has(key(x)));
-  const over = ended.filter((x) => OWN.has(key(x)) || !left).map(nm), open = now.map(nm).concat(ended.map(nm).filter((x) => !over.includes(x)));
-  return { fresh: now.filter((x) => !has(before, x)).map(nm), over, open: [...new Set(open)], own: [...OWN], held };
+  const over = ended.filter((x) => OWN.has(key(x)) || !left).map(nm),
+    fresh = now.filter((x) => !has(before, x)).map(nm);
+  // a line that stays away for 3 days isn't checked any more (renamed, switched off): told once as that, never as fixed
+  const lost = fresh.length || over.length ? [] : held.filter((x) => gone[key(x)] && wd.at - gone[key(x)] > 3 * 86400);
+  held = held.filter((x) => !lost.includes(x)); lost.forEach((x) => delete gone[key(x)]);
+  const open = now.map(nm).concat(ended.map(nm).filter((x) => !over.includes(x))).filter((x) => !has(lost, x));
+  return { fresh, over, open: [...new Set(open)], own: [...OWN], held, gone, lost: lost.map(nm) };
 }
 // One owner alert, true once Discord accepted it or the owner switched this kind of message off. again: a repeat of a
 // refused DM, not kept a second time in the owner's list. retry: false: both callers try again by themselves.
@@ -4110,11 +4125,12 @@ async function watchdogAlert(env) {
   const t = Math.floor(Date.now() / 1000), waiting = !!(prev && prev.tried);
   if (prev && prev.at >= wd.at && !waiting) return;
   const keep = (x) => env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], ...x }));
-  if (waiting && t - prev.tried < 1800) { if (wd.at > prev.at) await keep({ told: prev.told, open: prev.open, own: prev.own, tried: prev.tried }); return; }
-  const base = prev && { failing: (prev.told || prev.failing || []).concat(prev.held || []), open: prev.open, own: prev.own }, news = wdNews(wd, base);
-  if (!prev || !(news.fresh.length || news.over.length)) return keep({ open: news.open, own: news.own, held: news.held });
-  await keep({ told: base.failing, open: base.open, own: news.own, tried: t });      // before telling: a restart in between tries again, half an hour later
-  if (await tellOwner(env, wdEmbeds(wd, base, await worldsOff(env))[0], waiting)) await keep({ open: news.open, own: news.own, held: news.held });
+  if (waiting && t - prev.tried < 1800) { if (wd.at > prev.at) await keep({ told: prev.told, open: prev.open, own: prev.own, gone: prev.gone, tried: prev.tried }); return; }
+  const base = prev && { failing: (prev.told || prev.failing || []).concat(prev.held || []), open: prev.open, own: prev.own, gone: prev.gone }, news = wdNews(wd, base);
+  const seen = { open: news.open, own: news.own, held: news.held, gone: news.gone };
+  if (!prev || !(news.fresh.length || news.over.length || news.lost.length)) return keep(seen);
+  await keep({ told: base.failing, open: base.open, own: news.own, gone: { ...news.gone, ...base.gone }, tried: t });      // before telling: a restart in between tries again, half an hour later
+  if (await tellOwner(env, wdEmbeds(wd, base, await worldsOff(env))[0], waiting)) await keep(seen);
 }
 async function watchdogTest(me, env) {
   const saved = (await env.ACCOUNTS.get("wd:admins", "json")) || [];
@@ -4124,7 +4140,7 @@ async function watchdogTest(me, env) {
   const at = Math.floor(Date.now() / 1000);
   const broken = { at, failing: ["Fresh prices", "!price (api.maplefm.gg)"], repairs: [{ what: "restarted the live pump (prices were stale)", ok: true }],
     checks: [{ name: "Fresh prices", detail: "updated 52 min ago" }, { name: "!price (api.maplefm.gg)", detail: "status 522" }] };
-  const healed = { at: at + 900, failing: [], repairs: [], checks: (live && live.checks) || new Array(14).fill({}) };
+  const healed = { at: at + 900, failing: [], repairs: [], checks: (live && live.checks) || broken.checks };
   const embeds = [{ title: "Sample alerts", description: "This is a test. Here's what the watchdog sends when something breaks, then when it's fixed.", color: 0x6d3fd1 }]
     .concat(wdEmbeds(broken, { failing: [] })).concat(wdEmbeds(healed, broken));
   if (live) embeds.push({ title: "Right now", color: live.ok ? 0x2ecc71 : 0xe5484d, description: (live.ok ? "All " + live.checks.length + " checks passing. " : "Failing: " + live.failing.join(", ") + ". ") + "Last check <t:" + live.at + ":R>." });

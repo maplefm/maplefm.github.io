@@ -22,7 +22,9 @@ function rig() {
     if (u.startsWith("https://discord.invalid") && o.method === "POST") { if (w.refuse) return new Response("{}", { status: 503 }); (/\/channels\/dm-/.test(u) ? w.dm : w.elsewhere).push({ to: u.split("/")[4], e: (JSON.parse(o.body).embeds || [])[0] || {} }); return new Response("{}"); }
     return new Response("", { status: 404 }); };
   // one health check, then the server's own five-minute timer
-  w.check = async (failing, own = [], min = 60, blind = []) => { T += min * 60e3; const names = [...new Set([F, "Fresh prices", "Price board", ...failing, ...blind])];
+  // like the real report, every check keeps its line once it has one; gone: lines that aren't in this report
+  const lines = new Set([F, "Fresh prices", "Price board"]);
+  w.check = async (failing, own = [], min = 60, blind = [], gone = []) => { T += min * 60e3; failing.concat(blind).filter((n) => !/, day \d+$/.test(n)).forEach((n) => lines.add(n)); const names = [...new Set([...lines, ...failing])].filter((n) => !gone.includes(n));
     wd = { at: Math.floor(T / 1000), ok: !failing.length, failing, repairs: [], checks: names.map((n) => ({ name: n, ok: !failing.includes(n), ...(own.includes(n) ? { alert: "own" } : {}), ...(blind.includes(n) ? { unknown: true } : {}), detail: n === F ? (failing.includes(n) ? W.bad[1] : W.ok[1]) : failing.includes(n) ? "updated 52 min ago" : "loads" })) };
     const n = w.dm.length, jobs = []; await (w.server || M).default.scheduled({ cron: "*/5 * * * *", scheduledTime: T }, env, { waitUntil: (p) => jobs.push(p) }); await Promise.allSettled(jobs); return w.dm.slice(n); };
   w.kept = () => { try { return sq.prepare("SELECT title, pinged FROM ownerfeed WHERE kind = 'alert' ORDER BY id").all(); } catch { return []; } };
@@ -110,4 +112,27 @@ is("unread while another message waits: that one arrives, without an end for it"
 w = rig(); await w.check([]); r = await w.check([], [], 60, [F]); is("never failed and can't be read: nothing", r.length === 0, titles(r));
 w = rig(); await w.check([]); await w.check(["Price board"], ["Price board"]); await w.check([], ["Price board"]); await w.check(["Price board", "Fresh prices"]); r = await w.check(["Price board"]);
 is("a check that is no longer its own kind shares the end again", r.length === 0, titles(r));
+// a line that isn't in the report at all shows nothing: not a fault that is over
+const B = "Accounts backup", JF = "Jobs still failing";
+for (const x of [B, JF]) {
+  w = rig(); await w.check([]); await w.check([x]); r = await w.check([], [], 60, [], [x]);
+  is(x + " was failing and its line is gone: no all-clear", r.length === 0, titles(r));
+  r = await w.check([]); is("  it is back and fine: one all-clear", r.length === 1 && text(r[0]).includes(x) && /healthy|Fixed/.test(titles(r)), titles(r));
+  is("  once", (await w.check([])).length === 0);
+}
+w = rig(); await w.check([]); await w.check([B]); await w.check([], [], 60, [], [B]); r = await w.check([B]);
+is("the line comes back still failing: no second warning", r.length === 0, titles(r));
+w = rig(); await w.check([]); await w.check([B, "Price board"]); r = await w.check([], [], 60, [], [B]);
+is("another fault is over meanwhile: not called healthy", !/healthy/.test(titles(r)) && !/Fixed[^/]*Accounts backup/.test(titles(r)), titles(r));
+w = rig(); await w.check([]); await w.check([B, "Price board", F]); r = await w.check([F], [], 60, [], [B]); r = r.concat(await w.check([], [], 60, [], [B]));
+is("  the fact check's end names the missing one as still open", r.length === 1 && /Fixed: Weekly fact check/.test(titles(r)) && /Accounts backup.*isn't in the health check's report/.test(text(r[0])), titles(r));
+w = rig(); await w.check([]); await w.check([B]); r = []; for (let i = 0; i < 24 * 5; i++) r = r.concat(await w.check([], [], 60, [], [B]));
+is("a line that stays away: told once after 3 days as no longer checked, never as fixed", r.length === 1 && /No longer checked: Accounts backup/.test(titles(r)) && !/fixed:|healthy/i.test(titles(r)), titles(r));
+r = await w.check([]); is("  and nothing more when it is back and fine", r.length === 0, titles(r));
+w = rig(); await w.check([]); await w.check([B]); w.refuse = true; r = []; for (let i = 0; i < 80; i++) await w.check([], [], 60, [], [B]); w.refuse = false; for (let i = 0; i < 5; i++) r = r.concat(await w.check([], [], 60, [], [B]));
+is("  also when Discord refuses it at first", r.length === 1 && /No longer checked/.test(titles(r)), titles(r));
+w = rig(); await w.check([]); await w.check([B]); await w.check([B, B + ", day 2"]); r = await w.check([B, B + ", day 3"]);
+is("the daily reminder of a missing backup still comes", r.length === 1 && text(r[0]).includes("day 3"), titles(r));
+r = await w.check([], [], 60, [], [B]); is("  its line gone: no all-clear for the reminder either", r.length === 0, titles(r));
+r = await w.check([]); is("  the backup is back: one all-clear", r.length === 1 && text(r[0]).includes(B), titles(r)); is("  once", (await w.check([])).length === 0);
 console.log(fails ? fails + " did not hold" : "all held"); process.exit(fails ? 1 : 0);

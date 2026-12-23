@@ -15,7 +15,7 @@ def run(block, **ns):
 RED, FINE, UNKNOWN = (False, False), (True, False), (True, True)
 
 # every scheduled job by itself: the lines from the list of jobs to "Jobs on schedule"
-jobs = "if True:\n" + cut("    late, failing_now, unread = ", "    # 4c. ")
+jobs = "if True:\n" + cut("    late, failing_now, unread, unjudged = ", "    # 4c. ")
 stamp = lambda h: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - h * 3600))
 def still(*answers):
     """answers: for each job, a list of (conclusion, branch), newest first, or None when GitHub doesn't answer"""
@@ -26,7 +26,8 @@ def still(*answers):
     return run(jobs, gh=gh, EVERY={k: 34 for k in a})["Jobs still failing"]
 S, F, C, N = ("success", "main"), ("failure", "main"), ("cancelled", "main"), (None, "main")
 for n, a, want in (("a job that failed", ([F, S], [S]), RED), ("all green", ([S, F], [S]), FINE), ("its next run is under way", ([N, F, S], [S]), RED), ("its next run was cancelled", ([C, F, S], [S]), RED),
-                   ("a green try on a working branch", ([("success", "try"), F], [S]), RED), ("a red try on a working branch", ([("failure", "try"), S], [S]), FINE), ("only cancelled runs on file", ([C], [S]), FINE),
+                   ("a green try on a working branch", ([("success", "try"), F], [S]), RED), ("a red try on a working branch", ([("failure", "try"), S], [S]), FINE), ("only cancelled runs on file", ([C], [S]), UNKNOWN), ("no runs on file", ([], [S]), UNKNOWN),
+                   ("only green tries on working branches", ([("success", "try")] * 8, [S]), UNKNOWN), ("only cancelled runs, another job failed", ([C] * 8, [F]), RED),
                    ("GitHub doesn't answer for any job", (None, None), UNKNOWN), ("it doesn't answer for one, the rest is green", (None, [S]), UNKNOWN), ("it doesn't answer for one, another failed", (None, [F]), RED)):
     x = still(*a); ok("jobs: " + n, x[:2] == want, x)
 
