@@ -25,7 +25,7 @@ jobs:
           git config --global user.name maplefm
           git config --global user.email maplefm@users.noreply.github.com
           git fetch -q origin main && git worktree add -q /tmp/main origin/main
-          git clone -q -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch   # the newest state only: the report reads no history
           cd /tmp/arch && mkdir -p data
           cp data/report-store.json /tmp/report-store.before.json 2>/dev/null || echo '{}' > /tmp/report-store.before.json
           python3 /tmp/main/tools/report.py data /tmp/main/data/itemdb.json data/report.json

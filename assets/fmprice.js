@@ -14,6 +14,13 @@
   var WORLD = world(), HOME = WORLD === "Windia";
   window.fmWorld = WORLD;
   window.fmPriceFile = "summary-" + (HOME ? "" : WORLD.toLowerCase() + "-") + "public.json";
+  // this world's prices: the small file first, the whole public summary only when that one can't be
+  // had. A page with its own loader hands it over: get(address, tries)
+  window.fmPrices = function (get) {
+    var data = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/", m5 = "?m=" + Math.floor(Date.now() / 3e5);
+    get = get || function (u) { return fetch(u).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
+    return get(data + "prices-" + WORLD.toLowerCase() + ".json" + m5, 1).then(function (j) { if (!j || !j.rows) throw 0; return j; }).catch(function () { return get(data + window.fmPriceFile + m5, 2); });
+  };
   // the world changed in another tab, or before coming Back to a page the browser kept: load the page again, so its
   // prices, totals and best maps are never part one world's and part the other's
   function again() { if (world() !== WORLD) location.reload(); }
@@ -75,8 +82,7 @@
     say("Couldn't load today's FM prices just now, so these are Windia's " + (builtAt ? "from " + when(builtAt) + ", when this page was built" : "from when this page was built, and may be out of date") + ". Reload to try again.", true);
   }
   var done = false, timer = setTimeout(function () { if (!done) { done = true; fallback(); } }, 12000);
-  fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/" + window.fmPriceFile + "?m=" + Math.floor(Date.now() / 3e5))
-    .then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+  window.fmPrices().then(function (s) {
       if (done) return; done = true; clearTimeout(timer);
       if (!s || !s.rows) { fallback(); return; }
       var P = {}; s.rows.forEach(function (r) { if (r && r.item && r.typ) P[r.item] = r.typ; });
