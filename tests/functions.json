@@ -1356,8 +1356,7 @@
    "item=",
    "mega",
    "positions",
-   "sell",
-   "side"
+   "sell"
   ],
   "reads and sends": [
    "\"/data/mobs.json",
