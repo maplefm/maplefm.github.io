@@ -255,7 +255,7 @@
     var h = '<div class="b2-fp" id="b2-fp" role="group" aria-label="Filters">';
     h += '<div class="b2-frow"><span class="b2-fl">' + SN[m.P] + "</span>" + seg("fmode", [["min", "At least"], ["exact", "Exactly"]], f.mode, SN[m.P] + " filter") + step("v", f.v, vs[0], vs[vs.length - 1], SN[m.P]) + "</div>";
     m.sec.forEach(function (k) { h += '<div class="b2-frow"><span class="b2-fl">' + SN[k] + ' at least</span>' + step("sec:" + k, f.sec[k], 0, 99, SN[k]) + "</div>"; });
-    h += '<div class="b2-frow"><label class="b2-fl" for="b2-max">Max price</label><input id="b2-max" class="b2-in" inputmode="decimal" placeholder="e.g. 3m or 800k" value="' + (f.max != null ? fmt(f.max) : "") + '"></div>';
+    h += '<div class="b2-frow"><label class="b2-fl" for="b2-max">Max price</label><input id="b2-max" class="b2-in" inputmode="text" placeholder="e.g. 3m or 800k" value="' + (f.max != null ? fmt(f.max) : "") + '"></div>';
     if (s.cond !== "clean") h += '<div class="b2-frow"><span class="b2-fl">Slots left at least</span>' + step("left", f.left, 0, m.slots || 10, "Slots left") + "</div>";
     h += '<div class="b2-frow"><span class="b2-fl">Seen within</span>' + seg("fresh", [["0", "Any"], ["3600000", "1h"], ["21600000", "6h"], ["86400000", "24h"]], String(f.fresh), "Seen within") + "</div>";
     h += '<div class="b2-frow"><label class="b2-fl" for="b2-listed">Only values listed now</label><input type="checkbox" id="b2-listed" data-listed' + (f.listed ? " checked" : "") + "></div>";
