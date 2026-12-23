@@ -178,24 +178,26 @@
 
   // ---------- keeping up: the deals follow the data and the world, a moment after they change
   var last = null, lw = "", sw = "", asked = false;   // sw = the world whose prices were said last
-  function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(again, again); else noDeals(); }); } if (d !== last || F.world() !== lw) { last = d; if (sw && sw !== F.world()) told.textContent = "Now showing " + F.world() + " prices"; sw = lw = F.world(); away(); drawDeals(); } }
+  function tick() { var d = D(); if (!d || !d.snap) { if (F.world() !== lw) { lw = F.world(); drawDeals(true); } return; } if (!asked) { asked = true; F.deals().then(function (L) { DL = L; if (L) L._.refs().then(again, again); else noDeals(); }); } if (d !== last || F.world() !== lw) { last = d; if (sw && sw !== F.world()) told.textContent = "Now showing " + F.world() + " prices"; sw = lw = F.world(); away(); drawDeals(); old(); } }
   // scanning from this tab: the line that says so, and opens Stop, sits under the search box and never over the prices
   if ($("scanpill")) $("oldline").parentNode.insertBefore($("scanpill"), $("oldline"));
   // no new scans for half an hour: the page says how old its prices are, in words, on phones too
   function old() { var o = $("oldline"), t = +$("livepill").dataset.last || 0, d = D(), late = t && d && d.list.length && Date.now() - t > 18e5; if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); } if (late) o.textContent = "Prices may be out of date. Last scan " + ago(t) + "."; }
   drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); setTimeout(old, 4000); addEventListener("resize", function () { words(); drawDeals(); }); words();
   // no prices after ten seconds: say so, and offer the one thing that helps
-  setTimeout(function () { var e = $("empty"); if (firstRows.children.length || !e) return; document.body.classList.add("noprices"); new MutationObserver(function (m, o) { if (firstRows.children.length) { o.disconnect(); document.body.classList.remove("noprices"); } }).observe(firstRows, { childList: true }); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); keepTrying(); }, 10000);
+  // (asked of the loaded prices, never of the rows on screen: a search with no match has no rows either)
+  function got() { var d = D(); return !!(d && d.list.length); }
+  setTimeout(function () { var e = $("empty"); if (got() || !e) return; document.body.classList.add("noprices"); $("livetxt").textContent = $("livepill").title = "No prices"; var back = setInterval(function () { if (got()) { clearInterval(back); document.body.classList.remove("noprices"); } }, 100); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); keepTrying(); }, 10000);
   // what the page says it does: a small file is asked for every 20 seconds, and once the site and the prices both answer the
   // page loads again, as the button does. Not while someone is typing or the tab is out of sight, and further apart each time
   // it didn't help, up to 5 minutes
   function keepTrying() {
     var n = 0; try { n = +sessionStorage.getItem("fm-again") || 0; } catch (e) {}
     var from = Date.now() + (n ? Math.min(300, 20 * Math.pow(2, n)) * 1000 : 0), t = setInterval(function () {
-      if (firstRows.children.length) { clearInterval(t); try { sessionStorage.removeItem("fm-again"); } catch (e) {} return; }
+      if (got()) { clearInterval(t); try { sessionStorage.removeItem("fm-again"); } catch (e) {} return; }
       if (document.hidden || q.value || Date.now() < from) return;
       Promise.all(["https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/lifetime-public.json", "/robots.txt"].map(function (u) { return fetch(u, { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; }); }))
-        .then(function () { if (firstRows.children.length || q.value) return; clearInterval(t); try { sessionStorage.setItem("fm-again", n + 1); } catch (e) {} location.reload(); }, function () {});
+        .then(function () { if (got() || q.value) return; clearInterval(t); try { sessionStorage.setItem("fm-again", n + 1); } catch (e) {} location.reload(); }, function () {});
     }, 20000);
   }
 })();

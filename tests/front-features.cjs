@@ -77,6 +77,8 @@ async function places(b, s) {
   await menu(p, s); await press(p, "#m-about"); ok(s, "About opens", await p.locator("#help").isVisible()); await go(p, "");
   await menu(p, s); await press(p, "label:has(#m-night)"); ok(s, "Night mode turns the page dark and stays", await p.evaluate(() => document.documentElement.dataset.theme === "dark" && localStorage.getItem("fm-night") === "true"));
   await go(p, ""); await menu(p, s); await press(p, "label:has(#m-activity)"); await p.waitForTimeout(900); const a = await seen(p, "#activity"); ok(s, "the sales and activity panel opens where the player sees it", a && a.y < p.viewportSize().height && /units sold/i.test(await p.locator("#activity").innerText()), a);
+  // 7 and 30 days may only stand there together when they differ: with a week of sales in the page they were the same numbers twice
+  { const k = () => p.evaluate(() => document.querySelector("#act .kpis").innerText), two = await p.locator("#aseg button").count(), wk = await k(); if (two) { await p.locator("#aseg button").nth(1).click(); await p.waitForTimeout(400); } ok(s, "its period is true: 30 days is never the same week again", two ? (await k()) !== wk : /Last 7 days/.test(await p.locator("#aseg").innerText()), [two, wk]); }
   ok(s, "no errors on the way", !p.errs.length, p.errs); await p.context().close();
 }
 async function links(b, s) {
@@ -151,6 +153,11 @@ async function reader(b, s) {
 }
 // "This page keeps trying": when the prices can be had again, they come without a press
 async function outage(b, s) {
+  // an empty list is not an outage: with the prices in, a search or a filter that matches nothing keeps saying so after the page's ten second check
+  await Promise.all([["a word nobody knows", (p) => typeIn(p, "Xqzvv Wwkj")], ["a filter with nothing in it", (p) => p.evaluate(() => { const c = document.getElementById("wonly"); if (c.type === "checkbox") { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } else c.click(); })]].map(async ([t, f]) => {
+    const p = await open(b, s); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await f(p); const at = await p.evaluate(() => Math.round(performance.now())); await p.waitForFunction(() => performance.now() > 13000 && fmD() && fmD().snap, null, { timeout: 60000 }); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => [document.querySelectorAll(":is(#rows, .rowg) tr[data-item]").length, document.getElementById("empty").innerText.split("\n")[0], document.body.classList.contains("noprices")]);
+    ok(s, t + ": the page never says that prices aren't loading", at < 9500 && r[0] === 0 && !/loading/i.test(r[1]) && r[1] && !r[2], [at, r]); await p.context().close(); }));
   const p = await open(b, s); let dead = true; await p.context().route(/api\.maplefm\.gg|raw\.githubusercontent|\/data\/itemdb/, (r) => dead ? r.abort() : r.fallback()); await p.evaluate(() => localStorage.clear()); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
   await p.locator("#empty button").waitFor({ timeout: 20000 }); ok(s, "no prices at all: the page says so, with a Try again", /keeps trying/.test(await p.locator("#empty").innerText())); dead = false;
   ok(s, "and brings them back by itself within a minute", await p.waitForFunction(() => document.querySelectorAll("#rows tr[data-item]").length > 5, null, { timeout: 60000 }).then(() => true, () => false)); await p.context().close();

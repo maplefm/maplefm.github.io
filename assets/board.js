@@ -6386,8 +6386,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   };
   function renderActivity() {
     var box = $("act"); if ($("activity").hidden) return; box.textContent = "";
-    var seg = $("aseg"); seg.textContent = "";
-    [[7, "7D"], [30, "30D"]].forEach(function (x) { var b = el("button", null, x[1]); b.type = "button"; b.setAttribute("aria-pressed", state.actDays === x[0]); b.addEventListener("click", function () { state.actDays = x[0]; renderActivity(); }); seg.appendChild(b); });
+    // 30 days is offered only when the page holds sales older than 7 days: otherwise both buttons show the same numbers
+    var seg = $("aseg"), more = D.sales.some(function (l) { return Date.now() - l.t > 8 * DAY; }); seg.textContent = more ? "" : "Last 7 days"; seg.className = more ? "seg" : ""; if (!more) state.actDays = 7;
+    if (more) [[7, "7D"], [30, "30D"]].forEach(function (x) { var b = el("button", null, x[1]); b.type = "button"; b.setAttribute("aria-pressed", state.actDays === x[0]); b.addEventListener("click", function () { state.actDays = x[0]; renderActivity(); }); seg.appendChild(b); });
     var now = Date.now(), S = D.sales.filter(function (l) { return now - l.t <= state.actDays * DAY; });
     if (!S.length) S = D.sales.slice();
     var mes = 0, units = 0, byH = {}, byD = {}, byI = {}, grid = {};
@@ -7068,7 +7069,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     $("livepill").classList.toggle("stale", stale); $("livepill").dataset.last = lastT;   // the front page says it in words when it is old (front.js)
     // the quick first board (preview) may not carry a time yet: it stays "Loading" instead of flashing "No scans yet",
     // which was wide enough to wrap the header and shift the whole page (CLS 1.1 on desktop, Nov 29 2026)
-    if (!lastT && D.preview) return;
+    if (!lastT && (D.preview || !D.list.length)) return;
     $("livetxt").textContent = !lastT ? "No scans yet" : stale ? "Delayed" : "Live";
     $("livepill").title = lastT ? (stale ? "No new scans in the last 30 minutes. " : "Players are scanning now. ") + "Newest scan " + ago(lastT) + "." : "No scans yet";
   }
