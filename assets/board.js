@@ -7681,7 +7681,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var s = newestSales(), d = $("drawer");
     d.hidden = !s.length; if (!s.length) return;
     var f = s[0], dl = $("dlast"); dl.textContent = "";
-    dl.appendChild(el("b", null, f.s)); dl.appendChild(document.createTextNode(" sold " + showName(f.i) + " for ")); dl.appendChild(money(f.p)); dl.appendChild(document.createTextNode(" · " + ago(pubT(f))));
+    dl.appendChild(el("b", null, swho(f, "Someone"))); dl.appendChild(document.createTextNode(" sold " + showName(f.i) + " for ")); dl.appendChild(money(f.p)); dl.appendChild(document.createTextNode(" · " + ago(pubT(f))));
     $("pt-last").textContent = ""; [].forEach.call(dl.childNodes, function (n) { $("pt-last").appendChild(n.cloneNode(true)); }); $("pt-sales").hidden = false;
     var box = $("dlist"), sig = s.map(function (l) { return l.s + l.i + l.p + ago(l.t) + (l.x ? 1 : 0); }).join("|");
     if (box.dataset.sig === sig) return; box.dataset.sig = sig; box.textContent = "";
