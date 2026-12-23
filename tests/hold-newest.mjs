@@ -153,6 +153,22 @@ for (const w of ["Windia", "Zenith"]) {
   is("another scanner finds the second copy, a deal, later: 15 minutes from then", "S11", 9);
   is("the second copy is a deal too: it doesn't lengthen the first one's time", "S12", 0);
   is("two copies, one read now and then and one read differently: once 15 minutes", "S13", 0); }
+// a copy whose stats are read in another way every minute. And no new prices for 90 minutes: nobody can be sure of them from
+// minute 30, so a listing that comes after that waits 25 minutes, and stats read after that wait start a protection of their own
+{ restart(true); db.exec("DELETE FROM fast"); clock += 6 * 3600e3; const t0 = clock, x = (a, n) => ({ SLOTS: 5, UP: 0, ATT: a, ...(n ? { ACC: n } : {}) }), shown = {}, ks = [20, 21, 22, 23, 24, 25].map((n) => "S" + n);
+  commits = [{ sha: SHA("many"), t: t0, files: { summary: { at: t0, rows: [{ item: "Work Gloves", typ: 1000, hl: [[3000, 5, 0, { ATT: 4 }]] }], held: {} }, discord_dealfeed: [{ asof: Math.floor(t0 / 1000) + 9e4, run: "1", gaps: [] }] } }];
+  const row = (s, st) => ({ s, i: "Work Gloves", p: 2000, q: 1, t: nowS(), r: "FM5", c: 2, x: st });
+  for (let m = 1; m <= 95; m++) { clock = t0 + m * 60e3;
+    for (let i = 0; i < 2; i++) { clock += 5e3; const n = m * 2 + i; if (m <= 60) await upload([row("S20", n === 60 ? x(4) : x(2, n)), row("S21", n === 3 ? x(4) : x(2, n)), row("S22", x(4, n))]); }      // 120 readings each
+    if (m >= 35) await upload([row("S23", x(m < 65 ? 2 : 4)), row("S24", x(m < 50 ? 2 : 4)), row("S25", x(2))]);
+    await I.holdRule(env, "Windia"); const v = await look("Windia"); for (const k of ks) (shown[k] = shown[k] || []).push(v.has(k) ? 1 : 0); }
+  const is = (n, k, from, a, b) => ok(n, shown[k].slice(from - 1, 60 + (from > 30 ? 35 : 0)).join("") === shown[k].slice(from - 1, 60 + (from > 30 ? 35 : 0)).map((_, i) => (i + from >= a && i + from < b ? 0 : 1)).join(""), shown[k].join(""));
+  is("the 60th way its stats were read makes it a deal: 15 minutes from then", "S20", 1, 30, 45);
+  is("the second one did, and a hundred others follow: 15 minutes, once", "S21", 1, 1, 16);
+  is("every one of them does: 15 minutes, once", "S22", 1, 1, 16);
+  is("old prices: a listing waits 25 minutes, and stats read later that make it a deal hide it again, 15 minutes", "S23", 65, 65, 80);
+  is("old prices: stats read during those 25 minutes don't make them longer", "S24", 35, 35, 60);
+  is("old prices: an ordinary listing waits 25 minutes", "S25", 35, 35, 60); }
 // the same while prices are made every 8 minutes, by a build that saw no stats and wrote nothing down. One that failed left
 // the archive newer than its prices, and there a scan without stats
 { restart(true); db.exec("DELETE FROM fast"); clock += 6 * 3600e3; const t0 = clock, x = { SLOTS: 5, UP: 0, ATT: 4 }, shown = [], down = []; commits = [];
@@ -178,7 +194,7 @@ if (!ONLY) ok("asking GitHub again with the version we have is free of its allow
 if (process.env.NUMBERS) for (const x of num) console.log(x.join(" | "));
 if (process.env.FAULTS) for (const [n, file, old, now, only, want] of [
   ["listings wait for nothing", "hold.js", "return at > table.sure;", "return false;", "won't name", "no protected deal is shown early"],
-  ["they wait for good", "hold.js", "nowS * 1000 - first >= MAX_S * 1000) return false;", "false) return false;", "down altogether for 60", "waits longer than 25 minutes"],
+  ["they wait for good", "hold.js", "nowS * 1000 - from >= MAX_S * 1000 && ", "false && ", "down altogether for 60", "waits longer than 25 minutes"],
   ["the wait begins again with every scan", "fast.js", "value: row.f || x.posted", "value: x.posted", "down altogether for 60", "waits longer than 25 minutes"],
   ["GitHub's old answer counts as new", "index.js", "return last && at - last.at < 300e3 ? last : null;", "return last && at - last.at < 300e3 ? { sha: last.sha, at } : null;", "short failures", "no protected deal is shown early"],
   ["a date in the future believed", "hold.js", "table.at <= nowMs + 60e3 ? Math.min(table.at, nowMs) : 0", "true ? table.at : 0", "5 days ahead", "no protected deal is shown early"],
@@ -187,6 +203,8 @@ if (process.env.FAULTS) for (const [n, file, old, now, only, want] of [
   ["a copy is judged by its own stats only", "hold.js", "[r.x ? r : null, ...", "r.x ? [r] : [null, ...", "nothing else", "two copies at one price"],
   ["the second copy starts the clock again", "hold.js", "filter((v) => (holdBits(e, u, v.x) & more) === more)", "filter((v) => JSON.stringify(v.x) === JSON.stringify(r.x))", "nothing else", "doesn't lengthen the first"],
   ["a scan without stats says it is no deal", "hold.js", "[r.x ? r : null, ...[...looks.stats.values()].map((v) => v.x)]", "[r.x ? r : null]", "nothing else", "another only sees it"],
+  ["the newest of very many readings is dropped", "fast.js", "json_array_length(${had}) >= 40 THEN json_remove(${had}, '$[1]')", "json_array_length(${had}) >= 40 THEN json_remove(${had}, '$[#-1]')", "nothing else", "60th way"],
+  ["old prices: stats read later don't count", "hold.js", "&& !(table && h && h.start * 1000 >= from + MAX_S * 1000)) return false;", ") return false;", "nothing else", "hide it again"],
   ["the stats of an earlier look are forgotten", "fast.js", "THEN ${had}\n", "THEN '[]'\n", "nothing else", "every other time"],
   ["the raw download judges each document by itself", "index.js", "if (hp) hp.looks =", "if (hp) hp.none =", "nothing else", "nor does the raw"],
   ["the clock starts again once prices were made", "hold.js", "if (table && since) t =", "if (table && since > table.at - 600e3) t =", "nothing else", "never saw"],

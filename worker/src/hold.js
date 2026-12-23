@@ -146,7 +146,7 @@ function look(r, table, rec, nowS, looks) {
     if (!post && rec && rec.posts[k]) post = rec.posts[k];
   }
   if (!post && rec && !e) post = rec.byPrice[holdKey(r.s, "", r.p)] || null;      // a name nobody knows: any post of this seller at this price
-  const u = (r.p || 0) / Math.max(1, r.q || 1), plain = holdBits(e, u, null), bits = holdBits(e, u, r.x), last = Math.min(r.t || nowS, nowS);
+  const u = (r.p || 0) / Math.max(1, r.q || 1), plain = holdBits(e, u, null), bits = holdBits(e, u, r.x), last = seenLast(r, looks, nowS);
   // The clock of something the prices' own build hasn't written down runs from the first look that showed it, not from the
   // newest scan: when the listing first reached us, or, if its stats make it more of a deal, when they were first read
   const more = bits & ~plain & (plain & B_ITEM ? 0 : plain ? B_LINE : B_LINE | B_COULD);
@@ -157,9 +157,11 @@ function look(r, table, rec, nowS, looks) {
   const start = holdStart(seen, post, bits, t, rec);
   return start ? { start, seen, end: holdEnd(start, post, rec) } : null;
 }
+// the newest scan that showed the listing, whichever look it was (s)
+const seenLast = (r, looks, nowS) => Math.min(Math.max(r.t || nowS, looks.last), nowS);
 // a row without its own time has its upload's
 const ownTime = (r, d, nowS) => (r && !r.t ? Object.assign({}, r, { t: Math.floor((Date.parse(d.at) || nowS * 1000) / 1000) }) : r);
-// The open rows of upload documents, by listing: when it first reached us (ms, by any scanner) and every reading of its
+// The open rows of upload documents, by listing: when it first reached us (ms, by any scanner), when it was last scanned (s) and every reading of its
 // stats { at, x } with the first moment we had it. One listing can be several copies with stats of their own, and the same
 // copy can be read differently: what one reading protects is protected for all of them (rule 2).
 // more: what listings() found in other documents
@@ -167,8 +169,9 @@ export function listings(docs, nowS, more) {
   const m = new Map();
   for (const d of docs) if (d && Array.isArray(d.rows)) for (const r of d.rows) {
     if (!r || r.so || r.k === "b" || nowS - ownTime(r, d, nowS).t >= 2 * MAX_S) continue;      // (older looks change nothing)
-    const k = holdKey(r.s, r.i, r.p), came = r.came || ownTime(r, d, nowS).t * 1000; let o = m.get(k);
-    if (!o) { const e = more && more.get(k); m.set(k, o = { came: Math.min(came, e ? e.came : came), stats: new Map(e ? e.stats : []) }); } else o.came = Math.min(o.came, came);
+    const k = holdKey(r.s, r.i, r.p), t = ownTime(r, d, nowS).t, came = r.came || t * 1000; let o = m.get(k);
+    if (!o) { const e = more && more.get(k); m.set(k, o = { came, last: 0, stats: new Map() }); if (e) Object.assign(o, e, { stats: new Map(e.stats) }); }
+    o.came = Math.min(o.came, came); o.last = Math.max(o.last, t);
     addReads(o.stats, r, came);
   }
   return m;
@@ -182,7 +185,7 @@ function addReads(stats, r, came) {
 }
 // what listings() found about this row
 export const looksOf = (all, r) => (all && nameKeys(r.i).map((n) => all.get(holdKey(r.s, n, r.p))).find(Boolean)) || undefined;
-const alone = (r) => ({ came: r.came || 0, stats: addReads(new Map(), r, r.came || 0) });
+const alone = (r) => ({ came: r.came || 0, last: 0, stats: addReads(new Map(), r, r.came || 0) });
 // the row once for each way it was read
 const readings = (r, looks) => [r.x ? r : null, ...[...looks.stats.values()].map((v) => v.x)].map((x) => (x === r ? r : Object.assign({}, r, { x })));
 // when a listing goes public (epoch seconds), 0 for "it was never protected"
@@ -200,11 +203,11 @@ export function isHeld(r, table, rec, nowS, came, looks) {
 // r: the row with one reading of its stats, own: as it came
 function held(r, own, table, rec, nowS, came, looks) {
   // a row this old with nothing written down is public, whatever it looks like
-  if (nowS - (r.t || nowS) >= MAX_S && !(table && table.old.has(r.s))) return false;
-  // nor is one that came 25 minutes ago while nobody could be sure of the prices, however often it is scanned again
-  const first = own.came || came;
-  if (first && (!table || first > table.sure) && nowS * 1000 - first >= MAX_S * 1000) return false;
-  const h = look(r, table, rec, nowS, looks);
+  if (nowS - seenLast(r, looks, nowS) >= MAX_S && !(table && table.old.has(r.s))) return false;
+  const h = look(r, table, rec, nowS, looks), first = own.came || came, from = looks.came ? Math.min(first, looks.came) : first;
+  // nor is one that came 25 minutes ago while nobody could be sure of the prices, however often it is scanned again. Only
+  // stats read after that, which make it a deal, protect it anew (rule 4)
+  if (first && (!table || first > table.sure) && nowS * 1000 - from >= MAX_S * 1000 && !(table && h && h.start * 1000 >= from + MAX_S * 1000)) return false;
   if (!h) return unsure(own, table, nowS, came);
   if (nowS >= h.end) return false;
   return !r.so || !!(h.seen && h.seen[2] > 0);
