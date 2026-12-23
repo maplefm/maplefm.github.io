@@ -574,6 +574,8 @@ jobs:
         run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
       - name: The written recovery steps, into empty stores
         run: node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
+      - name: The recovery test cleans up after itself
+        run: node tests/backup-cloud-cleanup.mjs
       - name: Planted faults
         run: python3 tests/backup-faults.py
   qa-faults:

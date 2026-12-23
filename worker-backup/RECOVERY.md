@@ -89,6 +89,14 @@ Whenever a restore replaces something, the old state is first sealed in `account
 Existing copies can't be opened by anyone. Make a new key on the recovery page, put its public half in `src/key.js` (and its fingerprint in `tests/backup-worker.mjs`), deploy, and the next copy opens with the new key.
 
 ## Rehearsing
-- On this computer, nothing created: `node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local`
-- On the real Cloudflare, with made-up accounts in three test stores it makes and deletes (accounts store, database, bucket): the same without `--local`. About 6 minutes.
+Made-up accounts only. You need git and Node 22 or newer, no key and no sign-in. About a minute:
+```
+git clone --depth 1 https://github.com/maplefm/maplefm.github.io.git
+cd maplefm.github.io
+npm i --no-save wrangler@4
+node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
+```
+The last line must read `all passed`. A line starting with `FAIL` names what broke. Warnings about SQLite are harmless.
+
+- On the real Cloudflare: sign in first (`npx wrangler login`), then the last command without `--local`. It makes three test stores (accounts store, database, bucket) and deletes them. About 6 minutes. If it can't delete one, it prints the name to delete by hand.
 - Every week by itself on GitHub (`backup-rehearsal` in smoke.yml).
