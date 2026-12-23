@@ -2808,6 +2808,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function lvRange() { var a = $("lv-min").value, b = $("lv-max").value; return [a === "" ? null : +a, b === "" ? null : +b]; }
   function visible() {
     var q = boardQ().trim().toLowerCase(), low = $("f-low").checked, onlySold = $("f-sold").checked, onlyBids = $("f-bids").checked, cash = $("f-cash").checked, cls = +$("cls").value || 0, lr = lvRange();
+    // the server's finished board is always the last 7 days without spot holders: another period or the spot holders need
+    // the raw listings in this page, so without them those two controls would do nothing and stay out of Filter (Dec 22 2026)
+    var own = !(D.snap || D.preview) || !!D.engine || hasRaw(); $("fwin").hidden = $("fspot").hidden = !own; if (!own) { $("win").value = "7"; $("f-spot").checked = false; }
     var fon = low || !cash || $("f-spot").checked || onlySold || onlyBids || lr[0] != null || lr[1] != null || $("win").value !== "7";
     $("fon").hidden = !fon;
     $("spotn").textContent = "Junk put up at silly prices to hold a shop spot" + (D.spotN ? " · " + fmt(D.spotN) + ($("f-spot").checked ? " shown" : " left out") : "");
