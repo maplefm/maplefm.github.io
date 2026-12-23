@@ -1449,6 +1449,9 @@ def link_account(cfg):
     if res.get("ok"): log("This watcher is now linked to", res.get("name") or "your account", "on maplefm.gg. Sales you catch count toward pay.")
     else: log("Link code not accepted:", res.get("error") or "unknown error")
 
+def plural(n, word):
+    return "%s %s%s" % (format(n, ","), word, "" if n == 1 else "s")
+
 def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
     """No token.txt: post new and changed listings of the last two days to the anonymous inbox form. Club FM keeps
     its own copy and merges each post in, so only what changed goes up. Every 6 hours everything is sent once more,
@@ -1495,13 +1498,14 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
             cur.append(part); n += len(chunk)
     if cur:
         batches.append(cur)
-    total = 0
+    total, worlds = 0, set()
     for bi, batch in enumerate(batches):
         raw = json.dumps(batch, separators=(",", ":"), sort_keys=True).encode("utf-8")
         z = base64.b64encode(zlib.compress(raw, 9)).decode()
         size = 24000                     # the inbox turns away posts over about 60,000 characters
         parts = [z[i:i + size] for i in range(0, len(z), size)] or [""]
         if len(parts) > 8:
+            log("Not sent: one upload of", plural(sum(len(d["rows"]) for d in batch), "price"), "was too big for Club FM. They stay on this PC.")
             continue
         seq = int(time.time() * 1000) + bi
         sid, key = anon_id(), anon_key()
@@ -1511,19 +1515,32 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
                               "seq": seq, "k": k, "n": len(parts), "z": part,
                               "sig": inbox_sig(key, sid, seq, k, len(parts), part), "reg": key}, separators=(",", ":"))
             body = urllib.parse.urlencode({INBOX_FIELD: msg}).encode()
+            # Club FM answers {"ok": true} only once it has stored the upload, so only that answer counts as received.
+            # Anything else (no internet, a refusal, a page from something in between) keeps the prices on this PC
+            # and they are sent again in a few minutes.
+            why = ""
             try:
                 req = urllib.request.Request(INBOX_FORM, data=body, headers={"User-Agent": "fm-watcher/" + VERSION})
                 with urllib.request.urlopen(req, timeout=60) as r:
-                    r.read()
+                    ans = r.read()
+                try: got = json.loads(ans.decode("utf-8", "replace") or "null")
+                except Exception: got = None
+                if not (isinstance(got, dict) and got.get("ok") is True): why = "Club FM's answer didn't confirm it got them"
+            except urllib.error.HTTPError as e:
+                why = {429: "Club FM asked this PC to slow down", 413: "the upload was too big",
+                       400: "Club FM couldn't read the upload (an update of FM Watcher may fix this)"}.get(e.code, "Club FM answered with error %s" % e.code)
             except Exception:
-                log("Couldn't send prices right now, trying again in a few minutes."); return False
+                why = "Club FM couldn't be reached from this PC (check that maplefm.gg opens in a browser here)"
+            if why:
+                log("Not sent yet: " + why + ". " + plural(sum(len(d["rows"]) for b in batches[bi:] for d in b), "price") + " wait on this PC and go again in a few minutes."); return False
         for d in batch:
             for r in d["rows"]:
                 base = json.dumps([r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", "")])
                 key = d["at"][:10] + "|" + d["src"] + "|" + base + "|" + str(r["_o"])
                 if key in mark: sent[key] = mark[key]
-            total += len(d["rows"])
-    log("sent", total, "new prices to Club FM (on the site in about 10 minutes)")
+            total += len(d["rows"]); worlds.update(r.get("w") or WORLD[0] for r in d["rows"])
+    if total: log("Received by Club FM:", plural(total, "price"), "for", " and ".join(sorted(w for w in worlds if w)) or "your world",
+                  "(Club FM confirmed it stored them). They count from the site's next price update.")
     state["started"] = True
     return True
 
@@ -2003,7 +2020,8 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     deal_spot(res); session_tally(res)
                     if res.get("room") and res.get("ch"): cov_tip((res["room"], res["ch"]))
                 except Exception as e: log("tips error:", e)
-                log(f"shop  {res['seller'] or '?':<14} {res['room'] or 'room ?':<8} {('ch ' + str(res['ch'])) if res['ch'] else 'ch ?':<6} {len(res['rows'])} rows read, {res['dropped']} unsure" + (f"  ({behind} still to read)" if behind >= 4 else ""))
+                log(f"shop  {res['seller'] or '?':<14} {res['room'] or 'room ?':<8} {('ch ' + str(res['ch'])) if res['ch'] else 'ch ?':<6} {len(res['rows'])} rows read, {res['dropped']} unsure" + (f"  ({behind} still to read)" if behind >= 4 else "")
+                    + ("  · saved, waiting to send" if res['rows'] and cfg.get("publish") and not has_token(cfg) else ""))
     elif kind == "chattip":
         tip = fmparse.read_tooltip(img, need_stats=False)
         if tip:
