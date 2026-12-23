@@ -542,6 +542,12 @@ def is_shop_at(crop):
 def _orange(a):
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     return (r > 200) & (g > 90) & (g < 175) & (b < 100) & (r - b > 130)
+def _run(row, x):
+    """How many pixels of row are set from x on, without a break."""
+    n = 0
+    while x + n < len(row) and row[x + n]: n += 1
+    return n
+
 def shop_signs(img):
     """Signs of a shop window in img (the piece of the game above and right of the pointer), even one FM Watcher can't
     read: the shop's two orange buttons (Buy Item, Leave Store) stacked one above the other on the shop's light grey
@@ -570,10 +576,19 @@ def shop_signs(img):
             continue
         if max(lg[y - k, x + 2:x + 44].mean() for k in range(2, 14)) < 0.8:       # the light body just above Buy Item
             continue
+        w1 = _run(o[y + 1], x)
+        if not 54 <= w1 <= 126:                       # a button is 76 pixels wide at the usual size (61 to 122 at 0.8x-1.6x)
+            continue
+        if x < 2 or max(lg[y + 1:y + 5, x + w1 + j].mean() for j in range(1, 7) if x + w1 + j < W) < 0.75 \
+                or max(lg[y + 1:y + 5, x - j].mean() for j in range(1, 7) if x - j >= 0) < 0.75:   # light body on both sides
+            continue
         for d in range(16, 35):                       # the second button 16 to 34 rows lower (20 at the usual size)
             if o[y + d:y + d + 6, x + 2:x + 44].mean() >= 0.8 and o[y + d - 3, x + 2:x + 44].mean() < 0.3 \
                     and max(lg[y + k, x + 2:x + 44].mean() for k in range(8, d)) >= 0.8:  # light between the two buttons
-                return {"at": [x, y], "w": int(run[y, x]), "gap": d}
+                # Leave Store lines up under Buy Item, the same width
+                if o[y + d + 1, max(0, x - 4):max(0, x - 1)].any() or abs(_run(o[y + d + 1], x) - w1) > max(4, w1 // 16):
+                    continue
+                return {"at": [x, y], "w": w1, "gap": d}
     return None
 
 def find_shop_box(img):

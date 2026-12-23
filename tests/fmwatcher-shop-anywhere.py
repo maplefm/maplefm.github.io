@@ -309,7 +309,21 @@ for W in ("Windia", "Zenith"):
     k, l, n, L = play(W, None, (1000, 200), extra=below)
     ok(W + ": a shop's buttons below or left of the pointer don't keep the player's own item off the sell list",
        any("added to your private sell list" in x for x in l) and not any("Item seen" in x for x in l), (k, l))
-    for what, ex in (("an orange-red brick wall", bricks), ("red wooden planks", planks)):
+    def mortar(d, im):           # thread 02's second round: light seams between orange bands
+        d.rectangle([0, 0, 1920, 1080], fill=(205, 205, 205))
+        for y in range(0, 1080, 23):
+            for x in range((y // 23 % 2) * -30, 1920, 63): d.rectangle([x, y, x + 60, y + 20], fill=(205, 95, 50))
+        bag(d, 1300, 500)
+    def pale(d, im):
+        d.rectangle([0, 0, 1920, 1080], fill=(215, 215, 220))
+        for y in range(10, 1080, 26): d.rectangle([0, y, 1920, y + 22], fill=(190, 70, 50))
+        bag(d, 1300, 500)
+    def stripes(d, im):
+        d.rectangle([0, 0, 1920, 1080], fill=(230, 230, 230))
+        for y in range(20, 1080, 60): d.rectangle([1100, y, 1600, y + 10], fill=(240, 140, 40)); d.rectangle([1100, y + 22, 1600, y + 30], fill=(240, 140, 40))
+        bag(d, 1300, 500)
+    for what, ex in (("an orange-red brick wall", bricks), ("red wooden planks", planks), ("bricks with light grey mortar", mortar),
+                     ("red planks with pale gaps", pale), ("a white wall with pairs of orange stripes", stripes)):
         k, l, n, L = play(W, None, (1360, 560), extra=ex)
         ok(W + ": the player's own bag over " + what + ": the item still goes on the sell list", any("added to your private sell list" in x for x in l)
            and not any("Item seen" in x for x in l), (k, l))
@@ -345,6 +359,15 @@ d.rectangle([100, 100, 180, 114], fill=(255, 159, 92)); d.rectangle([100, 122, 1
 ok("shop signs: two stacked orange bars with light only above them are not a shop sign", sign(im) is None, sign(im))
 im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im); d.rectangle([60, 60, 260, 200], fill=LIGHT); d.rectangle([100, 100, 180, 114], fill=(255, 159, 92))
 ok("shop signs: one orange button on the shop's light body is not a shop sign", sign(im) is None, sign(im))
+im = Image.new("RGB", (580, 720), (225, 223, 213)); d = ImageDraw.Draw(im)
+d.rectangle([100, 100, 400, 114], fill=(255, 159, 92)); d.rectangle([100, 122, 400, 136], fill=(255, 159, 92))
+ok("shop signs: two stacked orange stripes far wider than a button are not a shop sign", sign(im) is None, sign(im))
+im = Image.new("RGB", (580, 720), (225, 223, 213)); d = ImageDraw.Draw(im)
+d.rectangle([100, 100, 176, 114], fill=(255, 159, 92)); d.rectangle([130, 122, 206, 136], fill=(255, 159, 92))
+ok("shop signs: two orange bars that don't line up are not a shop sign", sign(im) is None, sign(im))
+im = Image.new("RGB", (580, 720), (225, 223, 213)); d = ImageDraw.Draw(im); d.rectangle([177, 90, 260, 150], fill=(60, 60, 80))
+d.rectangle([100, 100, 176, 114], fill=(255, 159, 92)); d.rectangle([100, 122, 176, 136], fill=(255, 159, 92))
+ok("shop signs: two button-sized bars with no light body to their right are not a shop sign", sign(im) is None, sign(im))
 im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im); d.rectangle([100, 100, 180, 114], fill=(255, 159, 92)); d.rectangle([100, 122, 180, 136], fill=(255, 159, 92))
 ok("shop signs: two stacked orange bars without the shop's light body are not a shop sign", sign(im) is None, sign(im))
 # a too-big upload, and the waiting count over two uploads
