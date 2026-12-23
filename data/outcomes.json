@@ -1,9 +1,9 @@
 {
- "checked": "2026-12-23T01:38:35Z",
+ "checked": "2026-12-23T03:02:50Z",
  "shadow": true,
  "counts": {
-  "ok": 8,
-  "degraded": 3,
+  "ok": 7,
+  "degraded": 4,
   "unverifiable": 2
  },
  "outcomes": [
@@ -14,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-23T01:37:05Z",
-   "age_h": 0.02,
+   "result_at": "2026-12-23T02:59:00Z",
+   "age_h": 0.06,
    "evidence": {
     "rows": 1908,
-    "newest_scan_h": 1.0
+    "newest_scan_h": 2.4
    },
    "intervention": false
   },
@@ -29,8 +29,8 @@
    "fresh_within_h": 1,
    "stale_after_h": 3,
    "verdict": "ok",
-   "result_at": "2026-12-23T00:49:38Z",
-   "age_h": 0.82,
+   "result_at": "2026-12-23T02:17:40Z",
+   "age_h": 0.75,
    "evidence": {
     "scanners": 1088
    },
@@ -42,13 +42,20 @@
    "evidence_from": "watchdog.json",
    "fresh_within_h": 2,
    "stale_after_h": 4,
-   "verdict": "ok",
-   "result_at": "2026-12-23T00:42:33Z",
-   "age_h": 0.93,
+   "verdict": "degraded",
+   "result_at": "2026-12-23T01:56:39Z",
+   "age_h": 1.1,
    "evidence": {
     "checks": 37,
-    "failing": []
+    "failing": [
+     "Price data",
+     "Windia listings",
+     "Zenith listings"
+    ]
    },
+   "degraded": "the watchdog ran and reports: Price data, Windia listings, Zenith listings",
+   "degraded_since": null,
+   "degraded_days": null,
    "intervention": false
   },
   {
@@ -59,7 +66,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-22T13:19:28Z",
-   "age_h": 12.32,
+   "age_h": 13.72,
    "evidence": {
     "day": "2026-12-21",
     "sales": 9932,
@@ -75,7 +82,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-22T17:45:47Z",
-   "age_h": 7.88,
+   "age_h": 9.28,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -95,7 +102,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-22T17:14:11Z",
-   "age_h": 8.41,
+   "age_h": 9.81,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -116,11 +123,11 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-22T23:59:59Z",
-   "age_h": 1.64,
+   "result_at": "2026-12-23T03:02:50Z",
+   "age_h": 0.0,
    "evidence": {
-    "urls": 2554,
-    "newest": "2026-12-22"
+    "urls": 2552,
+    "newest": "2026-12-23"
    },
    "intervention": false
   },
@@ -131,7 +138,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-23T01:38:35Z",
+   "result_at": "2026-12-23T03:02:50Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -148,7 +155,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-22T09:29:00Z",
-   "age_h": 16.16,
+   "age_h": 17.56,
    "evidence": {
     "items": 8463,
     "started_by": "pump",
@@ -164,13 +171,13 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-23T01:06:58Z",
-   "age_h": 0.53,
+   "result_at": "2026-12-23T02:25:51Z",
+   "age_h": 0.62,
    "evidence": {
     "last_note": "delivered",
-    "last_note_day": "2026-12-21",
-    "last_delivered_day": "2026-12-21",
-    "waiting": 20,
+    "last_note_day": "2026-12-22",
+    "last_delivered_day": "2026-12-22",
+    "waiting": 1,
     "held": 40
    },
    "degraded": "40 changes are held for the owner and will not post by themselves",
@@ -186,7 +193,7 @@
    "stale_after_h": 240,
    "verdict": "ok",
    "result_at": "2026-12-22T22:37:56Z",
-   "age_h": 3.01,
+   "age_h": 4.42,
    "evidence": {
     "files": 3
    },
@@ -1759,6 +1766,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "ok"
    }
+  },
+  {
+   "at": "2026-12-23T03:02:50Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "ok"
+   }
   }
  ],
  "changes": [
@@ -2175,6 +2198,12 @@
    "check": "watchdog:watchdog.json",
    "from": "degraded",
    "to": "ok"
+  },
+  {
+   "at": "2026-12-23T03:02:50Z",
+   "check": "watchdog:watchdog.json",
+   "from": "ok",
+   "to": "degraded"
   }
  ]
 }
