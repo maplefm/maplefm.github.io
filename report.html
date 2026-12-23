@@ -272,14 +272,15 @@ body > .wrap{min-height:100vh;align-content:start}
     var n_ = function (n) { return n.toLocaleString("en-US"); };
     var floor = on && s.unread != null && (s.unread > 0 || s.unread_days_missing);
     var nc = !floor ? "" : s.unread_days_missing ? (s.unread ? "Quantity unknown for at least " + n_(s.unread) + (s.unread === 1 ? " sale." : " sales.") : "Quantity unknown for some sales.") : "Quantity unknown for " + n_(s.unread) + (s.unread === 1 ? " sale." : " sales.");
-    var mv = atLeast(money(s.volume), floor), bs = r.biggest_sale, bsNote = bs ? (on && bs.qty > 1 ? (bs.set ? "Set of " : "Stack of ") + n_(bs.qty) + ": " : on && bs.unread ? "Quantity unknown: " : "") + bs.item : "";
+    var mv = atLeast(money(s.volume), floor), bs = r.biggest_sale, bsMark = !bs ? "" : on && bs.qty > 1 ? (bs.set ? ", set of " : ", stack of ") + n_(bs.qty) : on && bs.unread ? ", quantity unknown" : "",
+        bsNote = bs ? bs.item + bsMark : "";   // the name first; a marked line may wrap so the name is never lost on a phone
     [["Sales recorded", (s.sales || 0).toLocaleString("en-US"), range ? OVER[TAB] : ""], ["Meso volume", mv, nc], ["Listings read", (s.listings || 0).toLocaleString("en-US"), ""], ["Items priced", (s.items || 0).toLocaleString("en-US"), ""],
      ["Biggest sale", bs ? money(bs.price) : "–", bsNote]].forEach(function (x) {
-      var d = el("div"); d.appendChild(el("small", null, x[0])); var bb = el("b", x[1].classList && x[1].classList.contains("atl") ? "flr" : null); if (typeof x[1] === "string") bb.textContent = x[1]; else bb.appendChild(x[1]); d.appendChild(bb); if (x[2]) d.appendChild(el("em", x[1] === mv ? "nc" : null, x[2])); st.appendChild(d);
+      var d = el("div"); d.appendChild(el("small", null, x[0])); var bb = el("b", x[1].classList && x[1].classList.contains("atl") ? "flr" : null); if (typeof x[1] === "string") bb.textContent = x[1]; else bb.appendChild(x[1]); d.appendChild(bb); if (x[2]) d.appendChild(el("em", x[1] === mv || (x[2] === bsNote && bsMark) ? "nc" : null, x[2])); st.appendChild(d);
     });
     wrap.appendChild(st);
     // what these figures are: a part of the sales scans saw, not the market's totals
-    wrap.appendChild(el("p", "note recnote", "Sales recorded are only the sales our scanners saw, a part of each day's trading. A scan sees a listing marked sold but can't confirm the trade went through. These are not market totals or market trends."));
+    wrap.appendChild(el("p", "note recnote", "This report counts only part of the sales our scanners saw. A scan sees a listing marked sold but can't confirm the trade went through. These are not market totals or market trends."));
     var ls = el("div", "lists");
     ls.appendChild(list("Top gainers", r.gainers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "up"); }));
     ls.appendChild(list("Top losers", r.losers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "down"); }));

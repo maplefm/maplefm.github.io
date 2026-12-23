@@ -758,7 +758,7 @@ def job_report(report_path, state_path, pdf_path=""):
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
     emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
            **({"thumbnail": {"url": big_icon}} if big_icon else {}),
-           "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Sales our scanners recorded: part of the day's trading, not market totals. Full report at maplefm.gg/report.html"}}
+           "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Counts only part of the sales our scanners saw, not market totals. Full report at maplefm.gg/report.html"}}
     # the day's report as a PDF (tools/reportpdf.py), attached when it was made and fits; the post goes out either way
     pdf = b""
     try:
@@ -1557,8 +1557,8 @@ def job_weekly(report_path, ranks_path, state_path):
         if names: fields.append({"name": "Supporters on Ko-fi", "value": ", ".join(names[:12]) + (" and more" if len(names) > 12 else ""), "inline": False})
     except Exception: pass
     emb = {"title": f"The week on the Free Market · {wk}", "color": PURPLE, "fields": fields, "url": f"{SITE}/report.html?ref={ref('weekly')}",
-           "description": "Prices come from sales scanners watched happen. Run FM Watcher while you shop and your name lands on this card.",
-           "footer": {"text": "Sales our scanners recorded: part of the week's trading, not market totals. Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
+           "description": "Prices come from sales our scanners saw. Run FM Watcher while you shop and your name lands on this card.",
+           "footer": {"text": "Counts only part of the sales our scanners saw, not market totals. Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
     ic = icon_url(big["item"]) if big else None
     if ic: emb["thumbnail"] = {"url": ic}
     if post("digest" if hooks().get("digest") else "site", embeds=[emb]):

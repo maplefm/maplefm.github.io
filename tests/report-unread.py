@@ -104,8 +104,6 @@ def wording(root):
     check("Discord: nothing once the switch is off", g["stack_note"]({"unread": True, "qty": 5}, {}), "")
     check("Discord Market Close: 'at least' on the volume", '{"at least " if s.get("unread") and rep.get("unread_counts") is True else ""}' in src, True)
     check("Discord Market Close: field reads 'Sales recorded', quantity-unknown count said apart", '"name": "Sales recorded"' in src and "Quantity unknown for {s[\"unread\"]:,} sale" in src, True)
-    check("Discord Market Close: footer says it is part of the day's trading", "part of the day's trading, not market totals" in src, True)
-    check("Discord weekly card: footer says it is part of the week's trading", "part of the week's trading, not market totals" in src, True)
     check("Discord weekly card: 'Sales recorded' and the count apart", '"name": "Sales recorded", "value": f"{sales:,} for {\'at least \' if floor else \'\'}{vol / 1e6:,.0f}M meso{unk_line}"' in src and "Quantity unknown for {'at least ' if unk_part else ''}" in src, True)
     check("Discord weekly card: 'at least' on the volume", "{'at least ' if floor else ''}" in src and 'floor = rep.get("unread_counts") is True and' in src, True)
     page = open(os.path.join(root, "report.html"), encoding="utf-8").read()
@@ -139,13 +137,20 @@ def posts(root, rep):
         m.job_report(rp, os.path.join(t, "a.json")); m.datetime.datetime = Day; m.job_weekly(rp, os.path.join(t, "ranks.json"), os.path.join(t, "b.json"))
     finally: m.datetime.datetime = real; shutil.rmtree(t)
     f = lambda k: next((x["value"] for e in (got.get(k) or []) for x in e.get("fields", []) if x["name"] == "Sales recorded"), None)
-    return f("market_close"), f("site") or f("digest")
+    e = lambda k: ((got.get(k) or [{}])[0])
+    wk = e("site") if got.get("site") else e("digest")
+    return f("market_close"), f("site") or f("digest"), (e("market_close").get("footer") or {}).get("text", ""), (wk.get("footer") or {}).get("text", ""), wk.get("description", "")
 
 def post_checks(root, on, off):
     res = []
-    c_on, w_on = posts(root, on); c_off, w_off = posts(root, off); u = on["stats"].get("unread") or 0
+    c_on, w_on, cf, wf, wd = posts(root, on); c_off, w_off, *_ = posts(root, off); u = on["stats"].get("unread") or 0
+    day0 = (datetime.date.fromisoformat(on["day"]) - datetime.timedelta(days=6)).isoformat()
+    wu = sum(int(((v.get("stats") or {}).get("unread")) or 0) for d, v in (on.get("days") or {}).items() if d >= day0)
+    part = any("unread" not in (v.get("stats") or {}) or (v.get("stats") or {}).get("unread_days_missing") for d, v in (on.get("days") or {}).items() if d >= day0)
     res.append(("posts: Market close says 'at least' before the amount and the unknown count apart", bool(c_on) and " for at least " in c_on and c_on.endswith("\nQuantity unknown for %s sale%s" % (format(u, ","), "" if u == 1 else "s")), c_on, "at least + count line"))
-    res.append(("posts: weekly card says 'at least' and the unknown count apart", bool(w_on) and " for at least " in w_on and "\nQuantity unknown for " in w_on, w_on, "at least + count line"))
+    res.append(("posts: weekly card says 'at least' and the right unknown count apart", bool(w_on) and " for at least " in w_on and w_on.endswith("\nQuantity unknown for %s%s sale%s" % ("at least " if part else "", format(wu, ","), "" if wu == 1 else "s")), w_on, "count %d" % wu))
+    res.append(("posts: both footers say only part of the sales our scanners saw", all("Counts only part of the sales our scanners saw, not market totals." in x for x in (cf, wf)), (cf, wf), "the footer"))
+    res.append(("posts: the weekly card never says sales were watched happen", "watched happen" not in wd and "sales our scanners saw" in wd, wd, "no 'watched happen'"))
     res.append(("posts: switch off, no 'at least' and no count line", bool(c_off) and bool(w_off) and "at least" not in c_off + w_off and "Quantity unknown" not in c_off + w_off, (c_off, w_off), "plain"))
     return res
 
@@ -191,6 +196,8 @@ for label, f, a, b in [("'at least' removed from Market Close", "tools/discord.p
                        ("'at least' removed from the page", "report.html", 'el("span", "atlw", "At least ")', 'el("span", "atlw", "")'),
                        ("the visible note dropped", "report.html", "can't confirm the trade went through", "can't tell"),
                        ("Discord count of unknown quantities dropped", "tools/discord.py", "Quantity unknown for {s[\"unread\"]:,} sale", "{s[\"unread\"]:,} sale"),
+                       ("weekly card counts one day too few", "tools/discord.py", 'unk = sum(int((days[d].get("stats") or {}).get("unread") or 0) for d in week_days)', 'unk = sum(int((days[d].get("stats") or {}).get("unread") or 0) for d in week_days[:-1])'),
+                       ("footer back to 'part of the day's trading'", "tools/discord.py", "Counts only part of the sales our scanners saw, not market totals. Full report at maplefm.gg/report.html\"", "Part of the day's trading. Full report at maplefm.gg/report.html\""),
                        ("marks shown after the switch is off", "tools/discord.py", 'if rep.get("unread_counts") is not True: return ""', "pass")]:
     tmp = tempfile.mkdtemp(); os.makedirs(os.path.join(tmp, "tools"))
     shutil.rmtree(os.path.join(tmp, "tools")); shutil.copytree(os.path.join(ROOT, "tools"), os.path.join(tmp, "tools")); shutil.copy(os.path.join(ROOT, "report.html"), tmp)
