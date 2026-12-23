@@ -52,7 +52,7 @@ const json = (r, b) => r.fulfill({ status: 200, contentType: "application/json",
     const p = await open({ viewport: { width: 1440, height: 900 } }, "#l=" + ID(id)), x = await p.innerText(".dt");
     ok(n + ": its own price and stats show", x.includes(item) && /3\.3M|2\.45M|1\.5M/.test(x), x.slice(0, 200));
     ok(n + ": no typical or clean price beside it", !/typical|\(clean\)|50K|1\.89M|1\.19M|2\.89M|% (under|over)|fair price/i.test(x), (x.match(/.*(typical|clean\)|under|over).*/gi) || []).join(" / "));
-    ok(n + ": the way to its prices stays", (await p.$$(".dt a[href^='/#item=']")).length === 1);
+    ok(n + ": the way to its prices stays", (await p.$$(".dt a[href^='/?w=windia#item=']")).length === 1);
     if (SHOTS && id === 1) await p.screenshot({ path: path.join(SHOTS, "opened-scrolled-computer.png") });
     await p.context().close();
     if (SHOTS && id === 1) { const q = await open(Object.assign({ viewport: { width: 390, height: 844 }, hasTouch: true }, mob), "#l=00000000a1"); await q.screenshot({ path: path.join(SHOTS, "opened-scrolled-phone.png") }); await q.context().close(); }
