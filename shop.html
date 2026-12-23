@@ -36,7 +36,7 @@ html button:disabled:disabled{opacity:1;cursor:default;background:var(--soft);co
 [hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:.90625rem/1.45 Inter,system-ui,sans-serif}
 a{color:var(--accent)}
-main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
+main{max-width:1600px;margin:0 auto;padding:0 16px 40px;min-height:100vh}  /* the pinned menu lives in main: an empty or failed shop list must not end main above the footer */
 .hero{padding:2px 0 0;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
 .hero h1{font:800 2rem/1.1 Outfit,sans-serif;margin:0}
 .hero p{margin:6px 0 0;color:var(--muted);max-width:620px}
