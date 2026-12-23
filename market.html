@@ -469,7 +469,7 @@ body{padding-bottom:70px}
         p.appendChild(tw);
       }
       if (l.note) { p.appendChild(el("h3", null, "Seller's note")); p.appendChild(el("div", "note", l.note)); }
-      var bl = el("p", "hint"); var ba = el("a", null, "See " + shown(l.item) + " on the price board →"); ba.href = "/#item=" + encodeURIComponent(l.item); bl.appendChild(ba); p.appendChild(bl);
+      var bl = el("p", "hint"); var ba = el("a", null, "See " + shown(l.item) + " on the price board →"); ba.href = "/?w=" + String(l.world || WORLD).toLowerCase() + "#item=" + encodeURIComponent(l.item); bl.appendChild(ba); p.appendChild(bl);
       if (l.ign) { var sh = el("p", "hint"), sa = el("a", null, "See " + l.ign + "'s shop as our scanners saw it →"); sa.href = "/shop.html#" + encodeURIComponent(l.ign); sh.appendChild(sa); p.appendChild(sh); }
       if (l.mine) ownerTools(p, l); else buyerTools(p, l);
       shareTools(p, l);
