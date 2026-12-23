@@ -66,6 +66,8 @@ w = rig(); await w.check([]); await w.check(["Fresh prices", "Price board"]); aw
 is("a problem that comes back is told again, as before", r.length === 1 && /2 checks failing/.test(r[0].e.title), titles(r));
 w = rig(); const own = ["Zenith player scans"]; await w.check([]); r = await w.check(own, own); await w.check([...own, "Fresh prices"], own); const a = await w.check(own, own), b = await w.check([], own);
 is("a check the watchdog marks as its own kind: own start, own end, nothing held back", r.length === 1 && /Fixed: Fresh prices/.test(titles(a)) && a.length === 1 && b.length === 1 && text(b[0]).includes(own[0]), [r, a, b].map(titles).join(" | "));
+w = rig(); const J = "Jobs still failing"; await w.check([]); r = await w.check([F, J]); await w.check([F, J, "Fresh prices"]); r = [r, await w.check([F, J]), await w.check([F]), await w.check([])];
+is("a weekly job that stays red doesn't hide that prices are back; each end is told once", r.every((m) => m.length === 1) && r[1][0].e.title === "\u2705 Fixed: Fresh prices" && r[2][0].e.title === "\u2705 Fixed: " + J && text(r[3][0]).includes(F), r.map(titles).join(" | "));
 // the server restarts, and waiting messages
 const again = () => import(pathToFileURL(ROOT + "/worker/src/index.js") + "?start=" + Math.random());
 w = rig(); await w.check([]); w.refuse = true; await w.check(["Fresh prices"]); w.refuse = false; w.server = await again(); r = await w.check(["Fresh prices"]);

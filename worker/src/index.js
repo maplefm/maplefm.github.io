@@ -3941,7 +3941,7 @@ async function wdDM(env, ids, embeds) {
 export function wdWorth(wd, prev) { const n = wdNews(wd, prev); return n.fresh.length > 0 || n.over.length > 0; }
 // fresh: urgent checks that just started failing. over: what ended and the owner wasn't told yet. Ordinary checks share one
 // end message, sent when the last of them is fine again. A check of its own kind (OWN, or alert: "own" in the watchdog's
-// file) can stay red for weeks while a source is offline: it gets its own end, and never holds back the others'.
+// file) can stay red for days or weeks (a source offline, a weekly job that failed): it gets its own end, and never holds back the others'.
 // open: every failure the owner was told of or that is going on, without an end message so far.
 function wdNews(wd, prev) {
   // Only the site being down, a job failing twice (Jobs still failing) or stale data DM at once (Nov 29 2026). Scanner
@@ -3950,7 +3950,7 @@ function wdNews(wd, prev) {
   const nm = (x) => String(x).split(":")[0].trim(), key = (x) => nm(x).toLowerCase();
   const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds",
     "windia listings", "zenith listings"]);   // worldAlert tells these two sooner
-  const OWN = new Set(["weekly fact check"].concat((prev && prev.own) || [], (wd.checks || []).filter((c) => c.alert === "own").map((c) => key(c.name))));
+  const OWN = new Set(["weekly fact check", "jobs still failing"].concat((prev && prev.own) || [], (wd.checks || []).filter((c) => c.alert === "own").map((c) => key(c.name))));
   const urgent = (list) => (list || []).filter((x) => !LATER.has(key(x))), has = (list, x) => list.some((y) => key(y) === key(x));
   const now = urgent(wd.failing), before = urgent(prev && prev.failing), was = ((prev && prev.open) || []).concat(before);
   const ended = was.filter((x, i) => !has(now, x) && !has(was.slice(0, i), x)), left = now.some((x) => !OWN.has(key(x)));
