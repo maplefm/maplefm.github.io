@@ -204,6 +204,8 @@ jobs:
         run: python3 tests/partner-deals.py && python3 tests/deal-hold.py
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
         run: python3 tests/forumpost.py && node tests/forum-worker.mjs
+      - name: "A Discord post that didn't go out turns its job red; one with no clear answer is never posted twice"
+        run: python3 tests/posts-failed.py && python3 tests/postwatch.py
       - name: Zenith posts go to #zenith-market through the outbox, never a Windia channel
         run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs && node tests/market-private.mjs
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page

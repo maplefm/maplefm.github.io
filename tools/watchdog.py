@@ -501,6 +501,20 @@ if TOKEN:
     except Exception as e:
         qa, qa_loud = [{"key": "qawatch", "name": "QA outcome watch", "ok": None, "detail": "could not run: " + type(e).__name__}], []
 
+# 4e. Discord posts that didn't go out (tools/postwatch.py): read from every start of a job, kept 30 days, and in the next
+# morning summary also when a second start or a later run ended green
+posts, posts_new = old.get("posts") or {}, 0
+if TOKEN:
+    try:
+        import postwatch
+        posts, posts_new, _quiet = postwatch.run(lambda path: gh(path), posts, NOW)
+        _name, _ok, _detail = postwatch.check(posts, NOW)
+        check(_name, _ok, _detail + (" (GitHub didn't answer for %d jobs, asked again next time)" % len(_quiet) if _quiet else ""))
+    except ImportError:
+        pass    # not copied next to this file (older workflow)
+    except Exception as e:
+        print("failed posts: could not look, " + type(e).__name__)
+
 # 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
 failing = sorted(c["name"] for c in checks if not c["ok"])
 hist = old.get("history", [])
@@ -509,9 +523,9 @@ if failing != old.get("failing", []) or repairs:
 beat = old.get("beat", 0)
 # Dec 15 2026: the status is published about once an hour even when nothing changed (it was every 6 hours). Without it
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
-changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
+changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or bool(posts_new) or (bool(posts) and not old.get("posts")) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa, "archive_read": int(archive_read)}
+       "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read)}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")
