@@ -483,6 +483,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-b1.cjs
+      - name: A seller's name that wasn't read for certain is said nowhere
+        env:
+          FIXTURE: market-a
+        run: node tests/unsure-names.cjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a

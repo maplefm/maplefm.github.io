@@ -93,7 +93,8 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
             seen.add(key)
             q = 1 if cat == "Stars" else max(1, r.get("q") or 1)
             day = datetime.datetime.fromtimestamp(t, ET).date().isoformat()
-            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], r.get("s") or "", t))
+            # su: a stream reader wasn't sure of the seller's name, so the biggest sale is told without one
+            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], "" if r.get("su") else r.get("s") or "", t))
 
 # ---- each item's price per day, junk and spot-holder prices left out
 daily, sales = {}, {}
