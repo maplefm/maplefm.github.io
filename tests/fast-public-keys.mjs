@@ -44,7 +44,7 @@ ok("only the key changes: names, rows and times are the same", JSON.stringify(pu
 ok("the partner still shows as Partner", pub1.some((d) => d.who === "Partner"));
 const src = readFileSync(new URL("../worker/src/index.js", import.meta.url), "utf8");
 const pf = src.slice(src.indexOf("async function publicFast("), src.indexOf("async function clubFast("));
-ok("visitors' /data/fast asks for public keys", /fastDocs\(env, world, \{ publicKeys: true \}\)/.test(pf));
+ok("visitors' /data/fast asks for public keys", /fastDocs\(env, world, \{ publicKeys: true, keepS: KEEP_PUB_S \}\)/.test(pf));
 ok("the pump's /inbox/fast keeps the plain key", /async function inboxFast[\s\S]*?fastDocs\(env, w\)\)/.test(src));
 Date.now = realNow;
 console.log(log.join("\n")); const bad = log.filter((l) => l.startsWith("FAIL")).length;
