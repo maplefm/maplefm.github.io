@@ -3789,21 +3789,30 @@ async function channelIntros(env) {
 // The Watchdog workflow writes data/watchdog.json on the live branch every 15 minutes. When the set of failing
 // checks changes, or it repaired something, every admin gets one DM: what broke, what it fixed, what still needs a hand.
 const WD_URL = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/watchdog.json";
-function wdEmbeds(wd, prev) {
+// off: worlds whose shops have stopped (worldAlert told that), so no message claims that everything is fine
+function wdEmbeds(wd, prev, off = []) {
   const failing = wd.failing || [], was = (prev && prev.failing) || [], fixed = (wd.repairs || []).filter((r) => r.ok);
   const byName = {}; (wd.checks || []).forEach((c) => { byName[c.name] = c; });
   const when = "Checked <t:" + wd.at + ":t>";
+  const news = wdNews(wd, prev);
+  // something is over while another check still fails: say what is over, and that the rest is known
+  if (failing.length && !news.fresh.length && news.over.length) {
+    const rest = off.filter((w) => !failing.includes(w + " listings")).map((w) => "**" + w + "**: no shops are coming in").concat(failing.map((n) => "**" + n + "**: " + ((byName[n] && byName[n].detail) || "failing"))).join("\n").slice(0, 1000);
+    return [{ title: "\u2705 Fixed: " + news.over.join(", ").slice(0, 200), color: 0x2ecc71, fields: [{ name: "Still open, you were told before or it waits for the morning summary", value: rest }], footer: { text: "Watchdog" }, description: when }];
+  }
   if (failing.length) {
     const lines = failing.map((n) => "**" + n + "**: " + ((byName[n] && byName[n].detail) || "failing"));
     const fields = [{ name: "What's wrong", value: lines.join("\n").slice(0, 1000) }];
+    if (news.over.length) fields.push({ name: "Back up", value: news.over.join(", ").slice(0, 1000) });
     if (fixed.length) fields.push({ name: "Already tried", value: fixed.map((r) => r.what).join("\n").slice(0, 1000) });
     fields.push({ name: "Next", value: fixed.length ? "Watching to see if the fix holds. The daily check-up picks up anything still broken." : "Can't fix this one on its own. The daily check-up will look at it, or ask Claude now." });
     return [{ title: "\u26a0\ufe0f Club FM: " + failing.length + (failing.length === 1 ? " check failing" : " checks failing"), color: 0xe5484d, fields, footer: { text: "Watchdog" }, description: when }];
   }
-  const back = was.filter((n) => !failing.includes(n));
+  const back = [...new Set(news.over.concat(was.filter((n) => !failing.includes(n))))];
   const fields = [];
   if (back.length) fields.push({ name: "Back up", value: back.join(", ").slice(0, 1000) });
   if (fixed.length) fields.push({ name: "Fixed on its own", value: fixed.map((r) => r.what).join("\n").slice(0, 1000) });
+  if (off.length) return [{ title: "\u2705 Fixed: " + back.join(", ").slice(0, 200), color: 0x2ecc71, fields: [{ name: "Still open", value: "No " + off.join(" or ") + " shops are coming in. You'll get a message when that is over." }], footer: { text: "Watchdog" }, description: when }];
   fields.push({ name: "All checks", value: (wd.checks || []).length + " of " + (wd.checks || []).length + " passing" });
   return [{ title: "\u2705 Club FM is healthy", color: 0x2ecc71, fields, footer: { text: "Watchdog" }, description: when }];
 }
@@ -3929,18 +3938,24 @@ async function wdDM(env, ids, embeds) {
 // One DM per incident: when a check starts failing that wasn't failing before, when everything is green again after a
 // failure, or when the watchdog fixed something new. A failing check whose wording changes, or one of several clearing
 // while others still fail, sends nothing (Nov 15 to 29: 5 of 21 alerts were the same problem reworded).
-export function wdWorth(wd, prev) {
+export function wdWorth(wd, prev) { const n = wdNews(wd, prev); return n.fresh.length > 0 || n.over.length > 0; }
+// fresh: urgent checks that just started failing. over: what ended and the owner wasn't told yet. Ordinary checks share one
+// end message, sent when the last of them is fine again. A check of its own kind (OWN, or alert: "own" in the watchdog's
+// file) can stay red for weeks while a source is offline: it gets its own end, and never holds back the others'.
+// open: every failure the owner was told of or that is going on, without an end message so far.
+function wdNews(wd, prev) {
   // Only the site being down, a job failing twice (Jobs still failing) or stale data DM at once (Nov 29 2026). Scanner
   // quality, search basics, a first job failure the watchdog re-runs, late jobs, Discord feeds and its own fixes wait
-  // for the 8:30 morning summary. One alert when an urgent check starts failing, one all-clear when none is left.
-  const nm = (x) => String(x).split(":")[0].trim().toLowerCase();
+  // for the 8:30 morning summary.
+  const nm = (x) => String(x).split(":")[0].trim(), key = (x) => nm(x).toLowerCase();
   const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds",
     "windia listings", "zenith listings"]);   // worldAlert tells these two sooner
-  const urgent = (list) => (list || []).map(nm).filter((x) => !LATER.has(x));
-  const now = new Set(urgent(wd.failing)), before = new Set(urgent(prev && prev.failing));
-  const fresh = [...now].some((x) => !before.has(x));
-  const clear = before.size > 0 && now.size === 0;
-  return fresh || clear;
+  const OWN = new Set(["weekly fact check"].concat((prev && prev.own) || [], (wd.checks || []).filter((c) => c.alert === "own").map((c) => key(c.name))));
+  const urgent = (list) => (list || []).filter((x) => !LATER.has(key(x))), has = (list, x) => list.some((y) => key(y) === key(x));
+  const now = urgent(wd.failing), before = urgent(prev && prev.failing), was = ((prev && prev.open) || []).concat(before);
+  const ended = was.filter((x, i) => !has(now, x) && !has(was.slice(0, i), x)), left = now.some((x) => !OWN.has(key(x)));
+  const over = ended.filter((x) => OWN.has(key(x)) || !left).map(nm), open = now.map(nm).concat(ended.map(nm).filter((x) => !over.includes(x)));
+  return { fresh: now.filter((x) => !has(before, x)).map(nm), over, open: [...new Set(open)], own: [...OWN] };
 }
 // One owner alert, true once Discord accepted it or the owner switched this kind of message off. again: a repeat of a
 // refused DM, not kept a second time in the owner's list. retry: false: both callers try again by themselves.
@@ -3957,6 +3972,10 @@ async function tellOwner(env, e, again) {
 // watchdog's file is over 6 hours old, a reminder a day, one DM when it is over. A DM counts as sent only once Discord
 // accepted it; until then it is tried again every half hour. Reads and tells only; starts nothing.
 const BUILT_URL = WD_URL.replace("watchdog.json", "summary-public.json"), SILENT = { prices: 2, unread: 2, watchdog: 6 };
+async function worldsOff(env) {   // worlds the owner was told have stopped, and not yet that they are back
+  const st = (await env.ACCOUNTS.get("wd:worlds", "json").catch(() => null)) || {};
+  return Object.keys(st.inc || {}).filter((w) => st.inc[w].told && !st.inc[w].over);
+}
 async function silentAlert(env, wdAt) {
   const now = Math.floor(Date.now() / 1000); let st = (await env.ACCOUNTS.get("wd:silent", "json").catch(() => null)) || {};
   // the build time is at the start of a 1.4 MB file, so only the first 1 KB is asked for
@@ -3969,9 +3988,10 @@ async function silentAlert(env, wdAt) {
   if (!why) {
     if (!at) return false;
     if (st.told) {
+      const off = await worldsOff(env);
       if (st.over && now - st.tried < 1800) return false;
       await save({ since: st.since, told: st.told, over: st.over || now, tried: now });
-      if (!(await tell({ title: "✅ Club FM is updating again", color: 0x2ecc71, description: "The silence that began <t:" + st.since + ":f> is over." }, st.over))) return false;
+      if (!(await tell({ title: "✅ Club FM is updating again", color: 0x2ecc71, description: "The silence that began <t:" + st.since + ":f> is over." + (off.length ? " Still open: no " + off.join(" or ") + " shops are coming in." : "") }, st.over))) return false;
     }
     if (st.told || st.unread || st.since) await env.ACCOUNTS.delete("wd:silent");
     return false;
@@ -4059,8 +4079,9 @@ export async function worldAlert(env, siteSilent, tell = tellOwner) {
     if (what === "stop") {
       if (await tell(env, worldEmbed(ws, a, since, now, b === "true"), c === "true")) for (const w of ws) inc[w] = { ...inc[w], told: now, n: inc[w].n + 1 };
     } else {
+      const rest = Object.keys(inc).filter((w) => !ws.includes(w) && inc[w].told && !inc[w].over);
       const lasted = a === "true" ? "" : ws.map((w) => (ws.length > 1 ? w + ": it" : "It") + " lasted from <t:" + inc[w].since + ":f> to about <t:" + inc[w].over + ":f>.\n").join("");
-      if (await tell(env, { title: "\u2705 Fixed: " + names + " shops are coming in again", color: 0x2ecc71, description: lasted + "You don't need to do anything." }, b === "true")) for (const w of ws) delete inc[w];
+      if (await tell(env, { title: "\u2705 Fixed: " + names + " shops are coming in again", color: 0x2ecc71, description: lasted + (rest.length ? "Still open: no " + rest.join(" or ") + " shops are coming in." : "You don't need to do anything.") }, b === "true")) for (const w of ws) delete inc[w];
     }
   }
   if (Object.keys(due).length) await save();
@@ -4072,14 +4093,16 @@ async function watchdogAlert(env) {
   const siteSilent = await silentAlert(env, wd && wd.at).catch(() => false);
   await worldAlert(env, siteSilent).catch(() => {});
   if (!wd || !wd.at) return;
-  const prev = (await env.ACCOUNTS.get("wd:last", "json")) || null;
-  if (prev && prev.at >= wd.at) return;
-  const sig = (wd.failing || []).join("|") + "#" + (wd.repairs || []).map((x) => x.what).join("|");
-  const prevSig = prev ? (prev.failing || []).join("|") + "#" + (prev.repairs || []).map((x) => x.what).join("|") : null;
-  await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [] }));
-  if (prevSig === null || sig === prevSig) return;
-  if (!wdWorth(wd, prev)) return;
-  await ownerNote(env, "alert", wdEmbeds(wd, prev));
+  // failing: the newest state, also read by the morning summary. told: the state the owner was last told about, kept while a
+  // message waits because Discord refused it. Each try is worded from the newest state, so an old message never goes out late.
+  const prev = (await env.ACCOUNTS.get("wd:last", "json")) || null, t = Math.floor(Date.now() / 1000), waiting = !!(prev && prev.tried);
+  if (prev && prev.at >= wd.at && !waiting) return;
+  const keep = (x) => env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], ...x }));
+  if (waiting && t - prev.tried < 1800) { if (wd.at > prev.at) await keep({ told: prev.told, open: prev.open, own: prev.own, tried: prev.tried }); return; }
+  const base = prev && { failing: prev.told || prev.failing, open: prev.open, own: prev.own }, news = wdNews(wd, base);
+  if (!prev || !(news.fresh.length || news.over.length)) return keep({ open: news.open, own: news.own });
+  await keep({ told: base.failing, open: base.open, own: news.own, tried: t });      // before telling: a restart in between tries again, half an hour later
+  if (await tellOwner(env, wdEmbeds(wd, base, await worldsOff(env))[0], waiting)) await keep({ open: news.open, own: news.own });
 }
 async function watchdogTest(me, env) {
   const saved = (await env.ACCOUNTS.get("wd:admins", "json")) || [];
