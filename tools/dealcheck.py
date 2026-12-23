@@ -1,5 +1,4 @@
-"""Are the Mega Deals members were sent also on the site? (Dec 22 2026: 8 days of Zenith posts, about 9 in 10 of them, never
-reached the file the Mega Deals tab reads, and Windia's file held 7 hours instead of 24. Nobody noticed for a week.)
+"""Are the Mega Deals members were sent also on the site? (Dec 22 2026)
 
 The deals job (tools/discord.py job_deals) writes two records: what it posted (deals_last in discord_deals*.json, so
 nothing is posted twice) and the list the tab shows (discord_dealfeed*.json). They are saved by different steps, so one
@@ -8,10 +7,11 @@ can go missing without the other. This compares them, per world, over the last 2
   - Discord never confirmed 5 or more posted deals, and over a fifth of them (they may not have arrived);
   - 5 or more deals were posted twice;
   - thousands of shops were scanned and not one deal was posted;
-  - half the posts came over SLOW minutes after their scan (Dec 22 2026: 6 minutes for equipment, and nothing measured it).
+  - half the posts came over SLOW minutes after their scan.
 The last SETTLE seconds are left out: a deal still inside the members' head start is never counted here.
-tools/health.py runs it in the pump about once an hour and writes the counts into health.json; tools/watchdog.py tells
-the owner. No AI, no network, nothing to keep up. By hand: python3 tools/dealcheck.py <archive data folder>"""
+tools/health.py runs it in the pump about once an hour. The counts and times stay in the private archive
+(data/dealcheck.json); the public health.json says only what is wrong, in words (public(), below), and tools/watchdog.py
+tells the owner. No AI, no network, nothing to keep up. By hand: python3 tools/dealcheck.py <archive data folder>"""
 import json, os, sys, time
 
 DAY, SETTLE = 86400, 45 * 60
@@ -70,6 +70,19 @@ def run(data, now=None):
         if r is None: continue
         worlds[world] = r; flags += judge(world, r)
     return {"worlds": worlds, "flags": flags}
+
+
+SAY = (("posted twice", "some Mega Deals were posted twice"), ("missing from the site's list", "some posted Mega Deals are missing from the site's list"), ("never confirmed", "Discord didn't confirm some Mega Deals"),
+       ("minutes after their scan", "Mega Deals are reaching members late"), ("no Mega Deal posted", "no Mega Deal was posted for a day"), ("could not run", "the deal comparison could not run"))
+
+
+def public(r):
+    """What the public file may say: the world and the kind of fault, never a count or a time."""
+    out = []
+    for f in r.get("flags") or []:
+        world = f.split(":")[0] + ": " if f.startswith(("Windia:", "Zenith:")) else ""
+        out.append(world + next((say for has, say in SAY if has in f), "the deal check found a fault"))
+    return {"flags": out}
 
 
 if __name__ == "__main__":
