@@ -71,12 +71,15 @@ for world in ("", "Zenith"):
 
 # from the pump's health file to the owner
 d = day(keep=lambda k: k % 9 == 0); sys.argv = ["health.py", d, d + "/health.json"]; health.main(); h = json.load(open(d + "/health.json"))
-priv = json.load(open(d + "/dealcheck.json"))
+made = os.path.exists(d + "/dealcheck.json"); ok("the private file is written", made)
+priv = json.load(open(d + "/dealcheck.json")) if made else {"flags": [], "worlds": {"Zenith": {"listed": None}}, "at": 0}
 ok("the counts and times are kept in the private archive's own file", len(priv["flags"]) == 2 and priv["worlds"]["Zenith"]["listed"] == 7 and abs(priv["at"] / 1000 - time.time()) < 600, priv)
 ok("the public health file says what is wrong and holds no number of ours", h["deals"] == {"flags": ["Windia: some posted Mega Deals are missing from the site's list", "Zenith: some posted Mega Deals are missing from the site's list"]}, h["deals"])
 for f in ("Windia: 9 Mega Deals were posted twice", "Zenith: Discord never confirmed 9 of 20 Mega Deals", "Windia: half the Mega Deals reached members over 9 minutes after their scan (9 in 10 within 12)", "Zenith: no Mega Deal posted in 24 hours, with 5,000 shop listings scanned", "the deal comparison could not run (KeyError)", "Windia: 7 things nobody has named yet"):
     p = dealcheck.public({"flags": [f], "worlds": {"Windia": {"posted": 9}}}); ok("public words for: " + f, len(p["flags"]) == 1 and list(p) == ["flags"] and not re.search(r"\d|KeyError", p["flags"][0]) and len(p["flags"][0]) > 20, p)
 pump = open(ROOT + "/.github/workflows/pump.yml", encoding="utf-8").read(); ok("the price job never copies that file to the public branch", "dealcheck" not in pump)
+wild = set(re.findall(r"/tmp/arch/(?:data/)?[^\s\"';)]*\*[^\s\"';)]*", pump)); known = {"/tmp/arch/data/*-icons.json", "/tmp/arch/data/watcher*.json", "/tmp/arch/data/records-*.json"}
+ok("the price job copies archive files to the public side by name, never all of them", not re.search(r"cp -\w*[rRa]\w* +\"?/tmp/arch|rsync[^\n]*/tmp/arch", pump) and wild == known, sorted(wild ^ known))
 wd = open(ROOT + "/tools/watchdog.py", encoding="utf-8").read(); part = re.search(r'try:\n    hj = json\.loads\(body\).*?no health file yet", ms\)\n', wd, re.S).group(0)
 def owner(h):
     got = {}; exec(part, {"json": json, "body": json.dumps(h), "NOW": time.time(), "ms": 1, "check": lambda n, o, detail="", ms=None: got.update({n: (o, detail)})}); return got
