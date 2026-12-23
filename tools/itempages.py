@@ -1085,7 +1085,7 @@ def main():
     if os.path.exists(ip):
         h = open(ip, encoding="utf-8").read()
         # each world's market page from the front page, the site's strongest page (Dec 5 2026)
-        block = (f'<!--toplinks--><nav class="toplinks" aria-label="Most traded items"><h2>Most traded today</h2>{links}<a href="/items/">All item prices →</a>'
+        block = (f'<!--toplinks--><nav class="toplinks" aria-label="Most traded items"><h2>Most mesos traded recently</h2>{links}<a href="/items/">All item prices →</a>'
                  '<a href="/windia/">Windia market prices →</a><a href="/zenith/">Zenith market prices →</a></nav><!--/toplinks-->')
         h2 = re.sub(r"<!--toplinks-->.*?<!--/toplinks-->", lambda m: block, h, flags=re.S)
         h2 = noicon(h2)
