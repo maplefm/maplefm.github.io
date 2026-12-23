@@ -822,11 +822,9 @@
   "saved": [
    "fm-night"
   ],
-  "reads and sends": [
-   "API + \"/chat/price"
-  ],
   "controls": [
-   "copy"
+   "copy",
+   "tq"
   ],
   "links": [
    "/",
@@ -861,9 +859,12 @@
   ],
   "listens for": [
    "click",
-   "scroll"
+   "scroll",
+   "submit"
   ],
   "button words": [
+   "Ask",
+   "Club FM bot",
    "Copy",
    "Fossabot",
    "Nightbot",
