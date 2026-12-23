@@ -14,7 +14,10 @@
   {"kind": "quest", "id": "20202", "field": "exp", "note": "Test of Qualification (Bowman): game 0, wiki 3150"},
   {"kind": "quest", "id": "20203", "field": "exp", "note": "Proof of Qualification (Bowman): game 0, wiki 3150"},
   {"kind": "quest", "id": "20302", "field": "exp", "note": "Test of Qualification (Thief): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20303", "field": "exp", "note": "Proof of Qualification (Thief): game 0, wiki 3150"}
+  {"kind": "quest", "id": "20303", "field": "exp", "note": "Proof of Qualification (Thief): game 0, wiki 3150"},
+  {"kind": "map", "id": "10003093", "field": "spawns", "note": "Dangerous Croko I: the newest game files and our counts differ; ours is held on purpose (tools/gamepatch.json marks it CONFLICTING) until the sources agree. Recheck after the next game update"},
+  {"kind": "map", "id": "10003094", "field": "spawns", "note": "Dangerous Croko II: held on purpose, as above"},
+  {"kind": "map", "id": "10005090", "field": "spawns", "note": "Drake's Meal Table: held on purpose, as above"}
  ],
  "ignore_new": [
   {"kind": "quest", "id": "First Time Together", "note": "wiki-only, pre-launch, no id, giver or level"},

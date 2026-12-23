@@ -49,7 +49,7 @@ const ZEN = [{ at, src: "watcher-shop", who: "ZenScanner", inbox: "zen1", day, r
   await p.waitForTimeout(2000);
   const z = await p.evaluate(() => ({ url: location.href, btn: document.querySelector('#worldsw [aria-pressed="true"]').dataset.world, note: !document.getElementById("worldnote").hidden, items: [...document.querySelectorAll("#rows tr[data-item]")].map((t) => t.dataset.item) }));
   ok("tap goes to Zenith", /\?w=zenith/.test(z.url) && /Zenith/.test(z.btn), z.url + " " + z.btn);
-  ok("Zenith note shows", z.note);
+  ok("no note over a world you picked yourself", !z.note);
   ok("Zenith board lists only Zenith items", z.items.length >= 2 && z.items.every((n) => ["Elixir", "Work Gloves"].includes(n)), z.items.join(", "));
   const zElixir = await rowPrice("Elixir"); ok("Zenith Elixir is Zenith's price", !!zElixir && /4,4\d\d|4\.4K/.test(zElixir), zElixir);
   ok("Zenith loads only Zenith scans", seen.zenLive > 0 && seen.snap === 0 && seen.summary === 0, JSON.stringify(seen));
@@ -58,12 +58,12 @@ const ZEN = [{ at, src: "watcher-shop", who: "ZenScanner", inbox: "zen1", day, r
   ok("Zenith card opens with Zenith's price", card.name === "Elixir" && /4,4\d\d|4\.4K/.test(card.txt), card.name);
   await p.screenshot({ path: OUT + "world-zenith-" + (PHONE ? "phone" : "desk") + ".png" });
   if (PHONE) await tap("#sheetback"); else await p.keyboard.press("Escape"); await p.waitForTimeout(800);
-  // 3. the choice sticks on the next visit, and Back to Windia returns
+  // 3. the choice sticks on the next visit, and the switch brings Windia back
   await p.goto("https://maplefm.gg/"); await p.waitForTimeout(3000);
   ok("next visit stays on Zenith", (await p.evaluate(() => document.querySelector('#worldsw [aria-pressed="true"]').dataset.world)) === "Zenith");
   // tapping the server already shown does nothing
   await tap('#worldsw button[data-world="Zenith"]'); await p.waitForTimeout(1200); ok("tapping the shown server stays put", /\?w=zenith/.test(p.url()) || (await p.evaluate(() => localStorage.getItem("fm-world"))) === "Zenith", p.url());
-  await tap("#worldback"); await p.waitForURL((u) => !/\?w=/.test(u.toString()), { timeout: 15000 }).catch(() => {});
+  await tap('#worldsw button[data-world="Windia"]'); await p.waitForURL((u) => !/\?w=/.test(u.toString()), { timeout: 15000 }).catch(() => {});
   await p.waitForFunction(() => document.querySelectorAll("#rows tr[data-item]").length > 20, null, { timeout: 60000 }).catch(() => {});
   const back = await p.evaluate(() => ({ btn: document.querySelector('#worldsw [aria-pressed="true"]').dataset.world, note: !document.getElementById("worldnote").hidden }));
   ok("Back to Windia", /Windia/.test(back.btn) && !back.note, JSON.stringify(back));

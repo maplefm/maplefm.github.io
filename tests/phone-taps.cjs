@@ -24,6 +24,7 @@ async function open(b, s) {
   await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, (r) => J(r, { settings: {}, updated: 0 }));
   await c.route(/^https:\/\/([a-z.]*\.)?classicrank\.com\//, (r) => J(r, { data: [] }));
   await c.route(/^https:\/\/maplefm\.gg\/data\/(fmrooms\.json|fmmini\/)/, (r) => { const f = path.join(ROOT, new URL(r.request().url()).pathname); return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)], body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+  await c.addInitScript(() => { if (location.protocol === "https:" && !localStorage.getItem("fm-watch")) localStorage.setItem("fm-watch", JSON.stringify({ "Red Potion": { t: 1 } })); });
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
   await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
   await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr"), null, { timeout: 60000 }); await p.waitForTimeout(400);
@@ -66,6 +67,12 @@ async function run(b, s) {
     ok(s, u + " every number box (" + L.length + ") asks for the number keyboard", !no.length, no);
     // a price can be 15m, and an iPhone's number keyboard has no letters
     if (u === "/") ok(s, "the smallest profit takes K and M: the full keyboard", await p.evaluate(() => document.querySelector("#m-minprof").inputMode) === "text");
+    // so can the price of an alert: its box is made for each watched item, and what is typed there must be kept
+    if (u === "/") {
+      await p.evaluate(() => document.querySelector("#tab-pos").click()); await p.waitForSelector("#watch-rows .under-in", { timeout: 10000 }).catch(() => {});
+      const W = await p.evaluate(() => { const i = document.querySelector("#watch-rows .under-in"); if (!i) return null; const mode = i.inputMode, type = i.type; i.value = "1.5m"; i.dispatchEvent(new Event("change", { bubbles: true })); return { mode, type, kept: JSON.parse(localStorage.getItem("fm-watch"))["Red Potion"].under }; });
+      ok(s, "an alert's price takes K and M: the full keyboard, and 1.5m is kept", !!W && W.mode === "text" && W.type === "text" && W.kept === 1500000, W);
+    }
     // a percent can be 2.5: only "decimal" has the point key on an iPhone
     if (u === "/") { const P = L.filter((x) => /^(pf-fee|watch-th|fast-pct)$/.test(x[0])); ok(s, "percent boxes keep the point key", P.length === 3 && P.every((x) => x[1] === "decimal"), P); }
   }

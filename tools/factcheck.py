@@ -228,7 +228,11 @@ def main():
                 D("quest", qid, "kill", o["kill"], [[x["id"], x.get("count")] for x in (rc.get("mobs") or [])], url)
             for fld, keys in (("exp", ("exp",)), ("meso", ("meso", "money")), ("fame", ("fame", "pop"))):
                 gv = int(next((rw[k] for k in keys if rw.get(k) is not None), 0))
-                if o[fld] != gv: D("quest", qid, fld, o[fld], gv, url)
+                # a value the game files don't hold (a script gives it), reported on named sites or confirmed in game, is
+                # carried in the quest's 'unconfirmed' list: it is listed as unconfirmed, not as a difference
+                if o[fld] != gv:
+                    if fld in carried and gv == 0: unconf.append({"kind": "quest", "id": qid, "field": fld, "ours": o[fld], "source": gv, "url": url})
+                    else: D("quest", qid, fld, o[fld], gv, url)
             gpre = sorted(x["id"] for x in (st.get("quests") or []) if x.get("state") == 2)
             if sorted(o["pre"]) != gpre: D("quest", qid, "pre", o["pre"], gpre, url)
             # rewards: everything the game gives (or its reward summary lists) must be in get + get2; class-bound ones in get2
