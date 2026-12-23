@@ -30,7 +30,7 @@ H = 3600
 CHECKS = {
     "watchdog": (H, 5 * H, "The hourly health check ran and its result is online"),
     "prices-windia": (H // 4, 3 * H // 4, "Windia prices are online and under 30 minutes old"),
-    "prices-zenith": (H // 4, 3 * H // 4, "Zenith prices are online and under 30 minutes old"),
+    "prices-zenith": (H // 4, 3 * H // 4, "Zenith prices are online and under 2 hours old"),
     "scans-windia": (H, 2 * H, "The main scan feed sent Windia shops in the last 3 hours"),
     "scans-zenith": (H, 2 * H, "The main scan feed sent Zenith shops in the last 3 hours"),
     "site": (H, 12 * H, "The board, item pages, !price and the server's board work in a real browser"),
@@ -42,7 +42,8 @@ CHECKS = {
 }
 # the scan feed: from Nov 28 to Dec 22 it was silent for over 3 hours 9 times in Windia and 10 in Zenith, and each of those
 # lasted 4 to 73 hours: real stops, no nightly pause. The owner's DM (watchdog, "Zenith listings") comes after 2 hours
-MIN_ROWS, PRICE_MIN, SCAN_MIN = 100, 30, 180
+# Zenith's prices are only worked out again when Zenith shops come in, or about every 90 minutes: over 30 minutes is normal there
+MIN_ROWS, PRICE_MIN, SCAN_MIN = 100, {"windia": 30, "zenith": 120}, 180
 # what each job may spend on a monitor that doesn't answer: (tries, seconds each). The pump asks again 10 minutes later anyway
 PATIENCE = {"pump": (1, 4)}
 
@@ -76,7 +77,7 @@ def pump(public, archive, saved, now):
     for world, name in (("windia", "summary-public.json"), ("zenith", "summary-zenith-public.json")):
         try:
             s = load(os.path.join(public, name)); age = (now - s["at"] / 1000) / 60; rows = len(s["rows"])
-            good = saved and rows >= MIN_ROWS and -5 < age <= PRICE_MIN
+            good = saved and rows >= MIN_ROWS and -5 < age <= PRICE_MIN[world]
             out["prices-" + world] = (good, "%d items, %d minutes old%s" % (rows, age, "" if saved else ", not saved online"))
         except Exception: out["prices-" + world] = (False, "the price file can't be read")
         try: last = src["worlds"][world.capitalize()]["partner_last_min"]
