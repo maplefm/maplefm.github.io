@@ -587,7 +587,7 @@ body{padding-bottom:70px}
         e.preventDefault(); sv.disabled = true;
         // the price is shown short (1.23M), so it's only sent when it was changed
         var body = { qty: qt.value === "" ? 1 : Number(qt.value), stats: st.value, ign: ig.value.trim(), note: nt.value }; if (pr.value !== was.price) body.price = pr.value;
-        send("/market/" + l.id + "/edit", body, "/market/" + l.id, function (z) { return !z.mine ? null : z.qty === body.qty && kept(z.stats) === kept(body.stats) && kept(z.note) === kept(body.note) && (!body.ign || z.ign === body.ign) && (body.price === undefined || z.price !== l.price); }).then(function (j) {
+        send("/market/" + l.id + "/edit", body, "/market/" + l.id, function (z) { return !z.mine ? null : z.qty === body.qty && kept(z.stats) === kept(body.stats) && kept(z.note) === kept(body.note) && (!body.ign || z.ign === body.ign) && (body.price === undefined || z.price === amount(body.price)); }).then(function (j) {
           sv.disabled = false; if (!j.ok) return msg(p, j.error || "That didn't save.");
           draft(dk, null);
           refresh().then(function () { detail(l.id); setTimeout(function () { var dp = document.querySelector(".dt"); if (dp) msg(dp, j.found ? "Saved." : j.unchanged ? "Nothing changed." : "Saved. The #selling post is updated too.", true); }, 400); });
