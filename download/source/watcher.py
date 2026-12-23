@@ -493,6 +493,44 @@ def place(cfg, game):
     fit = lambda b: [max(0, b[0]), max(0, b[1]), min(w, b[2]), min(h, b[3])]
     return fit(shop), fit(chat)
 
+# A shop window opens in the middle of the game, but a player can drag it anywhere, and a shop that isn't where
+# shop_region expects it would be taken for the player's own items. When the middle shows no shop, the whole
+# picture is searched for one, at most every SHOP_FIND_EVERY seconds: the top left corner of the
+# orange Buy Item button, the Leave Store button under it and the seller's name plate, all where a shop has them.
+# A shop found there is used until it closes or moves. Needs numpy; without it only the middle is looked at.
+SHOP_FIND_EVERY = 1.5
+SHOP_SIZE = (243, 396)        # the shop picture fmparse reads (shop_region on a 1920 x 1080 game)
+BUY_AT = (147, 90)            # the Buy Item button's top left corner inside that picture
+def _orange(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    return (r > 200) & (g > 90) & (g < 175) & (b < 100) & (r - b > 130)
+def find_shop_box(img):
+    """[left, top, right, bottom] of a shop window anywhere in img (the 1920 x 1080 picture of the game), or None."""
+    try:
+        import numpy as np
+    except Exception:
+        return None
+    a = np.asarray(img.convert("RGB"), dtype=np.int16)
+    H, W = a.shape[:2]
+    o = _orange(a)
+    if int(o.sum()) < 300:
+        return None
+    c = np.cumsum(o, axis=1, dtype=np.int32)
+    run = np.zeros_like(c); run[:, :W - 60] = c[:, 60:] - c[:, :W - 60]           # orange in the next 60 pixels
+    up = np.zeros_like(o); up[1:] = o[:-1]
+    left = np.zeros_like(o); left[:, 1:] = o[:, :-1]
+    ys, xs = np.nonzero(o & ~up & ~left & (run >= 54))
+    sw, sh = SHOP_SIZE
+    for y, x in list(zip(ys.tolist(), xs.tolist()))[:80]:
+        l, t = x - BUY_AT[0], y - BUY_AT[1]
+        if l < 0 or t < 0 or l + sw > W or t + sh > H:
+            continue
+        if y + 23 >= H or o[y + 20:y + 23, x + 4:x + 60].mean() < 0.8:           # Leave Store, 20 pixels lower
+            continue
+        if fmparse.looks_like_shop(img.crop((l, t, l + sw, t + sh))):
+            return [l, t, l + sw, t + sh]
+    return None
+
 # The game draws everything bigger or smaller with its window (a 2560 x 1440 window shows the same picture as
 # 1920 x 1080, a third larger). Every reader is measured on 1920 x 1080, so the watcher works on that picture at
 # any size: view() turns the real window into a 1920 x 1080 one, grab() scales each piece to it, and the pointer
@@ -675,8 +713,8 @@ def cut_note(st={"t": 0}):
             "and their stats can't be read. Move the game window up until its bottom edge shows, or make it smaller.")
         return
     log("hover: the bottom of this item's popup is hidden (under the chat box or past the bottom of the game window), "
-        "so its stats can't be read. Drag the shop window higher, shrink the chat box, or make the game window taller "
-        "so the whole popup fits.")
+        "so its stats can't be read. Shrink the chat box or make the game window taller so the whole popup fits. "
+        "The shop window can stay where it opens.")
 
 def tip_ready(game, shop_box, t, sct=None, st={"row": None, "since": 0, "shots": 0, "fired": 0, "check": 0}):
     """While the pointer rests on a shop row, say when to read the item's tooltip. The loop runs ten times a second
@@ -1407,6 +1445,7 @@ def link_account(cfg):
         json.dump(saved, open(p, "w", encoding="utf-8"), indent=2)
     except Exception:
         pass
+    if res.get("ok"): cfg["linked"] = res.get("name") or True
     if res.get("ok"): log("This watcher is now linked to", res.get("name") or "your account", "on maplefm.gg. Sales you catch count toward pay.")
     else: log("Link code not accepted:", res.get("error") or "unknown error")
 
@@ -1668,7 +1707,9 @@ def hud_name(sct, game, cfg, state={"votes": {}, "last": 0.0, "set": None, "dump
     LV box, below the job). Once the same name is read five times it becomes the scanner name, so nobody
     has to type it, and it rides along with the sales you catch. Only looks at the screen."""
     t = time.time()
-    if cfg.get("name"): return cfg["name"]                       # a name in config.json is the name; nothing to read
+    # a name in config.json is the name shown; nothing to read, unless this watcher is linked for Earn: then the
+    # character is still read, and sent only as "ign" so Earn can see it. It never replaces the typed name.
+    if cfg.get("name") and not cfg.get("linked"): return cfg["name"]
     if t - state["last"] < 45 or state["set"]: return state["set"]
     state["last"] = t
     try:
@@ -1695,7 +1736,8 @@ def hud_name(sct, game, cfg, state={"votes": {}, "last": 0.0, "set": None, "dump
         # five reads of the same spelling, and it has to be the clear winner, not one of several guesses
         if v[cand] >= 5 and v[cand] >= 0.7 * sum(v.values()):
             state["set"] = cand
-            log("Your character is", cand + ". Sales you catch count under that name.")
+            if cfg.get("name") and cfg["name"] != cand: log("Your character is", cand + ", for Earn. Your scans still show as", cfg["name"] + ".")
+            else: log("Your character is", cand + ". Sales you catch count under that name.")
             try:
                 p = os.path.join(HERE, "config.json"); saved = json.load(open(p, encoding="utf-8"))
                 if not saved.get("name"):
@@ -2047,6 +2089,7 @@ class LoopState:
         self.last_shop_hash = self.last_chat_hash = None
         self.last_shop_read = self.shop_seen = 0.0
         self.nudge_at = 0.0
+        self.shop_at = None; self.shop_find = 0.0; self.noshop_at = 0.0; self.inv_since = 0.0
         self.last_chat = self.last_save = self.last_board = 0.0
         self.last_pub = time.time()
         self.chw = ChannelWatch(); self.last_chw = 0.0
@@ -2072,6 +2115,20 @@ def look(cfg, sct, game, t, L, jobs, store):
         if stay:
             return "channel"
     shop = grab(sct, game, shop_box)
+    if not fmparse.looks_like_shop(shop) and cfg.get("find_shop", True):
+        moved = None
+        if L.shop_at and L.shop_at[2] <= game[2] and L.shop_at[3] <= game[3]:
+            moved = grab(sct, game, L.shop_at)
+            if not fmparse.looks_like_shop(moved): moved = None; L.shop_at = None
+        if moved is None and t - L.shop_find >= SHOP_FIND_EVERY:
+            L.shop_find = t
+            try: box = find_shop_box(grab(sct, game, [0, 0, game[2], game[3]]))
+            except Exception: box = None
+            if box:
+                if box != L.shop_at: log("shop window found away from the middle of the game, reading it there")
+                L.shop_at = box; moved = grab(sct, game, box)
+        if moved is not None:
+            shop_box, shop = L.shop_at, moved
     if fmparse.looks_like_shop(shop):
         L.shop_seen = t
         h = masked_hash(shop, game, shop_box)
@@ -2099,6 +2156,12 @@ def look(cfg, sct, game, t, L, jobs, store):
             L.last_shop_hash = h; jobs.put(("shop", shop, extra))
     elif cfg.get("sell_hover", True) and inv_ready(game, t) is not None and not jobs.full():
         cx, cy = inv_ready.at
+        # only the player's own items are being read: say so, since those stay on this PC and nothing is sent
+        if L.inv_since <= L.shop_seen: L.inv_since = t          # own items read since this moment, with no shop in between
+        if t - L.inv_since > 180 and t - L.noshop_at > 600:
+            L.noshop_at = t
+            log("No shop window seen in the last few minutes. Items you hover outside a shop go to your sell list, "
+                "which stays on this PC: nothing is sent to Club FM. Open a player's shop to scan it.")
         if getattr(main, "rest_frames", 0) < 10 and t - getattr(main, "rest_t", 0) > 60:
             main.rest_frames = getattr(main, "rest_frames", 0) + 1; main.rest_t = t
             try: frame_save(cfg, "rest", grab(sct, game, [0, 0, game[2], game[3]]), {"game": [game[2], game[3]], "cursor": [cx, cy]})
