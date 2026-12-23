@@ -32,8 +32,8 @@ const slugs = fs.readdirSync(path.join(A, "item")).filter((s) => fs.existsSync(p
       const u = new URL(r.request().url()), m = /^\/item\/([^/]+)\/$/.exec(u.pathname), J = (j) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(j) });
       if (m) return r.fulfill({ status: 200, contentType: "text/html", body: html(dir, m[1]) });
       if (u.pathname === "/item/live.js") return r.fulfill({ status: 200, contentType: "application/javascript", body });
-      if (/summary-zenith-public/.test(u.pathname)) { const z = zrow.get(cur); return J({ at: zen.at, world: "Zenith", rows: z ? [z] : [] }); }
-      if (/summary-public/.test(u.pathname)) return J({ at: real.at, world: "Windia", rows: [] });
+      if (/summary-zenith-public|prices-zenith/.test(u.pathname)) { const z = zrow.get(cur); return J({ at: zen.at, world: "Zenith", rows: z ? [z] : [] }); }
+      if (/summary-public|prices-windia/.test(u.pathname)) return J({ at: real.at, world: "Windia", rows: [] });
       return r.fulfill({ status: 204, body: "" });
     });
     const p = await c.newPage(); p.on("pageerror", (e) => errs.push([cur, e.message]));
