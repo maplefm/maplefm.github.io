@@ -221,11 +221,11 @@ def mz(n):
 
 
 def stack_note(b, rep):
-    """ ", a stack of 100" (", a set of 800" for stars) when report.json says the biggest sale was one; ", count not
-    read" when it couldn't tell. Nothing while the report's switch is off (older days may still carry the marks)."""
+    """ ", a stack of 100" (", a set of 800" for stars) when report.json says the biggest sale was one; ", quantity
+    unknown" when it couldn't tell. Nothing while the report's switch is off (older days may still carry the marks)."""
     if rep.get("unread_counts") is not True: return ""
     if (b.get("qty") or 1) > 1: return f', a {"set" if b.get("set") else "stack"} of {b["qty"]:,}'
-    return ", count not read" if b.get("unread") else ""
+    return ", quantity unknown" if b.get("unread") else ""
 def tier(n):
     for at, name in TIERS:
         if n >= at: return name
@@ -740,8 +740,10 @@ def job_report(report_path, state_path, pdf_path=""):
     up = (m.get("chg") or 0) >= 0 if idx_on else rose_fell_up(rep)
     big_icon = None
     fields = ([{"name": "FM index", "value": f'{m.get("value", 0):.2f} ({pct(m.get("chg") or 0)})', "inline": True}] if idx_on else []) + [
-              # report.json marks sales whose count wasn't read ("unread"); their price counts for one, so the total is a floor
-              {"name": "Sales", "value": f'{s.get("sales", 0):,} for {"at least " if s.get("unread") and rep.get("unread_counts") is True else ""}{mz(s.get("volume"))}', "inline": True},
+              # report.json marks sales whose quantity wasn't read ("unread"); their price counts for one, so the total is a
+              # floor: "at least" right before the amount, and the count of such sales apart
+              {"name": "Sales recorded", "value": f'{s.get("sales", 0):,} for {"at least " if s.get("unread") and rep.get("unread_counts") is True else ""}{mz(s.get("volume"))}'
+               + (f'\nQuantity unknown for {s["unread"]:,} sale{"" if s["unread"] == 1 else "s"}' if s.get("unread") and rep.get("unread_counts") is True else ""), "inline": True},
               {"name": "Listings", "value": f'{s.get("listings", 0):,} across {s.get("items", 0):,} items', "inline": True}]
     g = ", ".join(f'{plain(x["item"], 48)} {pct(x["chg"])}' for x in (rep.get("gainers") or [])[:4])
     l = ", ".join(f'{plain(x["item"], 48)} {pct(x["chg"])}' for x in (rep.get("losers") or [])[:4])
@@ -756,7 +758,7 @@ def job_report(report_path, state_path, pdf_path=""):
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
     emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
            **({"thumbnail": {"url": big_icon}} if big_icon else {}),
-           "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Full report at maplefm.gg/report.html"}}
+           "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Sales our scanners recorded: part of the day's trading, not market totals. Full report at maplefm.gg/report.html"}}
     # the day's report as a PDF (tools/reportpdf.py), attached when it was made and fits; the post goes out either way
     pdf = b""
     try:
@@ -1521,7 +1523,12 @@ def job_weekly(report_path, ranks_path, state_path):
     sales = sum(int((days[d].get("stats") or {}).get("sales") or 0) for d in week_days)
     vol = sum(int((days[d].get("stats") or {}).get("volume") or 0) for d in week_days)
     floor = rep.get("unread_counts") is True and any((days[d].get("stats") or {}).get("unread") for d in week_days)
-    if sales: fields.append({"name": "Watched sales", "value": f"{sales:,} for {'at least ' if floor else ''}{vol / 1e6:,.0f}M meso", "inline": True})
+    # "at least" right before the amount, the count of sales with an unknown quantity apart; that count is itself a floor
+    # when a day of the week was stored without it
+    unk = sum(int((days[d].get("stats") or {}).get("unread") or 0) for d in week_days)
+    unk_part = any("unread" not in (days[d].get("stats") or {}) or (days[d].get("stats") or {}).get("unread_days_missing") for d in week_days)
+    unk_line = (f"\nQuantity unknown for {'at least ' if unk_part else ''}{unk:,} sale{'' if unk == 1 else 's'}" if unk else "\nQuantity unknown for some sales") if floor else ""
+    if sales: fields.append({"name": "Sales recorded", "value": f"{sales:,} for {'at least ' if floor else ''}{vol / 1e6:,.0f}M meso{unk_line}", "inline": True})
     cats = [(c["name"], week_chg(c.get("series"))) for c in (rep.get("categories") or []) if c.get("series")] if idx_on else []
     cats = [(n, c) for n, c in cats if c is not None]
     if cats:
@@ -1551,7 +1558,7 @@ def job_weekly(report_path, ranks_path, state_path):
     except Exception: pass
     emb = {"title": f"The week on the Free Market · {wk}", "color": PURPLE, "fields": fields, "url": f"{SITE}/report.html?ref={ref('weekly')}",
            "description": "Prices come from sales scanners watched happen. Run FM Watcher while you shop and your name lands on this card.",
-           "footer": {"text": "Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
+           "footer": {"text": "Sales our scanners recorded: part of the week's trading, not market totals. Full report at maplefm.gg/report.html · ranks at maplefm.gg"}}
     ic = icon_url(big["item"]) if big else None
     if ic: emb["thumbnail"] = {"url": ic}
     if post("digest" if hooks().get("digest") else "site", embeds=[emb]):

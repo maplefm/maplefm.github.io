@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Close · Club FM</title>
 <link rel="canonical" href="https://maplefm.gg/report.html">
-<meta name="description" content="End of day report for the MapleStory Classic Free Market: sales seen, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market: sales seen, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="End of day report for the MapleStory Classic Free Market: sales recorded, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market: sales recorded, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -75,6 +75,10 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .stats b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats em { font-style: normal; color: var(--muted); font-size: .8rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats em.nc { white-space: normal; }
+.atlw { font-size: .78em; font-weight: 600; }
+.stats b.flr { white-space: normal; }
+.row .r .atlw { display: block; font-size: .72em; }
+.recnote { margin: 0; }
 .lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .lists.unk { grid-template-columns: minmax(0, 1fr); } .unknote { margin: 0 14px 6px; font-size: .82rem; color: var(--muted); }
 .list h3 { margin: 0; padding: 14px 16px; font-family: var(--display); font-weight: 700; font-size: 1.05rem; border-bottom: 1px solid var(--line); }
@@ -185,6 +189,8 @@ body > .wrap{min-height:100vh;align-content:start}
   function pct(v) { return v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(1) + "%"; }
   function cls(v) { return v == null || Math.abs(v) < 0.0005 ? "flat" : v > 0 ? "up" : "down"; }
   function money(n) { return el("span", "mz", short(n)); }
+  // "At least 1.32B" when some sales' quantity is unknown: the amount is a floor
+  function atLeast(m, yes) { if (!yes) return m; var w = el("span", "atl"); w.appendChild(el("span", "atlw", "At least ")); w.appendChild(m); return w; }
   function dayName(d) { var x = new Date(d + "T12:00:00"); return x.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }); }
   function icon(name) {
     var box = el("span", "ic"), r = DB[String(name).toLowerCase()];
@@ -262,19 +268,24 @@ body > .wrap{min-height:100vh;align-content:start}
     // Sales whose count wasn't read add only one item's price, so the volume is a floor. report.json carries "unread"
     // only once the report counts them; days stored before that can't say how many, so the note then says "some".
     var on = R.unread_counts === true;   // the marks show only while the report's switch is on
-    var nc = !on || s.unread == null ? "" : s.unread_days_missing ? "At least: some sales had no count" : s.unread ? "At least: " + s.unread.toLocaleString("en-US") + (s.unread === 1 ? " sale had" : " sales had") + " no count" : "";
-    var mv = money(s.volume), bs = r.biggest_sale, bsNote = bs ? (on && bs.qty > 1 ? (bs.set ? "Set of " : "Stack of ") + bs.qty.toLocaleString("en-US") + ": " : on && bs.unread ? "Count not read: " : "") + bs.item : "";
-    [["Sales seen", (s.sales || 0).toLocaleString("en-US"), range ? OVER[TAB] : ""], ["Meso volume", mv, nc], ["Listings read", (s.listings || 0).toLocaleString("en-US"), ""], ["Items priced", (s.items || 0).toLocaleString("en-US"), ""],
+    // "At least" goes right before the amount; how many sales lack a quantity is said apart
+    var n_ = function (n) { return n.toLocaleString("en-US"); };
+    var floor = on && s.unread != null && (s.unread > 0 || s.unread_days_missing);
+    var nc = !floor ? "" : s.unread_days_missing ? (s.unread ? "Quantity unknown for at least " + n_(s.unread) + (s.unread === 1 ? " sale." : " sales.") : "Quantity unknown for some sales.") : "Quantity unknown for " + n_(s.unread) + (s.unread === 1 ? " sale." : " sales.");
+    var mv = atLeast(money(s.volume), floor), bs = r.biggest_sale, bsNote = bs ? (on && bs.qty > 1 ? (bs.set ? "Set of " : "Stack of ") + n_(bs.qty) + ": " : on && bs.unread ? "Quantity unknown: " : "") + bs.item : "";
+    [["Sales recorded", (s.sales || 0).toLocaleString("en-US"), range ? OVER[TAB] : ""], ["Meso volume", mv, nc], ["Listings read", (s.listings || 0).toLocaleString("en-US"), ""], ["Items priced", (s.items || 0).toLocaleString("en-US"), ""],
      ["Biggest sale", bs ? money(bs.price) : "–", bsNote]].forEach(function (x) {
-      var d = el("div"); d.appendChild(el("small", null, x[0])); var bb = el("b"); if (typeof x[1] === "string") bb.textContent = x[1]; else bb.appendChild(x[1]); d.appendChild(bb); if (x[2]) d.appendChild(el("em", x[1] === mv ? "nc" : null, x[2])); st.appendChild(d);
+      var d = el("div"); d.appendChild(el("small", null, x[0])); var bb = el("b", x[1].classList && x[1].classList.contains("atl") ? "flr" : null); if (typeof x[1] === "string") bb.textContent = x[1]; else bb.appendChild(x[1]); d.appendChild(bb); if (x[2]) d.appendChild(el("em", x[1] === mv ? "nc" : null, x[2])); st.appendChild(d);
     });
     wrap.appendChild(st);
+    // what these figures are: a part of the sales scans saw, not the market's totals
+    wrap.appendChild(el("p", "note recnote", "Sales recorded are only the sales our scanners saw, a part of each day's trading. A scan sees a listing marked sold but can't confirm the trade went through. These are not market totals or market trends."));
     var ls = el("div", "lists");
     ls.appendChild(list("Top gainers", r.gainers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "up"); }));
     ls.appendChild(list("Top losers", r.losers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "down"); }));
     // a row's sales whose count wasn't read; "at least" when some of its days were stored before the marks
-    function ncRow(x) { var u = x.unread || 0, m = x.unread_days_missing; if (!on || (!u && !m)) return ""; if (m) return u ? ", at least " + u + " with no count" : ""; return x.sales === 1 ? ", count not read" : ", " + (u === x.sales ? "all" : u) + " with no count"; }
-    ls.appendChild(list("Most traded", r.most_traded, function (x) { return itemRow(x.item, x.sales + (x.sales === 1 ? " sale" : " sales") + ncRow(x), money(x.volume), on && (x.unread || x.unread_days_missing) ? "at least" : "volume"); }));
+    function ncRow(x) { var u = x.unread || 0, m = x.unread_days_missing; if (!on || (!u && !m)) return ""; if (m) return u ? ", quantity unknown for at least " + n_(u) : ""; return x.sales === 1 ? ", quantity unknown" : ", quantity unknown for " + (u === x.sales ? "all" : n_(u)); }
+    ls.appendChild(list("Most traded", r.most_traded, function (x) { return itemRow(x.item, x.sales + (x.sales === 1 ? " sale" : " sales") + ncRow(x), atLeast(money(x.volume), on && (x.unread || x.unread_days_missing)), "volume"); }));
     wrap.appendChild(ls);
     if (!range && R.unknown && R.unknown.length) {
       // one full-width panel, the explanation said once under the title: repeated in every row's narrow right column

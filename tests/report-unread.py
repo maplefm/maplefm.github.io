@@ -99,16 +99,52 @@ def wording(root):
     ON = {"unread_counts": True}
     check("Discord: stack note", g["stack_note"]({"qty": 1500}, ON), ", a stack of 1,500")
     check("Discord: set note", g["stack_note"]({"qty": 800, "set": True}, ON), ", a set of 800")
-    check("Discord: count not read", g["stack_note"]({"unread": True}, ON), ", count not read")
+    check("Discord: quantity unknown", g["stack_note"]({"unread": True}, ON), ", quantity unknown")
     check("Discord: a single sale says nothing", g["stack_note"]({}, ON), "")
     check("Discord: nothing once the switch is off", g["stack_note"]({"unread": True, "qty": 5}, {}), "")
     check("Discord Market Close: 'at least' on the volume", '{"at least " if s.get("unread") and rep.get("unread_counts") is True else ""}' in src, True)
+    check("Discord Market Close: field reads 'Sales recorded', quantity-unknown count said apart", '"name": "Sales recorded"' in src and "Quantity unknown for {s[\"unread\"]:,} sale" in src, True)
+    check("Discord Market Close: footer says it is part of the day's trading", "part of the day's trading, not market totals" in src, True)
+    check("Discord weekly card: footer says it is part of the week's trading", "part of the week's trading, not market totals" in src, True)
+    check("Discord weekly card: 'Sales recorded' and the count apart", '"name": "Sales recorded", "value": f"{sales:,} for {\'at least \' if floor else \'\'}{vol / 1e6:,.0f}M meso{unk_line}"' in src and "Quantity unknown for {'at least ' if unk_part else ''}" in src, True)
     check("Discord weekly card: 'at least' on the volume", "{'at least ' if floor else ''}" in src and 'floor = rep.get("unread_counts") is True and' in src, True)
     page = open(os.path.join(root, "report.html"), encoding="utf-8").read()
-    check("page: the volume says 'At least'", '"At least: "' in page and '"At least: some sales had no count"' in page, True)
-    check("page: Most traded says 'at least'", '? "at least" : "volume"' in page, True)
+    check("page: 'At least' right before the volume", 'el("span", "atlw", "At least ")' in page and "atLeast(money(s.volume), floor)" in page, True)
+    check("page: quantity-unknown count said apart", '"Quantity unknown for "' in page and '"Quantity unknown for some sales."' in page, True)
+    check("page: Most traded 'At least' before the volume", "atLeast(money(x.volume), on && (x.unread || x.unread_days_missing))" in page, True)
+    check("page: 'Sales recorded' with the visible note", '["Sales recorded", ' in page and "can't confirm the trade went through" in page and "not market totals or market trends" in page, True)
     check("page: marks only while the switch is on", "var on = R.unread_counts === true;" in page, True)
-    check("page: one sale reads 'count not read'", '", count not read"' in page and "its with" not in page, True)
+    check("page: no 'count not read' left", "count not read" not in page.lower() and "its with" not in page, True)
+    return res
+
+def posts(root, rep):
+    """Run discord.py's Market close and weekly card on a report.json, with posting replaced by capture; the field
+    the sales figure is in, as each post would show it."""
+    import importlib.util
+    sys.path.insert(0, os.path.join(root, "tools"))
+    try:
+        spec = importlib.util.spec_from_file_location("discord_t", os.path.join(root, "tools", "discord.py")); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    finally: sys.path.pop(0)
+    got = {}
+    def cap(kind, content=None, embeds=None, **k): got[kind] = embeds; return True
+    m.post = cap; m.post_files = lambda kind, files, embeds, **k: cap(kind, embeds=embeds)
+    class Day(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None): return datetime.datetime.fromisoformat(rep["day"] + "T20:00:00").replace(tzinfo=tz)
+    t = tempfile.mkdtemp(); rp = os.path.join(t, "report.json"); json.dump(rep, open(rp, "w")); json.dump({}, open(os.path.join(t, "ranks.json"), "w"))
+    real = m.datetime.datetime
+    try:
+        m.job_report(rp, os.path.join(t, "a.json")); m.datetime.datetime = Day; m.job_weekly(rp, os.path.join(t, "ranks.json"), os.path.join(t, "b.json"))
+    finally: m.datetime.datetime = real; shutil.rmtree(t)
+    f = lambda k: next((x["value"] for e in (got.get(k) or []) for x in e.get("fields", []) if x["name"] == "Sales recorded"), None)
+    return f("market_close"), f("site") or f("digest")
+
+def post_checks(root, on, off):
+    res = []
+    c_on, w_on = posts(root, on); c_off, w_off = posts(root, off); u = on["stats"].get("unread") or 0
+    res.append(("posts: Market close says 'at least' before the amount and the unknown count apart", bool(c_on) and " for at least " in c_on and c_on.endswith("\nQuantity unknown for %s sale%s" % (format(u, ","), "" if u == 1 else "s")), c_on, "at least + count line"))
+    res.append(("posts: weekly card says 'at least' and the unknown count apart", bool(w_on) and " for at least " in w_on and "\nQuantity unknown for " in w_on, w_on, "at least + count line"))
+    res.append(("posts: switch off, no 'at least' and no count line", bool(c_off) and bool(w_off) and "at least" not in c_off + w_off and "Quantity unknown" not in c_off + w_off, (c_off, w_off), "plain"))
     return res
 
 # switching off (or going back to code without the marks) reads a store written with the switch on
@@ -120,7 +156,8 @@ if back:
     switched.append(("off after on: month totals unchanged", (m["sales"], m["volume"]) == (on1["ranges"]["month"]["stats"]["sales"], on1["ranges"]["month"]["stats"]["volume"]), (m["sales"], m["volume"]), "same as on"))
 
 fails = 0
-for name, ok, got, want in checks(on1, son1, *run(False)) + switched + wording(ROOT):
+off1 = run(False)
+for name, ok, got, want in checks(on1, son1, *off1) + switched + wording(ROOT) + (post_checks(ROOT, on1, off1[0]) if on1 and off1[0] else [("posts: reports made", False, None, True)]):
     fails += not ok
     print(("ok   " if ok else "FAIL ") + "%s: %s (want %s)" % (name, got, want))
 
@@ -149,15 +186,17 @@ for label, a, b in FAULTS:
     shutil.rmtree(tmp)
 for label, f, a, b in [("'at least' removed from Market Close", "tools/discord.py", '{"at least " if s.get("unread") and', '{"" if s.get("unread") and'),
                        ("'at least' removed from the weekly card", "tools/discord.py", "{'at least ' if floor else ''}", "{''}"),
-                       ("'at least' removed from the page", "report.html", '? "at least" : "volume"', '? "volume" : "volume"'),
+                       ("'at least' removed from the page", "report.html", 'el("span", "atlw", "At least ")', 'el("span", "atlw", "")'),
+                       ("the visible note dropped", "report.html", "can't confirm the trade went through", "can't tell"),
+                       ("Discord count of unknown quantities dropped", "tools/discord.py", "Quantity unknown for {s[\"unread\"]:,} sale", "{s[\"unread\"]:,} sale"),
                        ("marks shown after the switch is off", "tools/discord.py", 'if rep.get("unread_counts") is not True: return ""', "pass")]:
     tmp = tempfile.mkdtemp(); os.makedirs(os.path.join(tmp, "tools"))
-    for x in ("tools/discord.py", "report.html"): shutil.copy(os.path.join(ROOT, x), os.path.join(tmp, x))
+    shutil.rmtree(os.path.join(tmp, "tools")); shutil.copytree(os.path.join(ROOT, "tools"), os.path.join(tmp, "tools")); shutil.copy(os.path.join(ROOT, "report.html"), tmp)
     s = open(os.path.join(tmp, f), encoding="utf-8").read()
     if s.count(a) != 1:
         fails += 1; print("FAIL planted fault '%s': the text to change is not there" % label); continue
     open(os.path.join(tmp, f), "w", encoding="utf-8").write(s.replace(a, b))
-    caught = any(not ok for _, ok, *_ in wording(tmp))
+    caught = any(not ok for _, ok, *_ in wording(tmp) + (post_checks(tmp, on1, off1[0]) if f.endswith(".py") else []))
     fails += not caught
     print(("ok   " if caught else "FAIL ") + "planted fault caught: " + label)
     shutil.rmtree(tmp)
