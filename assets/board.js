@@ -6104,6 +6104,19 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
     $("wiki").appendChild(shareBox(i));
+    // Watch, Sell list, Stat alert (a Mega Deals benefit) and Log a trade, under every item card. The B1 equipment card
+    // returned before them from Dec 22 2026 (site audit SA-77), so they were missing on equipment.
+    function itemBtns(i) {
+      var btns = el("div", "panelbtns");
+      var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
+      stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
+      var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
+      as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
+      if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
+      var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
+      pb.addEventListener("click", function () { state.tab = "pos"; render(); pform("buy", i.item, 1, 0); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); }); btns.appendChild(pb);
+      return btns;
+    }
     // equipment: the B1 card (owner approved Dec 22 2026). If it can't load or draw, the card before it is shown instead
     // a shared listing link (Discord, a deal or sale link) is landed by the card before B1, which puts the linked listing
     // first and highlights it; B1 has no such view yet (Dec 22 2026)
@@ -6112,7 +6125,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the page never jumps under your finger
       var b1h = B1H && B1H.item === i.item && B1H.el.firstChild ? B1H.el : null, mb0 = mineBox(i);
       if (!b1h) { b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); }
-      B1H = { item: i.item, el: b1h }; ip.appendChild(b1h); if (mb0) ip.appendChild(mb0);
+      B1H = { item: i.item, el: b1h }; ip.appendChild(b1h); ip.appendChild(itemBtns(i)); if (mb0) ip.appendChild(mb0);
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
@@ -6261,15 +6274,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
-    var btns = el("div", "panelbtns");
-    var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
-    stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
-    var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
-    as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
-    if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
-    var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
-    pb.addEventListener("click", function () { state.tab = "pos"; render(); pform("buy", i.item, 1, 0); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); }); btns.appendChild(pb);
-    ip.appendChild(btns);
+    ip.appendChild(itemBtns(i));
     var mvs = el("div", "mvs"); [["3 days", 1], ["7 days", 2]].forEach(function (x) { if (i.mv[x[1]] == null) return; var s = el("span"); s.appendChild(el("span", "lbl", x[0] + " ")); s.appendChild(moveTag(i.mv[x[1]])); mvs.appendChild(s); });
     if (!LD && mvs.childNodes.length) ip.appendChild(mvs);
     if (i.bid) { var bd = el("div", "bids"); bd.appendChild(document.createTextNode("Buyers in chat: top offer ")); bd.appendChild(money(i.bid)); bd.appendChild(document.createTextNode(" from " + i.bids.length + (i.bids.length === 1 ? " offer" : " offers"))); ip.appendChild(bd); }

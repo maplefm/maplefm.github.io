@@ -499,6 +499,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/live-pill.cjs desk,phone
+      - name: Every item card has Watch, Sell list and Log a trade, and equipment Stat alert (site audit SA-77)
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-card-buttons.cjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
