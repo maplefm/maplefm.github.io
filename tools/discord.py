@@ -1130,6 +1130,8 @@ def post_files(kind, files, embeds, once=False):
             print("discord", kind, e.code, e.read()[:200]); return False
         except Exception as e:
             LAST = {"status": "uncertain", "code": type(e).__name__}
+            # nobody answered the door: it can't have arrived
+            if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
             print("discord", kind, type(e).__name__)
             if once: return False
             time.sleep(2)
@@ -1588,9 +1590,11 @@ def job_members(summary_path, feed_path, state_path):
 
 # ---------------------------------------------------------------- coverage map, every two hours
 def post_file(kind, png, fname, embeds):
-    """a webhook post with one picture attached; the embed shows it with attachment://fname"""
+    """a webhook post with one picture attached; the embed shows it with attachment://fname. Keeps LAST like post()"""
+    global LAST
     url = hooks().get(kind)
-    if not url: return False
+    if not url:
+        LAST = {"status": "failed", "code": "no_destination"}; return False
     b = "----clubfm" + str(int(time.time() * 1000))
     payload = json.dumps({"allowed_mentions": {"parse": []}, "embeds": embeds[:10]})
     body = (f"--{b}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{payload}\r\n"
@@ -1598,11 +1602,16 @@ def post_file(kind, png, fname, embeds):
     req = urllib.request.Request(url + "?wait=true", body, {"Content-Type": "multipart/form-data; boundary=" + b, "User-Agent": "maplefm.gg"})
     for i in range(3):
         try:
-            urllib.request.urlopen(req, timeout=30).read(); return True
+            _delivered(urllib.request.urlopen(req, timeout=30).read()); return True
         except urllib.error.HTTPError as e:
-            if e.code == 429: time.sleep(2 + i * 3); continue
+            if e.code == 429:
+                LAST = {"status": "failed", "code": 429}; time.sleep(2 + i * 3); continue
+            # a 5xx is Discord failing part way: the picture may still have landed
+            LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}
             print("discord", kind, e.code, e.read()[:200]); return False
         except Exception as e:
+            LAST = {"status": "uncertain", "code": type(e).__name__}
+            if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
             print("discord", kind, e); time.sleep(2)
     return False
 
@@ -1749,7 +1758,7 @@ FAILED, UNCLEAR = [], []
 def _counted(f):
     def g(kind, *a, **k):
         global LAST
-        if LOUD and not WORLD: LAST = {}      # post_file keeps no record of its own: an older post's must not speak for it
+        if LOUD and not WORLD: LAST = {}      # an older post's record must not speak for this one
         ok = f(kind, *a, **k)
         if WORLD or not LOUD: return ok
         if ok: FAILED[:] = [x for x in FAILED if x != kind]; return ok

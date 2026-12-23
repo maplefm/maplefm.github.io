@@ -47,6 +47,9 @@ ok("the PDF refused, the plain post taken: nothing left to warn about", D.FAILED
 # a post with no clear answer is reported as sent, so the job saves it and a second start doesn't post it again
 D.FAILED.clear(); D.UNCLEAR.clear(); ANSWER["code"] = 503; got = D.post("site", embeds=[{}])
 ok("no clear answer: the caller is told sent, and it is listed as unclear", got is True and D.UNCLEAR == ["site"] and D.FAILED == [], (got, D.UNCLEAR, D.FAILED))
+# the coverage map's picture taken with no clear answer (503): sent, so it is recorded and never sent again
+D.FAILED.clear(); D.UNCLEAR.clear(); ANSWER["code"] = 503; got = D.post_file("covmap", b"png", "c.png", [{}])
+ok("a picture with no clear answer (post_file): told sent, listed as unclear", got is True and D.UNCLEAR == ["covmap"] and D.FAILED == [], (got, D.UNCLEAR, D.FAILED))
 # nobody at the address: it can't have arrived, so it is a failure, not a maybe
 D.UNCLEAR.clear(); hooks = D.HOOKS if hasattr(D, "HOOKS") else None
 os.environ["DISCORD_HOOKS"] = json.dumps({"site": "http://127.0.0.1:9/hook"})
@@ -55,6 +58,12 @@ try:
     ok("nobody at the address: failed, not unclear", got is False and D2.FAILED == ["site"] and D2.UNCLEAR == [], (got, D2.FAILED, D2.UNCLEAR))
 finally:
     os.environ["DISCORD_HOOKS"] = HOOKS; D = importlib.reload(D)
+# Discord can't be reached at all: the Market Close's PDF post (post_files) and the picture (post_file) are failures, so the
+# plain post is tried and the day isn't recorded
+os.environ["DISCORD_HOOKS"] = json.dumps({"market_close": "http://127.0.0.1:9/hook", "covmap": "http://127.0.0.1:9/hook"}); D = importlib.reload(D)
+got = D.post_files("market_close", [("a.pdf", b"%PDF")], [{}], once=True); got2 = D.post_file("covmap", b"png", "c.png", [{}])
+ok("Discord unreachable: the PDF post and the picture count as not sent", got is False and got2 is False and D.FAILED == ["market_close", "covmap"] and D.UNCLEAR == [], (got, got2, D.FAILED, D.UNCLEAR))
+os.environ["DISCORD_HOOKS"] = HOOKS; D = importlib.reload(D)
 # a post handed to the Zenith outbox is the server's to send: never counted
 os.environ["DISCORD_WORLD"] = "Zenith"; D = importlib.reload(D); D.FAILED.clear(); ANSWER["code"] = 400
 try: D.post("site", embeds=[{}])
@@ -108,6 +117,8 @@ if os.environ.get("FAULTS"):
               ("loud everywhere", "tools/discord.py", 'LOUD = os.environ.get("POSTS_LOUD") == "1"', "LOUD = True"),
               ("a landed post doesn't clear the failed try", "tools/discord.py", "if ok: FAILED[:] = [x for x in FAILED if x != kind]; return ok", "if ok: return ok"),
               ("the end line names the deals", "tools/discord.py", 'if k != "mega_deals"', "if k"),
+              ("post_file keeps no record of a 503", "tools/discord.py", '            # a 5xx is Discord failing part way: the picture may still have landed\n            LAST = {"status": "uncertain" if e.code >= 500 else "failed", "code": e.code}\n', ''),
+              ("post_files never says unsent", "tools/discord.py", '            # nobody answered the door: it can\'t have arrived\n            if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True\n            print("discord", kind, type(e).__name__)', '            print("discord", kind, type(e).__name__)'),
               ("Zenith posts counted", "tools/discord.py", "if WORLD or not LOUD: return ok", "if not LOUD: return ok"),
               ("> instead of >>", ".github/workflows/report.yml", '/tmp/market-close.pdf || echo "Market Close" >> "$RUNNER_TEMP/posts-failed"', '/tmp/market-close.pdf || echo "Market Close" > "$RUNNER_TEMP/posts-failed"'),
               ("report.yml hides the Market Close again", ".github/workflows/report.yml", '/tmp/market-close.pdf || echo "Market Close" >> "$RUNNER_TEMP/posts-failed"', "/tmp/market-close.pdf || true"),
