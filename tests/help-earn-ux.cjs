@@ -77,6 +77,16 @@ srv.listen(PORT, async () => {
     await p.fill("#hq", "qwertyzz");
     const s2 = await p.evaluate(() => ({ none: !document.getElementById("none").hidden, discord: !!document.querySelector("#none a[href*='discord']"), groups: [...document.querySelectorAll(".hg")].filter((g) => !g.hidden).length }));
     ok(`${tag} help: nothing found says so and offers the Discord`, s2.none && s2.discord && s2.groups === 0, JSON.stringify(s2));
+    ok(`${tag} help: the menu has no second search box here`, await p.evaluate(() => !document.querySelector(".sitenav .sn-search")));
+    const pl = await p.evaluate(() => { const a = document.getElementById("hpl"), r = a.getBoundingClientRect(); return { href: a.getAttribute("href"), text: a.textContent, h: r.height, shown: r.width > 0 }; });
+    ok(`${tag} help: the same box offers the price list for what was typed`, pl.href === "/?q=qwertyzz" && pl.text === "Search prices for “qwertyzz”" && pl.shown && pl.h >= 24, JSON.stringify(pl));
+    if (scheme === "light") {
+      await p.fill("#hq", "steely throwing"); await p.press("#hq", "Enter"); await p.waitForURL((u) => u.pathname === "/"); await p.waitForTimeout(1500);
+      const pq = await p.evaluate(() => ({ path: location.pathname, box: (document.getElementById("q") || {}).value }));
+      ok(`${tag} help: an item name + Enter searches the price list for it`, pq.path === "/" && /steely throwing/i.test(pq.box || "") , JSON.stringify(pq) + " " + p.url());
+      c.snapAsked.length = 0;   // the price list itself loads the board; only Earn's own fetches count below
+      await p.goto(U("/help/")); await p.waitForTimeout(200);
+    }
     await p.fill("#hq", "shortcuts"); await p.press("#hq", "Enter"); await p.waitForURL(/shortcuts\.html/);
     ok(`${tag} help: Enter opens the first match`, /shortcuts\.html$/.test(p.url()), p.url());
     await p.goBack(); await p.waitForTimeout(300);
@@ -189,6 +199,10 @@ srv.listen(PORT, async () => {
     await c.close();
   }
   {
+    { const cn = await b.newContext({ javaScriptEnabled: false }); await routes(cn); const pn = await cn.newPage();
+      await pn.goto(U("/help/")); const href = await pn.getAttribute("#hpl", "href");
+      await pn.fill("#hq", "steely"); await Promise.all([pn.waitForURL((u) => u.pathname === "/"), pn.press("#hq", "Enter")]);
+      ok("help without its script: a plain price list link stays, and the box searches prices", href === "/" && new URL(pn.url()).searchParams.get("q") === "steely", href + " " + pn.url()); await cn.close(); }
     const c = await b.newContext({ ...pw.devices["iPhone 13"] }); await routes(c);
     await c.addInitScript(() => localStorage.setItem("fm-world", "zenith"));
     const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3);

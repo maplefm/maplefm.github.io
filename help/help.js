@@ -1,5 +1,7 @@
 // Help search: filters the rows on this page as you type. No network call.
 // Small words ("is", "my") are ignored for finding rows, and one wrong letter in a longer word still matches ("twich").
+// The menu has no search box on this page, so this box also finds item prices: a "Search prices for …" link
+// follows the results, and Enter goes to the price list when no help row matches.
 // Rows whose title holds the words come first, their group moves to the top, and the row Enter opens is marked.
 // ?q=word opens the page already searched, and the address follows the box without adding Back steps.
 (function () {
@@ -7,6 +9,7 @@
   var rows = [].slice.call(document.querySelectorAll(".hg li")), BEST = null;
   var box = document.getElementById("groups"), groups = [].slice.call(box.children), count = document.getElementById("hcount");
   var home = rows.map(function (li) { return li.parentNode; });
+  var hpl = document.getElementById("hpl");   // this page has no menu search: the same box also finds item prices
   var SMALL = /^(a|an|the|is|it|its|i|im|my|me|do|does|did|to|of|for|on|in|at|can|what|whats|when|where|why|how|get|got|you|your|are|be|and|or|this|that|with|about)$/;
   var toks = rows.map(function (li) { return li.getAttribute("data-k").split(/[^a-z0-9!/-]+/).filter(Boolean); });
   function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9!/ -]+/g, " ").replace(/\s+/g, " ").trim(); }
@@ -61,7 +64,10 @@
     });
     var gs = groups.slice().sort(function (a, b) { return (BEST && b.contains(BEST)) - (BEST && a.contains(BEST)) || groups.indexOf(a) - groups.indexOf(b); });
     gs.forEach(function (g) { box.appendChild(g); g.hidden = !g.querySelector("li:not([hidden])"); });
-    count.textContent = ws.length ? (shown ? shown + (shown === 1 ? " answer" : " answers") + " found" + (BEST ? ". Enter opens " + BEST.querySelector("b").textContent : "") : "No answer found") : "";
+    var typed = q.value.trim();
+    hpl.href = typed ? "/?q=" + encodeURIComponent(typed) : "/";
+    hpl.textContent = typed ? "Search prices for “" + typed + "”" : "Search the price list";
+    count.textContent = ws.length ? (shown ? shown + (shown === 1 ? " answer" : " answers") + " found" + (BEST ? ". Enter opens " + BEST.querySelector("b").textContent : "") : "No help answer found. Enter searches the price list for " + typed) : "";
     if (BEST) BEST.classList.add("enter");
     none.hidden = !(ws.length && !shown); nq.textContent = q.value.trim();
     if (push) {
@@ -74,7 +80,7 @@
   if (start) q.value = start;
   q.addEventListener("input", function () { run(true); });
   q.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); if (!q.value.trim()) return; var a = BEST ? BEST.querySelector("a") : document.querySelector(".hg li:not([hidden]) a"); if (a) a.click(); }
+    if (e.key === "Enter") { e.preventDefault(); if (!q.value.trim()) return; var a = BEST ? BEST.querySelector("a") : document.querySelector(".hg li:not([hidden]) a"); (a || hpl).click(); }
     if (e.key === "Escape" && q.value) { q.value = ""; run(true); }
   });
   // Back restores what was typed; the list must match it
