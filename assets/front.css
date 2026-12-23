@@ -201,3 +201,5 @@
 @media (min-width: 1000px) { .fr .legendbox.nbo { display: flex !important; left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 80; width: max-content; max-width: 460px; gap: 10px; padding: 16px; font-size: 14px; opacity: 1; } } .fr .legendbox.nbo b { font: 600 17px var(--display); text-transform: none; letter-spacing: 0; } .fr .legendbox.nbo #legendx { display: none; } .fr .legendbox .lg .tg, .fr .legendbox .lgt { font-size: 12px; text-transform: none; letter-spacing: 0; } .fr .legendbox .lgt { margin: 0; padding: 0; background: none; color: var(--muted); }
 /* a shop seen on a stream: the way to the stream is read in full, on lines of its own */
 @media (max-width: 999px) { .fr #ip .lshop .unk { white-space: normal; overflow: visible; overflow-wrap: anywhere; padding-right: 10px; min-width: 0; } .fr #ip .lshop .unk .slink { white-space: normal; background: none; border: 0; padding: 0; margin: 0; color: var(--accent-ink); text-decoration: underline; } }
+/* Safari keeps room for its clear button in an empty box, and cut the hint there */
+.fr #q:placeholder-shown::-webkit-search-cancel-button { display: none; }
