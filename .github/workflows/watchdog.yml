@@ -131,6 +131,7 @@ jobs:
           git fetch -q origin main
           git show FETCH_HEAD:tools/watchdog.py > /tmp/watchdog.py
           git show FETCH_HEAD:tools/qawatch.py > /tmp/qawatch.py 2>/dev/null || rm -f /tmp/qawatch.py
+          git show FETCH_HEAD:tools/postwatch.py > /tmp/postwatch.py 2>/dev/null || rm -f /tmp/postwatch.py
           mkdir -p data
           python3 /tmp/watchdog.py data/watchdog.json
       - name: Save status

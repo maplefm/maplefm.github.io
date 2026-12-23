@@ -2,7 +2,7 @@ import { shownName } from "./names.js";
 
 // the Eastern day (daylight time included), as tools/ranks.py counts it
 const ETF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
-function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); }
+export function etDay(ms) { const d = ETF.format(new Date(ms)); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); }
 
 // Fast lane for new listings. A watcher's upload lands in the inbox at once, but the pump folds uploads into the
 // board every few minutes (it rebuilds the whole board and commits it). New open shop listings from a verified upload
