@@ -389,6 +389,8 @@ body{padding-bottom:70px}
     api("/market/" + id).then(function (l) {
       p.textContent = "";
       if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
+      // a listing is judged by its own world's prices, whatever world this player looks at
+      if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh); }); return; }
       if (fresh) msg(p, "Your listing is up, here and in #selling on Discord.", true);
       var h = el("h2"), ic = icon(l.item); if (ic) h.appendChild(ic); else h.dataset.ic = l.item; h.appendChild(document.createTextNode(shown(l.item))); p.appendChild(h);
       var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(el("small", null, " each · " + l.qty + " for sale")); p.appendChild(pr);
