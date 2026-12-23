@@ -1525,14 +1525,15 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
                     ans = r.read()
                 try: got = json.loads(ans.decode("utf-8", "replace") or "null")
                 except Exception: got = None
-                if not (isinstance(got, dict) and got.get("ok") is True): why = "Club FM's answer didn't confirm it got them"
+                if not (isinstance(got, dict) and got.get("ok") is True): why = "Club FM's answer didn't confirm it got the prices"
             except urllib.error.HTTPError as e:
                 why = {429: "Club FM asked this PC to slow down", 413: "the upload was too big",
-                       400: "Club FM couldn't read the upload (an update of FM Watcher may fix this)"}.get(e.code, "Club FM answered with error %s" % e.code)
+                       400: "Club FM couldn't read the upload (an update of FM Watcher may fix this)",
+                       599: "Club FM couldn't be reached from this PC (check that maplefm.gg opens in a browser here)"}.get(e.code, "Club FM answered with error %s" % e.code)
             except Exception:
                 why = "Club FM couldn't be reached from this PC (check that maplefm.gg opens in a browser here)"
             if why:
-                log("Not sent yet: " + why + ". " + plural(sum(len(d["rows"]) for b in batches[bi:] for d in b), "price") + " wait on this PC and go again in a few minutes."); return False
+                log("Not sent yet: " + why + ". Kept on this PC and sent again in a few minutes: " + plural(sum(len(d["rows"]) for b in batches[bi:] for d in b), "price") + "."); return False
         for d in batch:
             for r in d["rows"]:
                 base = json.dumps([r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", "")])
@@ -1540,7 +1541,7 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
                 if key in mark: sent[key] = mark[key]
             total += len(d["rows"]); worlds.update(r.get("w") or WORLD[0] for r in d["rows"])
     if total: log("Received by Club FM:", plural(total, "price"), "for", " and ".join(sorted(w for w in worlds if w)) or "your world",
-                  "(Club FM confirmed it stored them). They count from the site's next price update.")
+                  "(confirmed stored).")
     state["started"] = True
     return True
 

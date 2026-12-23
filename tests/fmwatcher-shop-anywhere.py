@@ -151,7 +151,7 @@ for W in ("Windia", "Zenith"):
         ok(W + ": " + label + ": the player is told '" + want[:40] + "...'", any(want in x for x in l), l)
         if "Received" not in want:
             ok(W + ": " + label + ": never called received", not any("Received by Club FM" in x or x.split(" ", 1)[-1].startswith("sent ") for x in l), l)
-            ok(W + ": " + label + ": says the prices wait on this PC and go again", any("wait on this PC and go again in a few minutes" in x for x in l), l)
+            ok(W + ": " + label + ": says the prices wait on this PC and go again", any("Kept on this PC and sent again in a few minutes" in x for x in l), l)
             # sent again on the next try, with the same reading time, once Club FM answers ok
             first = [r for x in n for r in json.loads(__import__("zlib").decompress(__import__("base64").b64decode(x["z"])))[0]["rows"]] if n else []
             ANSWER[0] = b'{"ok":true}'; NET.clear(); LOG.clear()
