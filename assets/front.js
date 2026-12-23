@@ -111,7 +111,7 @@
     var s = F.sort(), n = $("fby"), k = s[0] + s[1], base = k === "vol-1"; $("fnow").firstChild.textContent = order();
     n.textContent = ""; if (base) n.textContent = "· most mesos traded first"; else { var b = btn("fback", "Back to most traded", function () { F.sort("vol", -1); }); n.appendChild(b); }
     [].forEach.call(document.querySelectorAll("#fsort .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.s === k); }); [].forEach.call(document.querySelectorAll("#fkinds .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.k === F.cat()); });
-    var tags = document.body.dataset.tab === "prices" ? F.tags() : [], h = $("ftags"), wo = $("wonly").getAttribute("aria-pressed") === "true"; if (wo) tags.push(["Watchlist only", function () { $("wonly").click(); }]);
+    var tags = document.body.dataset.tab === "prices" ? F.tags().filter(function (t) { return t[0].indexOf("Search: "); }) : [], h = $("ftags"), wo = $("wonly").getAttribute("aria-pressed") === "true"; if (wo) tags.push(["Watchlist only", function () { $("wonly").click(); }]);
     // a kind whose own button is lit in the row above needs no tag
     if (!PHONE.matches || ["Scrolls", "Equips", "Weapons"].indexOf(F.cat()) >= 0) tags = tags.filter(function (t) { return F.cat() === "All" || t !== tags[0]; });
     h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
