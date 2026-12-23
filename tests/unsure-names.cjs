@@ -8,7 +8,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 let bad = 0; const ok = (t, c, more) => { if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + t + (c ? "" : " | " + JSON.stringify(more))); };
 (async () => {
   const b = await pw[ENG].launch();
-  for (const [s, w, h] of [["phone", 390, 664], ["computer", 1366, 768]]) {
+  for (const [s, w, h] of process.env.ONLY === "board" ? [] : [["phone", 390, 664], ["computer", 1366, 768]]) {
     const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
     await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fallback(); });
     await FX.use(c, {}); const J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(j) });
@@ -26,6 +26,24 @@ let bad = 0; const ok = (t, c, more) => { if (!c) bad++; console.log((c ? "ok   
     const it = await p.evaluate(() => { const D = fmD(), i = D.list.find((i) => !i.equip && i.buy && i.buy.filter((x) => x.r && !x.chat && x.s).length > 3); i.buy.forEach((l) => { l.stream = true; l.ns = true; l.who = "made-up-stream"; }); return { n: i.item, s: i.buy.map((l) => l.s) }; });
     await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, it.n); await p.waitForSelector(".lbuy .li button[aria-label*='listing']", { timeout: 20000 }); const L = await p.evaluate(() => [...document.querySelectorAll(".lbuy .li button[aria-label*='listing']")].map((e) => e.getAttribute("aria-label")));
     ok(s + ": the Sold? button's words don't say an unsure name", L.length > 0 && !L.some((t) => it.s.some((n) => t.includes(n))), L.slice(0, 3)); await c.close();
+  }
+  // an unsure name need not come from a stream: a chat post and a shop, on an item card and on an equipment card; then the saved board that others read from
+  if (!process.env.ONLY || process.env.ONLY === "board") {
+    const c = await b.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: "block" });
+    await c.route(/^https:\/\/maplefm\.(gg|test)\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fallback(); });
+    await FX.use(c, {}); await c.route(/\/live\/data\/icons\/[^/]+\.json/, (r) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: "{}" }));
+    for (const [kind, equip, chat] of [["item card, shops", false, false], ["item card, chat posts", false, true], ["equipment card, shops", true, false]]) {
+      const p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelectorAll("#rows tr[data-item]").length > 20, null, { timeout: 60000 }); await p.waitForTimeout(1200);
+      const it = await p.evaluate(([equip, chat]) => { const D = fmD(), fine = (l) => l.s && !l.chat && !l.stream && !l.ns && !l.nu && String(l.s).length > 4, i = D.list.find((i) => !!i.equip === equip && (i.buy || []).filter(fine).length > 3 && i.buy.every((l) => !l.stream));
+        const L = i.buy.filter(fine), keep = L[L.length - 1].s, un = L.filter((l) => l.s !== keep), low = i.item.toLowerCase(); (i.all || []).concat(i.buy).forEach((l) => { if (un.some((x) => x.s === l.s)) { l.ns = true; if (chat) { l.chat = true; l.mg = "sm"; } } }); return { n: i.item, un: [...new Set(un.map((l) => l.s))].filter((n) => !low.includes(n.toLowerCase())), keep }; }, [equip, chat]);
+      await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, it.n); await p.waitForTimeout(1500);
+      const z = await p.evaluate(() => { const e = document.getElementById("side"); e.querySelectorAll("button").forEach((x) => { if (/^(Show|See) (all|more)|^More stats|^\+\d+ more/.test(x.textContent.trim())) x.click(); }); return new Promise((ok) => setTimeout(() => ok([e.textContent].concat([...e.querySelectorAll("[title],[aria-label]")].map((x) => (x.title || "") + " " + (x.getAttribute("aria-label") || ""))).join("\n")), 300)); });
+      const said = it.un.filter((n) => z.includes(n)), unread = (z.match(/not read/g) || []).length; ok(kind + ": an unsure name that didn't come from a stream isn't said", it.un.length > 1 && !said.length && unread > 0, [it, said, unread]); if (chat) ok(kind + ": it says where to find the name", /the name is in the chat/.test(z), z.slice(0, 300)); await p.close();
+    }
+    const p = await c.newPage(); await p.goto("https://maplefm.test/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview && fmD().list.length > 50 && window.fmSummaryNow && fmSummaryNow(), null, { timeout: 60000 }).catch(() => {});
+    const v = await p.evaluate(() => { const D = fmD(), some = D.list.filter((i) => i.bestL && i.bestL.s && !i.bestL.ns && !i.bestL.nu && i.bestL.s !== "?"), k = some[0], l = some[1]; k.bestL.ns = true; const S = fmSummaryNow(), rows = S.rows || S, at = (n) => rows.find((r) => r.item === n); let odd = 0, sure = 0; const wrong = [];
+      D.list.forEach((i) => { const r = at(i.item); if (!i.bestL || !r) return; const un = i.bestL.ns || i.bestL.nu || i.bestL.s === "?"; un ? odd++ : sure++; if (r.bestS !== (un ? "?" : i.bestL.s)) wrong.push([i.item, r.bestS]); }); return { odd, sure, wrong: wrong.slice(0, 5), k: at(k.item).bestS, l: at(l.item).bestS === l.bestL.s }; }).catch((e) => String(e).slice(0, 300));
+    ok("the saved board: ? for an unsure name, the name itself when it was read for certain", v.odd > 0 && v.sure > 100 && !v.wrong.length && v.k === "?" && v.l === true, v); await c.close();
   }
   // the sweep: nothing is marked here, the recording has names of both kinds
   for (const [s, w, h] of [["phone", 390, 664], ["computer", 1366, 768]].filter((x) => !process.env.ONLY || process.env.ONLY === x[0])) {
