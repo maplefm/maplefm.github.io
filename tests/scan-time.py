@@ -1,4 +1,4 @@
-"""The time behind the header's Live and Delayed, as the price job writes it (CF-086, owner Dec 23 2026).
+"""The time behind the header's Live and Delayed, as the price job writes it (owner Dec 23 2026).
 summary-public.json carries "scan": the newest time a SHOP was scanned. A trade chat post, a stream row or the moment the
 board was built must never move it, and each world has its own. The page shows Loading for a copy without it.
 Runs the real builder (tools/snapshot.py) on made-up rows. Run: python3 tests/scan-time.py [repo root]"""
@@ -24,10 +24,16 @@ for world, name in (("", "summary-public.json"), ("zenith", "summary-zenith-publ
             {"at": stamp(now - 4), "src": "watcher-chat", "who": "Synth", "inbox": "aaaac", "day": "x", "u": 1, "rows": [fresh]},
             {"at": stamp(now - 4), "src": "stream", "by": "synthstream", "who": "synthstream", "rows": [dict(fresh, s="Streamed", r="FM3", c=2)]}]
     json.dump(docs, open(live + "/data/inbox%s.json" % ("-zenith" if world else ""), "w"))
+    # seconds old, and still no shop scan: a row without a time of its own, and the hourly made-up scan
+    odd = {"at": stamp(now - 3), "src": "watcher-shop", "who": "Synth", "inbox": "aaaad", "day": "x", "u": 1, "rows": [dict({k: v for k, v in fresh.items() if k not in ("t", "ns")}, s="Timeless", r="FM4", c=2), dict(fresh, s="test-1", i="Club FM test item", r="FM1", c=1, ns=0)]}
+    docs.append(odd); json.dump(docs, open(live + "/data/inbox%s.json" % ("-zenith" if world else ""), "w"))
     env = dict(os.environ, SNAP_OUT=live + "/snap.json"); env.pop("INBOX_PULL_KEY", None); env.pop("SNAP_WORLD", None)
     if world: env["SNAP_WORLD"] = "zenith"
     r = subprocess.run([sys.executable, root + "/tools/snapshot.py", root, live, live + "/summary.json"], capture_output=True, text=True, timeout=900, env=env)
     f = os.path.join(live, name); k = (json.load(open(f)).get("kpi") or {}) if os.path.isfile(f) else {}
     ok((W or "Windia") + ": the price job writes the newest shop scan, 40 minutes old", abs((k.get("scan") or 0) / 1000 - (now - 2400)) < 2, [k, now, r.stdout[-300:], r.stderr[-300:]])
-    ok((W or "Windia") + ": the chat post and the stream row, seconds old, are in the board and don't move it", (k.get("last") or 0) / 1000 > now - 60, k)
+    ok((W or "Windia") + ": the chat post and the stream row, seconds old, are in the board, a row without a time and the hourly made-up scan too, and none of them moves it", (k.get("last") or 0) / 1000 > now - 60, k)
+    try: B = json.load(open(live + "/snap.json"))["D"]
+    except Exception as e: B = {"error": str(e)}
+    ok((W or "Windia") + ": the board file says the same time, and carries nothing left over from the build", abs((B.get("scanAt") or 0) / 1000 - (now - 2400)) < 2 and "_scanT" not in B, [B.get("scanAt"), sorted(B)[:60], B.get("error")])
 print("%d failed" % bad if bad else "all passed"); sys.exit(1 if bad else 0)

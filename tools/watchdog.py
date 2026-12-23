@@ -144,6 +144,21 @@ def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, h
     except Exception: return False, "the check of the scan feeds did not run"
 
 
+def factcheck_parts(get, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
+    """The weekly fact check's parts (tools/factstatus.py): (ok, detail), or None when the file can't be read or is from
+    before parts were recorded (unknown, never a pass or a failure). A part its source kept it from checking fails
+    until a run checks it again; the detail names each such part and since when, and stays the same through an outage,
+    so it is one alert when the outage starts, not one a week."""
+    st, body, ms = get(base + "factcheck.json?t=" + str(int(time.time())))
+    try: parts = json.loads(body).get("parts") if st == 200 else None
+    except Exception: parts = None
+    if not isinstance(parts, dict) or not parts: return None
+    day = lambda t: time.strftime("%b %d", time.gmtime(int(t))).replace(" 0", " ") if t else "never on record"
+    bad = [p for p in parts.values() if isinstance(p, dict) and not p.get("checked")]
+    if not bad: return True, "every part checked (%d)" % len(parts), ms
+    return False, "not checked: " + "; ".join("%s since %s (%s)" % (str(p.get("name") or "a part").lower(), day(p.get("since")), p.get("why") or "no reason given") for p in bad)[:400], ms
+
+
 def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
     """Each world's public price file: readable, 100 items or more, and not left behind by the other world's. Both are
     rebuilt every pass (longest gap Dec 21 to 22: 28 minutes). pumping: scans are being taken in ("Fresh prices" is green).
@@ -483,6 +498,9 @@ _ok, _detail, archive_read = private_archive(_read)
 check("Private archive", _ok, _detail)
 # 4c4. Each world's listings by itself (Dec 22 2026)
 for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))
+# 4c5. The weekly fact check's sources (Dec 23 2026): a part it couldn't check is not a pass
+_fp = factcheck_parts(get)
+if _fp: check("Weekly fact check", *_fp)
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.

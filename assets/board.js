@@ -630,7 +630,8 @@
       }
       return v;
     }
-    var out = {}; Object.keys(D).forEach(function (k) { if (k !== "L" && k !== "byName") out[k] = enc(D[k], true); });
+    var out = {}; Object.keys(D).forEach(function (k) { if (k !== "L" && k !== "byName" && k !== "_scanT") out[k] = enc(D[k], true); });
+    out.scanAt = scanLast();   // when a shop was last scanned: the rows go out without the mark of those whose own time is missing (livePill)
     Object.keys(cols).forEach(function (k) { var c = cols[k]; for (var i = 0; i < n; i++) if (c[i] === undefined) c[i] = 0; });
     // a column that is mostly empty is sent as the rows that have a value: gaps between them, then the values
     Object.keys(cols).forEach(function (k) {
@@ -2831,7 +2832,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     keys.forEach(function (k) { if (k !== "Other") box.appendChild(mk(k, k, cnt[k])); });
     var lv = el("span", "slv"); lv.appendChild(el("b", null, "Level"));
     [["lv-min", "from"], ["lv-max", "to"]].forEach(function (p, n) {
-      var inp = el("input"); inp.type = "number"; inp.min = 0; inp.max = 200; inp.placeholder = n ? "any" : "0"; inp.value = $(p[0]).value; inp.setAttribute("aria-label", "Level " + p[1]);
+      var inp = el("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = 0; inp.max = 200; inp.placeholder = n ? "any" : "0"; inp.value = $(p[0]).value; inp.setAttribute("aria-label", "Level " + p[1]);
       inp.addEventListener("change", function () { $(p[0]).value = inp.value; $(p[0]).dispatchEvent(new Event("input", { bubbles: true })); $(p[0]).dispatchEvent(new Event("change", { bubbles: true })); });
       if (n) lv.appendChild(el("span", null, "to")); lv.appendChild(inp);
     });
@@ -3146,7 +3147,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var cc = el("td", "clubonly"), wb0 = i ? shownBest(i) : null; if (i && cleanTyp(i)) { if (wb0 && wb0.u) cc.appendChild(money(wb0.u)); } else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
       var ac = el("td");
       if (WATCH[name]) {
-        var ai = el("input"); ai.type = "text"; ai.inputMode = "numeric"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
+        var ai = el("input"); ai.type = "text"; ai.inputMode = "text"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
         // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
         ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
         if (WATCH[name].under) ai.title = "Notify me at or under " + fmt(WATCH[name].under) + " mesos (100k, 1.5m and 1,500,000 work)";
@@ -5848,7 +5849,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     pop.appendChild(head);
     var mapw = el("div", "ppmap"); pop.appendChild(mapw);
     if (x.sh) pop.appendChild(el("small", "ppf", x.sh));
-    (document.querySelector("#side") || document.body).appendChild(pop);
+    // on the page itself, never in the item card: the card slides away when it is shut, so a map put into it was outside the
+    // screen (a tap on a place in a deals list showed nothing), and with the card open the search stood over it (Dec 23 2026)
+    document.body.appendChild(pop);
     placePin(pop, b);
     fmRooms().then(function (R) {
       if (PINPOP !== pop) return;
@@ -5860,6 +5863,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!room) { mapw.remove(); placePin(pop, b); return; }
       mapw.appendChild(roomMini(room, m[1], spot));
       placePin(pop, b);
+      // the picture gives the map its height only once it is here: place it again, or its lower half ends below the screen
+      mapw.querySelector("img").addEventListener("load", function () { if (PINPOP === pop) placePin(pop, b); });
     });
   }
   // which of the game's room layouts a Free Market room really is, from the spots scanners sent for it on this board:
@@ -5880,7 +5885,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function placePin(pop, b) {
     var r = b.getBoundingClientRect(), w = pop.offsetWidth || 300, h = pop.offsetHeight || 200, vw = window.innerWidth, vh = window.innerHeight;
     if (vw <= 640) { pop.classList.add("sheet"); return; }
-    var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = Math.max(8, r.top - h - 6);
+    var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = r.top - h - 6;
+    // no room under or over it (a phone on its side): beside it, whole
+    if (top < 8) { top = Math.max(8, Math.min(r.top, vh - h - 8)); left = r.left - w - 6 >= 8 ? r.left - w - 6 : Math.min(r.right + 6, vw - w - 8); }
     pop.style.left = left + "px"; pop.style.top = top + "px";
   }
   // the in-game minimap (data/fmmini/<room>.png, from the game files): the room this one matches, its own picture when
@@ -7079,34 +7086,61 @@ function holdNote(seen, post, bits, t, open, rec) {
     var run = function () { AFTER_P = 0; if (!D) return; renderBoard(); renderTicker(); if (RANKS && armed) seenTiers(); if ($("ranks").open) renderRanks(); renderActivity(); renderDrawer(); };
     AFTER_P = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 700 }) : setTimeout(run, 60);
   }
-  // The newest time a shop was scanned, for the world on screen. Trade chat and stream rows are not shop scans, a time in the
-  // future is a misread, and when a board was built says nothing about when anyone scanned (owner, Dec 23 2026, CF-086).
-  // 0 = not known. The full board is walked once; new scans move it on (freshApply).
+  // What time it is by the price server, never by this device alone: a computer whose clock runs behind would call an hour
+  // old scan new (owner, Dec 23 2026). Every answer that carries the server's time sets it. An answer kept for some seconds
+  // on the way can only be behind, so the furthest one counts. 0 = no answer yet
+  var CLK = null;
+  function clockSet(at) {
+    var d = Date.now(), p = performance.now(); if (!(at > 1.7e12)) return;
+    var up = Math.max(CLK ? CLK.up : -Infinity, at - p), first = !CLK; CLK = { up: up, off: up + p - d };
+    if (first) { Object.keys(WBOARD).forEach(function (w) { if (WBOARD[w]) WBOARD[w]._scanT = null; }); if (D) D._scanT = null; livePill(); }
+  }
+  // counted on by both clocks, and the later one is right: one of them stands still while a computer sleeps, the other jumps
+  // when somebody sets the time
+  function clock() { return ENGINE ? Date.now() : CLK ? Math.round(Math.max(CLK.up + performance.now(), CLK.off + Date.now())) : 0; }
+  // The newest time a shop was scanned, for the world on screen. Trade chat, stream rows and the hourly test scan are not
+  // shop scans, a time in the future is a misread, and when a board was built says nothing about when anyone scanned
+  // (owner, Dec 23 2026). 0 = not known. The full board is walked once; new scans move it on (freshApply).
+  function shopRow(l) { return !l.chat && !l.stream && l.tx !== false && (l.raw || l.i) !== "Club FM test item"; }
   function scanLast() {
-    if (!D) return 0; if (D._scanT != null) return D._scanT;
-    var t = 0, top = Date.now() + 12e4, L = D.L;
+    if (!D) return 0; if (D._scanT != null) return Math.max(D._scanT, D._scanF || 0);
+    var t = 0, top = (clock() || Date.now()) + 12e4, L = D.L;
     // the quick first board carries it as "scan". Its older "last" counts trade chat too, so a copy without "scan" is not known
     if (D.preview || !L) { t = D.kpi && +D.kpi.scan || 0; return t <= top ? t : 0; }
-    for (var k = 0; k < L.length; k++) if (!L[k].chat && !L[k].stream && L[k].tx !== false && L[k].t > t && L[k].t <= top) t = L[k].t;
-    return (D._scanT = t);
+    if (D.scanAt > 0 && D.scanAt <= top) t = D.scanAt;   // worked out by the price job, which still knows the rows without a time of their own
+    else for (var k = 0; k < L.length; k++) if (L[k].t > t && L[k].t <= top && shopRow(L[k])) t = L[k].t;
+    D._scanT = t; return Math.max(t, D._scanF || 0);
+  }
+  // prices read from a stream in the last half hour, while no shop was scanned
+  function streamNew(now) { var L = D && !D.preview && D.L || []; for (var k = L.length - 1; k >= 0; k--) if (L[k].stream && !L[k].chat && now - L[k].t < 30 * 6e4 && L[k].t <= now + 12e4) return true; return false; }
+  function longAgo(ms) {
+    var m = Math.floor(ms / 6e4), say = function (n, w) { return n + " " + w + (n === 1 ? "" : "s") + " ago"; };
+    return m < 1 ? "less than a minute ago" : m < 60 ? say(m, "minute") : m < 48 * 60 ? say(Math.floor(m / 60), "hour") : say(Math.floor(m / 1440), "day");
   }
   var WWAIT = false;   // another world was picked and its board is still on the way: what is known about this one says nothing about it
   var PILLT = 0, CHECKT = 0;   // CHECKT: the page or a world came back just now, and the server is being asked for newer scans
   // Live: the newest shop scan is under 30 minutes old. Delayed: it is older, and that is what the server says now. Loading:
-  // not known yet, or known only from an older answer. No prices: the server answered and has none, never a failed download
-  // (owner, Dec 23 2026, CF-086). The age is said on hover, and by a tap or Enter (pillTip)
+  // not known yet, or known only from an older answer, or the time itself isn't known. No prices: the server answered and
+  // has none, never a failed download (owner, Dec 23 2026). The age is said on hover, and by a tap or Enter (pillTip): only
+  // what was seen, never that anyone is scanning now
   function livePill() {
-    var now = Date.now(), got = !!D && D.list.length > 0 && !WWAIT, t = got ? scanLast() : 0, live = !!t && now - t < 30 * 6e4;
-    var heard = !got ? 0 : D.preview ? now - D.at < 15 * 6e4 : !D.snap ? !!(D.engine || bundleOk) : now - (D._heard || D.snapAt || 0) < 12e4 || now - CHECKT > 8e3;
-    var cut = got && !!D.snap && !hasRaw() && now - (D._heard || D.snapAt || 0) >= 12e4;   // the connection went: the page can't say that nobody scanned
+    var real = clock(), dev = Date.now(), got = !!D && D.list.length > 0 && !WWAIT, t = got ? scanLast() : 0;
+    // without the server's time, only the board's own is certain: it is at least that late
+    var now = real || (got ? Math.max(D.preview ? D.at || 0 : 0, D.snapAt || 0) : 0), old = !!t && now - t >= 30 * 6e4, live = !!t && !!real && !old;
+    var since = !got ? 0 : D._heard ? dev - D._heard : (real || dev) - (D.preview ? D.at : D.snapAt || 0);   // since the server last said how things are
+    var heard = !got ? 0 : D.preview ? since < 15 * 6e4 : !D.snap ? !!(D.engine || bundleOk) : since < 12e4 || dev - CHECKT > 8e3;
+    var cut = got && !!D.snap && !hasRaw() && since >= 12e4;   // the connection went: the page can't say that nobody scanned
     var none = !!D && !D.preview && !D.list.length && !WWAIT && !!(D.snap || D.engine || bundleOk), late = !WWAIT && performance.now() > 1e4;
-    var say = live ? "Live" : t && heard ? "Delayed" : none ? "No prices" : "Loading", age = t ? "Newest shop scan in " + WORLD + ": " + ago(t) + "." : "";
-    var why = live ? "Players are scanning now. " + age : say === "Delayed" ? (cut ? "This page can't reach the newest scans right now. " : "No new scans in the last 30 minutes. ") + age : none ? "There are no prices for " + WORLD + " yet."
-      : t ? "Looking for newer scans. " + age : got && late ? "The time of the newest scan isn't known yet." : late ? "Prices didn't load. The page tries again every minute." : "Prices are loading.";
+    var say = live ? "Live" : old && heard ? "Delayed" : none ? "No prices" : "Loading", age = t && (real || old) ? "Newest shop scan in " + WORLD + ": " + (real ? "" : "at least ") + longAgo(now - t) + "." : "";
+    var why = live ? age : say === "Delayed" ? (cut ? "This page can't reach the newest scans right now. " : "No new shop scans in the last 30 minutes. ") + age + (!cut && streamNew(now) ? " Prices read from streams are newer. This sign counts shop scans only." : "")
+      : none ? "There are no prices for " + WORLD + " yet."
+      : age ? "Looking for newer scans. " + age : got && late ? (t ? "This page can't check the time with the price server, so it can't say how old the newest scan is." : "The time of the newest scan isn't known yet.") : late ? "Prices didn't load. The page tries again every minute." : "Prices are loading.";
     var b = $("livepill"), x = $("livetxt"), tip = $("livetip"); b.classList.toggle("stale", !live);
     if (x.textContent !== say) x.textContent = say; if (b.title !== why) b.title = why; if (!tip.hidden && tip.textContent !== why) tip.textContent = why;
     clearTimeout(PILLT); if (live) PILLT = setTimeout(livePill, Math.max(50, t + 30 * 6e4 - now + 20));   // it turns on the minute, not at the next look
   }
+  // the server's time, asked for once when the page opens and again until it is known; after that each look for new scans brings it
+  function clockAsk() { if (CLK || CARD || document.hidden) return; fetch(ACCT + "/data/sig", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) clockSet(+j.at); }).catch(function () {}); }
   function pillCheck() { CHECKT = Date.now(); livePill(); setTimeout(livePill, 8100); }
   function pillHeard(ok) { CHECKT = 0; if (ok && D) D._heard = Date.now(); livePill(); }
   function pillTip(on) { var b = $("livepill"), tip = $("livetip"); if (on === !tip.hidden) return; tip.hidden = !on; b.setAttribute("aria-expanded", on); if (on) { livePill(); tip.textContent = b.title; } }
@@ -7116,8 +7150,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest("#livepill, #livetip")) pillTip(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") pillTip(false); });
     // a page left open says so too when the scans stop or the connection goes: this needs no new prices to arrive
-    setInterval(livePill, 3e4); setTimeout(livePill, 10100); livePill();
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) pillCheck(); }); window.addEventListener("pageshow", function (e) { if (e.persisted) pillCheck(); });
+    setInterval(function () { livePill(); clockAsk(); }, 3e4); setTimeout(livePill, 10100); livePill(); clockAsk();
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { pillCheck(); clockAsk(); } }); window.addEventListener("pageshow", function (e) { if (e.persisted) pillCheck(); });
   }
 
   // ---------- events
@@ -8134,6 +8168,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var cacheP = BUNDLE ? Promise.resolve() : bundleCached();   // the browser's saved copy is read while the stamp is fetched
     // the server's stamp of the newest upload: changes within seconds of a watcher publishing
     return fetch(ACCT + "/data/sig", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (sig) {
+      if (sig) clockSet(+sig.at);   // the server's time comes with it (livePill)
       if (sig && sig.v) return sig.v;
       return fetch(LIVE + "data/live.sig?t=" + Math.floor(Date.now() / 6e4), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (s2) { return s2 && s2.at || 0; });
     }).then(function (at) {
@@ -8469,7 +8504,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // no earlier than the board and at most a minute after it (the server stamps it when the upload lands). Anything
       // else leaves things as they were, and the first refresh downloads again.
       var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-      snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
+      snapFetch(snapUrl(w)).then(function (j) { return j && (clock() || Date.now()) - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
         // Stage 6: the time rule is a guess. It is wrong if two boards for one world are built within a minute (a pump
         // restart) and the status read here is the second one's: the page would then hold the older board and believe it
         // had the newest. So: when the server says which board its status is for (st.board, the board's own stamp),
@@ -8568,8 +8603,8 @@ function holdNote(seen, post, bits, t, open, rec) {
         // a stack read as one, the same check the full build makes (crates come in 11s)
         var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) qty = ub0.n;
         var u = set ? r.p : r.p / qty;
-        if (now - t > DAY || t > now + 120e3) return;
-        if (r.t && t > scanLast()) D._scanT = t;
+        if (now - t > DAY || t > (clock() || now) + 120e3) return;
+        if (+r.t > 0 && t > scanLast()) D._scanF = t;   // only a time of its own counts
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
         if (i.typ > 0 && u > i.typ * 1000) return;                                      // a placeholder price (111,111,111,111): the build hides these too
         var k = freshKey(r.s, name, u, set ? 1 : qty);
@@ -8626,7 +8661,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var fw = ALTW ? "world=" + WORLD.toLowerCase() : "";
     // members ask with their sign-in and get the lane without the deal hold; everyone else gets the shared, cached copy
     fetch("https://api.maplefm.gg/data/fast" + (DEALS_ON ? "?club=1" + (fw ? "&" + fw : "") : fw ? "?" + fw : ""), DEALS_ON ? { cache: "no-store", credentials: "include" } : { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (w0 !== WORLD) return; var ok = !!(j && Array.isArray(j.docs));
+      if (w0 !== WORLD) return; var ok = !!(j && Array.isArray(j.docs)); if (ok) clockSet(+j.at);
       if (ok) window.FM_FRESH = { at: Date.now(), n: freshApply(j.docs), total: FRESH_N };
       pillHeard(ok);
     }).catch(function () { pillHeard(false); });
@@ -8639,7 +8674,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (D && D.engine) return;   // the club engine's board already landed
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
-    if (!CARD && Date.now() - d.snapAt > 90 * 6e4) { getBundle(); return; }   // stale copy: build it here instead
+    if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { getBundle(); return; }   // stale copy: build it here instead
     D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();

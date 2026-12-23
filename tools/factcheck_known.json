@@ -1,26 +1,29 @@
 {
- "about": "Known disagreements between the game files (maplestory.io MCW) and the MapleStory Classic Wiki. Our data keeps the game's value; the weekly fact check lists these under 'unconfirmed' instead of failing. Add an entry once a new disagreement has been looked at; remove it when the sources agree again. ignore_new: source entries that look new but are not released content.",
+ "about": "Known disagreements between the game files (maplestory.io MCW) and the MapleStory Classic Wiki. Each entry pins the two values that were looked at (ours, source); the weekly fact check lists it under 'unconfirmed' only while both are still the same, and fails as soon as either changes (a game patch or an edit). An entry without them fails too: copy ours and source from that run's diff once it has been looked at. Remove an entry when the sources agree again. ignore_new: source entries that look new but are not released content.",
  "disagree": [
-  {"kind": "map", "id": "80003000", "field": "spawns", "note": "Primrose Hill (Moon Bunny PQ): the wiki's v2.0.0 page has Stirge 4, Flyeye 2, Goblin Fire 2; the pre-v2.0 MCW/1 files Goblin Fire 2, Flyeye 1. Ours follows the wiki until maplestory.io has v2.0 files"},
+  {"kind": "map", "id": "80003000", "field": "spawns", "ours": {"Stirge": 4, "Flyeye": 2, "Goblin Fire": 2}, "source": {"game_spawn_points": {"Goblin Fire": 1, "Flyeye": 1}}, "note": "Primrose Hill (Moon Bunny PQ): the wiki's v2.0.0 page has Stirge 4, Flyeye 2, Goblin Fire 2; the pre-v2.0 MCW/1 files Goblin Fire 2, Flyeye 1. Ours follows the wiki until maplestory.io has v2.0 files"},
   {"kind": "map", "id": "10006121", "field": "exits", "note": "Someone Else's Grave: the pre-v2.0 MCW/1 files have an exit to Bygone Days the wiki's v2.0.0 page lacks. Recheck when maplestory.io has v2.0 files"},
   {"kind": "map", "id": "10006160", "field": "spawns", "note": "Precipice of Darkness (Forgotten Hollow, v2.0): the wiki lists Zombie Mushroom 6; the game files place mob 800011 there, which our monster list names Zombie Mushroom (Bowman 2nd job test), so the check does not count them. Ours follows the wiki. Recheck if the wiki adds a variant row"},
   {"kind": "quest", "id": "1002", "field": "need", "note": "Roger's Apple: the game lists item 2010000 with no count; the wiki says 1"},
   {"kind": "quest", "id": "1002", "field": "exp", "note": "Roger's Apple: game 0, wiki 2"},
   {"kind": "quest", "id": "1002", "field": "get", "note": "Roger's Apple: game no item reward, wiki 3 Apples"},
-  {"kind": "quest", "id": "20002", "field": "exp", "note": "Test of Qualification (Warrior): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20003", "field": "exp", "note": "Proof of Qualification (Warrior): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20102", "field": "exp", "note": "Test of Qualification (Magician): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20103", "field": "exp", "note": "Proof of Qualification (Magician): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20202", "field": "exp", "note": "Test of Qualification (Bowman): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20203", "field": "exp", "note": "Proof of Qualification (Bowman): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20302", "field": "exp", "note": "Test of Qualification (Thief): game 0, wiki 3150"},
-  {"kind": "quest", "id": "20303", "field": "exp", "note": "Proof of Qualification (Thief): game 0, wiki 3150"},
-  {"kind": "map", "id": "10003093", "field": "spawns", "note": "Dangerous Croko I: the newest game files and our counts differ; ours is held on purpose (tools/gamepatch.json marks it CONFLICTING) until the sources agree. Recheck after the next game update"},
-  {"kind": "map", "id": "10003094", "field": "spawns", "note": "Dangerous Croko II: held on purpose, as above"},
-  {"kind": "map", "id": "10005090", "field": "spawns", "note": "Drake's Meal Table: held on purpose, as above"}
+  {"kind": "quest", "id": "20002", "field": "exp", "ours": 3150, "source": 0, "note": "Test of Qualification (Warrior): game 0, wiki 3150"},
+  {"kind": "quest", "id": "20003", "field": "exp", "ours": 3150, "source": 0, "note": "Proof of Qualification (Warrior): game 0, wiki 3150"},
+  {"kind": "quest", "id": "20102", "field": "exp", "ours": 3150, "source": 0, "note": "Test of Qualification (Magician): game 0, wiki 3150"},
+  {"kind": "quest", "id": "20103", "field": "exp", "ours": 3150, "source": 0, "note": "Proof of Qualification (Magician): game 0, wiki 3150"},
+  {"kind": "quest", "id": "20202", "field": "exp", "ours": 3150, "source": 0, "note": "Test of Qualification (Bowman): game 0, wiki 3150"},
+  {"kind": "quest", "id": "20203", "field": "exp", "ours": 3150, "source": 0, "note": "Proof of Qualification (Bowman): game 0, wiki 3150"},
+  {"kind": "quest", "id": "20302", "field": "exp", "ours": 3150, "source": 0, "note": "Test of Qualification (Thief): game 0, wiki 3150"},
+  {"kind": "quest", "id": "20303", "field": "exp", "ours": 3150, "source": 0, "note": "Proof of Qualification (Thief): game 0, wiki 3150"},
+  {"kind": "map", "id": "10003093", "field": "spawns", "ours": {"Croco": 15, "Ligator": 13, "Jr. Necki": 6, "Slime": 1}, "source": {"game_spawn_points": {"Ligator": 8, "Croco": 20, "Slime": 1, "Jr. Necki": 6}}, "note": "Dangerous Croko I: game files Croco 20 / Ligator 8 vs the Dec 9 notes Croco 15 / Ligator 13 (same total). Held as CONFLICTING on Dec 21 (tools/gamepatch.json map_mobs_held): ours keeps the notes until someone counts in game"},
+  {"kind": "map", "id": "10003094", "field": "spawns", "ours": {"Croco": 34, "Jr. Necki": 6, "Slime": 1}, "source": {"game_spawn_points": {"Jr. Necki": 4, "Slime": 1, "Croco": 34}}, "note": "Dangerous Croko II: game files Jr. Necki 4 vs the Dec 9 notes Jr. Necki 6. Held as CONFLICTING on Dec 21 (map_mobs_held): ours keeps the notes"},
+  {"kind": "map", "id": "10005090", "field": "spawns", "ours": {"Drake": 23, "Wild Kargo": 10, "Cold Eye": 9, "Snail": 1}, "source": {"game_spawn_points": {"Drake": 12, "Cold Eye": 11, "Wild Kargo": 7, "Snail": 1}}, "note": "Drake's Meal Table: game files 31 spawn points (Cold Eye 11) vs the Dec 9 notes 39 (Cold Eye 9). Held as CONFLICTING on Dec 21 (map_mobs_held): ours keeps the notes"}
  ],
  "ignore_new": [
   {"kind": "quest", "id": "First Time Together", "note": "wiki-only, pre-launch, no id, giver or level"},
-  {"kind": "quest", "id": "Rain's Maple Quiz", "note": "wiki-only, pre-launch, no id"}
+  {"kind": "quest", "id": "Rain's Maple Quiz", "note": "wiki-only, pre-launch, no id"},
+  {"kind": "quest", "id": "7707", "note": "Midnight Rest Quest: a game-system quest no player takes"},
+  {"kind": "quest", "id": "500024", "note": "Tasty Snowball, second copy: an event counter hidden from every quest tab and NPC (the visible copy is 500023)"},
+  {"kind": "quest", "id": "500029", "note": "Winter Box, second copy: an event counter hidden from every quest tab and NPC (the visible copy is 500028)"}
  ]
 }
