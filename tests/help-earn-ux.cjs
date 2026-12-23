@@ -97,6 +97,14 @@ srv.listen(PORT, async () => {
         ok(`help: "${qq}" + Enter opens the right page`, want.test(p.url()), p.url());
       }
       await p.goto(U("/help/")); await p.waitForTimeout(200);
+      await p.fill("#hq", "how do i scan"); await p.waitForTimeout(150); await p.keyboard.press("Tab");
+      const tabbed = await p.evaluate(() => (document.activeElement.querySelector("b") || {}).textContent || document.activeElement.textContent);
+      ok("help: after a search, Tab reaches the first row shown", tabbed === "How to scan and earn", tabbed);
+      const said = await p.textContent("#hcount");
+      ok("help: the page says how many were found and what Enter opens", /^\d+ answers? found\. Enter opens How to scan and earn$/.test(said), said);
+      await p.fill("#hq", ""); await p.waitForTimeout(150);
+      ok("help: clearing the search puts every row back in its first place", await p.evaluate(() => [...document.querySelectorAll("#groups > .hg > h2")].map((h) => h.textContent).join() === "Prices,Tools,About Club FM,Inside the help pages" && document.querySelector(".hg li b").textContent === "How prices work"));
+      await p.goto(U("/help/")); await p.waitForTimeout(200);
       ok("help: no row is marked before typing", await p.evaluate(() => !document.querySelector("li.enter")));
       await p.goto(U("/help/")); await p.waitForTimeout(200);
       await p.fill("#hq", ""); const before = p.url(); await p.press("#hq", "Enter"); await p.waitForTimeout(300);
@@ -141,6 +149,7 @@ srv.listen(PORT, async () => {
     ok(`${tag} earn: the open map fits the screen`, e2.over <= 0 && e2.grid <= e2.wrap + 0.5, JSON.stringify(e2));
     await p.locator("#wh-grid .c").nth(2 * 20 + 2).click(); await p.waitForTimeout(100);
     ok(`${tag} earn: a tap on a square says when it was read`, /Free Market 3, channel 3: not read/.test(await p.textContent("#wh-tip")), await p.textContent("#wh-tip"));
+    ok(`${tag} earn: the map lets screen readers pass the arrow keys`, await p.evaluate(() => document.getElementById("wh-grid").getAttribute("role") === "application"));
     if (dn === "computer") { await p.locator("#wh-grid").focus(); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowRight");
       ok(`${tag} earn: arrow keys pick a square and say when it was read`, /Free Market 4, channel 4/.test(await p.textContent("#wh-tip")), await p.textContent("#wh-tip")); }
     const tipAbove = await p.evaluate(() => document.getElementById("wh-tip").getBoundingClientRect().bottom <= document.getElementById("wh-grid").getBoundingClientRect().top + 1);

@@ -5,6 +5,8 @@
 (function () {
   var q = document.getElementById("hq"), none = document.getElementById("none"), nq = document.getElementById("nq");
   var rows = [].slice.call(document.querySelectorAll(".hg li")), BEST = null;
+  var box = document.getElementById("groups"), groups = [].slice.call(box.children), count = document.getElementById("hcount");
+  var home = rows.map(function (li) { return li.parentNode; });
   var SMALL = /^(a|an|the|is|it|its|i|im|my|me|do|does|did|to|of|for|on|in|at|can|what|whats|when|where|why|how|get|got|you|your|are|be|and|or|this|that|with|about)$/;
   var toks = rows.map(function (li) { return li.getAttribute("data-k").split(/[^a-z0-9!/-]+/).filter(Boolean); });
   function norm(s) { return (s || "").toLowerCase().replace(/[^a-z0-9!/ -]+/g, " ").replace(/\s+/g, " ").trim(); }
@@ -44,17 +46,22 @@
       var ok = ws.length ? ws.every(function (w) { return hit(w, toks[i], k); }) : !deep;
       li.hidden = !ok; if (ok) shown++;
       li.classList.remove("enter");
-      li.style.order = ""; score[i] = ok && ws.length ? tscore(i, all) : -1;
+      score[i] = ok && ws.length ? tscore(i, all) : -1;
     });
     // best row: highest title score, ties to the first in page order; its group moves to the top
     var bi = -1;
     rows.forEach(function (li, i) { if (!li.hidden && (bi < 0 || score[i] > score[bi])) bi = i; });
     BEST = ws.length && bi >= 0 ? rows[bi] : null;
-    rows.forEach(function (li, i) { if (!li.hidden && score[i] > 0) li.style.order = String(-score[i] - (li === BEST ? 100 : 0)); });
-    [].forEach.call(document.querySelectorAll(".hg"), function (g) {
-      g.hidden = !g.querySelector("li:not([hidden])");
-      g.style.order = BEST && g.contains(BEST) ? "-1" : "";
+    // reorder the page itself (not only its look), so Tab and screen readers meet rows in the order shown:
+    // in each group, title matches first, best first; the best row's group goes to the top
+    home.forEach(function (ul) {
+      var mine = rows.map(function (li, i) { return i; }).filter(function (i) { return home[i] === ul; });
+      mine.sort(function (a, b) { return (rows[b] === BEST) - (rows[a] === BEST) || Math.max(score[b], 0) - Math.max(score[a], 0) || a - b; });
+      mine.forEach(function (i) { ul.appendChild(rows[i]); });
     });
+    var gs = groups.slice().sort(function (a, b) { return (BEST && b.contains(BEST)) - (BEST && a.contains(BEST)) || groups.indexOf(a) - groups.indexOf(b); });
+    gs.forEach(function (g) { box.appendChild(g); g.hidden = !g.querySelector("li:not([hidden])"); });
+    count.textContent = ws.length ? (shown ? shown + (shown === 1 ? " answer" : " answers") + " found" + (BEST ? ". Enter opens " + BEST.querySelector("b").textContent : "") : "No answer found") : "";
     if (BEST) BEST.classList.add("enter");
     none.hidden = !(ws.length && !shown); nq.textContent = q.value.trim();
     if (push) {
