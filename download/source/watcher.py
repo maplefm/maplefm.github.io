@@ -542,6 +542,34 @@ def is_shop_at(crop):
 def _orange(a):
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     return (r > 200) & (g > 90) & (g < 175) & (b < 100) & (r - b > 130)
+def shop_signs(img):
+    """Signs of a shop window in img (a piece of the game around the pointer), even one FM Watcher can't read: the
+    shop's two orange buttons (Buy Item, Leave Store) stacked one above the other, at any size from 0.8 to 1.6 times
+    the usual, in washed-out colours too. Returns {"at": [x, y], "w": width, "gap": rows} or None. Only used to keep
+    someone's shop item off the player's own sell list, so a false sign costs a sell-list entry, never a price."""
+    try:
+        import numpy as np
+    except Exception:
+        return None
+    a = np.asarray(img.convert("RGB"), dtype=np.int16)
+    H, W = a.shape[:2]
+    if W < 70 or H < 40: return None
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    o = (r >= 170) & (r - b >= 70) & (g * 10 >= r * 3) & (g * 20 <= r * 17)
+    if int(o.sum()) < 400: return None
+    c = np.zeros((H, W + 1), dtype=np.int32); c[:, 1:] = np.cumsum(o, axis=1)
+    run = np.zeros((H, W), dtype=np.int32); run[:, :W - 64] = c[:, 64:W] - c[:, :W - 64]   # orange in the next 64 pixels
+    up = np.zeros_like(o); up[1:] = o[:-1]
+    left = np.zeros_like(o); left[:, 1:] = o[:, :-1]
+    ys, xs = np.nonzero(o & ~up & ~left & (run >= 50))
+    for y, x in list(zip(ys.tolist(), xs.tolist()))[:200]:
+        if y + 40 >= H or x + 44 >= W or o[y:y + 8, x + 2:x + 44].mean() < 0.8:          # a button at least 8 rows tall
+            continue
+        for d in range(16, 35):                       # the second button 16 to 34 rows lower (20 at the usual size)
+            if o[y + d:y + d + 6, x + 2:x + 44].mean() >= 0.8 and o[y + d - 3, x + 2:x + 44].mean() < 0.3:
+                return {"at": [x, y], "w": int(run[y, x]), "gap": d}
+    return None
+
 def find_shop_box(img):
     """[left, top, right, bottom] of a shop window anywhere in img (the 1920 x 1080 picture of the game), or None."""
     try:
@@ -1941,6 +1969,7 @@ def worker(cfg, jobs, store):
             jobs.task_done()
 
 NOSHOP = {"said": 0.0}       # when the player was last told no shop was detected (reset when a shop is read)
+MAYBE = {"said": 0.0, "names": set()}   # the same for a shop that seems open but can't be read, and the items named since
 
 def handle_job(cfg, kind, img, extra, store, backlog=0):
     """One reading job from the loop (a shop, a popup, trade chat, the Entrance boards, a sell-list hover). FM Watcher
@@ -2067,7 +2096,7 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     if res.get("room") and res.get("ch"): cov_tip((res["room"], res["ch"]))
                 except Exception as e: log("tips error:", e)
                 log(f"shop  {res['seller'] or '?':<14} {res['room'] or 'room ?':<8} {('ch ' + str(res['ch'])) if res['ch'] else 'ch ?':<6} {len(res['rows'])} rows read, {res['dropped']} unsure" + (f"  ({behind} still to read)" if behind >= 4 else ""))
-                NOSHOP["said"] = 0.0
+                NOSHOP["said"] = 0.0; MAYBE["said"] = 0.0
                 if res['rows'] and cfg.get("publish") and not has_token(cfg):
                     per = {}
                     for r in res['rows']: per[r.get("w") or WORLD[0]] = per.get(r.get("w") or WORLD[0], 0) + 1
@@ -2083,7 +2112,17 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
             else: log(f"chat  read {tip['name']}: {hit}")
     elif kind == "inv":
         tip = fmparse.read_tooltip(img, need_stats=False)
-        if tip:
+        if tip and extra and extra.get("maybe_shop"):
+            # signs of a shop under the pointer that couldn't be read: someone's item, so nothing is added or sent
+            review_save(cfg, "inv", img, tip)
+            now = time.time()
+            if now - MAYBE["said"] > 600:
+                MAYBE["said"] = now; MAYBE["names"] = set()
+                log("Shop not recognised · A shop window seems to be open, but FM Watcher can't read it. Nothing sent, and nothing added to your sell list.")
+            if tip["name"] not in MAYBE["names"]:
+                MAYBE["names"].add(tip["name"]); log("Item seen · " + tip["name"] + ". Not sent. Not added to your sell list.")
+            detail("shop not recognised:", json.dumps(extra["maybe_shop"]), tip["name"])
+        elif tip:
             review_save(cfg, "inv", img, tip)
             added = store.add_inventory(tip)
             if added:
@@ -2245,7 +2284,11 @@ def look(cfg, sct, game, t, L, jobs, store):
             box = inv_ready.box
             tipimg = grab(sct, game, box)
             if fmparse.looks_like_tooltip(tipimg):
-                jobs.put(("inv", tipimg, None))
+                # a shop that FM Watcher can't read (covered, drawn bigger, looking different) may be open under the
+                # pointer: then this popup is someone's shop item, so it must not go on the player's own sell list
+                try: sign = shop_signs(grab(sct, game, [max(0, cx - 180), max(0, cy - 520), min(game[2], cx + 400), min(game[3], cy + 200)]))
+                except Exception: sign = None
+                jobs.put(("inv", tipimg, {"maybe_shop": sign} if sign else None))
     elif boards and cfg.get("boards", True) and t - L.last_board >= cfg.get("board_every_seconds", 45) and jobs.qsize() < 2:
         # Free Market Entrance: read the chat bubbles over everyone's head (the worker checks the map first)
         L.last_board = t

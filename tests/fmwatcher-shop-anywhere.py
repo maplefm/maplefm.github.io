@@ -53,6 +53,7 @@ def play(world, shop, cur, name="", cfgx=None, looks=4, step=1.2, extra=None, L=
     cfg = dict(w.DEFAULTS, name=name, save_review=False, boards=False, world=world, **(cfgx or {})); kinds = []; L.last_chat = 1e12
     w.inv_ready.__defaults__[0].update(pos=None, since=0, done=None)
     if not keep_noshop and hasattr(w, "NOSHOP"): w.NOSHOP["said"] = 0.0
+    if not keep_noshop and hasattr(w, "MAYBE"): w.MAYBE.update(said=0.0, names=set())
     t0 = time.time() if t0 is None else t0
     for k, tk in enumerate(times or [k * step for k in range(looks)]):
         if curs: now["cur"] = curs[k]
@@ -234,7 +235,8 @@ for W in ("Windia", "Zenith"):
     ok(W + ": a private sell-list item is never in an upload", "Private Ring" not in sent and not n and len(n2) == 1, (len(n), len(n2)))
 # thread 02's F1: an orange block on sky blue is no shop, and doesn't stop a real moved shop being found
 def sky_block(d, im):
-    d.rectangle([0, 0, 1919, 1079], fill=(150, 200, 235)); d.rectangle([300, 200, 370, 230], fill=(240, 140, 40)); d.rectangle([300, 220, 370, 232], fill=(240, 140, 40))
+    # thread 02's sky: a band of (90, 160, 230) across the top, the middle of the game left plain, with plain orange signs on it
+    d.rectangle([0, 0, 1919, 300], fill=(90, 160, 230)); d.rectangle([300, 200, 370, 230], fill=(240, 140, 40)); d.rectangle([1500, 150, 1570, 180], fill=(240, 140, 40))
 for W in ("Windia", "Zenith"):
     k, l, n, L = play(W, None, None, extra=sky_block)
     ok(W + ": an orange block on sky blue: no shop", "shop" not in k and not n and nofind(l, L), (k, l))
@@ -245,6 +247,53 @@ for W in ("Windia", "Zenith"):
     ok(W + ": an orange block on sky blue and a moved shop: the shop is found and sent", "shop" in k and len(n) == 1, (k, l[-3:]))
     k, l, n, L = play(W, None, None, times=[0, 1, 2, 3], curs=[(1500, 500)] * 2 + [(1300, 520)] * 2, extra=sky_block)
     ok(W + ": an orange block on sky blue: the player's own items still reach the sell list, with 'No shop detected'", any("added to your private sell list" in x for x in l) and any("No shop detected" in x for x in l), l)
+# The reported case (Zenith, channel 1, 1920 x 1080, publishing on): a shop open the whole time, yet every hovered item
+# went on the sell list. A shop FM Watcher can't read must never put someone's item on the player's own sell list.
+def shop_img(plate=(40, 55, 110)):
+    s_ = Image.new("RGB", (243, 396), (225, 225, 230)); d_ = ImageDraw.Draw(s_)
+    d_.rectangle([P[0], P[1], P[2], P[3]], fill=plate); s_.paste(BTN, (142, 52)); return s_
+def unread(kind):
+    k_ = {"125": 1.25, "150": 1.5}.get(kind, 1.0); sp = shop_img((80, 80, 90) if kind == "grey" else (40, 55, 110))
+    if k_ != 1.0: sp = sp.resize((round(243 * k_), round(396 * k_)), Image.BILINEAR)
+    x, y = S[0] - (sp.width - 243) // 2, S[1] - (sp.height - 396) // 2
+    def draw(d, im):
+        im.paste(sp, (x, y))
+        if kind == "cover": d.rectangle([x, y + 110, x + 120, y + 160], fill=(200, 190, 170))
+        if kind == "wash": im.paste(im.point(lambda c: int(c * 0.55 + 105)))
+    return draw, (x + round(80 * k_), y + round(248 * k_))
+for W in ("Windia", "Zenith"):
+    for kind, what in (("cover", "another window over its name plate"), ("grey", "a different-looking name plate"), ("125", "drawn 125% bigger"),
+                       ("150", "drawn 150% bigger"), ("wash", "washed-out colours")):
+        draw, cur = unread(kind)
+        k, l, n, L = play(W, None, cur, extra=draw)
+        ok(W + ": a shop that can't be read (" + what + "): the hovered item is not added to the sell list, nothing is sent, and the player is told",
+           "shop" not in k and not n and not STORE[0].d.get("inv") and not any("sell list on this PC" in x for x in l)
+           and any("Shop not recognised · A shop window seems to be open, but FM Watcher can't read it. Nothing sent, and nothing added to your sell list." in x for x in l)
+           and any("Item seen · Diamond Ore. Not sent. Not added to your sell list." in x for x in l), (k, l))
+    draw, cur = unread("cover")
+    k, l, n, L = play(W, None, None, extra=draw, times=[0, 1, 2, 3, 4, 5], curs=[cur] * 2 + [(cur[0], cur[1] + 40)] * 2 + [cur] * 2)
+    ok(W + ": the same unreadable shop, three hovers: one 'Shop not recognised', one 'Item seen' for the same item",
+       sum("Shop not recognised" in x for x in l) == 1 and sum("Item seen" in x for x in l) == 1 and not STORE[0].d.get("inv"), l)
+    # the player's own items still go on the sell list: no shop sign, an orange sign that is one bar, a shop's buttons far away
+    def one_bar(d, im): d.rectangle([1150, 250, 1230, 264], fill=(255, 159, 92))
+    for what, ex, cur in (("nothing else on screen", None, (1500, 500)), ("one orange bar beside it", one_bar, (1200, 300)),
+                          ("a shop's buttons far from the pointer", orange_only, (1000, 300))):
+        k, l, n, L = play(W, None, cur, extra=ex)
+        ok(W + ": the player's own item (" + what + ") still goes on the sell list", any("added to your private sell list" in x for x in l)
+           and not any("Item seen" in x for x in l) and not n, (k, l))
+    draw, cur = unread("cover")
+    L = play(W, None, cur, extra=draw)[3]
+    k, l, n, L = play(W, (0, 0), at, L=L, keep_noshop=True)
+    ok(W + ": a readable shop after an unreadable one is read and sent as usual", "shop" in k and len(n) == 1 and not any("Item seen" in x for x in l), (k, l))
+# the shop-sign check itself: the usual size, 0.8 to 1.6 times, and what it must not take for a shop
+sign = getattr(w, "shop_signs", lambda im: None)
+for k_ in (0.8, 1.0, 1.25, 1.6):
+    im = Image.new("RGB", (580, 720), (120, 130, 120)); b_ = BTN.resize((round(84 * k_), round(64 * k_)), Image.BILINEAR); im.paste(b_, (200, 300))
+    ok("shop signs: the two orange buttons at %.2fx are seen" % k_, sign(im) is not None, sign(im))
+im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im); d.rectangle([100, 100, 400, 400], fill=(240, 140, 40))
+ok("shop signs: one big orange block is not a shop sign", sign(im) is None, sign(im))
+im = Image.new("RGB", (580, 720), (120, 130, 120)); d = ImageDraw.Draw(im); d.rectangle([100, 100, 180, 114], fill=(255, 159, 92)); d.rectangle([100, 200, 180, 214], fill=(255, 159, 92))
+ok("shop signs: two orange bars 100 rows apart are not a shop sign", sign(im) is None, sign(im))
 # a too-big upload, and the waiting count over two uploads
 w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1]
 ANSWER[0] = b'{"ok":true}'; w.WORLD[0] = "Zenith"
