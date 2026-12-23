@@ -3514,8 +3514,18 @@ function holdNote(seen, post, bits, t, open, rec) {
   // that shop is marked, wherever the order puts it. CAME = the deal the open item was reached from
   var CAME = null;
   function came(i, x) { return !!CAME && CAME.item === i.item && x.u === CAME.p && x.c === CAME.c && x.r === CAME.r && sname(x) === CAME.s; }
+  // the whole of that shop is on the screen when the item opens, also on a short phone: move only as far as it takes
+  function showCame() {
+    var at = null, go = function () {
+      var c = $("side"), e = document.querySelector("#ip .came"); if (!e || (at !== null && Math.abs(c.scrollTop - at) > 1)) return;   // moved by hand since: leave it
+      var l = e.closest(".list"), low = function (box) { return Math.ceil(e.getBoundingClientRect().bottom + 12 - box.getBoundingClientRect().top - box.clientHeight); };
+      if (l && low(l) > 0 && l.scrollHeight > l.clientHeight) l.scrollTop += low(l);
+      if (low(c) > 0) c.scrollTop += low(c); at = c.scrollTop;
+    };
+    requestAnimationFrame(go); setTimeout(go, 450);   // the window is still sliding in, and its heading can grow by a line
+  }
   function openCopy(r) {
-    pick(r.item); CAME = r.c ? r : null; if (CAME && !r.eq) renderItem(); if (!r.eq || !r.c) return; var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); }, mine = function (c) { return c.u === r.p && String(c.ch) === String(r.c) && num(c.room) === num(r.r); };
+    pick(r.item); CAME = r.c ? r : null; if (CAME && !r.eq) { renderItem(); showCame(); } if (!r.eq || !r.c) return; var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); }, mine = function (c) { return c.u === r.p && String(c.ch) === String(r.c) && num(c.room) === num(r.r); };
     var t = setInterval(function () {
       if (n++ > 100 || state.sel !== r.item) return clearInterval(t); var B = window.FMEQB, m = B && B.current(), R = m && m.name === r.item && B.rows(); if (!R || !document.querySelector("#ip [data-row]")) return;
       if (B.came) B.came({ item: r.item, is: mine });
