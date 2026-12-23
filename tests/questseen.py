@@ -68,3 +68,14 @@ assert g["quests"][0]["town"] == "Snail Hunting Ground I" and g["quests"][1]["to
 assert _qs.apply_towns(g, {"1006": {"n": "Sam's Suggestion", "town": "Snail Hunting Ground I"}}) == 0
 assert _qs.town_fixes().get("1006", {}).get("town") == "Snail Hunting Ground I"
 print("start town fixes ok")
+
+# an event that closed after the guide was built reads as ended; a running one and a plain quest don't change
+import datetime as _dt
+g = {"quests": [{"id": 500012, "n": "Pie", "from": "2026-11-18T16:00", "to": "2026-12-09T00:00"},
+                {"id": 500030, "n": "New Year", "from": "2026-12-18T16:00", "to": "2027-01-06T23:59"},
+                {"id": 1, "n": "Plain"}, {"id": 2, "n": "Old", "to": "2026-11-01T00:00", "ended": True}, {"id": 3, "n": "Odd", "to": "soon"}]}
+assert _qs.apply_ended(g, _dt.datetime(2026, 12, 22, 20, 0)) == 1
+assert g["quests"][0].get("ended") is True and not g["quests"][1].get("ended") and "ended" not in g["quests"][2] and "ended" not in g["quests"][4]
+assert _qs.apply_ended(g, _dt.datetime(2026, 12, 22, 20, 0)) == 0
+assert _qs.apply_ended(g, _dt.datetime(2027, 1, 7)) == 1 and g["quests"][1]["ended"] is True
+print("ended events ok")
