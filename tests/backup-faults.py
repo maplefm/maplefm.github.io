@@ -5,11 +5,12 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts) {", "let n = records;\n  for (const p of []) {"),
      ("quest logs forgotten", "kinds.js", " quests: build: alerts:", " alerts:"),
+     ("a new kind, named through a variable, is missed", "kinds.js", "dmwait: dm-off:", "dmwait:"),
      ("unknown kinds copied silently", "kinds.js", ': ["?", "unknown"]', ': ["?", "copy"]'),
      ("codes copied", "kinds.js", '"code: tb:apptoken", "code"', '"code: tb:apptoken", "copy"'),
      ("parts can be written over", "copy.js", "blob, create())))", "blob)))"),
      ("shrinking not noticed", "copy.js", "prev ? concerns(prev, man) : []", "[]"),
-     ("old copies deleted during a review", "index.js", 'if (man.state !== "review") await tidy', "await tidy"),
+     ("old copies deleted during a review", "index.js", "if (whole(man)) await tidy", "await tidy"),
      ("retention keeps only 14 days", "copy.js", "KEEP_ALL = 31 * DAY", "KEEP_ALL = 14 * DAY"),
      ("no limit on deletions in a run", "index.js", ".slice(0, 8), have", ", have"),
      ("a failed run leaves no mark", "index.js", 'await mark(id + ".failed-" + why);', ""),
@@ -19,6 +20,20 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("late accounts missed", "copy.js", "await read(late, second);", ""),
      ("only the first page of rows read", "copy.js", "if (rows.length < step) break;", "break;"),
      ("lapsed records put back", "open.js", "if (r.exp && r.exp <= now + 300) { rep.lapsed++; continue; }", ""),
+     ("an old page refuses a copy with newer kinds", "open.js", "const name = matchKind(r.k, names);", 'const [name] = keyKind(r.k);'),
+     ("counts by kind not compared", "open.js", "kinds[x] !== (m.kinds[x] || {}).n", "false"),
+     ("a sign-in code in a copy is let through", "open.js", ' || keyKind(r.k)[1] === "code"', ""),
+     ("a kind the copy doesn't name is let through", "open.js", "if (!name || ", "if ("),
+     ("a table the copy doesn't name is let through", "open.js", ' || (!r.sql && !m.kinds["d1." + r.t])', ""),
+     ("the database's own tables are let through", "open.js", " || /^(sqlite_|_cf_|d1_)/.test(r.t)", ""),
+     ("a newer kind kept before a restore can't be opened", "open.js", 'keyKind(r.k)[1] === "unknown" ? r.k.replace(/:.*/s, ":") : ', ""),
+     ("old copies deleted while copies are incomplete", "index.js", "if (whole(man)) await tidy", 'if (man.state !== "review") await tidy'),
+     ("what is left out is not counted in the marker", "index.js", "if (lacks.records || lacks.tables) await mark", "if (false) await mark"),
+     ("an incomplete copy called complete", "copy.js", 'm.state === "ok" && !l.records && !l.tables', "true"),
+     ("unclassified records not counted as left out", "copy.js", "(m.unread || 0) + (s.unknown || 0)", "(m.unread || 0)"),
+     ("a week is kept by its first copy, complete or not", "copy.js", "if (!k || (!good(k) && good(id)))", "if (!k)"),
+     ("a damaged copy may stand for its week", "index.js", ' && !names.has(STATUS + id + ".damaged")', ""),
+     ("markers of stored copies are cleaned away", "index.js", ' && !have.has(f.key.slice(STATUS.length).split(".")[0])', ""),
      ("dry run writes", "open.js", "if (!apply) return rep;", ""),
      ("restore ignores a damaged part", "open.js", "if (b.length !== p.bytes || (await sha256(b)) !== p.sha256) bad(\"part_damaged\");", ""),
      ("restored list keeps its old save time", "open.js", "j.updated = fresh;", ""),
@@ -30,6 +45,16 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("a saved unreadable character stops the copy", "copy.js", "x = odd && b ? exact(b) : { v: t };", "x = { v: t }; if (b) throw new Stop(\"not_text\");"),
      ("a group too big for one answer stops the copy", "copy.js", "catch { const h = some.length >> 1;", "catch { throw new Stop(\"kv_get\"); const h = some.length >> 1;"),
      ("bytes put back as their written-out form", "open.js", "stored(r), {", "r.v, {"),
+     ("one unreadable record costs everybody the copy", "copy.js", "const UNREAD = 5;", "const UNREAD = 0;"),
+     ("an outage counts as a few unreadable records", "copy.js", "const UNREAD = 5;", "const UNREAD = 5e9;"),
+     ("unreadable records are not said", "copy.js", "skipped.unknown_table || unread ?", "skipped.unknown_table ?"),
+     ("raw bytes in a row copied wrongly", "copy.js", '{ unread++; left.push(t.name + " row " + _r); continue; }', "{}"),
+     ("five unreadable records count as an outage", "copy.js", "++unread > most", "++unread >= most"),
+     ("a lasting fault keeps everybody without a copy", "index.js", ".length >= 2;", ".length >= 2e9;"),
+     ("in a lasting fault any part counts as a copy", "copy.js", ".length / 10));", ".length));"),
+     ("names of left out records in the open", "copy.js", "man.left = btoa(String.fromCharCode(...await sealPart(dataKey, id, \"left\", te.encode(JSON.stringify(left.slice(0, 1000))))))", "man.left = btoa(left.join()), man.names = left"),
+     ("one refused record stops a restore", "open.js", "if (++rep.failed > 20) throw e;", "throw e;"),
+     ("damaged settings stop a player's restore", "open.js", "try { j = JSON.parse(r.v); } catch {}", "j = JSON.parse(r.v);"),
      ("copies locked to another key", "key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj"),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
 def one(f):
@@ -45,6 +70,7 @@ def one(f):
         fails = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
         return name, "caught" if fails else ("CRASHED" if r.returncode else "MISSED"), fails[0][:130] if fails else r.stderr[-200:]
     finally: shutil.rmtree(d, ignore_errors=True)
+base = one(("the code as it is", "kinds.js", "dmwait:", "dmwait:")); assert base[1] == "MISSED", base      # it has to pass first
 with ThreadPoolExecutor(3) as ex: out = list(ex.map(one, F))
 for n, s, x in out: print("%-12s %s | %s" % (s, n, x))
 bad = [n for n, s, _ in out if s != "caught"]; print("%d planted, %d not caught" % (len(out), len(bad))); sys.exit(1 if bad else 0)
