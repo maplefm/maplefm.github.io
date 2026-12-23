@@ -327,6 +327,8 @@ jobs:
         run: python3 tests/source-watch.py
       - name: "Twitch channels playing Zenith stay off Windia's board; the public copy has hashes only"
         run: python3 tests/stream-world.py
+      - name: "Zenith's prices count the stream reads placed in Zenith, never Windia's or unplaced ones"
+        run: python3 tests/zenith-streams.py
       - name: "Stream reader picks channels by shops per hour, a live Zenith channel first (switches in settings.json)"
         run: python3 tests/stream-pick.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
