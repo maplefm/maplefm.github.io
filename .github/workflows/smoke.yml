@@ -65,7 +65,7 @@ jobs:
         run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
-        run: python3 tests/report-copies.py
+        run: python3 tests/report-copies.py && python3 tests/report-unread.py
       - name: Top gainers and losers leave weapons and armor out
         run: python3 tests/report-movers.py
       - name: Market report never replaces a saved day with fewer sales

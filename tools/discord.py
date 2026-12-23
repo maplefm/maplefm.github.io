@@ -219,6 +219,13 @@ def mz(n):
     """an amount with the meso coin"""
     return f"{meso(n)} {coin()}"
 
+
+def stack_note(b, rep):
+    """ ", a stack of 100" (", a set of 800" for stars) when report.json says the biggest sale was one; ", count not
+    read" when it couldn't tell. Nothing while the report's switch is off (older days may still carry the marks)."""
+    if rep.get("unread_counts") is not True: return ""
+    if (b.get("qty") or 1) > 1: return f', a {"set" if b.get("set") else "stack"} of {b["qty"]:,}'
+    return ", count not read" if b.get("unread") else ""
 def tier(n):
     for at, name in TIERS:
         if n >= at: return name
@@ -733,7 +740,8 @@ def job_report(report_path, state_path, pdf_path=""):
     up = (m.get("chg") or 0) >= 0 if idx_on else rose_fell_up(rep)
     big_icon = None
     fields = ([{"name": "FM index", "value": f'{m.get("value", 0):.2f} ({pct(m.get("chg") or 0)})', "inline": True}] if idx_on else []) + [
-              {"name": "Sales", "value": f'{s.get("sales", 0):,} for {mz(s.get("volume"))}', "inline": True},
+              # report.json marks sales whose count wasn't read ("unread"); their price counts for one, so the total is a floor
+              {"name": "Sales", "value": f'{s.get("sales", 0):,} for {"at least " if s.get("unread") and rep.get("unread_counts") is True else ""}{mz(s.get("volume"))}', "inline": True},
               {"name": "Listings", "value": f'{s.get("listings", 0):,} across {s.get("items", 0):,} items', "inline": True}]
     g = ", ".join(f'{plain(x["item"], 48)} {pct(x["chg"])}' for x in (rep.get("gainers") or [])[:4])
     l = ", ".join(f'{plain(x["item"], 48)} {pct(x["chg"])}' for x in (rep.get("losers") or [])[:4])
@@ -741,7 +749,7 @@ def job_report(report_path, state_path, pdf_path=""):
     if l: fields.append({"name": "Losers", "value": l[:1000], "inline": False})
     b = rep.get("biggest_sale") or {}
     if b.get("item"):
-        fields.append({"name": "Biggest sale", "value": f'{plain(b["item"], 64)} for {mz(b.get("price"))}' + (f' by {plain(b["seller"], 24)}' if b.get("seller") else ""), "inline": False})
+        fields.append({"name": "Biggest sale", "value": f'{plain(b["item"], 64)}{stack_note(b, rep)} for {mz(b.get("price"))}' + (f' by {plain(b["seller"], 24)}' if b.get("seller") else ""), "inline": False})
         big_icon = icon_url(b.get("item"))
     cats = [c for c in (rep.get("categories") or []) if c.get("value")] if idx_on else []
     if cats:
@@ -1512,7 +1520,8 @@ def job_weekly(report_path, ranks_path, state_path):
     week_days = [d for d in days if d >= (today - datetime.timedelta(days=6)).isoformat()]
     sales = sum(int((days[d].get("stats") or {}).get("sales") or 0) for d in week_days)
     vol = sum(int((days[d].get("stats") or {}).get("volume") or 0) for d in week_days)
-    if sales: fields.append({"name": "Watched sales", "value": f"{sales:,} for {vol / 1e6:,.0f}M meso", "inline": True})
+    floor = rep.get("unread_counts") is True and any((days[d].get("stats") or {}).get("unread") for d in week_days)
+    if sales: fields.append({"name": "Watched sales", "value": f"{sales:,} for {'at least ' if floor else ''}{vol / 1e6:,.0f}M meso", "inline": True})
     cats = [(c["name"], week_chg(c.get("series"))) for c in (rep.get("categories") or []) if c.get("series")] if idx_on else []
     cats = [(n, c) for n, c in cats if c is not None]
     if cats:
@@ -1522,7 +1531,7 @@ def job_weekly(report_path, ranks_path, state_path):
     for d in week_days:
         b = (days[d].get("biggest_sale") or {})
         if b.get("price") and (not big or b["price"] > big["price"]): big, big_day = b, d
-    if big: fields.append({"name": "Biggest sale of the week", "value": f'{plain(shown(big["item"]), 64)} for {mz(big["price"])}' + (f' by {plain(big["seller"], 24)}' if big.get("seller") else ""), "inline": False})
+    if big: fields.append({"name": "Biggest sale of the week", "value": f'{plain(shown(big["item"]), 64)}{stack_note(big, rep)} for {mz(big["price"])}' + (f' by {plain(big["seller"], 24)}' if big.get("seller") else ""), "inline": False})
     # scanners: sales caught this week, from the ranks file's per-day tallies
     week_by, alias = {}, {"yinisera": "Yint"}   # one scanner under an older name, as the board folds them
     for who, dd in (ranks.get("who") or {}).items():
