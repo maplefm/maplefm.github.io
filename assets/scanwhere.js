@@ -30,14 +30,14 @@
   // ---- the last 7 days by hour: the same rules as the price list's window (board.js coverageHours)
   function hours(j) {
     var hr = $("wh-hr"), bars = $("wh-hrs"); hr.textContent = ""; bars.textContent = "";
-    if (!j || !j.spots) { hr.appendChild(el("span", "", "Not available right now. It comes back by itself when the page is opened again.")); $("wh-hrsbox").hidden = true; return; }
+    if (!j || !j.spots) { hr.appendChild(el("span", "msg", "Not available right now. It comes back by itself when the page is opened again.")); $("wh-hrsbox").hidden = true; return; }
     var h = etHour(), n = (j.days || []).length || 7, ks = Object.keys(j.spots);
     if (j.updated) { var up = "Updated " + ago(j.updated * 1000) + "."; $("wh-hrage").textContent = up; $("wh-hrage").style.visibility = "visible"; $("wh-hrsage").textContent = up; }
     var gaps = ks.map(function (k) { var s = j.spots[k]; return { k: k, m: s.m[h], e: s.e[h] }; })
       .filter(function (g) { return g.m >= Math.max(3, n - 2) && g.e >= 1; })
       .sort(function (a, b) { return b.m * b.e - a.m * a.e; }).slice(0, 12);
     gaps.forEach(function (g) { var p = g.k.split("|"); hr.appendChild(el("span", g.m === n ? "hot" : "", "FM" + p[0] + " ch " + p[1] + " · ~" + Math.round(g.e) + " shops")); });
-    if (!gaps.length) hr.appendChild(el("span", "", "Every busy spot is usually read at this hour."));
+    if (!gaps.length) hr.appendChild(el("span", "msg", "Every busy spot is usually read at this hour."));
     for (var x = 0; x < 24; x++) {
       var tot = 0, miss = 0; ks.forEach(function (k) { var s = j.spots[k]; tot += s.e[x] * n; miss += s.e[x] * s.m[x]; });
       var pct = tot ? miss / tot : 0, b = el("i", x === h ? "now" : ""); b.style.height = Math.max(3, Math.round(pct * 100)) + "%";
@@ -83,10 +83,9 @@
     // the board is live: hold its reads back like the small file's, so no read time is newer than half an hour
     var cut = Math.floor((asof || Date.now() - HOLD) / 600e3) * 600e3;
     Object.keys(last).forEach(function (k) { if (last[k] > cut) last[k] = cut; });
-    $("wh-age").textContent = ageLine(cut); $("wh-age").style.visibility = "visible";
+    $("wh-age").textContent = ageLine(cut); $("wh-age").style.visibility = "visible"; $("wh-age").hidden = false;
     LAST = last; drawCold(); if ($("wh-mapbox").open) drawMap(); $("wh-mapsub").textContent = how;
-    var n = [].filter.call($("wh-cold").children, function (x) { return x.tagName === "SPAN"; }).length;
-    return (n === 1 && /Every spot/.test($("wh-cold").textContent) ? "Every spot was read in the last day. " : n + " cold rooms in " + W + ". ") + $("wh-age").textContent;
+    return (COLDN ? COLDN + " of " + ROOMS * CHANS + " spots in " + W + " not read for a day. " : "Every spot was read in the last day. ") + $("wh-age").textContent;
   }
   // H6: a button that a press removes must not drop the keyboard at the top of the page: the list takes the focus
   // and a polite line says what came of it. Only when the press came from inside the list (not the map's own fold).
@@ -101,9 +100,9 @@
   }
   function fromBoard() {
     if (asked) return; asked = true;
-    FOCUS = !!(document.activeElement && $("wh-cold").contains(document.activeElement));
+    FOCUS = FOCUS || !!(document.activeElement && $("wh-cold").contains(document.activeElement));
     var url = API + "/data/snap" + (W === "Zenith" ? "?w=zenith" : "");
-    var cl = $("wh-cold"); cl.textContent = ""; cl.appendChild(el("span", "", "Loading " + W + "…"));
+    var cl = $("wh-cold"); cl.textContent = ""; cl.appendChild(el("span", "msg", "Loading " + W + "…"));
     if (FOCUS) { cl.tabIndex = -1; cl.focus(); SAY.textContent = "Loading " + W + "…"; }
     try {
       var wk = new Worker(URL.createObjectURL(new Blob([WSRC], { type: "text/javascript" })));
@@ -114,8 +113,9 @@
   }
   function offerBoard(msg) {
     var cl = $("wh-cold"); cl.textContent = "";
-    if (msg) cl.appendChild(el("span", "", msg));
-    var b = el("button", "btnx ghost", "Show " + W + "'s cold rooms"); b.type = "button"; b.onclick = fromBoard; cl.appendChild(b);
+    if (msg) cl.appendChild(el("span", "msg", msg));
+    $("wh-age").hidden = true;   // no age line until there is something it is the age of
+    var b = el("button", "btnx ghost", "Show " + W + "'s cold rooms"); b.type = "button"; b.onclick = function () { FOCUS = true; fromBoard(); }; cl.appendChild(b);
     $("wh-mapsub").textContent = "Opens with the cold rooms.";
   }
   function fail() {
@@ -125,20 +125,27 @@
     $("wh-grid").textContent = "";
     speak("The coverage couldn't load. Try again is next.");
   }
+  var COLDN = 0;
   function drawCold() {
     var now = Date.now(), cold = [];
     for (var ch = 1; ch <= CHANS; ch++) for (var rm = 1; rm <= ROOMS; rm++) { var t = LAST[rm + "|" + ch] || 0; if (!t || now - t >= DAY) cold.push([rm, ch, t]); }
+    COLDN = cold.length;
     var cl = $("wh-cold"); cl.textContent = "";
     var byRoom = {}; cold.forEach(function (x) { (byRoom[x[0]] || (byRoom[x[0]] = [])).push(x); });
     var chips = [];
-    Object.keys(byRoom).forEach(function (rm) { var xs = byRoom[rm]; if (xs.length === CHANS) chips.push({ t: "FM" + rm + " · every channel", hot: true, k: 0 }); else xs.slice(0, 6).forEach(function (x) { chips.push({ t: "FM" + x[0] + " ch " + x[1] + (x[2] ? " · " + ago(x[2]) : " · not seen"), hot: !x[2], k: x[2] || 0 }); }); });
-    chips.sort(function (a, b) { return a.k - b.k; }).slice(0, 40).forEach(function (c) { cl.appendChild(el("span", c.hot ? "hot" : "", c.t)); });
-    if (!cold.length) cl.appendChild(el("span", "", "Every spot was read in the last day."));
+    Object.keys(byRoom).forEach(function (rm) { var xs = byRoom[rm]; if (xs.length === CHANS) chips.push({ t: "FM" + rm + " · every channel", hot: true, k: 0, n: CHANS }); else xs.slice(0, 6).forEach(function (x) { chips.push({ t: "FM" + x[0] + " ch " + x[1] + (x[2] ? " · " + ago(x[2]) : " · not seen"), hot: !x[2], k: x[2] || 0, n: 1 }); }); });
+    // the list names at most 40 places (a whole room counts as one); the rest are counted, and the map shows every one
+    var listed = 0;
+    chips.sort(function (a, b) { return a.k - b.k; }).slice(0, 40).forEach(function (c) { cl.appendChild(el("span", c.hot ? "hot" : "", c.t)); listed += c.n; });
+    var rest = cold.length - listed;
+    if (!cold.length) cl.appendChild(el("span", "msg", "Every spot was read in the last day."));
     var shown = window.matchMedia && window.matchMedia("(min-width: 900px)").matches ? 10 : 6, n = cl.children.length;
+    if (rest > 0) cl.appendChild(el("span", "msg", "And " + rest + " more " + (rest === 1 ? "spot" : "spots") + " not read for a day: the coverage map shows every one."));
     if (n > shown + 2) {
-      for (var i = shown; i < n; i++) cl.children[i].hidden = true;
-      var more = el("button", "btnx ghost", "Show all " + n); more.type = "button";
-      more.onclick = function () { [].forEach.call(cl.children, function (x) { x.hidden = false; }); more.remove(); FOCUS = true; speak("Showing all " + n + " cold rooms."); };
+      var all = cl.children.length;
+      for (var i = shown; i < all; i++) cl.children[i].hidden = true;
+      var more = el("button", "btnx ghost", "Show " + (n - shown) + " more"); more.type = "button";
+      more.onclick = function () { [].forEach.call(cl.children, function (x) { x.hidden = false; }); more.remove(); FOCUS = true; speak("Showing " + (n - shown) + " more." + (rest > 0 ? " And " + rest + " more spots on the coverage map." : "")); };
       cl.appendChild(more);
     }
   }

@@ -196,6 +196,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 #where .cold span.hot { background: var(--down-soft); color: var(--down); border-color: var(--down); }
 @media (max-width: 520px) { #wh-hr span:nth-child(n+7), #wh-cold span:nth-child(n+13) { display: none; } #where .whf:last-child { margin-bottom: 56px; } }
 #where .cold .btnx { grid-column: 1 / -1; justify-self: start; } #where .cold [hidden] { display: none; }
+/* messages take the whole width and wrap; while loading, invisible stand-ins hold the list's usual height so nothing jumps */
+#where .cold { position: relative; }
+#where .cold span.msg { grid-column: 1 / -1; white-space: normal; text-align: left; background: none; border: 0; padding: 6px 0; font-weight: 400; color: var(--muted); }
+#where .cold span.msg.load { position: absolute; left: 0; top: 0; }
+#where .cold .ph { visibility: hidden; }
+@media (max-width: 899px) { #where .cold .ph:nth-of-type(n+8) { display: none; } }
 #where .whf { border-top: 1px solid var(--line); margin-top: 12px; }
 #where .whf > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font: 700 16px var(--display); list-style: none; }
 #where .whf > summary::-webkit-details-marker { display: none; }
@@ -359,10 +365,10 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <h3 class="covh">Cold rooms <small id="wh-world">Windia</small></h3>
     <p class="note">Not read for a day.<span id="wh-bounty" style="visibility:hidden"> Sales caught here earn the cold-room bounty.</span></p>
     <p class="note" id="wh-age" style="visibility:hidden">As of 12:00 PM Eastern. Read times show at least 30 minutes late.</p>
-    <div class="cold" id="wh-cold"><span>Loading…</span></div>
+    <div class="cold" id="wh-cold"><span class="msg load">Loading…</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><button type="button" class="btnx ghost ph" tabindex="-1" aria-hidden="true">Show 4 more</button></div>
     <h3 class="covh" id="wh-hrh">Usually missed at this hour <small>Windia, last 7 days</small></h3>
     <p class="note" id="wh-hrnote">Busy spots nobody usually reads at this hour, with the shops a visit usually finds. Scans there help the prices most. <span id="wh-hrage" style="visibility:hidden">Updated 10m ago.</span></p>
-    <div class="cold" id="wh-hr"><span>Loading…</span></div>
+    <div class="cold" id="wh-hr"><span class="msg load">Loading…</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span><span class="ph" aria-hidden="true">FM10 ch 10 · ~24 shops</span></div>
     <details class="whf" id="wh-mapbox"><summary>Coverage map <small>rooms across, channels down</small></summary>
       <p class="note" id="wh-mapsub"></p>
       <p class="note" id="wh-tip" aria-live="polite">Tap a square to see when it was last read.</p>
@@ -812,7 +818,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 })();
 </script>
 <div class="kofitab" id="kofitab"><button type="button" class="kx" aria-label="Hide for now" onclick="this.parentNode.hidden=true">×</button><a href="https://ko-fi.com/maplefm" target="_blank" rel="noopener" title="Support Club FM on Ko-fi"><i>☕</i><b>Support Club FM</b><span>Donations keep Club FM free for everyone.</span></a></div>
-<script src="/assets/scanwhere.js?v=8" defer></script>
+<script src="/assets/scanwhere.js?v=9" defer></script>
 <script src="/assets/hit.js" defer></script>
 <script>
   // download clicks counted for the owner's scoreboard (the page and a tag only, like every visit)

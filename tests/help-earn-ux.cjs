@@ -203,6 +203,13 @@ srv.listen(PORT, async () => {
     await p.goto(U("/contribute.html#where")); await p.waitForTimeout(1200);
     const f0 = await p.evaluate(() => ({ hr: document.getElementById("wh-hr").textContent, hrsHidden: document.getElementById("wh-hrsbox").hidden, btn: (document.querySelector("#wh-cold button") || {}).textContent }));
     ok("failure: the 7-day file missing says so and hides Gaps by hour", /Not available/.test(f0.hr) && f0.hrsHidden, JSON.stringify(f0));
+    // H10: a message gets the list's whole width and wraps instead of running out of a pill
+    for (const w of [1440, 360]) {
+      await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(100);
+      const mw = await p.evaluate(() => { const m = document.querySelector("#wh-hr .msg"), l = document.getElementById("wh-hr"); return { full: Math.abs(m.getBoundingClientRect().width - l.getBoundingClientRect().width) < 2, fits: m.scrollWidth <= m.clientWidth + 1 && m.getBoundingClientRect().right <= innerWidth, over: document.documentElement.scrollWidth - innerWidth, age: document.getElementById("wh-age").hidden }; });
+      ok(`messages at ${w} px: full width, wrapped, nothing off screen; no empty age line before there is data`, mw.full && mw.fits && mw.over <= 0 && mw.age, JSON.stringify(mw));
+    }
+    await p.setViewportSize({ width: 1440, height: 900 });
     ok("failure: without the small file, cold rooms are one tap away and nothing big loads by itself", f0.btn === "Show Windia's cold rooms" && c.snapAsked.length === 0, f0.btn + " " + c.snapAsked.length);
     await p.locator("#wh-cold button").click(); await p.waitForTimeout(1500);
     const f1 = await p.evaluate(() => ({ txt: document.getElementById("wh-cold").textContent, btn: (document.querySelector("#wh-cold button") || {}).textContent, cells: document.querySelectorAll("#wh-grid .c").length }));
@@ -214,27 +221,36 @@ srv.listen(PORT, async () => {
     ok("failure: Try again lists cold rooms once the board is back", await p.evaluate(() => document.querySelectorAll("#wh-cold span").length) > 3);
     await p.waitForTimeout(200);
     const k2 = await p.evaluate(() => ({ inList: document.getElementById("wh-cold").contains(document.activeElement), say: document.querySelector("#where [role=status]").textContent, age: document.getElementById("wh-age").textContent }));
-    ok("keyboard: after Try again the keyboard stays in the list and the result is read out", k2.inList && /^\d+ cold rooms in Windia\. As of /.test(k2.say), JSON.stringify(k2));
+    ok("keyboard: after Try again the keyboard stays in the list and the result is read out", k2.inList && /^\d+ of 800 spots in Windia not read for a day\. As of /.test(k2.say), JSON.stringify(k2));
     // the board's own time sets the age: the fixture board is days old, so it must say so (H5)
     ok("age: from the board, the age is the board's newest read, and old data says it may be out of date", /^As of .*: newer reads haven't arrived, so this may be out of date\. Read times show at least 30 minutes late\.$/.test(k2.age), k2.age);
     const sa = await p.evaluate(() => ({ btn: (document.querySelector("#wh-cold button") || {}).textContent || "", vis: [...document.querySelectorAll("#wh-cold span")].filter((x) => !x.hidden).length }));
-    ok("cold rooms: two rows on a computer, then Show all", /^Show all \d+$/.test(sa.btn) && sa.vis === 10, JSON.stringify(sa));
+    // H9: the read-out counts spots, the same count the map gives
+    await p.locator("#wh-mapbox summary").click(); await p.waitForTimeout(300);
+    const cnt = await p.evaluate(() => ({ say: document.querySelector("#where [role=status]").textContent, map: document.getElementById("wh-mapsub").textContent }));
+    const nCold = +(/^(\d+) of 800/.exec(cnt.say) || [])[1], nRead = +(/(\d+) of 800 spots read/.exec(cnt.map) || [])[1];
+    ok("cold rooms: the read-out's count and the map's count add up to every spot", nCold + nRead === 800, JSON.stringify(cnt));
+    await p.locator("#wh-mapbox summary").click(); await p.waitForTimeout(100);
+    ok("cold rooms: two rows on a computer, then Show N more", /^Show \d+ more$/.test(sa.btn) && sa.vis === 10, JSON.stringify(sa));
     if (sa.btn) { await p.locator("#wh-cold button").click(); ok("cold rooms: Show all shows every one", await p.evaluate(() => [...document.querySelectorAll("#wh-cold span")].every((x) => !x.hidden) && !document.querySelector("#wh-cold button")));
       await p.waitForTimeout(150); const k3 = await p.evaluate(() => ({ inList: document.getElementById("wh-cold").contains(document.activeElement), say: document.querySelector("#where [role=status]").textContent }));
-      ok("keyboard: after Show all the keyboard stays in the list and it is read out", k3.inList && /^Showing all \d+ cold rooms\.$/.test(k3.say), JSON.stringify(k3)); }
+      ok("keyboard: after Show all the keyboard stays in the list and it is read out", k3.inList && /^Showing \d+ more\./.test(k3.say), JSON.stringify(k3)); }
     ok("failure: cold rooms from the board say how old they are too", /^As of .* Read times show at least 30 minutes late\.$/.test(await p.evaluate(() => document.getElementById("wh-age").textContent)));
     ok("failure: no script errors", !errs.length, errs.join(" | "));
     await c.close();
   }
   // H8: landing on Where to scan now from Help on a phone, with the data arriving late, the page doesn't jump (limit 0.1)
-  {
-    const c = await b.newContext({ ...pw.devices["iPhone 13"] }); await routes(c);
-    await c.route(/covnow|covhours/, async (r) => { await new Promise((x) => setTimeout(x, 700)); r.fallback(); });
+  for (const dev of [{ ...pw.devices["iPhone 13"] }, { ...pw.devices["iPhone 13"], viewport: { width: 360, height: 780 } }]) {
+    const c = await b.newContext(dev); await routes(c);
+    // a realistic file: only 24 spots read, so the cold list fills several rows and its button (the case that jumped)
+    const few = JSON.parse(covnow()); few.last = Object.fromEntries(Object.entries(few.last).slice(0, 24));
+    await c.route(/covhours/, async (r) => { await new Promise((x) => setTimeout(x, 700)); r.fallback(); });
+    await c.route(/covnow/, async (r) => { await new Promise((x) => setTimeout(x, 700)); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(few), headers: { "access-control-allow-origin": "*" } }); });
     await c.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: "layout-shift", buffered: true }); });
     const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3);
     await p.goto(U("/contribute.html#where")); await p.waitForTimeout(3000);
     const cls = await p.evaluate(() => window.__cls);
-    ok("phone: landing on Where to scan now, the page jumps less than 0.1 while its data arrives", cls < 0.1, cls.toFixed(3));
+    ok(`phone ${dev.viewport.width}: landing on Where to scan now, the page jumps less than 0.1 while its data arrives`, cls < 0.1, cls.toFixed(3));
     await c.close();
   }
   // the bounty sentence goes when the pay settings stop paying it; a stale file says it may be out of date
