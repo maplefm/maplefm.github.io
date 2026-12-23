@@ -365,6 +365,12 @@ ok("shop signs: two stacked orange stripes far wider than a button are not a sho
 im = Image.new("RGB", (580, 720), (225, 223, 213)); d = ImageDraw.Draw(im)
 d.rectangle([100, 100, 176, 114], fill=(255, 159, 92)); d.rectangle([130, 122, 206, 136], fill=(255, 159, 92))
 ok("shop signs: two orange bars that don't line up are not a shop sign", sign(im) is None, sign(im))
+# the real buttons with one part of the shop's light body taken away: each part is needed
+for what, box in (("above the buttons", (0, 0, 83, 36)), ("between the buttons", (0, 53, 83, 55)), ("left of the buttons", (0, 30, 4, 63)),
+                  ("where Leave Store should be (one button only)", (0, 56, 83, 63))):
+    b_ = BTN.copy(); ImageDraw.Draw(b_).rectangle(box, fill=(60, 60, 80) if "one button" not in what else (225, 223, 213))
+    im = Image.new("RGB", (580, 720), (120, 130, 120)); im.paste(b_, (200, 300))
+    ok("shop signs: the real buttons with nothing light " + what + " are not a shop sign" if "one button" not in what else "shop signs: the real Buy Item button alone is not a shop sign", sign(im) is None, sign(im))
 im = Image.new("RGB", (580, 720), (225, 223, 213)); d = ImageDraw.Draw(im); d.rectangle([177, 90, 260, 150], fill=(60, 60, 80))
 d.rectangle([100, 100, 176, 114], fill=(255, 159, 92)); d.rectangle([100, 122, 176, 136], fill=(255, 159, 92))
 ok("shop signs: two button-sized bars with no light body to their right are not a shop sign", sign(im) is None, sign(im))
