@@ -10,7 +10,7 @@
 //   GET  /twitch/login     connect a Twitch channel to the signed-in account (verified streamers earn)
 //   GET  /twitch/callback  Twitch sends the person back here
 //   POST /twitch/unlink
-//   GET  /public/links     scanner tag -> in-game name, for the earn page's ranking (no other data)
+//   GET  /public/links     scanner tag -> in-game name, for the pump only (its key; Dec 22 2026)
 //   GET  /admin            owner only: every account, for review and the weekly statement
 //   POST /admin/note       owner only: set a note or lock on an account
 //
@@ -167,7 +167,7 @@ async function route(req, env, url) {
   if (p === "/twitchbot/eventsub" && req.method === "POST") return tbEventsub(req, env);
   if (p === "/admin/twitchbot" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await tbStatus(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/refs" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await refStats(env, url), 200, { "Cache-Control": "no-store" }); }
-  if (p === "/public/links") return publicLinks(env);
+  if (p === "/public/links") return publicLinks(req, env);
   if (p === "/public/supporters") return publicSupporters(env);
   if (p === "/public/stats") return publicStats(env);
   if (p === "/public/scanners") return publicScanners(env);
@@ -431,8 +431,11 @@ async function newCode(env, id, old) {
   return code;
 }
 
-async function publicLinks(env) {
-  // scanner tag (first 4 of the hashed watcher id) -> in-game name the person chose to show
+async function publicLinks(req, env) {
+  // scanner tag (first 4 of the hashed watcher id) -> in-game name the person chose to show. Only the pump reads it,
+  // with its key (INBOX_PULL_KEY, Dec 22 2026); no key set, or a wrong one: refused.
+  const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (!want || got.length !== want.length || !(await same(got, want))) return json({ error: "no" }, 403, { "Cache-Control": "no-store" });
   const out = {};
   let cursor;
   do {
@@ -448,7 +451,7 @@ async function publicLinks(env) {
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  return json(out, 200, { "Cache-Control": "public, max-age=300" });
+  return json(out, 200, { "Cache-Control": "private, no-store" });
 }
 
 // Who supports Club FM on Ko-fi, by in-game name: the highest tier role each account holds in the Discord, plus

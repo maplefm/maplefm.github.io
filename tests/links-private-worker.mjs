@@ -1,0 +1,32 @@
+// The linked-scanner list (/public/links) is for the pump only, with its key (Dec 22 2026). Made-up accounts only.
+import worker from "../worker/src/index.js";
+let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
+globalThis.caches = { default: { match: async () => null, put: async () => {} } };
+globalThis.fetch = async () => new Response("{}", { status: 200 });
+const KEY = "k".repeat(40);
+const accts = { "acct:1": { id: "1", ign: "Brightpaw", watchers: [{ hid: "1a2b3c4d5e6f7a8b" }], twitch: { login: "somechannel" } }, "acct:2": { id: "2", ign: "Mossrunner", watchers: [{ hid: "3c4d000011112222" }] } };
+const ACCOUNTS = { list: async () => ({ keys: Object.keys(accts).map((name) => ({ name })), list_complete: true }), get: async (k, t) => (accts[k] ? (t === "json" ? accts[k] : JSON.stringify(accts[k])) : null), put: async () => {} };
+const call = async (env, auth) => {
+  const h = auth ? { Authorization: auth } : {};
+  const r = await worker.fetch(new Request("https://api.maplefm.gg/public/links", { headers: h }), env, { waitUntil: () => {} });
+  return { s: r.status, cc: r.headers.get("Cache-Control") || "", body: await r.text() };
+};
+const env = { ACCOUNTS, INBOX_PULL_KEY: KEY };
+const a = await call(env, "");
+ok("no key: refused", a.s === 403 && !/Brightpaw|somechannel/.test(a.body), a);
+ok("no key: the refusal isn't cached", /no-store/.test(a.cc), a.cc);
+const b = await call(env, "Bearer " + "x".repeat(40));
+ok("wrong key: refused", b.s === 403 && !/Brightpaw/.test(b.body), b);
+const c = await call(env, "Bearer " + KEY.slice(1));
+ok("wrong length key: refused", c.s === 403, c);
+const d = await call(env, "Bearer " + KEY);
+const j = JSON.parse(d.body || "{}");
+ok("the pump's key: the list", d.s === 200 && j["1a2b"] === "Brightpaw" && j["3c4d"] === "Mossrunner" && j["stream:somechannel"] === "Brightpaw", d);
+ok("the list is never cached publicly", /private/.test(d.cc) && /no-store/.test(d.cc) && !/public/.test(d.cc), d.cc);
+const e = await call({ ACCOUNTS }, "Bearer " + KEY);
+ok("server without the key set: refused (never open)", e.s === 403, e);
+const f = await call({ ACCOUNTS, INBOX_PULL_KEY: "" }, "Bearer ");
+ok("empty key on both sides: refused", f.s === 403, f);
+const g = await call({ ACCOUNTS }, "");
+ok("no key set on the server and none sent: refused", g.s === 403 && !/Brightpaw/.test(g.body), g);
+process.exit(fails ? 1 : 0);

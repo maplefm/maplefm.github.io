@@ -324,6 +324,8 @@ jobs:
         run: python3 tests/fixture-names.py && node tests/off-ladder.cjs
       - name: "Only the partner shows as Partner, found without an install tag; ranks.json names, never tags"
         run: python3 tests/partner-name.py
+      - name: "The linked-scanner list is for the pump only, with its key; a refusal keeps the last good list"
+        run: python3 tests/links-private.py && node tests/links-private-worker.mjs
       - name: Windia and Zenith switch in the page, no reload
         run: |
           node tests/worlds-switch.cjs chromium desktop
