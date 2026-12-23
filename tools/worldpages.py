@@ -67,8 +67,8 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 .tile small{font:600 .75rem/1.35 Inter,system-ui,sans-serif;color:var(--muted)}
 .tile .lvb{align-self:flex-start;font:800 .75rem Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent-ink)}
 .tile.ended .lvb{background:var(--panel2);color:var(--muted)}
-.qf{margin:10px 0 6px}
-.qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0 0 10px;background:var(--panel);color:var(--ink)}
+.qf{margin:10px 0 6px}.qf .fmq{margin:0 0 10px}
+.qf input{width:100%;box-sizing:border-box;font:600 .90625rem Inter,system-ui,sans-serif;padding:11px 14px;border-radius:10px;border:1px solid var(--line2);margin:0;background:var(--panel);color:var(--ink)}
 .qf input:focus{border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 @media (max-width:760px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}.chips::-webkit-scrollbar{display:none}}
@@ -85,7 +85,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 /* all maps: one row a map, its level at the right edge, a tap anywhere opens it */
 .mlist{columns:4;column-gap:24px;margin:6px 0 18px}.mlist>*{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:4px 6px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);break-inside:avoid;box-sizing:border-box}
 .mlist b{font:700 .90625rem/1.25 Inter,system-ui,sans-serif}.mlist small{flex:none;font-weight:600;color:var(--muted)}.mlist a:hover,.mlist a:focus-visible{background:var(--soft)}.mlist [hidden]{display:none}
-.mfind{display:flex;gap:10px;align-items:center;margin:12px 0}.mfind a{white-space:nowrap;flex:none}.mfind input{flex:1 1 auto;max-width:420px;min-width:0;font:600 1rem Inter,system-ui,sans-serif;padding:9px 12px;border:1px solid var(--field,var(--line2));border-radius:10px;background:var(--panel);color:var(--ink)}
+.mfind{display:flex;gap:10px;align-items:center;margin:12px 0}.mfind a{white-space:nowrap;flex:none}.mfind .fmq{flex:1 1 auto;max-width:420px}.mfind input{box-sizing:border-box;width:100%;min-width:0;font:600 1rem Inter,system-ui,sans-serif;padding:9px 12px;border:1px solid var(--field,var(--line2));border-radius:10px;background:var(--panel);color:var(--ink)}
 @media (max-width:1200px){.mlist{columns:3}}@media (max-width:900px){.mlist{columns:2}}@media (max-width:640px){.mlist{columns:1}}
 
 /* rows as buttons (design D, Dec 3 2026): the whole row opens what it names, other buttons in the row still work */
@@ -266,7 +266,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=4">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{THEME_JS}<link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=4">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main>
 {NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 
@@ -913,7 +913,7 @@ def build(world, guide, summary, notes, out):
     for p, m in M.items(): regions.setdefault(m.get("region") or "Other", []).append(p)
     b = "<h1>MapleStory Classic maps</h1><p class=\"sub\">" + f"{len(M)} maps with minimaps, hidden portals, monsters and exits · updated {built_txt}</p>"
     hidc = sum(1 for m in M.values() for x in m["portals"] if x[1] == "hidden")
-    b += ('<p class="mfind"><input id="mq" type="search" placeholder="Find a map" aria-label="Find a map" autocomplete="off"> <a href="/map.html#maps">Map browser</a></p>'
+    b += ('<p class="mfind"><span class="fmq"><input id="mq" type="search" placeholder="Find a map" aria-label="Find a map" autocomplete="off"><button type="button" class="fmclr" aria-label="Clear the search">Clear</button></span> <a href="/map.html#maps">Map browser</a></p>'
           '<p class="note" id="mnone" hidden>No map by that name.</p>')
     for r in sorted(regions, key=lambda r: -len(regions[r])):
         b += f"<h2>{E(r)} <small>{len(regions[r])}</small></h2><div class=\"mlist\">" + "".join(
@@ -937,7 +937,7 @@ def build(world, guide, summary, notes, out):
                 + (f'<span class="lvb">Lv {q["lv"]}</span>' if q["lv"] else '') + f'<b>{E(q["n"])}</b>' + (f'<small>{E(" · ".join(bits))}</small>' if bits else '') + '</a>')
     QF_BANDS = [(1, 10), (10, 20), (20, 30), (30, 40), (40, 50), (50, 70), (70, 200)]
     QF_BANDS = [(lo, hi) for lo, hi in QF_BANDS if any(lo <= max(q["lv"], 1) < hi for q in QS)]
-    b += ('<div class="qf"><input type="search" id="qfind" placeholder="Find a quest, NPC or item" aria-label="Find a quest, NPC or item" autocomplete="off" maxlength="60">'
+    b += ('<div class="qf"><span class="fmq"><input type="search" id="qfind" placeholder="Find a quest, NPC or item" aria-label="Find a quest, NPC or item" autocomplete="off" maxlength="60"><button type="button" class="fmclr" aria-label="Clear the search">Clear</button></span>'
           '<div class="chips" role="group" aria-label="Level"><button type="button" aria-pressed="true" data-lo="0" data-hi="999">All levels</button>'
           + "".join(f'<button type="button" aria-pressed="false" data-lo="{lo}" data-hi="{hi}">{upto(lo, hi) if hi < 200 else str(lo) + "+"}</button>' for lo, hi in QF_BANDS) + '</div></div><p class="qnone" id="qnone" hidden>No quest matches. Try another word or level.</p>')
     for a in sorted(areas, key=lambda a: -len(areas[a])):

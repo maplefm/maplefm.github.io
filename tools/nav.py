@@ -51,7 +51,7 @@ def nav_html(active="", home=False, sub_row=True, own_search=False):
     return ('<!--nav--><nav class="sitenav' + (' sn-home' if home else ' sn-pin') + (' sn-own' if own_search else '') + '" aria-label="Club FM">'
             '<a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a>'
             + ('' if home or own_search else SEARCH) +
-            '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB and sub_row else '') + '<script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=2" defer></script><!--/nav-->')
+            '<div class="sn-links">' + "".join(out) + '</div>' + ('' if home else SITE_BTN) + '</nav>' + ('' if home else PIN_JS) + (play_html(active, sub) if active in SUB and sub_row else '') + '<script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=3" defer></script><script src="/assets/navback.js?v=2" defer></script><!--/nav-->')
 
 
 FOOT_COLS = [
@@ -72,7 +72,7 @@ def foot_html():
 
 # your light or dark choice on the front page holds on every page, before the first paint
 THEME_JS = '<script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script>'
-NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=15">'
+NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=16">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
          "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False), "quests/route/index.html": ("qroute", False)}
@@ -100,7 +100,7 @@ if __name__ == "__main__":
         else: s = s.replace("</body>", foot_html() + "</body>", 1)
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
         if f not in ("index.html", "report.html") and THEME_JS not in s: s = s.replace("<style>", THEME_JS + "<style>", 1)
-        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=15", s)
+        s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=16", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)
     # the build guides (builds/tools/gwpage.py) keep their own pages; only the menu and the footer come from here
     import glob

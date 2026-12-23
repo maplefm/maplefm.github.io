@@ -145,7 +145,8 @@
     lab.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>');
     inp = el("input"); inp.type = "search"; inp.id = "ss-q"; inp.placeholder = "Search quests, monsters, maps, drops"; inp.autocomplete = "off"; inp.setAttribute("enterkeyhint", "go"); inp.maxLength = 60;
     inp.setAttribute("role", "combobox"); inp.setAttribute("aria-controls", "ss-list"); inp.setAttribute("aria-expanded", "true");
-    lab.appendChild(inp); lab.appendChild(el("span", "ss-chip", "Site search"));
+    lab.appendChild(inp);
+    var c = el("button", "fmclr", "Clear"); c.type = "button"; c.setAttribute("aria-label", "Clear the search"); lab.appendChild(c); lab.appendChild(el("span", "ss-chip", "Site search"));
     var x = el("button", "ss-x", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", function () { dlg.close(); });
     lab.appendChild(x);
     var body = el("div", "ss-body"); list = el("div", "ss-list"); list.id = "ss-list"; list.setAttribute("role", "listbox"); pv = el("div", "ss-pv"); pv.hidden = true;
@@ -170,6 +171,8 @@
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-sitesearch]"); if (b) { e.preventDefault(); open(); } });
   // the index loads as soon as someone heads for the button, so the first results show at once
   ["pointerover", "focusin", "touchstart"].forEach(function (t) { document.addEventListener(t, function (e) { if (e.target.closest && e.target.closest("[data-sitesearch]")) load().catch(function () {}); }, { passive: true }); });
+  // the word "Clear" at the end of a search box, on every page: an iPhone draws no clear mark of its own
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest(".fmclr"), i = b && b.previousElementSibling; if (!i) return; e.preventDefault(); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); i.focus(); });
   // the site search box in the header (and the menu row on other pages): typing in it carries on in the search
   // window with the text so far, and Search opens it with whatever is typed
   document.addEventListener("input", function (e) { var t = e.target; if (t && t.matches && t.matches("[data-ssin]") && t.value) { var v = t.value; t.value = ""; open(v); } });

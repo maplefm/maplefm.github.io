@@ -257,3 +257,11 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
 .wh td:first-child a,td.sit a{vertical-align:middle}
 /* a screen reader says "up" or "down" where the page shows only an arrow */
 :is(.chg,.mv,.dc).up::before{content:"up ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}:is(.chg,.mv,.dc).down::before{content:"down ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
+/* the word "Clear" at the end of a search box, only while something is typed in it (assets/sitesearch.js) */
+.fmq{position:relative;display:block;min-width:0}.fmq input::-webkit-search-cancel-button,.fmq input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.fmq input:not(:placeholder-shown){padding-right:76px!important}
+.fmclr{position:absolute;right:3px;top:0;bottom:0;padding:0 13px;border:0;border-radius:10px;background:none;color:var(--accent-ink,var(--accent,#4c22a6));font:600 .9375rem Inter,system-ui,sans-serif;cursor:pointer}
+.fmclr:hover{text-decoration:underline}.fmclr:focus-visible{outline:3px solid var(--accent,#6d3fd1);outline-offset:-5px}
+input:placeholder-shown+.fmclr{display:none}.ss-in .fmclr{position:static;align-self:stretch;flex:none;padding:0 6px}
+/* an iPhone zooms the page in when a box with letters under 16px is tapped */
+@media (pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not(#lv):not(#q),.fmq #q,.hero #lv,select,textarea{font-size:16px!important}}
