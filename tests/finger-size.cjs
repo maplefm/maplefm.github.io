@@ -4,7 +4,7 @@
 const pw = require("playwright"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..")), HOME = path.join(__dirname, "..");
 const TYPES = { html: "text/html", js: "application/javascript", css: "text/css", json: "application/json", png: "image/png", svg: "image/svg+xml" };
-const PAGES = ["/quests.html", "/map.html", "/report.html", "/terms.html", "/how-it-works.html", "/item/work-gloves/", "/items/scrolls/", "/quests/", "/quest/rogers-apple/", "/monster/orange-mushroom/", "/maps/", "/training/", "/training/level-21-30/", "/crafting/smithing/"];
+const PAGES = ["/quests.html", "/map.html", "/report.html", "/terms.html", "/how-it-works.html", "/item/work-gloves/", "/items/scrolls/", "/quests/", "/quest/rogers-apple/", "/monster/orange-mushroom/", "/maps/", "/training/", "/training/level-21-30/", "/training/thief/", "/windia/", "/shop.html", "/guides/", "/scan/", "/builds/fighter-sword/", "/crafting/smithing/"];
 const MIN = 38;                                                              // Android asks for 48 dp, Apple for 44 pt; under this a finger misses
 function look() {
   const out = [], all = [...document.querySelectorAll("a[href],button,select,summary,input:not([type=hidden])")].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest(".sitenav,.clubfoot,.nextbar"));
@@ -15,6 +15,15 @@ function look() {
     if (!hit(m)) continue;                                                   // under the fixed bars, or covered by its row's own link
     let a = 0, b = 0; while (a < 40 && hit(m - a - 1)) a++; while (b < 40 && hit(m + b + 1)) b++;
     out.push([a + b + 1, (e.innerText || e.getAttribute("aria-label") || e.id).trim().slice(0, 24)]);
+  }
+  return out;
+}
+// words of one column never run over, or get cut off before, the next one
+function spill() {
+  const out = [];
+  for (const td of document.querySelectorAll("main td")) {
+    if (!td.checkVisibility() || !td.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(td); let R = -1;
+    for (const q of g.getClientRects()) R = Math.max(R, q.right); if (R > td.getBoundingClientRect().right + 1) out.push(td.textContent.trim().slice(0, 36));
   }
   return out;
 }
@@ -29,8 +38,9 @@ function look() {
   });
   await Promise.all(PAGES.map(async (u) => {
     const p = await ctx.newPage(); await p.goto("https://maplefm.gg" + u, { waitUntil: "load", timeout: 60000 }); await p.waitForTimeout(900);
-    const r = await p.evaluate(look), small = r.filter((k) => k[0] < MIN), ok = r.length > 0 && !small.length; if (!ok) bad++;
-    console.log((ok ? "ok   " : "FAIL ") + u + ": " + r.length + " links and buttons, " + (small.length ? small.length + " too small: " + small.slice(0, 4).map((k) => k[1] + " " + k[0] + " px").join(", ") : "all " + MIN + " px or more")); await p.close();
+    await p.setViewportSize({ width: 360, height: 800 }); await p.waitForTimeout(400); const over = await p.evaluate(spill); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
+    const r = await p.evaluate(look), small = r.filter((k) => k[0] < MIN), ok = r.length > 0 && !small.length && !over.length; if (!ok) bad++;
+    console.log((ok ? "ok   " : "FAIL ") + u + ": " + r.length + " links and buttons, " + (small.length ? small.length + " too small: " + small.slice(0, 4).map((k) => k[1] + " " + k[0] + " px").join(", ") : "all " + MIN + " px or more") + (over.length ? "; " + over.length + " names leave their column: " + over.slice(0, 3).join(", ") : "")); await p.close();
   }));
   await b.close(); console.log(bad ? bad + " of " + PAGES.length + " pages FAILED" : "all " + PAGES.length + " pages pass"); process.exit(bad ? 1 : 0);
 })();

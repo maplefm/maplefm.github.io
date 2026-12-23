@@ -38,7 +38,7 @@ BLOCK = (f":root{{{LIGHT};\n{SAME};color-scheme:light}}\n"
          ":where(p,li,h3,b,.il,.mchip,.npc,.wtip,.alts,.it,.bring)>:where(a:not(table *,.tile,.pchip,.btn,.navh)){position:relative}"
          ":where(p,li,h3,b,.il,.mchip,.npc,.wtip,.alts,.it,.bring)>a:where(:not(table *,.tile,.pchip,.btn,.navh))::after{content:\"\";position:absolute;top:-10px;bottom:-10px;left:-2px;right:-2px}"
          # three links or more in one text wrap onto lines of their own, so those lines stand a finger apart
-         "main p:not(.foot):not(.sub):has(>a~a~a),main li:not(.stop):has(>a~a~a){line-height:44px}main label:has(>input[type=checkbox]){min-height:44px;align-items:center}main table .il,main table .il>a{min-height:44px}main table td>a:where(:only-child):not(.lv,.navh){display:inline-flex;align-items:center;min-height:44px}}")
+         "main p:not(.foot):not(.sub):has(>a~a~a),main li:not(.stop):has(>a~a~a){line-height:44px}main p.note:has(>a~a),main li:has(>a~.navh),:is(li,p.foot):has(>a.lk~a.lk){line-height:40px!important}:is(main,.wrap,body) label:has(>input[type=checkbox]){min-height:44px;align-items:center}main table .il,main table .il>a{min-height:44px}main table td>a:where(:only-child):not(.lv,.navh){display:inline-flex;align-items:center;min-height:44px}}")
 MARKS = re.compile(r"/\*look\*/.*?/\*endlook\*/", re.S)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FILES = ["*.html", "assets/pages.css", "bot/index.html", "scan/index.html", "quests/route/index.html"]

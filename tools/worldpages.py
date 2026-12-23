@@ -92,6 +92,7 @@ td .navh{font-size:.75rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:non
 table.rows tr{position:relative}
 table.rows.one td:first-child{white-space:nowrap}
 table.exits .where{display:none}
+@media (max-width:760px){main li.tm{margin-bottom:8px}main li.tm>small{display:block;line-height:1.45}main li.tm>small>span{display:none}}
 table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);margin-left:3px}
 @media (max-width:560px),(min-width:760px) and (max-width:1060px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
 .qtag{font-size:.75rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
@@ -837,7 +838,7 @@ def build(world, guide, summary, notes, out):
         if not top: return ""
         isl = '<p class="note">Only if you haven\'t sailed from Southperry yet: once you leave Maple Island you can\'t go back.</p>' if key == "Beginner (Maple Island)" else ""
         return (f'<h3>{E(key)} <small class="note">· {E(atk)}</small></h3>{isl}<ol>' +
-                "".join(f'<li>{mnav(p)} <small>· {fmt(e)} EXP an hour (est.) · {E(w)}</small></li>' for p, e, k, w in top) + "</ol>")
+                "".join(f'<li class="tm">{mnav(p)} <small><span>· </span>{fmt(e)} EXP an hour (est.) · {E(w)}</small></li>' for p, e, k, w in top) + "</ol>")
     def keys_at(L, fams=None):
         out = []
         for f in (["Beginner"] if L < 10 else []) + (fams or ["Warrior", "Magician", "Bowman", "Thief"]):

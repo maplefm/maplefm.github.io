@@ -105,7 +105,7 @@ CSS = r"""
 @media(max-width:640px){.way{grid-template-columns:auto 1fr}.way .p{grid-column:2;text-align:left;white-space:normal}.way .cheap{display:inline;margin-right:6px}.gw-grid,.gw-low{grid-template-columns:1fr}.gw-ctl{width:100%}.gw-lv{flex:1 1 100%}.gw-lv input{flex:1;width:auto}.gbtn{flex:1}.gbox{max-height:70vh}.boxbar label{margin-left:0}}
 .gw{--gw-panel:var(--panel,#fff);--gw-soft:var(--panel2,#f3ecff);--gw-line:var(--line2,#e3d6f7);--gw-ink:var(--ink,#22183d);--gw-mute:var(--muted,#6c6188);--gw-acc:var(--accent,#6d3fd1);--gw-fill:var(--fill,#6d3fd1)}
 .gvar{display:inline-flex;margin-top:10px;border:1px solid var(--gw-line);border-radius:999px;overflow:hidden;background:var(--gw-panel)}
-.gvar a{padding:7px 15px;font-weight:700;font-size:.90625rem;color:var(--gw-ink);text-decoration:none}.gvar a+a{border-left:1px solid var(--gw-line)}
+.gvar a{padding:9px 15px;font-weight:700;font-size:.90625rem;color:var(--gw-ink);text-decoration:none}.gvar a+a{border-left:1px solid var(--gw-line)}
 .gvar a[aria-current]{background:var(--gw-fill);color:#fff}
 .gw-lv{display:flex;align-items:center;gap:10px;background:var(--gw-panel);border:1px solid var(--gw-line);border-radius:999px;padding:7px 16px}
 .gw-lv input{width:200px;accent-color:var(--gw-acc)}.gw-lv b{font-size:1.25rem;min-width:66px;color:var(--gw-ink)}
