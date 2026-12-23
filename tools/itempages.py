@@ -244,7 +244,7 @@ def crumbs_html(cr):
     # one back chip, the same as map, monster and quest pages (design D, Dec 3 2026): it goes to the list this page sits
     # in; assets/trail.js points it at the page you came from instead. The full trail stays in the JSON-LD for search.
     n, u = cr[-2] if len(cr) > 1 else ("Prices", "/")
-    return f'<nav class="backrow" aria-label="Back"><a class="backchip" href="{u}"><span class="bk">Back to </span>{html.escape(n)}</a></nav>'
+    return f'<nav class="backrow" aria-label="Back"><a class="backchip" href="{u}" aria-label="Back to {html.escape(n, True)}"><span class="bk">Back to </span>{html.escape(n)}</a></nav>'
 
 
 # items with no icon anywhere (i/missing.json, kept by tools/iconmirror.py) get an empty icon box, not a broken image

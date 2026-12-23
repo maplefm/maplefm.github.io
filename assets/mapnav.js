@@ -35,7 +35,7 @@
     var c = el("a", "pchip"); c.href = href(m.dataset.to); c.style.left = m.style.left; c.style.top = m.style.top;
     var L = parseFloat(m.style.left); if (L < 12) c.classList.add("l"); else if (L > 88) c.classList.add("r");
     if (parseFloat(m.style.top) > 55) c.classList.add("dn");
-    c.appendChild(el("kbd", null, String(n))); c.appendChild(el("span", null, m.dataset.to)); c.title = "Go to " + m.dataset.to;
+    c.appendChild(el("kbd", null, String(n))); c.appendChild(el("span", null, m.dataset.to)); c.title = "Go to " + m.dataset.to; c.setAttribute("aria-label", n + " " + m.dataset.to);
     c.addEventListener("click", function () { ev("#portal:" + HERE + ">" + m.dataset.to); });
     m.parentNode.appendChild(c); m.chip = c;
   });

@@ -261,7 +261,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     # and assets/trail.js swaps it for the page you came from when you got here from another guide page
     up = trail[-2] if len(trail) > 1 else None
     detail = path.count("/") == 3
-    nav = f'<a class="backchip" href="{up[1]}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
+    nav = f'<a class="backchip" href="{up[1]}" aria-label="Back to {E(up[0])}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
     body = body.replace('.gif" alt="', '.gif" onerror="this.remove()" alt="')   # a monster with no picture on file: no broken frame
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">

@@ -255,3 +255,5 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
 }
 /* names in lists stand level with their prices */
 .wh td:first-child a,td.sit a{vertical-align:middle}
+/* a screen reader says "up" or "down" where the page shows only an arrow */
+:is(.chg,.mv,.dc).up::before{content:"up ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}:is(.chg,.mv,.dc).down::before{content:"down ";position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
