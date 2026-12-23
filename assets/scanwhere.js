@@ -14,7 +14,8 @@
   var ROOMS = 20, CHANS = 40, H = 3600e3, DAY = 24 * H;
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  function ago(t) { var m = Math.round((Date.now() - t) / 60e3); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; }
+  // a device clock that runs behind would make a time look like it's in the future: that reads "just now"
+  function ago(t) { var m = Math.round((Date.now() - t) / 60e3); return m < 1 ? "just now" : m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; }
   function world() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return w === "Zenith" ? "Zenith" : "Windia"; } catch (e) { return "Windia"; } }
   // a clock time in Eastern, as the rest of the site says times
   function etTime(t) { try { return new Date(t).toLocaleTimeString("en-US", { timeZone: "America/Detroit", hour: "numeric", minute: "2-digit" }) + " Eastern"; } catch (e) { return new Date(t).toLocaleTimeString(); } }

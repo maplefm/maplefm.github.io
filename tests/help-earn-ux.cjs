@@ -225,6 +225,11 @@ srv.listen(PORT, async () => {
     await p.goto(U("/contribute.html#where")); await p.waitForTimeout(1200);
     const z = await p.evaluate(() => ({ bounty: !document.getElementById("wh-bounty").hidden, note: document.getElementById("wh-bounty").parentNode.textContent, age: document.getElementById("wh-age").textContent }));
     ok("bounty: no cold-room bounty promised when the pay settings set it to 0", !z.bounty, JSON.stringify(z));
+    await p.clock.setFixedTime(AT - 3 * 86400e3); await p.reload(); await p.waitForTimeout(1200);
+    const fut = await p.evaluate(() => document.getElementById("wh-hrage").textContent);
+    ok("age: a device clock behind the file says just now, never a minus", fut === "Updated just now.", fut);
+    await p.clock.setFixedTime(AT + 5 * 3600e3); await p.reload(); await p.waitForTimeout(1200);
+    z.age = await p.evaluate(() => document.getElementById("wh-age").textContent);
     ok("age: information hours old says it may be out of date", /ago: newer reads haven't arrived, so this may be out of date\./.test(z.age), z.age);
     await c.close();
   }
