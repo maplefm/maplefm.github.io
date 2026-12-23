@@ -68,6 +68,8 @@ jobs:
         run: python3 tests/report-copies.py
       - name: Top gainers and losers leave weapons and armor out
         run: python3 tests/report-movers.py
+      - name: Market report never replaces a saved day with fewer sales
+        run: python3 tests/report-days.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
