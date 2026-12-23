@@ -19,12 +19,13 @@
   flips(); PHONE.addEventListener("change", flips);
 
   // ---------- best deals: the site's own Best deals, the ones a player can still reach. Seen in the last 2 hours, with the
-  // channel, room and seller's name read, worth the most first. Equipment only once its stats can be shown
+  // channel and room read, worth the most first, as on the Deals page. A seller's name that wasn't read is said in
+  // words: the shop can be walked to without it. Equipment only once its stats can be shown
   var DL = null;
   function deals() {
     var L = F.rows(); if (!L || !DL) return null;
     return L.filter(function (r) {
-      if (!(r.st === "up" || r.st === "recent") || !r.c || !r.r || !r.s || r.s === "name not read") return false;
+      if (!(r.st === "up" || r.st === "recent") || !r.c || !r.r) return false;
       r.gain = DL._.est(r).net; if (!(r.gain > 0)) return false;   // no estimate on the Deals page: not one of the best here either
       if (r.eq) { r.say = DL._.stats(r); if (!r.say || !r.say.length || (r.k && r.say[0].t.indexOf(DL._.SN[r.k] + " ") !== 0)) return false; }   // the stat its price rests on has to be one we can show
       return true;
@@ -32,11 +33,12 @@
   }
   function under(r) { return Math.round((1 - r.p / r.typ) * 100) + "% under"; }
   function said(r) { return r.say ? r.say.map(function (x) { return x.t.replace(/ /g, NB); }).join(", ") : ""; }
+  function noName(r) { return !r.s || r.s === "name not read"; }
   function dealRow(r) {
     var b = btn("fd", null, function () { F.open(r); }), t = el("span", "fd-t"); b.dataset.item = r.item; b.appendChild(F.icon(r.item));
     var a = el("span", "fd-1"); a.appendChild(name(r.item)); a.appendChild(F.money(r.p)); t.appendChild(a);
-    if (r.say) t.appendChild(el("span", "fd-s", said(r)));
-    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : ""))); var g = el("span", "good", under(r)); if (PHONE.matches) g.appendChild(el("span", "ty", " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t); return b;
+    if (r.say) t.appendChild(el("span", "fd-s", said(r))); else if (noName(r)) t.appendChild(el("span", "fd-s fd-u", "Seller" + "\u2019s name not read"));
+    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + (r.q > 1 ? " · " + r.q + NB + "in" + NB + "stock" : "") + (r.say && noName(r) ? " · name" + NB + "not" + NB + "read" : ""))); var g = el("span", "good", under(r)); if (PHONE.matches) g.appendChild(el("span", "ty", " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t); return b;
   }
   function waiting(n) { var w = el("div", "fr-wait"); w.setAttribute("aria-hidden", "true"); while (n--) w.appendChild(el("i")); return w; }
   var box = $("fdl"), strip = $("fstrip"), sig = "wait";   // the page arrives with both places saying they are loading
@@ -51,7 +53,7 @@
     // drawn again only when something in it changed, so a pointer or a keyboard resting on a deal is left alone
     var s = [ph, innerHeight, innerWidth].concat(L.slice(0, 40).map(function (r) { return r.id + r.typ + ago(r.seen) + said(r); })).join("|"); if (s === sig && !force) return; sig = s;
     var was = document.activeElement, at = was && was.classList.contains("fd") ? was.dataset.item : ""; box.textContent = ""; strip.textContent = ""; strip.hidden = !L.length;
-    if (ph) { if (L[0]) { var o = dealRow(L[0]); o.setAttribute("aria-label", "Best deal now: " + F.name(L[0].item) + ", " + o.querySelector(".num").textContent + ", " + under(L[0]) + " typical, " + (L[0].say ? said(L[0]) + ", " : "") + place(L[0]) + ", seen " + ago(L[0].seen)); strip.appendChild(o); } }
+    if (ph) { if (L[0]) { var o = dealRow(L[0]); o.setAttribute("aria-label", "Best deal now: " + F.name(L[0].item) + ", " + o.querySelector(".num").textContent + ", " + under(L[0]) + " typical, " + (L[0].say ? said(L[0]) + ", " : "") + (noName(L[0]) ? "seller\u2019s name not read, " : "") + place(L[0]) + ", seen " + ago(L[0].seen)); strip.appendChild(o); } }
     else {
       L.slice(0, 40).forEach(function (r) { box.appendChild(dealRow(r)); }); while (box.children.length > 3 && box.scrollHeight > box.clientHeight + 1) box.lastChild.remove();
       if (!L.length) box.appendChild(el("p", "fr-none", $("oldline").hidden ? "Nothing for sale well under its typical price right now." : "No fresh deals until new scans come in."));
