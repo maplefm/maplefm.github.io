@@ -331,6 +331,10 @@ jobs:
           node tests/world-prefetch.cjs
           node tests/market-worlds-ux.cjs chromium
           node tests/market-private-ux.cjs chromium
+          node tests/market-listing-ux.cjs chromium
+          node tests/market-stack-ux.cjs chromium
+          node tests/market-list-ux.cjs chromium
+          node tests/market-sell-ux.cjs chromium
           ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium
       - name: "The Shops page and the player market compare a price only with one that is known and alike"
         run: |

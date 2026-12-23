@@ -1,5 +1,6 @@
 // A typical price the board marks as unclear (`check`) never judges a listing on the player market: no label, no deal, not in the
-// order either. Equipment without written stats is never set against the clean price. No board, no judgement.
+// order either. Equipment is judged only as an exact
+// clean copy with its attack written out, never without written stats. No board, no judgement.
 // Run: NODE_PATH=$(npm root -g) node tests/market-unsure-price.cjs [chromium|firefox|webkit]      PAGE=<file>  SHOTS=<dir> saves pictures
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = process.env.REPO || path.join(__dirname, "..");
 const eng = process.argv[2] || "chromium", PAGE = process.env.PAGE || path.join(R, "market.html"), SHOTS = process.env.SHOTS || "";
@@ -40,13 +41,13 @@ const phone = Object.assign({ viewport: { width: 390, height: 844 }, hasTouch: t
     const each = await p.evaluate((names) => names.map((x) => { const e = [...document.querySelectorAll("main a, main article, main .card, main tr, main li")].filter((y) => y.innerText.includes(x)).sort((a, c) => a.innerText.length - c.innerText.length); return (e.find((y) => /500/.test(y.innerText)) || { innerText: "" }).innerText; }), ["Power Elixir", "White Potion", "Steel Slain"]);
     ok(n + "the item with a sure price is judged", /50% under/.test(each[1]), each);
     ok(n + "the scroll is " + (marked ? "not " : "") + "judged", /50% under/.test(each[0]) !== marked && (!marked || !JUDGED.test(each[0])), each);
-    if (marked) ok(n + "the claw is not judged", !JUDGED.test(each[2]), each);
+    ok(n + "the claw with its clean attack written out is " + (marked ? "not " : "") + "judged", marked ? !JUDGED.test(each[2]) : /50% under/.test(each[2]), each);
     const tiles = () => p.evaluate((ns) => [...document.querySelectorAll("a.tile")].map((e) => ns.find((x) => e.innerText.includes(x)) + (e.classList.contains("hot") ? "*" : "")).join(), ["Power Elixir", "White Potion", "Steel Slain", "Work Gloves", "Red Potion"]);
-    const hot = (await tiles()).split(",").filter((x) => /\*$/.test(x)).sort().join(); ok(n + "only a sure deal is lit up", hot === (marked ? "White Potion*" : "Power Elixir*,White Potion*"), hot);
+    const hot = (await tiles()).split(",").filter((x) => /\*$/.test(x)).sort().join(); ok(n + "only a sure deal is lit up", hot === (marked ? "White Potion*" : "Power Elixir*,Steel Slain*,White Potion*"), hot);
     ok(n + "gloves without written stats are not set against clean ones", !JUDGED.test(await p.evaluate(() => [...document.querySelectorAll("a.tile")].find((e) => /Work Gloves/.test(e.innerText)).innerText)));
-    await p.selectOption(".ctl select", "deal"); const order = (await tiles()).replace(/\*/g, "").split(","); ok(n + "best deal first, whatever can't be judged last", marked ? order.slice(0, 2).join() === "White Potion,Red Potion" : order.slice(0, 2).sort().join() === "Power Elixir,White Potion" && order[2] === "Red Potion", order);
-    await p.click('.chips button:has-text("Deals")'); const deals = (await tiles()).replace(/\*/g, "").split(",").sort().join(); ok(n + "the Deals filter holds only sure deals", deals === (marked ? "White Potion" : "Power Elixir,White Potion"), deals);
-    const g = await text(p, "#l=00000000a4", "main"); ok(n + "the gloves' own page calls the price that of a clean one and doesn't judge", /1M \(clean\)/.test(g.replace(/ +/g, " ")) && !JUDGED.test(g), g);
+    await p.selectOption(".ctl select", "deal"); const order = (await tiles()).replace(/\*/g, "").split(","); ok(n + "best deal first, whatever can't be judged last", marked ? order.slice(0, 2).join() === "White Potion,Red Potion" : order.slice(0, 3).sort().join() === "Power Elixir,Steel Slain,White Potion" && order[3] === "Red Potion", order);
+    await p.click('.chips button:has-text("Deals")'); const deals = (await tiles()).replace(/\*/g, "").split(",").sort().join(); ok(n + "the Deals filter holds only sure deals", deals === (marked ? "White Potion" : "Power Elixir,Steel Slain,White Potion"), deals);
+    const g = await text(p, "#l=00000000a4", "main"); ok(n + "the gloves' own page sets no typical price beside them and doesn't judge", /Work Gloves/.test(g) && !/Typical/.test(g) && !JUDGED.test(g), g);
     const one = await text(p, "#l=00000000a1", "main"); if (SHOTS) await p.screenshot({ path: SHOTS + "/listing-" + vn + (marked ? "-marked" : "") + ".png" });
     ok(n + "the listing says so", marked ? /unclear right now/.test(one) && !/50% under/.test(one) : /50% under/.test(one) && !/unclear/.test(one), one);
     await p.goto("about:blank"); await p.goto("https://maplefm.gg/market.html#new=Power%20Elixir"); await p.waitForTimeout(1300);

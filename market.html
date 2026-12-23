@@ -27,7 +27,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .btn.bad{color:var(--bad);border-color:var(--bad)}
 .btn.arm{background:var(--bad);border-color:var(--bad);color:#fff}
-.btn:disabled{opacity:.55;cursor:default}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.55;cursor:default}
 .hero .btn{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff}.hero .btn.gold{background:#ffd34d;color:#2b2140;border-color:#ffd34d}
 .me{font-weight:700;display:flex;gap:6px;align-items:center}.me img{width:26px;height:26px;border-radius:50%}
 .tabs{display:flex;gap:6px;margin:16px 0 10px;flex-wrap:wrap}
@@ -49,6 +49,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .tag.under{background:var(--ok-soft);color:var(--ok)}.tag.over{background:var(--gold-soft);color:var(--warn)}.tag.hold{background:var(--gold-soft);color:var(--warn)}
 .tag.closed{background:var(--bad-soft);color:var(--bad)}
 .seller{display:flex;gap:6px;align-items:center;font-size:.85rem;color:var(--muted)}.seller img{width:20px;height:20px;border-radius:50%}
+.grid>.empty{grid-column:1/-1}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--muted)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px 18px;margin-bottom:12px}
 .panel h2{margin:0 0 8px;font:800 1.35rem Outfit,sans-serif;display:flex;gap:10px;align-items:center}
@@ -92,10 +93,6 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .tag.hot{background:#ffedd5;color:#c2410c}
 :root[data-theme="dark"] .tag.hot{background:#3d2410;color:#fdba74}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.hot{background:#3d2410;color:#fdba74}}
-.fab{position:fixed;right:16px;bottom:16px;z-index:40;background:var(--accent);color:#fff;font:800 .95rem Inter,sans-serif;padding:13px 18px;border-radius:999px;text-decoration:none;box-shadow:0 8px 22px rgba(60,20,140,.35)}
-.fab:hover{filter:brightness(1.08)}
-/* the floating Sell button never sits on the last listing: room for it under the list */
-#view{padding-bottom:76px}
 body{padding-bottom:70px}
 @media (max-width:600px){.hero h1{font-size:1.55rem}.panel{padding:14px}.btn{padding:9px 12px}}
 .shotprev{display:flex;gap:12px;align-items:flex-start;margin-top:10px;flex-wrap:wrap}.shotprev img{max-width:220px;max-height:260px;border-radius:8px;border:1px solid var(--line)}.shotprev .full{font-weight:700;margin:0 0 6px}.shotprev>div{flex:1 1 180px;min-width:0}
@@ -103,10 +100,15 @@ body{padding-bottom:70px}
 .tipwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:12px 0}.tipshot{max-width:min(100%,320px);border-radius:10px;border:1px solid var(--line);display:block}.tipstats{margin:0;padding-left:18px;font-weight:600}.tipstats li{margin:2px 0}.tipwrap h3{margin:0 0 6px}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
-.worldbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.worldbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
 .worldbar .wl{font-weight:800}
 .worldbar .btn.sm{padding:5px 12px;font-size:.85rem}
 .worldbar .btn.on{background:var(--accent,#6d3fd1);color:#fff;border-color:transparent}
+/* selling starts here: in the page above the listings, never floating over them */
+.worldbar .sell{margin-left:auto;background:var(--accent,#6d3fd1);color:#fff;border-color:transparent;min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;font-size:.92rem}
+.worldbar .sell[hidden]{display:none}
+/* narrow phones: the pressed world button already names the world */
+@media (max-width:480px){.worldbar .wl.sw{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
 .wpick{border:1px solid var(--line,#e3dcf1);border-radius:10px;padding:8px 12px;display:flex;gap:16px;align-items:center;margin:0 0 8px}
 .wpick legend{font-weight:700;padding:0 4px}
 .wpick label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
@@ -150,10 +152,11 @@ body{padding-bottom:70px}
   function signIn() { var a = el("a", "btn gold", "Sign in with Discord"); a.href = API + "/login?back=market"; return a; }
   function icon(n) { var id = IDS[String(n).toLowerCase()]; if (!id || NOICON[id]) return null; var i = el("img"); i.alt = ""; i.loading = "lazy"; i.src = "/i/" + id + ".png"; i.onerror = function () { if (i.dataset.io) { i.src = i.dataset.io; i.dataset.io = ""; } else i.remove(); }; i.dataset.io = "https://maplestory.io/api/MCW/1/item/" + id + "/icon"; return i; }
   function vsTyp(l) {
-    var r = ROWS[l.item], rt = refOf(r); if (!rt || l.stats || r.equip) return null;   // equipment whose seller wrote no stats: nobody knows whether it is a clean one
+    var rt = typOf(l); if (!rt) return null;
     var d = l.price / rt - 1;
     var t, pc = Math.round(Math.abs(d) * 100);
     if (Math.abs(d) < 0.03) t = el("span", "tag", "fair price");
+    else if (shaky(l)) t = el("span", "tag", pc + "% " + (d < 0 ? "under" : "over"));
     else if (d <= -0.15) t = el("span", "tag hot", "🔥 " + pc + "% under");
     else t = el("span", "tag " + (d < 0 ? "under" : "over"), pc + "% " + (d < 0 ? "under" : "over"));
     t.title = "Typical price " + meso(rt);
@@ -167,10 +170,11 @@ body{padding-bottom:70px}
     return t;
   }
   function plog(side, l, price) { return "/#positions&plog=" + side + "," + Math.round(price || l.price) + "," + (l.qty || 1) + "," + encodeURIComponent(l.item); }
-  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = !text; }
+  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } }
 
   // ---- loading
-  function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
+  function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
+  var DOWN = false;   // the list did not load: never say that nobody is selling
   function loadMine() { return api("/market?mine=1").then(function (j) {
     MINE = j.signedIn ? j : null; ME = j.signedIn ? j.me : null;
     // a member with one world role and no world picked yet: that world
@@ -180,13 +184,15 @@ body{padding-bottom:70px}
   function worldBar() {
     var b = $("worldbar"); if (!b) return; b.textContent = "";
     var canSwitch = !ME || !MYW || MYW.length !== 1 || savedWorld();
-    b.appendChild(el("span", "wl", WORLD + " market"));
-    if (!canSwitch) return;
-    WORLDS.forEach(function (w) { var x = el("button", "btn sm" + (w === WORLD ? " on" : ""), w); x.type = "button"; x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); b.appendChild(x); });
+    b.appendChild(el("span", canSwitch ? "wl sw" : "wl", WORLD + " market"));
+    if (canSwitch) WORLDS.forEach(function (w) { var x = el("button", "btn sm" + (w === WORLD ? " on" : ""), w); x.type = "button"; x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); b.appendChild(x); });
+    var s = el("a", "btn sell", "+ Sell an item"); s.id = "sell"; s.href = "#new"; s.hidden = !SELL; b.appendChild(s);
   }
+  var SELL = false;   // the Sell button is there with the list, not on a listing or the form
+  function sellBtn(on) { SELL = on; var s = $("sell"); if (s) s.hidden = !on; }
   function who() {
     var w = $("who"); w.textContent = "";
-    if (ME) { var m = el("span", "me", ME.name + (ME.ign ? " · " + ME.ign : "") + (MINE && MINE.trades ? " · " + MINE.trades + (MINE.trades === 1 ? " trade" : " trades") : "")); w.appendChild(m); var n = el("a", "btn gold", "+ List an item"); n.href = "#new"; w.appendChild(n); }
+    if (ME) { var m = el("span", "me", ME.name + (ME.ign ? " · " + ME.ign : "") + (MINE && MINE.trades ? " · " + MINE.trades + (MINE.trades === 1 ? " trade" : " trades") : "")); w.appendChild(m); }
     else w.appendChild(signIn());
     var sp = el("a", "btn", ME && ME.ign ? "My shop" : "Find a shop"); sp.href = "/shop.html" + (ME && ME.ign ? "#" + encodeURIComponent(ME.ign) : ""); w.appendChild(sp);
   }
@@ -213,19 +219,35 @@ body{padding-bottom:70px}
     if (!c) { var k = KIND[String(l.item).toLowerCase()] || ""; c = /Scroll/.test(l.item) ? "Scrolls" : /^Equip:Cash/.test(k) ? "Cash" : /^Equip/.test(k) ? "Equips" : /^Use/.test(k) ? "Use" : /^Cash/.test(k) ? "Cash" : /^Etc/.test(k) ? "Etc" : "Other"; }
     return c === "Weapons" ? "Equips" : c === "Stars" ? "Use" : c;
   }
-  function dealOf(l) { var r = ROWS[l.item], rt = refOf(r); return rt && !l.stats && !r.equip ? l.price / rt : 9; }
+  // The typical price this listing can fairly be put beside, or 0. Gear that rolls or takes scrolls is priced by its stats:
+  // beside a clean price, a scrolled copy read as a wild overcharge (Dec 22 2026). Gear with no stats given is not known to be
+  // clean. Gear with no slots (cash items: no `equip` on the board's row) has one price. A scroll, potion or star has one price
+  // whatever its seller typed.
+  function typOf(l) { var r = ROWS[l.item]; return !r || r.check ? 0 : r.equip ? sameClean(r, l) : (l.stats || l.detail) && !/^(Scrolls|Stars|Use|Etc)$/.test(r.cat) ? 0 : refOf(r); }
+  // Some rows on the board have no sales behind them, only what shops ask. "Under" an asking price says nothing about a deal.
+  function fromAsks(r) { return r.kind === "ask" || /^(ask|asks|asknow|chat)$/.test(r.basis || ""); }
+  // Fewer than 5 seen sales, or none lately: the comparison is said without a colour and is never counted as a deal
+  function shaky(l) { var r = ROWS[l.item]; return !!r && (r.basis === "old" || (r.equip ? cleanStep(r, l)[5] < 5 : r.salesN < 5)); }
+  // Gear has a true equal on the board in one case: a weapon whose seller wrote "clean" and its attack and nothing else ("34 ATT,
+  // clean"), when the board prices exactly that copy from 3 sales or more ("Clean 34 ATT", never "35 ATT or more"). Not armor:
+  // its plain "Clean" price says nothing about an extra stat. "Clean" is the seller's word, so the page names the copy it means.
+  function sameClean(r, l) { return cleanStep(r, l)[4] || 0; }
+  function cleanStep(r, l) {
+    if (r.cat !== "Weapons") return [];
+    var t = String(l.stats || "").toLowerCase(), m = /\bclean\b/.test(t) && !l.detail && /^\W*(\d+)\s*(w\.?\s?|m\.?\s?)?att(?:ack)?\W*$/.exec(t.replace(/\bclean\b/, " ")), p = [];
+    if (!m) return p; var k = (m[2] || "").charAt(0) === "m" ? "MATT" : "ATT";
+    (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (sv[0] === k && g[0] === "Clean " + (+m[1]) + " " + k && g[1] === "sold" && g[5] >= 3 && g[4] > 0) p = g; }); });
+    return p;
+  }
+  function statPriced(l) { var r = ROWS[l.item]; return !!(l.stats || l.detail || (r && r.equip)); }
+  function dealOf(l) { var rt = typOf(l); return rt && !shaky(l) ? l.price / rt : 9; }
   // equips: the price of the grade most copies sell at (the item card's price ladder), not one number mixing grades
-  function refOf(r) { if (!r || r.check) return 0; /* our own sources disagree on this one: nothing is judged by it */ var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || r.typ || 0; }
+  function refOf(r) { if (!r || r.check) return 0; /* our own sources disagree on this one: nothing is judged by it */ var t = 0; (r.lad || []).forEach(function (sv) { (sv[1] || []).forEach(function (g) { if (!t && g[7] && g[1] === "sold" && g[4] > 0) t = g[4]; }); }); return t || (fromAsks(r) ? 0 : r.typ) || 0; }
 
   var CATS = [["Scrolls", "📜 Scrolls"], ["Equips", "⚔️ Equips"], ["Use", "🧪 Use"], ["Etc", "📦 Etc"], ["Cash", "💎 Cash"], ["Other", "Other"]];
-  function fab(on) {
-    var f = $("fab");
-    if (!f) { f = el("a", "fab", "+ Sell an item"); f.id = "fab"; f.href = "#new"; document.body.appendChild(f); }
-    f.hidden = !on;
-  }
   function list() {
     var v = $("view"); v.textContent = "";
-    fab(true);
+    sellBtn(true);
     var tabs = el("div", "tabs"), mineN = MINE ? MINE.listings.filter(function (l) { return l.status === "active" || l.status === "pending"; }).length : 0;
     [["all", "All listings", L.length], ["mine", "My listings", mineN], ["offers", "My offers", MINE ? MINE.offers.filter(function (o) { return o.status === "open"; }).length : 0]].forEach(function (t) {
       var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", TAB === t[0]); b.appendChild(document.createTextNode(t[1] + " ")); b.appendChild(el("em", null, String(t[2])));
@@ -235,15 +257,14 @@ body{padding-bottom:70px}
     if (TAB !== "all" && !MINE) { var e0 = el("div", "empty"); e0.appendChild(el("p", null, "Sign in with Discord to see your listings and offers.")); e0.appendChild(signIn()); v.appendChild(e0); return; }
     if (TAB === "offers") return offersTab(v);
     var ctl = el("div", "ctl"), q = el("input"); q.type = "search"; q.placeholder = "Search items, like claw 60"; q.setAttribute("data-ph", "Search items, like claw 60|Search items"); q.value = list.q || "";
-    var so = el("select"); [["new", "Newest"], ["cheap", "Cheapest"], ["deal", "Best deal"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; so.appendChild(o); }); so.value = list.s || "new";
+    var so = el("select"); [["new", "Newest"], ["cheap", "Cheapest"], ["deal", "Best deal"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; so.appendChild(o); }); so.value = list.s || "new"; so.setAttribute("aria-label", "Sort");
     ctl.appendChild(q); ctl.appendChild(so); v.appendChild(ctl); if (window.fitPh) setTimeout(window.fitPh);
     var chips = el("div", "chips"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Show"); v.appendChild(chips);
     var g = el("div", "grid tiles"); v.appendChild(g);
     function drawChips(src) {
       chips.textContent = "";
       var n = {}, deals = 0; src.forEach(function (l) { var c = cat(l); n[c] = (n[c] || 0) + 1; if (dealOf(l) <= 0.9) deals++; });
-      var opts = [["", "All", src.length]].concat(deals ? [["deals", "🔥 Deals", deals]] : []).concat(CATS.filter(function (c) { return n[c[0]]; }).map(function (c) { return [c[0], c[1], n[c[0]]]; }));
-      if (list.c && !opts.some(function (o) { return o[0] === list.c; })) list.c = "";
+      var opts = [["", "All", src.length]].concat(deals || list.c === "deals" ? [["deals", "🔥 Deals", deals]] : []).concat(CATS.filter(function (c) { return n[c[0]] || list.c === c[0]; }).map(function (c) { return [c[0], c[1], n[c[0]] || 0]; }));
       opts.forEach(function (o) {
         var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", (list.c || "") === o[0]); b.appendChild(document.createTextNode(o[1] + " ")); b.appendChild(el("em", null, String(o[2])));
         b.addEventListener("click", function () { list.c = o[0]; draw(); }); chips.appendChild(b);
@@ -251,12 +272,18 @@ body{padding-bottom:70px}
     }
     function draw() {
       list.q = q.value; list.s = so.value; g.textContent = "";
-      var src = TAB === "mine" ? MINE.listings : L; drawChips(src);
-      if (list.c) src = src.filter(function (l) { return list.c === "deals" ? dealOf(l) <= 0.9 : cat(l) === list.c; });
+      var src = TAB === "mine" ? MINE.listings : L;
       var words = q.value.toLowerCase().replace(/%/g, "").split(/\s+/).filter(Boolean);
-      var rows = src.filter(function (l) { var t = (shown(l.item) + " " + l.item + " " + (l.stats || "") + " " + (l.seller.name || "") + " " + (l.ign || "")).toLowerCase().replace(/%/g, ""); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
-      var deal = dealOf;
+      src = src.filter(function (l) { var t = (shown(l.item) + " " + l.item + " " + (l.stats || "") + " " + (l.seller.name || "") + " " + (l.ign || "")).toLowerCase().replace(/%/g, ""); return words.every(function (w) { return t.indexOf(w) >= 0; }); });
+      drawChips(src);   // counts say what the search left
+      if (list.c) src = src.filter(function (l) { return list.c === "deals" ? dealOf(l) <= 0.9 : cat(l) === list.c; });
+      var rows = src.slice(), deal = dealOf;
       rows.sort(so.value === "cheap" ? function (a, b) { return a.price - b.price; } : so.value === "deal" ? function (a, b) { return deal(a) - deal(b); } : function (a, b) { return b.created - a.created; });
+      if (DOWN && TAB !== "mine") {
+        var dn = el("div", "empty"), re = el("button", "btn go", "Try again"); re.type = "button"; dn.setAttribute("role", "alert");
+        dn.appendChild(el("p", null, "Listings didn't load.")); dn.appendChild(re); g.appendChild(dn);
+        re.addEventListener("click", function () { re.disabled = true; refresh().then(route); }); return;
+      }
       if (!rows.length) {
         var e = el("div", "empty");
         e.appendChild(el("p", null, TAB === "mine" ? "You haven't listed anything yet." : words.length ? "Nothing listed matches that yet." : "Nothing listed yet. Be the first."));
@@ -382,7 +409,7 @@ body{padding-bottom:70px}
   }
 
   // ---- one listing
-  function detail(id, fresh) {
+  function detail(id, fresh, news) {
     var v = $("view"); v.textContent = "";
     var b = el("a", "back", "← All listings"); b.href = "#"; v.appendChild(b);
     var p = el("section", "panel dt"); v.appendChild(p); p.appendChild(el("p", "hint", "Loading…"));
@@ -392,13 +419,14 @@ body{padding-bottom:70px}
       // a listing is judged by its own world's prices, whatever world this player looks at
       if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh); }); return; }
       if (fresh) msg(p, "Your listing is up, here and in #selling on Discord.", true);
+      if (news) { msg(p, news); p.querySelector(".msg").setAttribute("role", "alert"); scrollTo(0, 0); }
       var h = el("h2"), ic = icon(l.item); if (ic) h.appendChild(ic); else h.dataset.ic = l.item; h.appendChild(document.createTextNode(shown(l.item))); p.appendChild(h);
-      var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(el("small", null, " each · " + l.qty + " for sale")); p.appendChild(pr);
+      var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(rich(el("small"), " each · " + l.qty + " for sale · " + whole(l.price * l.qty) + " for all " + l.qty)); p.appendChild(pr);
       var t = el("div", "tags"); if (l.stats) t.appendChild(el("span", "tag", l.stats)); var vt = vsTyp(l); if (vt) t.appendChild(vt);
       var stt = { active: ["Listed · " + left(l.expires), "tag"], pending: ["Buyer on it", "tag hold"], sold: ["Sold", "tag closed"], cancelled: ["Taken down", "tag closed"], expired: ["Ended", "tag closed"] }[l.status] || [l.status, "tag"];
       t.appendChild(el("span", stt[1], stt[0])); if (l.source === "discord") t.appendChild(el("span", "tag", "From #selling"));
       var sn = seenTag(l); if (sn) t.appendChild(sn); var tt = tradesTag(l.seller); if (tt) t.appendChild(tt); p.appendChild(t);
-      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)], ["Typical on the board", refOf(ROWS[l.item]) ? meso(refOf(ROWS[l.item])) + (l.stats || ROWS[l.item].equip ? " (clean)" : "") : (ROWS[l.item] || {}).check ? "unclear right now" : "not enough sales yet"]].forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
+      var kv = el("dl", "kv"); [["Seller", (l.seller.name || "") + (l.ign ? " · in game: " + l.ign : "") + (l.seller.trades ? " · " + l.seller.trades + (l.seller.trades === 1 ? " confirmed trade" : " confirmed trades") : " · no confirmed trades yet")], ["Listed", ago(l.created)]].concat(typOf(l) || !statPriced(l) ? [[(ROWS[l.item] || {}).equip && typOf(l) ? "Typical for a clean " + /\d+/.exec(l.stats)[0] + (/m\.?\s?att/i.test(l.stats) ? " MATT" : " ATT") + " copy" : "Typical on the board", typOf(l) ? meso(typOf(l)) : (ROWS[l.item] || {}).check ? "unclear right now" : "not enough sales yet"]] : []).forEach(function (x) { kv.appendChild(el("dt", null, x[0])); kv.appendChild(el("dd", null, x[1])); });
       p.appendChild(kv);
       if (l.shot || l.detail) {
         var tw = el("div", "tipwrap");
@@ -415,6 +443,18 @@ body{padding-bottom:70px}
       if (l.admin) adminTools(p, l);
     });
   }
+  // Buy it now takes the whole stack at the price each. Every step says the same total, to the last meso: 3 at 690K is
+  // 2,070,000 on the price line, on the button and on the tap that commits
+  function whole(n) { return "\uE000" + full(n) + "\uE001"; }
+  function full(n) { return Math.round(n).toLocaleString("en-US"); }
+  function each(l) { return l.qty > 1 ? " each" : ""; }
+  function buyLabel(l) { return l.qty > 1 ? "Buy all " + l.qty + " for " + whole(l.price * l.qty) : "Buy it now · " + M(l.price); }
+  function buyAgain(l) { return "Tap again to buy " + (l.qty > 1 ? "all " + l.qty + " for " + whole(l.price * l.qty) : "for " + M(l.price)); }
+  // a typed price, read the way the server reads it (worker/src/market.js parseMesos)
+  function typed(t) {
+    var m = /^(\d+(?:[.,]\d+)?)(k|m|mil|mill|million|b|bil|billion)?$/.exec(String(t).trim().toLowerCase().replace(/\s+/g, "").replace(/,(?=\d{3}(\D|$))/g, ""));
+    return m ? Math.round(parseFloat(m[1].replace(",", ".")) * (!m[2] ? 1 : m[2] === "k" ? 1e3 : m[2][0] === "m" ? 1e6 : 1e9)) : 0;
+  }
   function discordLinks(box, l) {
     var a = el("div", "acts");
     // only the buyer in a deal is told who the seller is on Discord; anyone else writes in the #selling post
@@ -427,7 +467,7 @@ body{padding-bottom:70px}
     if (l.iAmBuyer && l.status === "sold") {
       var cb = el("div", "box");
       if (l.confirmed === 0 || l.confirmed == null) {
-        cb.appendChild(el("p", null, "The seller marked this sold to you for " + M(l.dealPrice || l.price) + ". Did you get it?"));
+        cb.appendChild(el("p", null, "The seller marked this sold to you for " + M(l.dealPrice || l.price) + each(l) + ". Did you get it?"));
         var ca = el("div", "acts"), yes = el("button", "btn ok", "Yes, I got it"), no = el("button", "btn bad", "No, it didn't happen"); yes.type = no.type = "button";
         var ans = function (v) { yes.disabled = no.disabled = true; api("/market/" + l.id + "/confirm", { ok: v }).then(function (j) { if (!j.ok) { yes.disabled = no.disabled = false; return msg(cb, j.error); } refresh().then(function () { detail(l.id); }); }); };
         yes.addEventListener("click", function () { ans(true); }); no.addEventListener("click", function () { ans(false); });
@@ -443,27 +483,52 @@ body{padding-bottom:70px}
     var f = el("form", "form"); p.appendChild(el("h3", null, "Buy or offer"));
     var lab = el("label", null, "Your in-game name"), ig = el("input"); ig.value = ME.ign || ""; ig.maxLength = 12; ig.placeholder = "IGN"; lab.appendChild(ig); f.appendChild(lab);
     var lo = el("label", null, "Your offer (each)"), of = el("input"); of.placeholder = "Under " + meso(l.price) + ", like " + meso(Math.round(l.price * 0.9)); of.inputMode = "text"; lo.appendChild(of); f.appendChild(lo);
-    var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many"); qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = String(l.qty); qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
+    var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many (for your offer)"); qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = String(l.qty); qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
     p.appendChild(f);
-    var a = el("div", "acts"), buy = el("button", "btn go", "Buy it now · " + M(l.price)), off = el("button", "btn", "Send offer");
+    var a = el("div", "acts"), buy = el("button", "btn go", buyLabel(l)), off = el("button", "btn", "Send offer");
     buy.type = off.type = "button"; if (l.status === "pending") { buy.disabled = true; buy.textContent = "Someone's buying this"; }
     a.appendChild(buy); a.appendChild(off); p.appendChild(a);
+    if (l.qty > 1 && l.status === "active") p.appendChild(rich(el("p", "hint"), "Buying takes all " + l.qty + ". For fewer, make an offer."));
+    // First tap: load the listing again, so the total asked about is the one it sells at now. The second tap only counts after
+    // a moment (a double tap is one tap), and only for 15 seconds. While a buy is on its way the button is off: one tap, one buy.
+    // Off by aria-disabled, never `disabled`: that drops the keyboard's focus, and a second Enter then does nothing.
+    var busy = false;
+    function hold(on) { busy = on; if (on) buy.setAttribute("aria-disabled", "true"); else buy.removeAttribute("aria-disabled"); }
+    function rest() { clearTimeout(buy.t); buy.dataset.arm = ""; hold(false); rich(buy, buyLabel(l)); }
+    buy.addEventListener("keydown", function (e) { if (e.repeat) e.preventDefault(); });   // Enter held down is one press
     buy.addEventListener("click", function () {
-      if (buy.dataset.arm !== "1") { buy.dataset.arm = "1"; rich(buy, "Tap again to buy for " + M(l.price)); return; }
-      buy.disabled = true;
-      api("/market/" + l.id + "/buy", { ign: ig.value.trim() }).then(function (j) {
-        if (!j.ok) { buy.disabled = false; buy.dataset.arm = ""; rich(buy, "Buy it now · " + M(l.price)); return msg(p, j.error || "That didn't go through."); }
+      if (busy) return;
+      if (buy.dataset.arm !== "1") {
+        hold(true);
+        api("/market/" + l.id).then(function (n) {
+          if (!buy.isConnected) return;   // the buyer has gone on to something else
+          if (n._s === 200 && (n.status !== "active" || n.price !== l.price || n.qty !== l.qty || n.item !== l.item || n.stats !== l.stats))
+            return detail(l.id, "", n.status === "active" ? "The seller just changed this listing. Check it again before you buy." : "This listing just changed. Nothing was bought.");
+          if (n._s === 404) return detail(l.id);
+          if (n._s !== 200) { rest(); return msg(p, "Couldn't check the listing. Try again."); }
+          buy.dataset.arm = "1"; rich(buy, buyAgain(l));
+          setTimeout(function () { hold(false); }, 450); buy.t = setTimeout(rest, 15000);
+        });
+        return;
+      }
+      clearTimeout(buy.t); hold(true);
+      api("/market/" + l.id + "/buy", { ign: ig.value.trim(), saw: { price: l.price, qty: l.qty, item: l.item, stats: l.stats } }).then(function (j) {
+        if (!j.ok && j._s === 409) return detail(l.id, "", j.error);
+        if (!j.ok) { rest(); return msg(p, j.error || "That didn't go through."); }
         msg(p, j.dm ? "Done. " + (l.seller.name || "The seller") + " got a Discord DM with your name. Message them to set up the trade." : "Done, it's held for you. The seller has Discord DMs closed, so message them on Discord or catch " + (l.ign || "them") + " in game.", true);
         buy.textContent = "Held for you"; refresh();
       });
     });
+    // an offer for several says its total before it's sent
+    function offTotal() { var n = typed(of.value), k = qi ? Number(qi.value) : 1; rich(off, n && k > 1 && k <= l.qty && k === Math.floor(k) ? "Send offer: " + k + " for " + whole(n * k) : "Send offer"); }
+    of.addEventListener("input", offTotal); if (qi) qi.addEventListener("input", offTotal);
     off.addEventListener("click", function () {
       off.disabled = true;
       api("/market/" + l.id + "/offer", { price: of.value, qty: qi ? Number(qi.value) : undefined, ign: ig.value.trim() }).then(function (j) {
         off.disabled = false;
         if (!j.ok) return msg(p, j.error || "That didn't go through.");
-        msg(p, "Offer sent: " + meso(j.offer.price) + ". " + (j.dm ? "The seller got a Discord DM." : "The seller has Discord DMs closed; they'll see it here.") + " You'll get a DM when they answer.", true);
-        of.value = ""; refresh();
+        msg(p, "Offer sent: " + meso(j.offer.price) + (j.offer.qty > 1 ? " each for " + j.offer.qty + ", " + full(j.offer.price * j.offer.qty) + " in all" : "") + ". " + (j.dm ? "The seller got a Discord DM." : "The seller has Discord DMs closed; they'll see it here.") + " You'll get a DM when they answer.", true);
+        of.value = ""; offTotal(); refresh();
       });
     });
     discordLinks(p, l);
@@ -471,7 +536,7 @@ body{padding-bottom:70px}
     if (mo.length) {
       p.appendChild(el("h3", null, "Your offer"));
       var box = el("div", "offers"); mo.forEach(function (o) {
-        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.qty > 1 ? "for " + o.qty + " · " : "") + ago(o.created)));
+        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.qty > 1 ? "each for " + o.qty + ", " + full(o.price * o.qty) + " in all · " : "") + ago(o.created)));
         var w = el("button", "btn bad", "Withdraw"); w.type = "button"; w.addEventListener("click", function () { w.disabled = true; api("/market/" + l.id + "/offer/" + o.id + "/withdraw", {}).then(function (j) { if (!j.ok) { w.disabled = false; return msg(p, j.error); } r.remove(); refresh(); }); });
         r.appendChild(w); box.appendChild(r);
       }); p.appendChild(box);
@@ -486,7 +551,7 @@ body{padding-bottom:70px}
       return b;
     }
     if (l.status === "pending" && l.buyer) {
-      var hb = el("p", "msg ok"); rich(hb, "On hold for " + (l.buyer.name || "a buyer") + " (in game: " + (l.buyer.ign || "?") + ") at " + M(l.dealPrice || l.price) + ". Message them on Discord, trade in game, then mark it sold.");
+      var hb = el("p", "msg ok"); rich(hb, "On hold for " + (l.buyer.name || "a buyer") + " (in game: " + (l.buyer.ign || "?") + ") at " + M(l.dealPrice || l.price) + each(l) + ". Message them on Discord, trade in game, then mark it sold.");
       p.appendChild(hb);
       var ba = el("div", "acts"), dm = el("a", "btn", "Message buyer on Discord"); dm.href = "https://discord.com/users/" + l.buyer.id; dm.target = "_blank"; dm.rel = "noopener"; ba.appendChild(dm);
       ba.appendChild(confirmBtn("Buyer backed out: put it back up", "", null, "/release")); p.appendChild(ba);
@@ -523,7 +588,7 @@ body{padding-bottom:70px}
     if (open) {
       p.appendChild(el("h3", null, offs.length ? "Offers" : "No offers yet"));
       var box = el("div", "offers"); offs.forEach(function (o) {
-        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.buyer.name || "") + " · in game: " + (o.buyer.ign || "?") + (o.qty > 1 ? " · for " + o.qty : "") + " · " + ago(o.created)));
+        var r = el("div", "offer"); r.appendChild(el("b", "mz", meso(o.price))); r.appendChild(el("span", "sp", (o.buyer.name || "") + " · in game: " + (o.buyer.ign || "?") + (o.qty > 1 ? " · each for " + o.qty + ", " + full(o.price * o.qty) + " in all" : "") + " · " + ago(o.created)));
         var ok = el("button", "btn ok", "Accept"), no = el("button", "btn bad", "Decline"); ok.type = no.type = "button";
         if (l.status !== "active") { ok.disabled = true; ok.title = "Put it back up first to take a different buyer"; }
         ok.addEventListener("click", function () { ok.disabled = no.disabled = true; act("/offer/" + o.id + "/accept"); });
@@ -563,14 +628,20 @@ body{padding-bottom:70px}
   }
   function refresh() { return Promise.all([loadAll(), loadMine()]); }
   function route() {
-    var h = location.hash, m; fab(false);
+    var h = location.hash, m; sellBtn(false);
     if ((m = /^#l=([0-9a-f]{10})(&new)?/.exec(h))) return detail(m[1], !!m[2]);
     if ((m = /^#new(?:=(.+))?/.exec(h))) return rowsP.then(function () { newForm(m[1] ? decodeURIComponent(m[1]) : ""); });
     if (h === "#mine") TAB = "mine";
     if ((m = /^#q=(.+)/.exec(h))) { TAB = "all"; try { list.q = decodeURIComponent(m[1]); } catch (e) {} }
     list();
   }
-  window.addEventListener("hashchange", function () { route(); window.scrollTo(0, 0); });
+  // Back from a listing returns to the same place in the list
+  var LISTY = 0;
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("a.tile")) LISTY = window.scrollY; }, true);
+  window.addEventListener("hashchange", function (e) {
+    var back = /#l=/.test(e.oldURL || "") && !/^#(l|new|q)\b/.test(location.hash);
+    route(); window.scrollTo(0, back ? LISTY : 0);
+  });
   if (/signed-in/.test(location.hash)) try { history.replaceState(null, "", location.pathname); } catch (e) {}
   Promise.all([refresh(), rowsP]).then(function () { idsP.then(function () {}); route(); });
   window.fmMarket = { reload: function () { return refresh().then(route); } };
