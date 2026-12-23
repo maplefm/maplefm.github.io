@@ -644,6 +644,30 @@
     return asObj ? o : JSON.stringify(o);
   }
   window.fmSnap = function () { return snapEncode(false); }; window.fmD = function () { return D; }; window.fmLink = function () { return LHL && { stage: LHL.stage, ready: LHL.ready, at: LHL.at }; }; window.fmSnapDec = function (j) { return snapDecode(j); };
+  function snapStamp(i) { return (i.buy || []).length + "|" + i.sales.length + "|snap"; }
+  // The parts of an item that came as text (snapWorkerMain): each is unpacked the first time something reads it, and is an
+  // ordinary value from then on. Writing one before it was read simply replaces it. The three pairs are shared by every
+  // item and read their text from the item itself.
+  var LAZY = {};
+  ["_lad", "rolls", "all"].forEach(function (k) {
+    var put = function (o, v) { Object.defineProperty(o, k, { value: v, writable: true, enumerable: true, configurable: true }); };
+    LAZY[k] = {
+      enumerable: true, configurable: true,
+      get: function () {
+        var z = this._z, v = z.dec(JSON.parse(z[k])); z[k] = null;
+        if (k === "rolls") v = v.filter(function (r) { return r && r.l; }); else if (k === "_lad") v.at = z.at;
+        put(this, v); return v;
+      },
+      set: function (v) { this._z[k] = null; put(this, v); }
+    };
+  });
+  function snapLazy(i, dec) {
+    var z = i._z; z.dec = dec; z.at = Array.isArray(i.sales) ? snapStamp(i) : undefined;
+    Object.defineProperty(i, "_z", { enumerable: false });
+    for (var k in LAZY) if (z[k]) Object.defineProperty(i, k, LAZY[k]);
+  }
+  // the server's grades for this item are still packed and still fit it: its top grade (ltop) came with the board
+  function ladPacked(i) { return !!(i._z && i._z._lad && i._z.at === snapStamp(i)); }
   // Decoding a board makes a hundred thousand listing objects. It runs in slices with a breath between them
   // (snapDecodeAsync), so the page keeps scrolling and clicking while a new board comes in; snapDecode runs it in one go.
   var BOOLK = /^(so|b|chat|stream|tl|scaled|pricey|unreadHi|spot|ci)$/;
@@ -677,6 +701,7 @@
     function dec(v) {
       if (v && typeof v === "object") {
         if (!Array.isArray(v) && v["@"] != null && Object.keys(v).length === 1) return L[v["@"]];
+        if (v["@@"]) { var ns = v["@@"], ls = new Array(ns.length); for (var ri = 0; ri < ns.length; ri++) ls[ri] = L[ns[ri]]; return ls; }   // row numbers (snapWorkerMain)
         if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) v[i] = dec(v[i]); return v; }
         for (var kk in v) v[kk] = dec(v[kk]); return v;
       }
@@ -688,7 +713,7 @@
       if (tk === "list" && Array.isArray(D0.list)) { for (var li = 0; li < D0.list.length; li++) { D0.list[li] = dec(D0.list[li]); if (li % 150 === 149) yield; } }
       else { D0[tk] = dec(D0[tk]); yield; }
     }
-    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (!i.bestL && Array.isArray(i.buy) && i.buy.length) heldPick(i, j.at); if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = (i.buy || []).length + "|" + i.sales.length + "|snap"; }); d.snap = true; d.snapAt = j.at;
+    var d = D0; d.L = L; d.byName = {}; d.list.forEach(function (i) { d.byName[i.item] = i; if (i.bestL && !i.bestAt) i.bestAt = j.at;   /* a board built before Dec 15 2026 carries no pick clock: its own build time stands in */ if (!i.bestL && Array.isArray(i.buy) && i.buy.length) heldPick(i, j.at); if (i._z) { snapLazy(i, dec); return; } if (Array.isArray(i.rolls)) i.rolls = i.rolls.filter(function (r) { return r && r.l; }); if (i._lad && typeof i._lad === "object" && Array.isArray(i.sales)) i._lad.at = snapStamp(i); }); d.snap = true; d.snapAt = j.at;
     applyMarks(d);
     return d;
   }
@@ -699,7 +724,7 @@
       (function step() {
         var end = performance.now() + 12, r;
         try { do { r = g.next(); } while (!r.done && performance.now() < end); } catch (e) { ok(null); return; }
-        if (r.done) ok(r.value); else setTimeout(step, 0);
+        if (r.done) setTimeout(function () { ok(r.value); }, 0); else setTimeout(step, 0);   // the drawing that follows gets a turn of its own
       })();
     });
   }
@@ -726,6 +751,27 @@
             if (!v) parts("spv", k, c.v, 2000);
           } else if (isNum(c)) { var t = new Float64Array(c); postMessage({ tag: "col", k: k, t: t }, [t.buffer]); }
           else parts("colp", k, c, 2000);
+        });
+        // a list of listings came as one small object per listing ({"@": row}); as plain row numbers it crosses, and is
+        // looked up instead
+        var isRef = function (x) { return x && typeof x["@"] === "number"; };
+        var refs = function (v) {
+          if (!v || typeof v !== "object") return v;
+          if (Array.isArray(v)) {
+            if (v.length && v.every(isRef)) return { "@@": v.map(function (x) { return x["@"]; }) };
+            for (var i = 0; i < v.length; i++) v[i] = refs(v[i]); return v;
+          }
+          if (!isRef(v)) for (var k in v) v[k] = refs(v[k]);
+          return v;
+        };
+        (j.D.list || []).forEach(refs); if (j.D.sales) j.D.sales = refs(j.D.sales); if (j.D.active) j.D.active = refs(j.D.active);
+        // an item's grades, its rolls and its full listing history are two thirds of the board, and only an opened card
+        // or a stat search reads them: they cross as text and are unpacked per item, at the first read (snapLazy)
+        (j.D.list || []).forEach(function (i) {
+          if (!i) return;
+          var z = null;
+          ["_lad", "rolls", "all"].forEach(function (k) { if (i[k] && typeof i[k] === "object") { (z || (z = {}))[k] = JSON.stringify(i[k]); delete i[k]; } });
+          if (z) i._z = z;
         });
         Object.keys(j.D).forEach(function (k) {
           var v = j.D[k];
@@ -2691,8 +2737,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   // one full row of popular items: as many as fit the width, 5 on a phone, 30 and more on a very wide screen
   var PICK_W = 70, PICK_GAP = 8, PICK_MAX = 40, PICK_RT = 0;
   function picksFit(box) {
+    if (innerWidth <= 700) return 10;   // before the width is read: reading it lays the whole page out
     var w = box.clientWidth || (box.parentNode && box.parentNode.clientWidth) || 0;
-    if (innerWidth <= 700) return 10;
     return Math.max(8, Math.min(18, Math.floor(w / 150) * 2 || 14));
   }
   addEventListener("resize", function () { clearTimeout(PICK_RT); PICK_RT = setTimeout(function () { var bx = $("picks"); if (bx) bx.dataset.sig = ""; if (D) renderPicks(); }, 150); });
@@ -2871,6 +2917,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // not worked out yet for this board is done in short slices after this render (ladLater), then the list redraws.
     shown.forEach(function (i) {
       if (!i.equip || D.preview) { i.ltop = null; return; }
+      if (ladPacked(i)) return;
       var L = i._lad && i._lad.at === ladStamp(i) ? i._lad : (ladLater(i), i._lad || null);
       i.ltop = L && L.top && L.top.basis === "sold" ? L.top : null;
     });
@@ -5399,7 +5446,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function renderItem() {
     RIW = window.innerWidth;
     var ip = $("ip"), keep = [];
-    if (ip && state.sel) {
+    if (ip && state.sel && (cardOpen() || CARD)) {   // closed, there is no place to keep, and looking for one lays the whole page out
       for (var e = ip; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) keep.push([e, e.scrollTop]);
       [":scope > .lbuy", ".salesw .list"].forEach(function (q) { var x = ip.querySelector(q); if (x && x.scrollTop > 0) keep.push([q, x.scrollTop]); });
     }
@@ -8417,6 +8464,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
     WBOARD["p" + w] = pr; return pr;
   }
+  function thinLine() { var c = navigator.connection; return !!(c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || ""))); }   // only some browsers say
   function switchWorld(w, visit) {
     if (w === WORLD) return;
     if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
@@ -8566,6 +8614,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
   (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
+    SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
@@ -8587,7 +8636,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
       cardSay({ ready: 1, at: d.snapAt || 0 }); return;
     }
-    if (!(LITE && other === "Windia")) setTimeout(function () { var go = function () { if (!hasRaw()) worldBoard(other); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 3000);
+    // Nor does anyone on data saver or a 2G or 3G line: they may never look at it, and it comes ahead of the pictures they do
+    if (!(LITE && other === "Windia") && !thinLine()) setTimeout(function () { var go = function () { if (!hasRaw()) worldBoard(other); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else go(); }, 3000);
   });
   dbReady.then(function () { poll(); setInterval(poll, 60000); }); setInterval(renderMaint, 60000);
 })();
