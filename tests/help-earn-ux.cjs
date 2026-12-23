@@ -264,6 +264,17 @@ srv.listen(PORT, async () => {
     }
     ok(`Zenith ${dev.viewport.width}: landing on Where to scan now never jumps 0.1 or more (5 tries)`, all.every((x) => x < 0.1), all.map((x) => x.toFixed(3)).join(" "));
   }
+  // H12: a Zenith player sees the age line once the rooms are shown, on a phone and a computer
+  for (const dev of [{ ...pw.devices["iPhone 13"] }, { viewport: { width: 1440, height: 900 } }]) {
+    const c = await b.newContext(dev); await routes(c);
+    await c.addInitScript(() => { try { localStorage.setItem("fm-world", "zenith"); } catch (e) {} });
+    const p = await c.newPage(); await p.clock.setFixedTime(AT + 60e3); await p.goto(U("/contribute.html#where")); await p.waitForTimeout(800);
+    const before = await p.locator("#wh-age").isVisible();
+    await p.locator("#wh-cold button").first().click(); await p.waitForTimeout(1500);
+    const age = p.locator("#wh-age"); const seen = await age.isVisible(); const box = seen ? await age.boundingBox() : null; const txt = await age.textContent();
+    ok(`Zenith ${dev.viewport.width}: no age line before the press, and after it the age line can be seen`, !before && seen && box && box.height > 8 && /^As of /.test(txt), JSON.stringify({ before, seen, box, txt }));
+    await c.close();
+  }
   // H11: on a phone, "Show N more" really shows every place and the last line
   {
     const c = await b.newContext({ ...pw.devices["iPhone 13"] }); await routes(c);

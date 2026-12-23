@@ -203,7 +203,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 #where .cold .ph { visibility: hidden; }
 /* a Zenith player (saved before the section is drawn, below) gets Zenith's layout from the first paint: no Windia-only
    parts and no Windia stand-ins, just the one-line "Show Zenith's cold rooms" place */
-html.wz #wh-hrh, html.wz #wh-hrnote, html.wz #wh-hr, html.wz #wh-hrsbox, html.wz #wh-age, html.wz #where .cold .ph { display: none; }
+html.wz #wh-hrh, html.wz #wh-hrnote, html.wz #wh-hr, html.wz #wh-hrsbox, html.wz #where .cold .ph { display: none; }
 html.wz #where .cold span.msg.load { display: none; } html.wz #where .cold button.ph { display: inline-block; }
 @media (max-width: 899px) { #where .cold .ph:nth-of-type(n+8) { display: none; } }
 #where .whf { border-top: 1px solid var(--line); margin-top: 12px; }
@@ -368,7 +368,7 @@ html.wz #where .cold span.msg.load { display: none; } html.wz #where .cold butto
     <h2 id="where-t">Where to scan now</h2>
     <h3 class="covh">Cold rooms <small id="wh-world">Windia</small></h3><script>if(document.documentElement.classList.contains("wz"))document.getElementById("wh-world").textContent="Zenith"</script>
     <p class="note">Not read for a day.<span id="wh-bounty" style="visibility:hidden"> Sales caught here earn the cold-room bounty.</span></p>
-    <p class="note" id="wh-age" style="visibility:hidden">As of 12:00 PM Eastern. Read times show at least 30 minutes late.</p>
+    <p class="note" id="wh-age" style="visibility:hidden">As of 12:00 PM Eastern. Read times show at least 30 minutes late.</p><script>if(document.documentElement.classList.contains("wz"))document.getElementById("wh-age").hidden=true</script>
     <div class="cold" id="wh-cold"><span class="msg load">Loading…</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><span class="ph" aria-hidden="true">FM10 ch 10 · not seen</span><button type="button" class="btnx ghost ph" tabindex="-1" aria-hidden="true">Show 4 more</button></div>
     <h3 class="covh" id="wh-hrh">Usually missed at this hour <small>Windia, last 7 days</small></h3>
     <p class="note" id="wh-hrnote">Busy spots nobody usually reads at this hour, with the shops a visit usually finds. Scans there help the prices most. <span id="wh-hrage" style="visibility:hidden">Updated 10m ago.</span></p>
