@@ -26,7 +26,7 @@ ok("desktop no script errors",!p.errs.length,p.errs.join(";"));await c.close();}
 ok("phone map page Quests tab lists the hunts",await p.locator("h2:has-text('Quests that hunt here'):visible").count()===1);await p.screenshot({path:O+"2-map-quests-phone.png"});
 const mh=await p.evaluate(()=>Math.round(document.querySelector(".sitenav .sn-links a").getBoundingClientRect().height));ok("phone menu taps 40 px or more",mh>=40,mh+"px");
 await p.goto(B+"/items/");await p.waitForTimeout(1000);await p.evaluate(()=>scrollTo(0,5000));await p.waitForTimeout(300);
-await p.mouse.wheel(0,200);await p.waitForTimeout(500);ok("phone Top button on a long page",await p.locator(".sn-top:visible").count()===1);await p.screenshot({path:O+"5-top-phone.png"});
+ok("phone: nothing over the words when a link lands in the middle of a page",await p.locator(".sn-top:visible").count()===0);await p.mouse.wheel(0,200);await p.waitForTimeout(500);ok("phone: no Top button while reading down",await p.locator(".sn-top:visible").count()===0);await p.mouse.wheel(0,-300);await p.waitForTimeout(500);ok("phone Top button on a long page, after a scroll up",await p.locator(".sn-top:visible").count()===1);await p.screenshot({path:O+"5-top-phone.png"});
 await p.locator(".sn-top").tap();await p.waitForTimeout(1200);ok("phone Top goes to the top with the menu",await p.evaluate(()=>scrollY)<5);
 // board float menu
 await p.goto(B+"/");await p.waitForTimeout(7000);
