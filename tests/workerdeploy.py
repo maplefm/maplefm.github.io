@@ -35,7 +35,7 @@ class FCF:
         self.worker, self.sees, self.calls, self.n = worker, list(sees), [], 0
         self.b = bindings if bindings is not None else [{"name": "ACCOUNTS", "kind": "kv_namespace", "value": "SECRETVALUE-id"}, {"name": "SITE", "kind": "plain_text", "value": "SECRETVALUE-site"}, {"name": "SESSION_SECRET", "kind": "secret_text", "value": "SECRETVALUE-session"}]
         self.date, self.flags, self.versions, self.deps = "2026-10-22", [], {"v0": {"msg": W.MARK + C[running] if running else ""}}, [("d0", ["v0"])]
-        self.other = {"fieldbook-tracker": "untouched"}; self.hook = {}; self.notes = {}
+        self.other = {"other-server": "untouched"}; self.hook = {}; self.notes = {}
     def visible_workers(self): self.calls.append("list"); return sorted(self.sees)
     opens, unclear = [], []
     def reach(self): self.calls.append("reach"); return list(self.opens), list(self.unclear)
@@ -71,7 +71,7 @@ ok("1 correct: it sends no settings of its own and asks to keep production's", "
 ok("1 correct: the version carries the commit it was built from", W.commit_of(cf.active()["message"]) == C["c2"])
 ok("1 correct: the audit record names the commit, both versions and each module's checksum", rec["commit"] == C["c2"] and rec["version"] == "v1" and rec["previous_version"] == "v0" and set(rec["facts"]["modules"]) == {"index.js", "market.js"}, rec)
 ok("1 correct: no setting's value reaches the audit record", "SECRETVALUE" not in json.dumps(rec))
-ok("1 correct: the unrelated server was never touched", cf.other == {"fieldbook-tracker": "untouched"})
+ok("1 correct: the unrelated server was never touched", cf.other == {"other-server": "untouched"})
 # 2. a missing module
 code, rec, cf = run(git=FGit(mods={C["c2"]: {"index.js": MODS["index.js"]}}))
 ok("2 missing module: an imported module that is not there is refused before anything changes", code == 2 and "missing-module" in reasons(rec) and untouched(cf), rec)
@@ -189,22 +189,22 @@ code = W.rollback(EXP, "v0", cf, out.append, approved=False, expect_active=cf.ac
 ok("12 rollback: refused without approval", code == 2 and cf.active()["version"] == "v1")
 code = W.rollback(EXP, "v0", cf, out.append, approved=True)
 ok("12 rollback: refused when the operator does not state which version is live (Dec 18)", code == 2 and "expect-active" in out[-1]["why"] and cf.active()["version"] == "v1", out[-1])
-cf.hook = {}; cf.sees = ["clubfm-accounts", "fieldbook-tracker"]
+cf.hook = {}; cf.sees = ["clubfm-accounts", "other-server"]
 code = W.rollback(EXP, "v0", cf, out.append, approved=True, expect_active=cf.active()["deployment"])
 ok("12 rollback: refused when the credential reaches another server", code == 2 and cf.active()["version"] == "v1")
 # 13. the wrong target
-code, rec, cf = run(cf=FCF(worker="fieldbook-tracker", sees=("fieldbook-tracker",)))
+code, rec, cf = run(cf=FCF(worker="other-server", sees=("other-server",)))
 ok("13 wrong target: a credential or run pointed at another server is refused", code == 2 and "wrong-target" in reasons(rec) and untouched(cf), rec)
 real = W.Cloudflare("acct", "tok", "clubfm-accounts")
 def _no_network(*a, **k): raise RuntimeError("a request was attempted")
 W.urllib.request.urlopen = _no_network                  # this file never lets the real adapter reach the network
-for path in ("/scripts/fieldbook-tracker/settings", "/scripts/fieldbook-tracker", "/dispatch/namespaces", "/scripts/clubfm-accounts-2/../fieldbook-tracker"):
+for path in ("/scripts/other-server/settings", "/scripts/other-server", "/dispatch/namespaces", "/scripts/clubfm-accounts-2/../other-server"):
     try: real._("GET", path); hit = "no refusal"
     except W.Refuse as e: hit = e.code
     except Exception as e: hit = "network attempted: " + type(e).__name__
     ok("13 wrong target: the real adapter refuses %s before any request is made" % path, hit == "scope", hit)
 # 14. the credential reaches too much
-code, rec, cf = run(cf=FCF(sees=("clubfm-accounts", "fieldbook-tracker")))
+code, rec, cf = run(cf=FCF(sees=("clubfm-accounts", "other-server")))
 ok("14 scope: a credential that can also see the unrelated server is refused", code == 2 and "credential-too-broad" in reasons(rec) and untouched(cf), rec)
 code, rec, cf = run(cf=FCF(sees=()))
 ok("14 scope: a credential that can see nothing is refused", code == 2 and "credential-too-broad" in reasons(rec) and untouched(cf), rec)
