@@ -20,7 +20,7 @@
     // still too wide, or the other columns got squeezed onto more lines than before: put the table back the way it was
     if (over(t, W) || t.offsetHeight > h0 + 2) { t.classList.remove("one"); cells.forEach(function (td) { td.style.fontSize = ""; td.style.whiteSpace = ""; }); }
   }
-  function fit() { [].forEach.call(document.querySelectorAll("main table.rows"), function (t) { if (t.parentElement && t.parentElement.clientWidth) fitTable(t); }); }
+  function fit() { [].forEach.call(document.querySelectorAll("main table.rows"), function (t) { if (!t.parentElement || !t.parentElement.clientWidth) return; t.classList.add("fitting"); fitTable(t); t.classList.remove("fitting"); }); }   // "fitting": Safari's tap area over the row is not part of a name's width (item/world.css)
   fit();
   var tm, w = window.innerWidth;
   window.addEventListener("resize", function () { if (window.innerWidth === w) return; w = window.innerWidth; clearTimeout(tm); tm = setTimeout(fit, 120); });

@@ -1,6 +1,6 @@
 // Every item card on the board carries Watch, Sell list and Log a trade, and equipment also Stat alert (a Mega Deals
 // benefit). From Dec 22 2026 the B1 equipment card returned before those buttons were built, so equipment had none of
-// them and a stat alert could be made nowhere (site audit SA-77). Recorded market pack, signed out, phone and computer.
+// them and a stat alert could be made nowhere. Recorded market pack, signed out, phone and computer.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/equip-card-buttons.cjs   (exit 1 on any failure, 2 on a crash)
 const S = require("./qa/site.cjs");
 const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (c || x === undefined ? "" : " | " + String(x).slice(0, 300)));

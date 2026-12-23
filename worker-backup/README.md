@@ -15,14 +15,14 @@ A small Cloudflare Worker of its own. Every 6 hours it copies what players saved
 | Cloudflare down | No copy until it is back, then the next hour makes one |
 | A run fails | A marker says so and the next hour tries again |
 | Who notices | `tools/backupwatch.py` on GitHub, hourly, lists the file names. Late, damaged, much smaller, not covering something new, or silent: the watchdog reports it to the owner as for any other check |
-| How long copies stay | All for 31 days, then the first of each week for 26 weeks, always the newest 8. Nothing is deleted while the newest copy is under review |
+| How long copies stay | All for 31 days, then one of each week for 26 weeks (its first complete, undamaged one if there is any), always the newest 8. Nothing is deleted while the newest copy is incomplete or under review |
 | Rehearsals | Weekly on GitHub with made-up accounts (`backup-rehearsal` in smoke.yml). With the real key: the owner, `recovery-page` part 2, a few times a year |
 
 ## A copy
 - `v1/<time>-<random>/part-0001 ...`: records, gzip, AES-256-GCM with a key made for this copy.
 - `v1/<id>/manifest.json`: written last. Counts per kind, hashes, and the copy's key locked to the public key (ECDH P-256, HKDF-SHA256, AES-256-GCM).
 - `status/`: empty files whose names say how each run went, and `last.json` with counts for the owner's totals page.
-- States: `ok`. `incomplete`: good, but the store holds a kind nobody classified; its value was not read; add it to `src/kinds.js`. `review`: complete, but a core kind is empty, has over 10% fewer records or holds over 25% less. After a person has looked, an empty file `accept/<id>` makes it the new normal.
+- States: `ok`. `incomplete`: good, but something is left out. Either the store holds a kind nobody classified (its value was not read; add it to `src/kinds.js`), or up to 5 records could not be read (`unread` in the manifest). The marker `<id>.left-<records>-<tables>` and `left_out` in `last.json` say how much. While copies are incomplete, no earlier copy is deleted. More than 5 looks like an outage: no copy, tried again the next hour. If two runs in a row fail that way, the third accepts up to a tenth of all records missing. Their names are in the manifest's `left`, sealed; `recover.mjs check` counts them. `review`: complete, but a core kind is empty, has over 10% fewer records or holds over 25% less. After a person has looked, an empty file `accept/<id>` makes it the new normal.
 
 ## Switching on (each step needs the owner's yes)
 1. The owner opens the recovery page (built by `tools/recovery-page.mjs`), makes the key, saves it twice, sends the PUBLIC key.
@@ -47,8 +47,6 @@ Putting real records back is always the owner's separate decision. `tools/recove
 ## Limits
 - A copy is not one instant: each record is read at some moment during the run (seconds).
 - Up to 6 hours of changes can fall between two copies. `settings_old` covers part of that for saved lists.
-- Copies live in the same Cloudflare account as the originals. They protect against mistakes, bugs and damage, not against losing the whole account. A second place is a later decision.
 - A saved value that starts with a UTF-8 byte order mark may lose those three bytes. The server writes none.
 - Lose the recovery key and no copy can be opened. That is why it is saved twice and tested.
-- Whoever can deploy to this Cloudflare account could store a false copy. The lock stops them changing an old one.
 - `tools/cloud-test.mjs` rehearses a recovery on the real Cloudflare in test stores of its own.

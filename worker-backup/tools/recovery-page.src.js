@@ -1,5 +1,6 @@
 import { makeRecoveryKey } from "../src/seal.js";
 import { testKey, openCopy } from "../src/open.js";
+import { leftOutOf, whole } from "../src/copy.js";
 const $ = (id) => document.getElementById(id); let pair = null;
 const say = (el, good, lines) => { el.hidden = false; el.className = "out " + (good ? "good" : "bad"); el.replaceChildren(...lines.map((t) => { const p = document.createElement("div"); p.textContent = t; return p; })); };
 const copy = (el, b) => { el.select(); const done = () => { b.textContent = "Copied"; setTimeout(() => (b.textContent = b.dataset.t), 1500); }; b.dataset.t = b.dataset.t || b.textContent; (navigator.clipboard ? navigator.clipboard.writeText(el.value) : Promise.reject()).then(done, () => { if (document.execCommand("copy")) done(); }); };
@@ -21,8 +22,8 @@ $("test").onclick = async () => {
     if (fs.length === 1) return say(R, true, ["The recovery key opens this backup.", made, "Only the key was tested. Add the part files to test the contents."]);
     // Cloudflare's download can put the folder in front of the name or a number behind it
     const get = async (n) => { const f = fs.find((x) => new RegExp("(^|[^0-9a-z])" + n + "([^0-9]|$)").test(x.name)); return f ? new Uint8Array(await f.arrayBuffer()) : null; };
-    const recs = await openCopy(m, get, key), c = (p) => recs.filter((r) => r.k && r.k.startsWith(p)).length, t = (n) => recs.filter((r) => r.t === n && r.row).length;
-    say(R, true, ["This backup opens and is complete.", made, "Accounts: " + c("acct:"), "Saved boards: " + Math.max(c("settings:"), t("settings")), "Quest logs: " + c("quests:"), "Training builds: " + c("build:"), "Pay claims: " + t("claims"), "Records in all: " + recs.length]);
+    const recs = await openCopy(m, get, key), lacks = leftOutOf(m), c = (p) => recs.filter((r) => r.k && r.k.startsWith(p)).length, t = (n) => recs.filter((r) => r.t === n && r.row).length;
+    say(R, whole(m), [whole(m) ? "This backup opens and is complete." : lacks.records || lacks.tables ? "This backup opens, but it is INCOMPLETE. Left out when it was made: " + lacks.records + " records, " + lacks.tables + " whole tables. An earlier backup may have them." : "This backup opens, but it holds much less than the one before it. Find out why before you use it.", made, "Accounts: " + c("acct:"), "Saved boards: " + Math.max(c("settings:"), t("settings")), "Quest logs: " + c("quests:"), "Training builds: " + c("build:"), "Pay claims: " + t("claims"), "Records in all: " + recs.length]);
   } catch (e) { say(R, false, [WORDS[e.message] || "This backup could not be opened."]); }
   finally { $("test").disabled = false; }
 };
