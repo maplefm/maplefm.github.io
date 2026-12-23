@@ -1,5 +1,5 @@
 {
- "at": 1797979637497,
+ "at": 1797985151246,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -7,6 +7,54 @@
   "late": 0.02,
   "behind": 2,
   "min_rows": 300
+ },
+ "deals": {
+  "worlds": {
+   "Windia": {
+    "posted": 2,
+    "listed": 2,
+    "confirmed": 2,
+    "of": 2,
+    "hours": 1.3,
+    "found": 97,
+    "small": 34,
+    "unposted": 0,
+    "skipped": {
+     "cap": 38,
+     "late": 23
+    },
+    "doubled": 0,
+    "wait": {
+     "n": 2,
+     "half": 1.5,
+     "most": 1.5,
+     "p95": 1.5
+    },
+    "scans": 29851
+   },
+   "Zenith": {
+    "posted": 1,
+    "listed": 1,
+    "confirmed": 1,
+    "of": 1,
+    "hours": 1.3,
+    "found": 18,
+    "small": 7,
+    "unposted": 0,
+    "skipped": {
+     "late": 10
+    },
+    "doubled": 0,
+    "wait": {
+     "n": 1,
+     "half": 1.4,
+     "most": 1.4,
+     "p95": 1.4
+    },
+    "scans": 9350
+   }
+  },
+  "flags": []
  },
  "current": "2026.12.3.1",
  "scanners": {
@@ -43,16 +91,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 48838,
-   "room24": 48838,
-   "ch24": 48838,
-   "rows7": 121073,
-   "room7": 121073,
+   "rows24": 29851,
+   "room24": 29851,
+   "ch24": 29851,
+   "rows7": 103387,
+   "room7": 103387,
    "late7": 0,
    "chat24": 0,
-   "last": 1797979560,
+   "last": 1797982933,
    "ver": "",
-   "eq24": 19914,
+   "eq24": 12098,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -273,28 +321,25 @@
   }
  },
  "stream": {
-  "age_h": 0.8,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 39,
-  "shops_last_hour": 148
+  "live_classic": 43,
+  "shops_last_hour": 97
  },
  "unread": {
-  "eq24": 19914,
+  "eq24": 12098,
   "equnread24": 0,
   "rate24": 0.0,
   "tools": {
    "partner tool": {
-    "eq24": 19914,
+    "eq24": 12098,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-16": {
-   "bad row: 7dae (p range)": 90250
-  },
   "2026-12-17": {
    "bad row: 7dae (p range)": 67685
   },
@@ -311,19 +356,15 @@
    "bad row: 7dae (p range)": 88126
   },
   "2026-12-22": {
-   "bad row: 7dae (p range)": 75406
+   "bad row: 7dae (p range)": 81365
+  },
+  "2026-12-23": {
+   "bad row: 7dae (p range)": 1048
   }
  },
  "rejects": {
   "2026-12-18": {
    "simple: nothing kept: Maplemas Wreath (item_id 3992026 is Christmas wreath, not Maplemas Wreath)": 1
-  },
-  "2026-12-16": {
-   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 3,
-   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list); Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 12,
-   "simple: nothing kept: Holiday Mystery Fashion Crate (item_id 5222004 is not in the game's item list)": 11,
-   "simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list)": 1,
-   "simple: nothing kept: Snowman Cape (item_id 1107079 is not in the game's item list); Snowman Cape (item_id 1107079 is not in the game's item list)": 1
   }
  },
  "flags": []
