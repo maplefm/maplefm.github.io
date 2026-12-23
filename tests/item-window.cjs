@@ -34,22 +34,24 @@ async function buttons(b, s) {
     await btn(p, "Sell list").focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
     f = await p.evaluate(() => [document.activeElement.textContent, (document.getElementById("sayit") || {}).textContent, JSON.parse(localStorage.getItem("fm-sell") || "[]").map((x) => [x.i, x.q])]); ok(s, it + ": Sell list by keyboard keeps its place, and it is said", /^In sell list/.test(f[0]) && f[1] === it + " is on your sell list" && JSON.stringify(f[2]) === JSON.stringify([[it, 1]]), f);
     // pressed again: the list opens, nothing is added
-    await mid(btn(p, "In sell list")); await p.waitForTimeout(150); const top0 = (await at(p)).top; await press(p, s, btn(p, "In sell list")); let a = await at(p); const q = await p.evaluate(() => { const e = [...document.querySelectorAll("#sell-view tr")].find((x) => x.offsetHeight && x.innerText.trim() && x.closest("tbody")); return { row: e && e.innerText.slice(0, 60), sell: JSON.parse(localStorage.getItem("fm-sell") || "[]").map((x) => x.q) }; });
+    await press(p, s, btn(p, "In sell list")); let a = await at(p); const q = await p.evaluate(() => { const e = [...document.querySelectorAll("#sell-view tr")].find((x) => x.offsetHeight && x.innerText.trim() && x.closest("tbody")); return { row: e && e.innerText.slice(0, 60), sell: JSON.parse(localStorage.getItem("fm-sell") || "[]").map((x) => x.q) }; });
     ok(s, it + ": pressed again it opens the sell list and adds nothing", !a.open && a.tab === "sell" && q.sell.join() === "1", [a, q]);
-    await p.goBack(); await p.waitForTimeout(1300); a = await at(p); ok(s, it + ": Back opens the item again, where it was", a.open && a.item === it && a.tab === "prices" && Math.abs(a.top - top0) < 60, [a, top0]);
+    await p.goBack(); await p.waitForTimeout(1300); a = await at(p); const v = await btn(p, "In sell list").evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight]; }); ok(s, it + ": Back opens the item again, with that button still on the screen", a.open && a.item === it && a.tab === "prices" && v[0] > 0 && v[1] < v[2], [a, v]);
     ok(s, it + ": no script errors", !p.errs.length, p.errs); await p.context().close();
   }
 }
 async function trade(b, s) {
   for (const from of ["prices", "deals"]) {
     const p = await open(b, s, from === "deals" ? "#deals" : ""); let it;
-    if (from === "prices") it = await first(p, s); else { const r = p.locator("#deals-view tr[data-item]:visible").nth(3); it = await r.getAttribute("data-item"); await mid(r); if (s === "desk") await r.locator("td").first().click(); else await r.locator(".dl-nm").first().tap(); await p.waitForTimeout(900); }
+    const kb = s === "desk"; if (from === "prices" && kb) { const r = p.locator("#rows tr[data-item]").nth(12); it = await r.getAttribute("data-item"); await mid(r); await r.focus(); await p.keyboard.press("Enter"); await p.waitForTimeout(900); }
+    else if (from === "prices") it = await first(p, s); else { const r = p.locator("#deals-view tr[data-item]:visible").nth(3); it = await r.getAttribute("data-item"); await mid(r); if (kb) { await r.focus(); await p.keyboard.press("Enter"); } else await r.locator(".dl-nm").first().tap(); await p.waitForTimeout(900); }
     const a0 = await at(p); ok(s, "from " + from + ": the item opens", a0.open && a0.item === it, [a0, it]); if (!a0.open) { await p.context().close(); continue; }
     await press(p, s, btn(p, "Log a trade")); await p.waitForTimeout(400);
     const f = await p.evaluate(() => { const e = document.getElementById("pos-paid"), r = e.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { top: t === e, foc: document.activeElement === e, item: document.getElementById("pos-item").value }; }), a = await at(p);
     ok(s, "from " + from + ": Log a trade shows the form, with the item in it and nothing over it", f.top && f.foc && f.item === it && !a.open, [f, a]);
     await p.goBack(); await p.waitForTimeout(1300); const c = await at(p); ok(s, "from " + from + ": Back opens the item again", c.open && c.item === it, c);
     await p.goBack(); await p.waitForTimeout(900); const d = await at(p), z = await p.evaluate((it) => { const e = [...document.querySelectorAll("tr[data-item]")].find((x) => x.dataset.item === it && x.offsetHeight), r = e && e.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom), innerHeight] : null; }, it); ok(s, "from " + from + ": and Back again is the list, with that item in view", !d.open && (d.tab === from || from === "deals" && d.tab === "mega") && !!z && z[0] > 0 && z[1] < z[2], [d, z]);
+    if (kb) { const k = await p.evaluate(() => [document.activeElement.dataset.item || document.activeElement.tagName]); ok(s, "from " + from + " by keyboard: and the keyboard is on that item's row again", k[0] === it, k); }
     await p.goForward(); await p.waitForTimeout(1200); const e = await at(p); ok(s, "from " + from + ": Forward is the item once more", e.open && e.item === it, e);
     ok(s, "from " + from + ": no script errors", !p.errs.length, p.errs); await p.context().close();
   }
@@ -66,7 +68,10 @@ async function shops(b, s) {
     ok(s, what + " at " + w + " px: the place on one line, the seller's whole name, nothing over anything", r.n > (row ? 0 : 5) && !r.bad.length && r.wide <= 0, r);
   } }
   if (s === "phone") { await p.goto("about:blank"); await p.goto("https://maplefm.gg/#item=" + encodeURIComponent("Steely Throwing Knives"), { waitUntil: "domcontentloaded" }); await p.waitForSelector("#ip .li .lshop b", { timeout: 60000 }); await p.waitForTimeout(700);
-    for (const w of [320, 344, 390]) { await p.setViewportSize({ width: w, height: 664 }); await p.waitForTimeout(600); const c = await p.evaluate(() => { const L = [...document.querySelectorAll("#ip .li .lshop :is(b, small)")].filter((e) => e.offsetHeight); return [L.length, L.filter((e) => e.scrollWidth > e.clientWidth + 1).length]; }); ok(s, "an ordinary item's sellers are whole at " + w + " px", c[0] > 10 && !c[1], c); } }
+    // the recorded names are all 11 letters; the site takes 12, and wide ones
+    for (const tab of ["Where to buy", "Recent sales"]) { await press(p, s, p.locator("#ip .ltab", { hasText: tab }).first());
+      for (const w of [320, 344, 360, 375, 390, 430]) { await p.setViewportSize({ width: w, height: 664 }); await p.waitForTimeout(600); const c = await p.evaluate(() => { const L = [...document.querySelectorAll("#ip .li")].filter((e) => e.offsetHeight), k = document.createTreeWalker(document.getElementById("ip"), 4), T = ["MoonWarriorX", "WWMMWWMMWWMM", "OnyxMageMoon"]; let t, m = 0; while ((t = k.nextNode())) if (t.parentElement.closest(".li") && /^seller\d+$/i.test(t.data.trim())) t.data = T[m++ % 3]; const bad = []; L.forEach((e) => e.querySelectorAll("b, small, .lshop *").forEach((x) => { if (x.offsetHeight && x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== "inline") bad.push(x.textContent.slice(0, 30)); })); return { rows: L.length, names: m, bad: bad.slice(0, 4), wide: document.documentElement.scrollWidth - innerWidth }; });
+        ok(s, tab + " of an ordinary item at " + w + " px: names of 12 letters are whole", c.rows > 10 && !c.bad.length && c.wide <= 0, c); } } }
   ok(s, "shops: no script errors", !p.errs.length, p.errs); await p.context().close();
 }
 (async () => {

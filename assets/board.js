@@ -7369,12 +7369,13 @@ function holdNote(seen, post, bits, t, open, rec) {
   };
   // from an open item to My Items: the window closes, so the form or list isn't behind it. The item keeps its own step in
   // the history, so Back opens it again, where it was, over the view it was opened from (Dec 23 2026)
+  var KBACK = null;   // the row a keyboard had opened that item from: closing the item after Back goes back to it too
   function fromCard(t, then) {
     var it = state.sel, y = CARD_Y, from = state.tab;
     if (CARD || !cardOpen()) { state.tab = t; render(); if (then) then(); return; }
     try { history.replaceState({ fmcard: (history.state || {}).fmcard, fmv: from, y: Math.round(y), sy: $("side").scrollTop }, "", "#item=" + encodeURIComponent(it)); history.pushState(null, "", location.href); } catch (e) {}
     if (NBK[from]) NBAT[NBK[from]] = { y: y, t: from };
-    KFROM = null; closeCard(true); window.scrollTo(0, 0); CARD_Y = 0; $("tab-" + t).click();
+    KBACK = KFROM; KFROM = null; closeCard(true); window.scrollTo(0, 0); CARD_Y = 0; $("tab-" + t).click();
     if (then) then(); else { var h = $("tab-" + t); h.focus({ preventScroll: true }); }
     CARD_Y = window.scrollY; navStamp();
   }
@@ -7383,7 +7384,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var s = history.state || {}, t = s.fmv; if (!t || t === state.tab || cardOpen()) return false;
     window.scrollTo(0, 0); $("tab-" + (t === "mega" && $("tab-mega").hidden ? "deals" : t)).click(); window.scrollTo(0, s.y || 0);
     try { history.replaceState(s, "", "#item=" + encodeURIComponent(n)); } catch (e) {}
-    pick(n, true); cardFocus(null, n);
+    KFROM = KBACK; pick(n, true); cardFocus(null, n);
     if (s.sy) [0, 300, 900].forEach(function (d) { setTimeout(function () { if (state.sel === n && cardOpen() && $("side").scrollTop < 2) $("side").scrollTop = s.sy; }, d); });
     return true;
   }
