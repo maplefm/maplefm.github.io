@@ -536,6 +536,11 @@ jobs:
           node tests/front-features.cjs phone & P=$!
           node tests/front-features.cjs desk; D=$?
           wait $P && exit $D
+      - name: "Report only: an item's window (its buttons open what they say in front, Back returns, the shops can be read on any phone)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/item-window.cjs
       - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
         continue-on-error: true
         env:

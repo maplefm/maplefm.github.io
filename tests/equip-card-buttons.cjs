@@ -14,9 +14,10 @@ const WANT = ["Watch", "Sell list", "Stat alert", "Log a trade"];
         await p.goto("https://maplefm.gg/" + q + "#item=" + encodeURIComponent(item), { waitUntil: "load", timeout: 60000 });
         await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip > .eqb1 .b2, #ip > .ih"); }, null, { timeout: 90000 }).catch(() => {});
         await p.waitForTimeout(800);
-        // the ordinary card keeps them in its "More stats" fold (watch and alerts), drawn when the fold is opened
+        // the card before B1 may keep them in its "More stats" fold, drawn when the fold is opened. Watch is at the top of
+        // the window (Dec 23 2026): one button for it, not two
         if (!(await p.$("#ip .panelbtns")) && (await p.$("#ip .morew > .cfb"))) { await p.click("#ip .morew > .cfb"); await p.waitForTimeout(600); }
-        const r = await p.evaluate(() => ({ b1: !!document.querySelector("#ip > .eqb1 .b2"), btns: [...document.querySelectorAll("#ip .panelbtns .pbtn")].filter((b) => b.offsetWidth > 0).map((b) => b.textContent.trim()), n: document.querySelectorAll("#ip .panelbtns").length }));
+        const r = await p.evaluate(() => ({ b1: !!document.querySelector("#ip > .eqb1 .b2"), btns: [...document.querySelectorAll("#side .cstar, #ip .panelbtns .pbtn")].filter((b) => b.offsetWidth > 0).map((b) => b.textContent.trim()), n: document.querySelectorAll("#ip .panelbtns").length }));
         const tag = `${view}, ${item}${q ? " " + q : ""} (${which})`;
         if (which === "B1 equipment card") ok(`${tag}: the B1 card is drawn (or this proves nothing)`, r.b1, JSON.stringify(r));
         for (const w of WANT) {

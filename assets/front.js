@@ -129,7 +129,8 @@
   var pen = document.createElement("canvas").getContext("2d");
   function hint() { var c = getComputedStyle(q), w = q.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 4, t; pen.font = c.fontWeight + " " + c.fontSize + " " + c.fontFamily; t = ["Search any item, monster, quest or map", "Search items, quests, maps", "Search items", "Search"].filter(function (x) { return pen.measureText(x).width <= w; })[0] || "";   // only the glass, where not one word fits
      if (q.placeholder !== t) q.placeholder = t; }
-  hint(); if (window.ResizeObserver) new ResizeObserver(hint).observe(q); if (document.fonts && document.fonts.ready) document.fonts.ready.then(hint); new MutationObserver(hint).observe(q, { attributes: true, attributeFilter: ["placeholder"] });
+  hint(); if (window.ResizeObserver) { var hq = 0; new ResizeObserver(function () { if (!hq) hq = requestAnimationFrame(function () { hq = 0; hint(); }); }).observe(q); }   // next frame: changing the hint inside the callback makes Safari report a loop
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(hint); new MutationObserver(hint).observe(q, { attributes: true, attributeFilter: ["placeholder"] });
   var SS = null, sugg = $("sugg");
   function more() {
     var v = q.value.trim().toLowerCase(); if (sugg.hidden || v.length < 2) return;

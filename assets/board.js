@@ -2275,8 +2275,9 @@
       p.then(function () { flash(img, "✓"); }, function () { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = i.item.replace(/[^\w]+/g, "-") + "-clubfm.png"; a.click(); flash(img, "⬇"); });
     }); });
     // the watchlist star: the price list no longer carries one on every row, so an item is watched from its own card
-    var st = el("button", "sh cstar"); st.type = "button"; function face() { var w = !!WATCH[i.item]; st.textContent = w ? "★" : "☆"; st.setAttribute("aria-pressed", w); st.setAttribute("aria-label", "Watch " + showName(i.item)); st.title = w ? "On your watchlist. Tap to take it off" : "Add to your watchlist"; } face();
+    var st = el("button", "sh cstar"); st.type = "button"; function face() { var w = !!WATCH[i.item]; st.textContent = w ? "★ Watching" : "☆ Watch"; st.setAttribute("aria-pressed", w); st.setAttribute("aria-label", (w ? "Watching " : "Watch ") + showName(i.item)); st.title = w ? "On your watchlist. Tap to take it off" : "Add to your watchlist"; } face();
     st.addEventListener("click", function (e) { e.stopPropagation(); if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); face(); $("wcount").textContent = Object.keys(WATCH).length; if (state.wonly) renderView(); });
+    st.dataset.fk = "star"; link.dataset.fk = "link"; img.dataset.fk = "pic";
     box.appendChild(st); box.appendChild(link); box.appendChild(img); return box;
   }
   function priceCard(i) {
@@ -5603,7 +5604,10 @@ function holdNote(seen, post, bits, t, open, rec) {
       [":scope > .lbuy", ".salesw .list"].forEach(function (q) { var x = ip.querySelector(q); if (x && x.scrollTop > 0) keep.push([q, x.scrollTop]); });
     }
     var was = ip && ip.dataset.item;
+    // the window is drawn again on a press and on every live update: a keyboard stays on the button it was on
+    var fo = document.activeElement, fk = fo && fo.dataset && fo.dataset.fk && $("side").contains(fo) ? fo.dataset.fk : "";
     try { renderItem1(); } finally { RIW = 0; }
+    if (fk && was === state.sel && !document.contains(fo)) { var fn = $("side").querySelector('[data-fk="' + fk + '"]'); if (fn) fn.focus({ preventScroll: true }); }
     if (ip && was && was === state.sel) keep.forEach(function (k) { var x = typeof k[0] === "string" ? ip.querySelector(k[0]) : k[0]; if (x) x.scrollTop = k[1]; });
     if (ip) ip.dataset.item = state.sel || "";
   }
@@ -5689,7 +5693,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "eqv", "pbstat", "pbstack", "wtb", "lhead", "lbuy", "minebox", "salesw", "mkt"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "eqv", "pbstat", "pbstack", "wtb", "lhead", "lbuy", "minebox", "salesw", "mkt", "panelbtns"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
@@ -5706,7 +5710,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (i && ITEMPAGES[i.item] && idOf(i.item)) { var fl = el("a", "fullh", "Full price history, quests and drops →"); fl.href = "/item/" + itemSlug(i.item) + "/"; ph.box.querySelector(".cfb").after(fl); }
     ip.appendChild(ph.box);
     if (rest.length) {
-      var ms = foldBox("morew", "More stats", "grades, drops, buyers in chat, watch and alerts", "more");
+      var ms = foldBox("morew", "More stats", "grades, drops, buyers in chat", "more");
       if (ms.open) rest.forEach(function (k) { ms.body.appendChild(k); });
       ip.appendChild(ms.box);
     }
@@ -6106,17 +6110,19 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
     $("wiki").appendChild(shareBox(i));
-    // Watch, Sell list, Stat alert (a Mega Deals benefit) and Log a trade, under every item card. The B1 equipment card
-    // returned before them from Dec 22 2026 (site audit SA-77), so they were missing on equipment.
+    // Sell list, Stat alert (a Mega Deals benefit) and Log a trade, under every item card. The B1 equipment card returned
+    // before them from Dec 22 2026 (site audit SA-77), so they were missing on equipment. Watch is at the top of the
+    // window, in reach before any scrolling, and only there: twice was one too many (Dec 23 2026)
     function itemBtns(i) {
-      var btns = el("div", "panelbtns");
-      var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
-      stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
-      var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
-      as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
-      if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
-      var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
-      pb.addEventListener("click", function () { state.tab = "pos"; render(); pform("buy", i.item, 1, 0); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); }); btns.appendChild(pb);
+      var btns = el("div", "panelbtns"), add = function (fk, t, tip, go) { var b = el("button", "pbtn", t); b.type = "button"; b.dataset.fk = fk; if (tip) b.title = tip; b.addEventListener("click", go); btns.appendChild(b); return b; };
+      var listed = SELL.some(function (s) { return s.i === i.item; });
+      // pressed again it opens the list: it used to add a second one without a word
+      add("sell", listed ? "In sell list · Open" : "+ Sell list", listed ? "On your sell list. Opens the list" : "Add one to your sell list", function () {
+        if (SELL.some(function (s) { return s.i === i.item; })) { fromCard("sell"); return; }
+        addSell(i.item, 1); render(); sayIt(showName(i.item) + " is on your sell list");
+      });
+      if (i.equip) add("alert", "🔔 Stat alert", "Get a Discord DM when this item is read with the stats you want (Mega Deals)", function () { alertDlg(i.item); });
+      add("trade", "+ Log a trade", "Log that you bought or sold this, to track your profit in My positions", function () { fromCard("pos", function () { pform("buy", i.item, 1, 0); $("pos-paid").scrollIntoView({ block: "center" }); }); });
       return btns;
     }
     // equipment: the B1 card (owner approved Dec 22 2026). If it can't load or draw, the card before it is shown instead
@@ -7361,6 +7367,28 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!card) try { history.pushState(null, "", location.href); } catch (e) {}
     var was = NBAT[k]; navShow(was ? was.t : k === "prices" ? "prices" : k === "items" ? "sell" : "mega", was ? was.y : 0);
   };
+  // from an open item to My Items: the window closes, so the form or list isn't behind it. The item keeps its own step in
+  // the history, so Back opens it again, where it was, over the view it was opened from (Dec 23 2026)
+  function fromCard(t, then) {
+    var it = state.sel, y = CARD_Y, from = state.tab;
+    if (CARD || !cardOpen()) { state.tab = t; render(); if (then) then(); return; }
+    try { history.replaceState({ fmcard: (history.state || {}).fmcard, fmv: from, y: Math.round(y), sy: $("side").scrollTop }, "", "#item=" + encodeURIComponent(it)); history.pushState(null, "", location.href); } catch (e) {}
+    if (NBK[from]) NBAT[NBK[from]] = { y: y, t: from };
+    KFROM = null; closeCard(true); window.scrollTo(0, 0); CARD_Y = 0; $("tab-" + t).click();
+    if (then) then(); else { var h = $("tab-" + t); h.focus({ preventScroll: true }); }
+    CARD_Y = window.scrollY; navStamp();
+  }
+  // Back or Forward to an item left that way: its own view first, then the item, at the place it was read
+  function backToCard(n) {
+    var s = history.state || {}, t = s.fmv; if (!t || t === state.tab || cardOpen()) return false;
+    window.scrollTo(0, 0); $("tab-" + (t === "mega" && $("tab-mega").hidden ? "deals" : t)).click(); window.scrollTo(0, s.y || 0);
+    try { history.replaceState(s, "", "#item=" + encodeURIComponent(n)); } catch (e) {}
+    pick(n, true); cardFocus(null, n);
+    if (s.sy) [0, 300, 900].forEach(function (d) { setTimeout(function () { if (state.sel === n && cardOpen() && $("side").scrollTop < 2) $("side").scrollTop = s.sy; }, d); });
+    return true;
+  }
+  // a word for a screen reader about something that changed without the focus moving
+  function sayIt(t) { var b = $("sayit"); if (!b) { b = el("div", "sr"); b.id = "sayit"; b.setAttribute("role", "status"); document.body.appendChild(b); } b.textContent = ""; setTimeout(function () { b.textContent = t; }, 60); }
   // Back or Forward to a step of another view: that view again, at the place it was left
   function navBack() {
     var s = history.state, t = s && s.fmv || NAVHASH[location.hash]; if (!t || t === state.tab || !NBK[t]) return;
@@ -7757,7 +7785,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   window.addEventListener("popstate", function () {
     var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); navBack(); return; }
     var n = ""; try { n = decodeURIComponent(m[1]); } catch (e) { return; }
-    if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen())) pick(n, true);
+    if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen()) && !backToCard(n)) pick(n, true);
   });
   // The board shows only the columns that fit its box, dropping the least needed first, so no column is ever cut in half
   // at the edge of a phone or tablet: Volume, then Trend, Cheapest now, Sales, and last 24h. Item and Typical always stay.
