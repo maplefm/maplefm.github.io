@@ -7,7 +7,7 @@ A confirmed field replaces the value from the game files and leaves the quest's 
 gets 'seen': {fields, date}. An entry whose id and name don't both match is skipped and named, never applied to the
 wrong quest. Running it twice changes nothing the second time.
 """
-import json, os, sys
+import json, os, sys, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = {"exp", "meso", "fame", "get", "need", "kill", "lv", "start"}
@@ -169,6 +169,21 @@ def apply_players(guide, reports):
     return changed
 
 
+def apply_ended(guide, now=None):
+    """An event quest whose window has closed is marked ended, also on the last good guide kept while the wiki is down
+    (Dec 2026: the guide stayed frozen for weeks, so five events that closed Dec 9-16 still read as running). Same test
+    as the full build and the weekly fact check: the game's end time ('to') is before now, in UTC."""
+    now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    n = 0
+    for q in guide.get("quests") or []:
+        to = q.get("to")
+        if q.get("ended") or not to: continue
+        try: end = datetime.datetime.fromisoformat(str(to)[:16])
+        except ValueError: continue
+        if end < now: q["ended"] = True; n += 1
+    return n
+
+
 if __name__ == "__main__":
     p = sys.argv[1]
     g = json.load(open(p, encoding="utf-8"))
@@ -179,5 +194,6 @@ if __name__ == "__main__":
     print("quests reported: %d quests changed" % apply_reported(g))
     print("drops sourced: %d added" % apply_drops(g))
     print("start towns fixed: %d" % apply_towns(g))
+    print("events closed since the guide was built: %d" % apply_ended(g))
     json.dump(g, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("quests_seen: %d quests changed" % n)

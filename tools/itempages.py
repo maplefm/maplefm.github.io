@@ -292,7 +292,8 @@ def facts(name, GUIDE):
 
 
 STATN = {"ATT": "Weapon attack", "MATT": "Magic attack", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "Max HP", "MP": "Max MP",
-         "WDEF": "Weapon defense", "MDEF": "Magic defense", "ACC": "Accuracy", "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump"}
+         "WDEF": "Weapon defense", "MDEF": "Magic defense", "ACC": "Accuracy", "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump",
+         "CRIT": "Crit rate", "CRITDMG": "Crit damage"}   # site audit SA-75: 89 pages left out the item's own crit lines
 
 
 def equip_html(row, kinds):
@@ -419,6 +420,14 @@ def card_jump(name):
     """Links people share end in #card: the page sends the visitor straight to the item's live card on the board.
     Discord and search engines never see the part after #, so they still read this page's own title, price and picture."""
     return "<script>if(location.hash===\"#card\")location.replace(\"/#item=\"+encodeURIComponent(" + json.dumps(name).replace("<", "\\u003c") + "))</script>"
+
+
+# The page is built with Windia's numbers and item/live.js takes them off for a visitor of another world, but on a slow
+# connection the page is drawn before that file arrives. Until it has run, such a visitor sees the item's name and
+# "Loading", never Windia's numbers (owner, Dec 22 2026: no temporary display of the wrong world's prices). Sits right
+# after the name, before the first number, and names the worlds the way live.js does (FM_WORLDS there).
+OTHER_WORLD = """<style>.fm-ow .lay-item section>:not(.hd):not(#owl),.fm-ow .lay-item .hd .sub,.fm-ow #upd{visibility:hidden}</style><script>(function(d){try{var m=/[?&]w=([a-z]+)/i.exec(location.search),w=(m?m[1]:localStorage.getItem("fm-world")||"").toLowerCase(),W={zenith:"Zenith"}[w];if(!W)return;d.documentElement.classList.add("fm-ow");d.title=d.querySelector(".hd h1").textContent+" in "+W+" · Club FM";d.currentScript.insertAdjacentHTML("beforebegin",'<p class="note" id="owl">Loading '+W+"'s price.</p>");window.FM_OW=W}catch(e){}})(document)</script>"""
+OTHER_WORLD_ERR = "var o=document.getElementById(&#39;owl&#39;);if(o)o.textContent=FM_OW+&#39;\\&#39;s price didn\\&#39;t load. Reload the page to try again.&#39;"
 
 
 def og_url(s, r):
@@ -872,7 +881,7 @@ def main():
         v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) == 2 and all(r["v2p"]) else None
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
-{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
+{OTHER_WORLD}{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"From asking prices · " if asked(r) and not top else "" if top or firm(r) else "No sure typical yet, the range is what was seen"}{f'<span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else "From sales players watched" if (top or firm(r)) and not asked(r) else ""} · <a href="/how-it-works.html#grades">how prices work</a></p>
 {f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in (lines[1:] or lines))}</ul>
@@ -897,7 +906,7 @@ def main():
             last = _sec(faq + more, "", "More")
             cols = [left, day, _sec(guide, "", "How to get") + last] if guide and day else [left, day + _sec(guide, "", "How to get") + last]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=8" defer></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=10" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},

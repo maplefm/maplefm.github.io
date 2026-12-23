@@ -1,9 +1,11 @@
 // What an iPhone does that a browser on a computer doesn't: it draws no mark to clear a search box, and it zooms the page
 // in when a box with letters under 16px is tapped. Also: the tables of the class guides fit a phone, prices included, and
 // the answer to a shop look up is said to a screen reader.
-// Offline: everything comes from this checkout. Run: NODE_PATH=$(npm root -g) node tests/phone-boxes.cjs    ROOT=<checkout>
+// Offline: everything comes from this checkout, except pages found in BUILT, folders of freshly built pages (the ones in the
+// checkout are the last daily build). Run: BUILT=/tmp/ip,/tmp/wp NODE_PATH=$(npm root -g) node tests/phone-boxes.cjs    ROOT=<checkout>
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path");
 const ROOT = process.env.ROOT || path.join(__dirname, "..");
+const BUILT = (process.env.BUILT || "").split(",").filter(Boolean);
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 let bad = 0; const ok = (n, c, note) => { if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + n + (c || note === undefined ? "" : " | " + note)); };
 const SEARCH = [["/items/", "#q"], ["/maps/", "#mq"], ["/quests/", "#qfind"], ["/shortcuts.html", "#q"], ["/shop.html", "#q"], ["/quests.html", "#s"], ["/map.html#maps", "#mapq"]];
@@ -14,7 +16,7 @@ const GUIDES = ["assassin", "crossbowman", "page-blunt", "ice-lightning-staff", 
   for (const [dev, o] of [["phone", { viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true }], ["computer", { viewport: { width: 1366, height: 900 } }]]) {
     const c = await b.newContext(Object.assign({ serviceWorkers: "block" }, o));
     await c.route("**/*", (r) => r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" }, body: "" }));
-    await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ contentType: MIME[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+    await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let u = decodeURIComponent(new URL(r.request().url()).pathname); if (u.endsWith("/")) u += "index.html"; let f = path.join(ROOT, u); for (const d of BUILT) if (fs.existsSync(path.join(d, u))) f = path.join(d, u); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ contentType: MIME[path.extname(f)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
     const SHOP = { "Nobody": [200, { found: false }], "Broken": [500, { error: "Try again in a minute." }], "MadeUpShop": [200, { found: true, name: "MadeUpShop", t: Date.now() / 1000 - 600, room: "FM7", ch: 3, rows: [{ item: "Screw", price: 200, qty: 5, stats: "", t: 1 }, { item: "Leather", price: 30, qty: 1, stats: "", t: 1 }] }] };
     await c.route(/api\.maplefm\.gg\/shop\?ign=/, (r) => { const s = SHOP[new URL(r.request().url()).searchParams.get("ign")]; return r.fulfill({ status: s[0], contentType: "application/json", headers: { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" }, body: JSON.stringify(s[1]) }); });
     const p = await c.newPage();

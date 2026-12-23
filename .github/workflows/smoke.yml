@@ -32,7 +32,7 @@ jobs:
     concurrency:
       group: smoke-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
+    timeout-minutes: 45       # Dec 23 2026: the job now runs 34-37 min (world switch ~5.5, smoke.cjs ~6.5, ledger ~3.3) and the limit alone cut it at 35. More time, no test dropped; a hung step still stops at 45. (Dec 20: 25 -> 35 for the same reason.)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,6 +66,10 @@ jobs:
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
+      - name: Top gainers and losers leave weapons and armor out
+        run: python3 tests/report-movers.py
+      - name: Market report never replaces a saved day with fewer sales
+        run: python3 tests/report-days.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
@@ -144,6 +148,8 @@ jobs:
           print(len(u),'item pages in the sitemap,',len(bad),'noindex:',bad[:5]); sys.exit(1 if bad or len(u)<1000 else 0)"
       - name: Built pages link only to pages that exist
         run: python3 tests/links.py /tmp/ip
+      - name: Equipment pages show the item's own stats (crit rate and crit damage too, site audit SA-75)
+        run: python3 tests/itempage-stats.py /tmp/ip .
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
       - run: node tools/smoke.cjs
@@ -275,7 +281,7 @@ jobs:
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
-        run: python3 tests/questseen.py && python3 tests/stream-quests.py
+        run: python3 tests/questseen.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
       - name: Cloudflare R2 copy
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log
@@ -289,7 +295,7 @@ jobs:
       - name: A screen reader gets a name for every control, and "up" or "down" for every price move
         run: node tests/reader-names.cjs
       - name: Search boxes can be cleared on an iPhone, no box zooms the page in, guide tables fit a phone, a shop look up is spoken
-        run: node tests/phone-boxes.cjs
+        run: BUILT=/tmp/wp,/tmp/ip node tests/phone-boxes.cjs
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
       # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during
@@ -340,7 +346,7 @@ jobs:
           node tests/world-prefetch.cjs
           node tests/market-worlds-ux.cjs chromium
           node tests/market-private-ux.cjs chromium
-          node tests/item-world-ux.cjs chromium
+          ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
       - name: Partner links keep working
@@ -369,6 +375,10 @@ jobs:
       # Dec 14: the daily site note survives a missing bookmark, never reposts a backlog and never calls a failure a success
       - name: Daily site note (no network)
         run: python3 tests/sitenews.py
+      # the news step as the job itself runs it, from the workflow file: posts new game news once, survives Nexon not
+      # answering, and fails the job when the program can't start
+      - name: Maple News job (no network)
+        run: python3 tests/maplenews-job.py
       - name: Wiki quest prerequisites
         run: python3 tests/wikiquestpre.py
       - name: Item guide status (a kept guide is on record, never passed off as a fresh build)
@@ -481,6 +491,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/settings-save.mjs
+      - name: A long-time player's saves stay under the server's size limit (old "moves seen" marks trimmed, scanner tiers kept in the browser)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/settings-size.mjs && node --experimental-sqlite tests/saved-size.mjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:

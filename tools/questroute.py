@@ -81,6 +81,9 @@ for q in G["quests"]:
     elif q.get("rep"): why = "repeatable, listed apart"
     elif JOB == -1 and q.get("jobs") and 0 not in q["jobs"]: why = "job advancement, shown at the job stop"
     elif JOB is not None and JOB != -1 and q.get("jobs") and 0 not in q["jobs"] and JOB not in q["jobs"]: why = "another class's version of a class quest"
+    # a quest only the game files list so far (tools/questgame.py, while the wiki is down) stays off the route until
+    # the full guide confirms it: where it starts and what unlocks it aren't checked yet
+    elif q.get("src") == "game": why = "new quest, not confirmed yet"
     elif not start_map(q): why = "start place not in our map data"
     elif hops(START, start_map(q)) is None: why = "start map not reachable on our map graph"
     (OFF if why else ON).append((q, why))
