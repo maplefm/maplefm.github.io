@@ -67,7 +67,9 @@ async function deals(b, s) {
     await close(p, s); r = await Q(p); ok(s, name + ": closing it is back at the same deals, the word still there", !r.card && r.tab === tab && r.v === word && r.rows.length === few.length, r);
     await press(p.locator("#qclr"), s); await p.waitForTimeout(600); r = await Q(p); ok(s, name + ": Clear brings every deal back", r.tab === tab && r.rows.length === all.length && !r.sugg, [all.length, r.rows.length]);
     await type(p, s, "zzqx"); r = await Q(p); ok(s, name + ": a word no deal has says so, and doesn't call the market empty", !r.rows.length && await p.evaluate((t) => /No .*match/.test(document.querySelector("#" + t + "-view").innerText) && !/last 24 hours$|No deals in view|under typical in the last day/m.test([...document.querySelectorAll("#" + t + "-view .empty")].filter((e) => e.offsetHeight).map((e) => e.innerText).join(" ")), tab), await p.evaluate((t) => document.querySelector("#" + t + "-view").innerText.slice(0, 300), tab));
-    await type(p, s, word); await p.keyboard.press("Enter"); await p.waitForTimeout(400); await press(p.locator("#" + tab + "-view button:visible", { hasText: "in all prices" }), s); await p.waitForTimeout(900); r = await Q(p);
+    await type(p, s, word); await p.keyboard.press("Enter"); await p.waitForTimeout(400);
+    if (s === "side") { const h = await p.evaluate((t) => { const e = document.querySelector("#" + t + "-view .dl-bar"); return e ? Math.round(e.getBoundingClientRect().height) : 0; }, tab); ok(s, tab + ": the searched list's buttons leave a phone on its side room for deals", h > 0 && h <= 125, h); }
+    await press(p.locator("#" + tab + "-view button:visible", { hasText: "in all prices" }), s); await p.waitForTimeout(900); r = await Q(p);
     ok(s, name + ": one press shows every price for the same word", r.tab === "prices" && r.v === word && !r.card && hit(r.rows.slice(0, 5)), [r.tab, r.v, r.rows.slice(0, 8)]);
     await press(p.locator("#qclr"), s); await p.waitForTimeout(500);
   }

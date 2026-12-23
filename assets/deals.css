@@ -29,6 +29,8 @@
 .dl-n { font-weight: 700; color: var(--ink); }
 .dls .dl-info button { font-size: 13px; min-height: 36px; border-radius: 999px; background: none; }
 .dls .dl-all, .dls .dl-clr { border: 0; padding: 0; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+/* a searched list on a phone on its side: count, tag and way out share one line under the buttons instead of four beside them */
+.dl-w2 .dl-info:has(.dl-look) { flex-basis: 100%; }
 .dls .dl-info .dl-look { border: 0; padding: 0; min-height: 44px; text-align: left; color: var(--accent-ink); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .dls .dl-chip { border: 1px solid var(--line2); padding: 0 12px; color: var(--ink); }
 .dl-fp { border: 1px solid var(--line); border-width: 1px 0; background: var(--panel2); padding: 12px; margin-bottom: 10px; display: grid; gap: 14px 24px; }
