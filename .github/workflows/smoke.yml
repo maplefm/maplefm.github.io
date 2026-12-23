@@ -70,6 +70,8 @@ jobs:
         run: python3 tests/report-movers.py
       - name: Market report never replaces a saved day with fewer sales
         run: python3 tests/report-days.py
+      - name: Market report page names the world, offers only closed days and says what the sales figures are
+        run: node tests/report-page.cjs
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |

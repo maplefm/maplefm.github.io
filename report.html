@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Market Close · Club FM</title>
 <link rel="canonical" href="https://maplefm.gg/report.html">
-<meta name="description" content="End of day report for the MapleStory Classic Free Market: sales recorded, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market: sales recorded, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="End of day report for the MapleStory Classic Free Market in Windia: sales recorded, biggest movers and most traded items."><meta property="og:title" content="Market Close · Club FM"><meta property="og:description" content="End of day report for the MapleStory Classic Free Market in Windia: sales recorded, biggest movers and most traded items."><meta property="og:image" content="https://maplefm.gg/og.png"><meta property="og:url" content="https://maplefm.gg/report.html"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -244,11 +244,11 @@ body > .wrap{min-height:100vh;align-content:start}
     if (range) {
       r = range;
       $("h1").textContent = range.label === "All time" ? "All Time" : range.label + " in Review";
-      $("sub").textContent = shortDate(range.start) + " to " + dayName(range.end);
+      $("sub").textContent = "Windia · " + shortDate(range.start) + " to " + dayName(range.end);
     } else {
       r = (R.days && R.days[day]) || R;
       $("h1").textContent = "Market Close";
-      $("sub").textContent = dayName(day) + (at === DAYS.length - 1 ? " · latest report" : "");
+      $("sub").textContent = "Windia · " + dayName(day) + (at === DAYS.length - 1 ? " · latest report" : "");
       $("prev").disabled = at <= 0; $("next").disabled = at >= DAYS.length - 1;
     }
     var b = $("body"); b.textContent = "";
@@ -300,7 +300,8 @@ body > .wrap{min-height:100vh;align-content:start}
   function load(i) {
     if (i >= SRC.length) { $("sub").textContent = "No report yet. The first one is made at midnight Eastern."; $("body").textContent = ""; return; }
     fetch(SRC[i] + "?t=" + Date.now()).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
-      R = j; DAYS = Object.keys(j.days || {}).sort(); if (!DAYS.length) DAYS = [j.day];
+      // a day after the report's own day hasn't closed yet (its figures are partial): it isn't offered
+      R = j; DAYS = Object.keys(j.days || {}).filter(function (d) { return !j.day || d <= j.day; }).sort(); if (!DAYS.length) DAYS = [j.day];
       var want = location.hash.slice(1); if (j.ranges && j.ranges[want]) TAB = want;
       at = DAYS.indexOf(want); if (at < 0) at = DAYS.indexOf(j.day); if (at < 0) at = DAYS.length - 1;
       show();

@@ -113,6 +113,8 @@ def wording(root):
     check("page: quantity-unknown count said apart", '"Quantity unknown for "' in page and '"Quantity unknown for some sales."' in page, True)
     check("page: Most traded 'At least' before the volume", "atLeast(money(x.volume), on && (x.unread || x.unread_days_missing))" in page, True)
     check("page: 'Sales recorded' with the visible note", '["Sales recorded", ' in page and "can't confirm the trade went through" in page and "not market totals or market trends" in page, True)
+    check("page: names the world on day and range views", page.count('"Windia · "') == 2, True)
+    check("page: a day after the report's own day is not offered", "return !j.day || d <= j.day;" in page, True)
     check("page: marks only while the switch is on", "var on = R.unread_counts === true;" in page, True)
     check("page: no 'count not read' left", "count not read" not in page.lower() and "its with" not in page, True)
     return res
