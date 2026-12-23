@@ -117,6 +117,7 @@ def outbox(kind, embeds, thread, until=0):
 # have arrived), or "queued" (in another world's outbox: the Worker posts it and tools/zflush.py brings back when). It
 # never holds the webhook address.
 LAST = {}
+LOST = []       # tries of the post under way whose answer never came: it may have arrived, and the next try sends it again
 
 def _say(kind, *what):
     """to the job's log, which anyone can read. Never about a Mega Deal: that one exists is the members' news for its first
@@ -163,6 +164,7 @@ def post(kind, content=None, embeds=None, thread=None, once=False, until=0):
             LAST = {"status": "uncertain", "code": type(e).__name__}
             # nobody answered the door: it can't have arrived, so a deal may be sent again (job_deals)
             if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
+            else: LOST.append(kind)
             _say(kind, type(e).__name__)
             if once: return False
             time.sleep(2)
@@ -1132,6 +1134,7 @@ def post_files(kind, files, embeds, once=False):
             LAST = {"status": "uncertain", "code": type(e).__name__}
             # nobody answered the door: it can't have arrived
             if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
+            else: LOST.append(kind)
             print("discord", kind, type(e).__name__)
             if once: return False
             time.sleep(2)
@@ -1612,6 +1615,7 @@ def post_file(kind, png, fname, embeds):
         except Exception as e:
             LAST = {"status": "uncertain", "code": type(e).__name__}
             if isinstance(getattr(e, "reason", None), (ConnectionRefusedError, socket.gaierror)): LAST["unsent"] = True
+            else: LOST.append(kind)
             print("discord", kind, e); time.sleep(2)
     return False
 
@@ -1755,17 +1759,55 @@ def job_potd(summary_path, state_path):
 # The end line names posts by kind and never the members' deals (those stay members' until their time is up).
 LOUD = os.environ.get("POSTS_LOUD") == "1"
 FAILED, UNCLEAR = [], []
+NOTES = []      # (kind, what happened) of every post that didn't simply land, loud or not: tell() leaves them with the run
 def _counted(f):
     def g(kind, *a, **k):
         global LAST
         if LOUD and not WORLD: LAST = {}      # an older post's record must not speak for this one
+        LOST.clear()
         ok = f(kind, *a, **k)
-        if WORLD or not LOUD: return ok
+        if WORLD: return ok
+        unclear = not ok and (bool(LOST) or (LAST.get("status") == "uncertain" and not LAST.get("unsent")))
+        if ok:
+            NOTES[:] = [x for x in NOTES if x[0] != kind or x[1] not in ("refused", "not reached")]; NOTES.append((kind, "landed"))
+        else: NOTES.append((kind, "unknown" if unclear else "not reached" if LAST.get("unsent") else "refused"))
+        if len(LOST) + bool(ok) > 1: NOTES.append((kind, "maybe sent twice"))
+        if not LOUD: return ok
         if ok: FAILED[:] = [x for x in FAILED if x != kind]; return ok
-        if LAST.get("status") == "uncertain" and not LAST.get("unsent"): UNCLEAR.append(kind); return True
+        if unclear: UNCLEAR.append(kind); return True
         FAILED.append(kind); return ok
     return g
 post, post_file, post_files = _counted(post), _counted(post_file), _counted(post_files)
+
+# One line per post that didn't simply land, as a note GitHub keeps with this start of the job, also when the job ends green
+# or a second start does better. tools/postwatch.py reads them into the health check's list. The words:
+#   refused            Discord said no
+#   not reached        nobody answered at all, so it can't have arrived
+#   unknown            no clear answer: it may be there
+#   maybe sent twice   an answer got lost and it was sent again
+#   dropped            refused or not reached, and nothing sends it again (a note about new quests or maps)
+# Never a word about a Mega Deal. The live pump tries again every pass, so there only the third refusal in a row counts.
+LABELS = {"report": "Market Close", "potd": "price of the day", "coverage": "coverage text", "covmap": "coverage map", "note": "site note",
+          "weekly": "weekly card", "members": "members' recap", "sales": "big sale", "wrap": "daily wrap", "ranks": "ranks", "news": "site update",
+          "digest": "site update", "catchup": "site update", "gamenews": "game news"}
+def tell(job):
+    try:
+        keep = os.path.join(os.environ["RUNNER_TEMP"], "posts-told.json") if os.environ.get("RUNNER_TEMP") else ""
+        was = load(keep, {}) if keep else {}
+        told, row, need = was.get("told") or [], was.get("row") or {}, 3 if os.environ.get("GITHUB_WORKFLOW") == "Live pump" else 1
+        for kind, what in NOTES:
+            if job not in LABELS or (kind == "mega_deals" and job != "members"): continue
+            post_ = LABELS[job]
+            if what == "landed": row[post_] = 0; continue
+            if what in ("refused", "not reached"):
+                row[post_] = row.get(post_, 0) + 1
+                if row[post_] < need: continue
+                if job == "note": what = "dropped"
+            line = post_ + ": " + what
+            if line not in told: told.append(line); print("::warning title=Discord post::" + line)
+        if keep: save(keep, {"told": told, "row": row})
+    except Exception as e: print("posts note:", type(e).__name__)      # a note must never stop a post
+    NOTES.clear()
 
 
 if __name__ == "__main__":
@@ -1774,10 +1816,12 @@ if __name__ == "__main__":
     if not hooks() and not (WORLD and os.environ.get("DISCORD_OUTBOX")):
         print("DISCORD_HOOKS not set, skipping"); sys.exit(0)
     if job in ("news", "digest", "catchup"):
-        out = job_news(a[0], a[1] if job == "news" and len(a) > 1 else None, job == "digest", job == "catchup")
+        try: out = job_news(a[0], a[1] if job == "news" and len(a) > 1 else None, job == "digest", job == "catchup")
+        finally: tell(job)
         sys.exit(NEWS_OUTCOMES.get(out, 3))
     else:
-        {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
+        try: {"sales": job_sales, "wrap": job_wrap, "deals": job_deals, "ranks": job_ranks, "report": job_report, "coverage": job_coverage, "news": job_news, "note": job_note, "weekly": job_weekly, "members": job_members, "covmap": job_covmap, "potd": job_potd}[job](*a)
+        finally: tell(job)
         said = lambda l: ", ".join(sorted({k for k in l if k != "mega_deals"})) or "a post"
         if UNCLEAR: print("::error::Discord gave no clear answer for %s: recorded as sent, look in the channel" % said(UNCLEAR))
         if FAILED: print("::error::Discord did not take %s" % said(FAILED))
