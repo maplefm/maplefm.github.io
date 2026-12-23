@@ -39,4 +39,6 @@ check("the same three copies seen again 10 minutes later",
       len(obs_for([{"at": iso(0), "rows": [row(0), row(1), row(2)]}, {"at": iso(10), "rows": [row(0), row(1), row(2)]}])), 3)
 check("one copy, no _o (older rows)", len(obs_for([{"at": iso(0), "rows": [{"s": "SynthShop", "i": "Steel Slain", "p": 1900000}]}])), 1)
 check("two copies, one sold", sorted(o[2] for o in obs_for([{"at": iso(0), "rows": [row(0), row(1, so=1)]}])), [False, True])
+# the report names the seller of the biggest sale, so a name the stream reader wasn't sure of stays out (row flag su)
+check("a sale's seller, the second name not read for certain", [o[4] for o in obs_for([{"at": iso(0), "rows": [row(0, so=1), row(1, s="SynthMisread", so=1, su=1)]}])], ["SynthShop", ""])
 sys.exit(1 if fails else 0)

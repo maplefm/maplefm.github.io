@@ -68,7 +68,7 @@
         shop: l.sh || null, seller: l.s, fresh: l.st === "up", fake: !!l.fake,
         // the seller's in-game name, as the board shows it (owner Dec 22: listings show the IGN, never a shop title);
         // a name the board flags as misread shows "name not read" rather than a wrong name
-        ign: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !(l.stream && l.ns) ? l.s : null };
+        ign: typeof l.s === "string" && !/^\s*(\?+|unknown|none|null|undefined|-+|\u2013)\s*$/i.test(l.s) && !l.nu && !l.ns ? l.s : null };
       c.P = pickP(stats);
       // partner scans are confirmed (owner Dec 22); the shared model needs exactly true
       var cf = l.who === "Partner" || l.who === "VioletScanner" ? true : undefined;
