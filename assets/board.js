@@ -5725,9 +5725,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     pop.appendChild(head);
     var mapw = el("div", "ppmap"); pop.appendChild(mapw);
     if (x.sh) pop.appendChild(el("small", "ppf", x.sh));
-    // inside the open item card, or on the page itself. The card slides away when it is shut, and a map put into it then was
-    // outside the screen: a tap on a place in a deals list showed nothing (Dec 23 2026)
-    (b.closest("#side") || document.body).appendChild(pop);
+    // on the page itself, never in the item card: the card slides away when it is shut, so a map put into it was outside the
+    // screen (a tap on a place in a deals list showed nothing), and with the card open the search stood over it (Dec 23 2026)
+    document.body.appendChild(pop);
     placePin(pop, b);
     fmRooms().then(function (R) {
       if (PINPOP !== pop) return;

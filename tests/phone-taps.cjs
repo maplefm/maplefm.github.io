@@ -32,8 +32,8 @@ async function open(b, s) {
 }
 const press = (l, s) => s === "desk" ? l.click() : l.tap();
 // the place on screen nearest the middle, pressed; then what a person would see
-async function place(p, s, inside) {
-  const i = await p.evaluate((box) => { const mid = innerHeight / 2, L = [...document.querySelectorAll(".pin")]; let best = -1, d = 1e9; L.forEach((e, k) => { if (!e.closest(box)) return; const r = e.getBoundingClientRect(), y = Math.abs(r.top - mid); if (!r.width || r.top < 0 || r.bottom > innerHeight || r.right > innerWidth) return; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (e.contains(t) && y < d) { d = y; best = k; } }); return best; }, inside);
+async function place(p, s, inside, nth) {
+  const i = nth !== undefined ? nth : await p.evaluate((box) => { const mid = innerHeight / 2, L = [...document.querySelectorAll(".pin")]; let best = -1, d = 1e9; L.forEach((e, k) => { if (!e.closest(box)) return; const r = e.getBoundingClientRect(), y = Math.abs(r.top - mid); if (!r.width || r.top < 0 || r.bottom > innerHeight || r.right > innerWidth) return; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (e.contains(t) && y < d) { d = y; best = k; } }); return best; }, inside);
   if (i < 0) return { none: true };
   await press(p.locator(".pin").nth(i), s); await p.waitForTimeout(600);
   return p.evaluate(() => { const o = document.querySelector(".pinpop"); if (!o) return { map: false }; const r = o.getBoundingClientRect(), at = [[.5, .15], [.5, .5], [.1, .9], [.9, .9]].map(([x, y]) => { const e = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !!e && o.contains(e); }), im = o.querySelector("img"); return { map: true, whole: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1, seen: at.every(Boolean), box: [r.left | 0, r.top | 0, r.right | 0, r.bottom | 0], screen: [innerWidth, innerHeight], picture: im ? im.complete && im.naturalWidth > 0 : null }; });
@@ -54,6 +54,10 @@ async function run(b, s) {
   await p.evaluate(() => document.querySelector("#side .pin").scrollIntoView({ block: "center" })); await p.waitForTimeout(300);
   const c = await place(p, s, "#side"); ok(s, "item card: a place opens its map, whole and in view", c.map && c.whole && c.seen, c);
   ok(s, "item card: the map closes again", await shut(p, s));
+  // every place on the card's first screen: the top ones have the search over them, the last ones the end of the screen under them
+  const hid = [], N = await p.evaluate(() => [...document.querySelectorAll(".pin")].map((e, k) => [e, k]).filter(([e]) => { const r = e.getBoundingClientRect(), t = e.closest("#side") && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t && e.contains(t); }).map((x) => x[1]).slice(0, 12));
+  for (const k of N) { const r = await place(p, s, "#side", k); if (!(r.map && r.whole && r.seen)) hid.push([k, r]); await shut(p, s); }
+  ok(s, "item card: so does every other place on the screen (" + N.length + ")", N.length > 1 && !hid.length, hid);
   // number boxes, open or not: the ones made by the page's scripts too
   for (const u of ["/", "/map.html", "/quests.html"]) {   // the other two pages need no market for this, and the recording holds none for them
     if (u === "/map.html") { await p.goto("about:blank"); await p.context().route(/^https:\/\/(raw\.githubusercontent\.com|api\.maplefm\.gg|maplefm\.gg\/data)\//, (r) => r.fulfill({ status: 404, headers: cors, body: "" })); }
