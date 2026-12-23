@@ -27,6 +27,7 @@ jobs:
           git fetch -q origin main && git worktree add -q /tmp/main origin/main
           git clone -q -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
           cd /tmp/arch && mkdir -p data
+          cp data/report-store.json /tmp/report-store.before.json 2>/dev/null || echo '{}' > /tmp/report-store.before.json
           python3 /tmp/main/tools/report.py data /tmp/main/data/itemdb.json data/report.json
           timeout 240 python3 /tmp/main/tools/reportpdf.py /tmp/main data/report.json /tmp/market-close.pdf || echo "no PDF this time"
           python3 /tmp/main/tools/discord.py report data/report.json data/discord_report.json /tmp/market-close.pdf || true
@@ -36,9 +37,13 @@ jobs:
           MAIN_DIR=/tmp/main python3 /tmp/main/tools/discord.py potd "$GITHUB_WORKSPACE/data/summary-public.json" data/discord_potd.json || true
           git add -A data
           if ! git diff --cached --quiet; then git commit -q -m "Market close report"; for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done; fi
+          # red at the end (the report still goes out) when a saved day lost sales or disappeared
+          DAYS=0; python3 /tmp/main/tools/reportdays.py /tmp/report-store.before.json data/report-store.json || DAYS=1
           cd "$GITHUB_WORKSPACE"
           cp /tmp/arch/data/report.json data/report.json
           git add data/report.json
-          git diff --cached --quiet && exit 0
-          git commit -q -m "Market close report"
-          for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Market close report"
+            for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
+          fi
+          exit $DAYS

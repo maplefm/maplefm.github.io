@@ -183,11 +183,11 @@
   if ($("scanpill")) $("oldline").parentNode.insertBefore($("scanpill"), $("oldline"));
   // no new scans for half an hour: the page says how old its prices are, in words, on phones too
   function old() { var o = $("oldline"), t = +$("livepill").dataset.last || 0, d = D(), late = t && d && d.list.length && Date.now() - t > 18e5; if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); } if (late) o.textContent = "Prices may be out of date. Last scan " + ago(t) + "."; }
-  drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); setTimeout(old, 4000); addEventListener("resize", function () { words(); drawDeals(); }); words();
+  drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); new MutationObserver(old).observe($("livepill"), { attributes: true, attributeFilter: ["data-last"] }); addEventListener("resize", function () { words(); drawDeals(); }); words();
   // no prices after ten seconds: say so, and offer the one thing that helps
   // (asked of the loaded prices, never of the rows on screen: a search with no match has no rows either)
   function got() { var d = D(); return !!(d && d.list.length); }
-  setTimeout(function () { var e = $("empty"); if (got() || !e) return; document.body.classList.add("noprices"); $("livetxt").textContent = $("livepill").title = "No prices"; var back = setInterval(function () { if (got()) { clearInterval(back); document.body.classList.remove("noprices"); } }, 100); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); keepTrying(); }, 10000);
+  setTimeout(function () { var e = $("empty"); if (got() || !e) return; document.body.classList.add("noprices"); var back = setInterval(function () { if (got()) { clearInterval(back); document.body.classList.remove("noprices"); } }, 100); e.hidden = false; e.textContent = ""; e.appendChild(el("strong", null, "Prices aren't loading right now")); e.appendChild(document.createTextNode("Your connection or our price server may be down. This page keeps trying. ")); e.appendChild(btn("cta", "Try again", function () { location.reload(); })); keepTrying(); }, 10000);
   // what the page says it does: a small file is asked for every 20 seconds, and once the site and the prices both answer the
   // page loads again, as the button does. Not while someone is typing or the tab is out of sight, and further apart each time
   // it didn't help, up to 5 minutes
