@@ -10,7 +10,7 @@ shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "work
 json.dump({"unpaid_tags": ["9c9c"]}, open(os.path.join(_root, "data", "pay.json"), "w"))
 sys.path.insert(0, os.path.join(_root, "tools"))
 import discord as D
-now = int(time.time()); day = time.strftime("%Y-%m-%d")
+now = int(time.time()); day = D.et_day(now)      # the daily limits are an Eastern day's (tools/discord.py)
 def run(who, tag, p=50000, typ=100000):
     d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, "data"))
     items = [f"Test Item {k}" for k in range(D.PING_CAP + 6)]
