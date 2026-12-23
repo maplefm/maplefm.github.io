@@ -99,6 +99,9 @@ jobs:
             "node tests/world-blocks-ux.cjs /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json chromium"
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
+      # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
+      - name: Weekly fact check counts an offline source as not checked
+        run: python3 tests/factcheck-offline.py
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
@@ -447,6 +450,10 @@ jobs:
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
           node tests/patch-items.cjs
+      - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
+        env:
+          FIXTURE: market-a
+        run: node tests/phone-taps.cjs phone,side,desk
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a

@@ -2831,7 +2831,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     keys.forEach(function (k) { if (k !== "Other") box.appendChild(mk(k, k, cnt[k])); });
     var lv = el("span", "slv"); lv.appendChild(el("b", null, "Level"));
     [["lv-min", "from"], ["lv-max", "to"]].forEach(function (p, n) {
-      var inp = el("input"); inp.type = "number"; inp.min = 0; inp.max = 200; inp.placeholder = n ? "any" : "0"; inp.value = $(p[0]).value; inp.setAttribute("aria-label", "Level " + p[1]);
+      var inp = el("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = 0; inp.max = 200; inp.placeholder = n ? "any" : "0"; inp.value = $(p[0]).value; inp.setAttribute("aria-label", "Level " + p[1]);
       inp.addEventListener("change", function () { $(p[0]).value = inp.value; $(p[0]).dispatchEvent(new Event("input", { bubbles: true })); $(p[0]).dispatchEvent(new Event("change", { bubbles: true })); });
       if (n) lv.appendChild(el("span", null, "to")); lv.appendChild(inp);
     });
@@ -3146,7 +3146,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var cc = el("td", "clubonly"), wb0 = i ? shownBest(i) : null; if (i && cleanTyp(i)) { if (wb0 && wb0.u) cc.appendChild(money(wb0.u)); } else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
       var ac = el("td");
       if (WATCH[name]) {
-        var ai = el("input"); ai.type = "text"; ai.inputMode = "numeric"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
+        var ai = el("input"); ai.type = "text"; ai.inputMode = "text"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
         // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
         ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
         if (WATCH[name].under) ai.title = "Notify me at or under " + fmt(WATCH[name].under) + " mesos (100k, 1.5m and 1,500,000 work)";
@@ -5875,7 +5875,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     pop.appendChild(head);
     var mapw = el("div", "ppmap"); pop.appendChild(mapw);
     if (x.sh) pop.appendChild(el("small", "ppf", x.sh));
-    (document.querySelector("#side") || document.body).appendChild(pop);
+    // on the page itself, never in the item card: the card slides away when it is shut, so a map put into it was outside the
+    // screen (a tap on a place in a deals list showed nothing), and with the card open the search stood over it (Dec 23 2026)
+    document.body.appendChild(pop);
     placePin(pop, b);
     fmRooms().then(function (R) {
       if (PINPOP !== pop) return;
@@ -5887,6 +5889,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!room) { mapw.remove(); placePin(pop, b); return; }
       mapw.appendChild(roomMini(room, m[1], spot));
       placePin(pop, b);
+      // the picture gives the map its height only once it is here: place it again, or its lower half ends below the screen
+      mapw.querySelector("img").addEventListener("load", function () { if (PINPOP === pop) placePin(pop, b); });
     });
   }
   // which of the game's room layouts a Free Market room really is, from the spots scanners sent for it on this board:
@@ -5907,7 +5911,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function placePin(pop, b) {
     var r = b.getBoundingClientRect(), w = pop.offsetWidth || 300, h = pop.offsetHeight || 200, vw = window.innerWidth, vh = window.innerHeight;
     if (vw <= 640) { pop.classList.add("sheet"); return; }
-    var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = Math.max(8, r.top - h - 6);
+    var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = r.top - h - 6;
+    // no room under or over it (a phone on its side): beside it, whole
+    if (top < 8) { top = Math.max(8, Math.min(r.top, vh - h - 8)); left = r.left - w - 6 >= 8 ? r.left - w - 6 : Math.min(r.right + 6, vw - w - 8); }
     pop.style.left = left + "px"; pop.style.top = top + "px";
   }
   // the in-game minimap (data/fmmini/<room>.png, from the game files): the room this one matches, its own picture when
