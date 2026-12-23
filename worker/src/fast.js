@@ -1,4 +1,5 @@
 import { shownName } from "./names.js";
+import { MAX_S } from "./hold.js";
 
 // the Eastern day (daylight time included), as tools/ranks.py counts it
 const ETF = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -90,12 +91,12 @@ export async function fastPut(env, msg, blocked) {
     // nobody but the partner shows under the partner's names (worker/src/names.js, Dec 20 2026)
     const nm = String(await shownName(String(m.nm || m.ign || "").replace(/[^A-Za-z0-9 _.\-]/g, "").slice(0, 16), h, sha)).slice(0, 21);
     // a listing seen again keeps what the hold needs (hold.js) and nobody is sent. f: when it first came. y: every reading of
-    // its stats so far, [when first read, the stats]. 40 at most: then the first one and the newest stay
+    // its stats so far, [when first read, the stats]. From 40 on, one older than the longest hold makes room
     const old = (f) => `json_extract(fast.row, '$.${f}')`, x = "json_extract(excluded.row, '$.x')", came = `COALESCE(${old("f")}, fast.posted)`;
     const had = `COALESCE(${old("y")}, CASE WHEN ${old("x")} IS NULL THEN '[]' ELSE json_array(json_array(${came}, json(${old("x")}))) END)`;
     const st = env.INBOX_DB.prepare(`INSERT INTO fast (h, k, posted, row, nm) VALUES (?, ?, ?, ?, ?) ON CONFLICT (h, k) DO UPDATE SET posted = excluded.posted, nm = excluded.nm, row = json_set(excluded.row,
       '$.f', ${came}, '$.y', json(CASE WHEN ${x} IS NULL OR EXISTS (SELECT 1 FROM json_each(${had}) e WHERE json_extract(e.value, '$[1]') = ${x}) THEN ${had}
-      ELSE json_insert(CASE WHEN json_array_length(${had}) >= 40 THEN json_remove(${had}, '$[1]') ELSE ${had} END, '$[#]', json_array(excluded.posted, json(${x}))) END))`);
+      ELSE json_insert(CASE WHEN json_array_length(${had}) >= 40 AND json_extract(${had}, '$[1][0]') <= excluded.posted - ${MAX_S * 1000} THEN json_remove(${had}, '$[1]') ELSE ${had} END, '$[#]', json_array(excluded.posted, json(${x}))) END))`);
     const batch = rows.slice(0, 400).map((r) => st.bind(h, JSON.stringify((r.w ? ["Z"] : []).concat(r.chat ? ["c", r.s, r.i, r.p] : [r.s, r.i, r.p, r.q, r._o || 0])), Date.now(), JSON.stringify(r), nm));
     batch.push(env.INBOX_DB.prepare("DELETE FROM fast WHERE posted < ?").bind(Date.now() - 2 * SHOW_S * 1000));
     await env.INBOX_DB.batch(batch);

@@ -155,16 +155,19 @@ for (const w of ["Windia", "Zenith"]) {
   is("two copies, one read now and then and one read differently: once 15 minutes", "S13", 0); }
 // a copy whose stats are read in another way every minute. And no new prices for 90 minutes: nobody can be sure of them from
 // minute 30, so a listing that comes after that waits 25 minutes, and stats read after that wait start a protection of their own
-{ restart(true); db.exec("DELETE FROM fast"); clock += 6 * 3600e3; const t0 = clock, x = (a, n) => ({ SLOTS: 5, UP: 0, ATT: a, ...(n ? { ACC: n } : {}) }), shown = {}, ks = [20, 21, 22, 23, 24, 25].map((n) => "S" + n);
+{ restart(true); db.exec("DELETE FROM fast"); clock += 6 * 3600e3; const t0 = clock, x = (a, n) => ({ SLOTS: 5, UP: 0, ATT: a, ...(n ? { ACC: n } : {}) }), shown = {}, ks = [20, 21, 22, 23, 24, 25, 26].map((n) => "S" + n);
   commits = [{ sha: SHA("many"), t: t0, files: { summary: { at: t0, rows: [{ item: "Work Gloves", typ: 1000, hl: [[3000, 5, 0, { ATT: 4 }]] }], held: {} }, discord_dealfeed: [{ asof: Math.floor(t0 / 1000) + 9e4, run: "1", gaps: [] }] } }];
   const row = (s, st) => ({ s, i: "Work Gloves", p: 2000, q: 1, t: nowS(), r: "FM5", c: 2, x: st });
-  for (let m = 1; m <= 95; m++) { clock = t0 + m * 60e3;
+  for (let m = 1; m <= 95; m++) { clock = t0 + m * 60e3 - 50e3;
+    for (let i = 0; i < 4; i++) { clock += 10e3; await upload([row("S26", m === 1 && i === 1 ? x(4) : x(2, Math.min(m, 20) * 4 + i))]); }      // 80 readings in 20 minutes
+    clock = t0 + m * 60e3;
     for (let i = 0; i < 2; i++) { clock += 5e3; const n = m * 2 + i; if (m <= 60) await upload([row("S20", n === 60 ? x(4) : x(2, n)), row("S21", n === 3 ? x(4) : x(2, n)), row("S22", x(4, n))]); }      // 120 readings each
     if (m >= 35) await upload([row("S23", x(m < 65 ? 2 : 4)), row("S24", x(m < 50 ? 2 : 4)), row("S25", x(2))]);
     await I.holdRule(env, "Windia"); const v = await look("Windia"); for (const k of ks) (shown[k] = shown[k] || []).push(v.has(k) ? 1 : 0); }
   const is = (n, k, from, a, b) => ok(n, shown[k].slice(from - 1, 60 + (from > 30 ? 35 : 0)).join("") === shown[k].slice(from - 1, 60 + (from > 30 ? 35 : 0)).map((_, i) => (i + from >= a && i + from < b ? 0 : 1)).join(""), shown[k].join(""));
   is("the 60th way its stats were read makes it a deal: 15 minutes from then", "S20", 1, 30, 45);
   is("the second one did, and a hundred others follow: 15 minutes, once", "S21", 1, 1, 16);
+  is("the second of 80 readings in 20 minutes: 15 minutes all the same", "S26", 1, 1, 16);
   is("every one of them does: 15 minutes, once", "S22", 1, 1, 16);
   is("old prices: a listing waits 25 minutes, and stats read later that make it a deal hide it again, 15 minutes", "S23", 65, 65, 80);
   is("old prices: stats read during those 25 minutes don't make them longer", "S24", 35, 35, 60);
@@ -203,7 +206,8 @@ if (process.env.FAULTS) for (const [n, file, old, now, only, want] of [
   ["a copy is judged by its own stats only", "hold.js", "[r.x ? r : null, ...", "r.x ? [r] : [null, ...", "nothing else", "two copies at one price"],
   ["the second copy starts the clock again", "hold.js", "filter((v) => (holdBits(e, u, v.x) & more) === more)", "filter((v) => JSON.stringify(v.x) === JSON.stringify(r.x))", "nothing else", "doesn't lengthen the first"],
   ["a scan without stats says it is no deal", "hold.js", "[r.x ? r : null, ...[...looks.stats.values()].map((v) => v.x)]", "[r.x ? r : null]", "nothing else", "another only sees it"],
-  ["the newest of very many readings is dropped", "fast.js", "json_array_length(${had}) >= 40 THEN json_remove(${had}, '$[1]')", "json_array_length(${had}) >= 40 THEN json_remove(${had}, '$[#-1]')", "nothing else", "60th way"],
+  ["the newest of very many readings is dropped", "fast.js", "THEN json_remove(${had}, '$[1]')", "THEN json_remove(${had}, '$[#-1]')", "nothing else", "60th way"],
+  ["a reading makes room while it still counts", "fast.js", "AND json_extract(${had}, '$[1][0]') <= excluded.posted - ${MAX_S * 1000} ", "", "nothing else", "80 readings"],
   ["old prices: stats read later don't count", "hold.js", "&& !(table && h && h.start * 1000 >= from + MAX_S * 1000)) return false;", ") return false;", "nothing else", "hide it again"],
   ["the stats of an earlier look are forgotten", "fast.js", "THEN ${had}\n", "THEN '[]'\n", "nothing else", "every other time"],
   ["the raw download judges each document by itself", "index.js", "if (hp) hp.looks =", "if (hp) hp.none =", "nothing else", "nor does the raw"],

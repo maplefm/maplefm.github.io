@@ -117,6 +117,7 @@ for (const w of ["Windia", "Zenith"]) {
   const late = Object.assign(row(X(4)), { t: t0 + 300 });
   for (const [m, held] of [[299, false], [300, true], [1199, true], [1200, false]]) { r = await open(e6, "TwinTwinTwinTwin", see(t0 + m, m < 300 ? [row(X(2))] : [row(X(2)), late]));
     ok("a second copy, a deal, 5 minutes after the link was made: " + (held ? "held" : "open") + " at " + (m / 60).toFixed(1) + " minutes", held ? r.body.held === true && !leaks(r.body) : r.body.s === "SellerQq", r.body); }
+  const next = Object.assign(row(X(4)), { t: t0 + 7200 }); r = await open(e6, "TwinTwinTwinTwin", see(t0 + 7260, [row(X(2)), next])); ok("two hours after the link was made: the same", r.body.held === true && !leaks(r.body), r.body);
   r = await open(e6, "TwinTwinTwinTwin", see(t0 + 60, [row(X(2))])); ok("no such copy: open at once", r.body.s === "SellerQq", r.body); }
 { // one rule for every public path: the link asks hold.js and isClub, exactly as /data/live does
   const src = fs.readFileSync(path.join(SRC, "index.js"), "utf8"), lo = src.slice(src.indexOf("export async function linkOpen"), src.indexOf("export function siteLink"));

@@ -22,7 +22,7 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW, etDay, KEEP_PUB_S } from "./fast.js";
 import { dmSend } from "./dm.js";
-import { holdTable, holdSure, holdDeals, holdPosts, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold, MAX_S } from "./hold.js";
+import { holdTable, holdSure, holdDeals, holdPosts, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -2203,7 +2203,7 @@ export async function linkOpen(req, env, code, deps) {
   // there are no records to tell by
   const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x };
   // another copy of the same listing, or another look at it, can be what protects it (hold.js, listings)
-  const looks = nowS - t < 2 * MAX_S ? looksOf(await (D.fastLooks || fastLooks)(env, rec.w), row) : undefined;
+  const looks = looksOf(await (D.fastLooks || fastLooks)(env, rec.w), row);
   const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS, looks ? looks.came : 0, looks);
   let open = !held;
   if (held) {
