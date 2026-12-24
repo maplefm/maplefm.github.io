@@ -57,6 +57,8 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("damaged settings stop a player's restore", "open.js", "try { j = JSON.parse(r.v); } catch {}", "j = JSON.parse(r.v);"),
      ("a new recovery key waits six hours for its first copy", "index.js", " && !(await otherKey(env, copies[copies.length - 1], pub))", ""),
      ("a copy every hour, as if the key were always new", "index.js", "&& m.key !== now;", ";"),
+     ("a list that can't be read counts as a new recovery key", "index.js", "m.key !== now; } catch { return false; }", "m.key !== now; } catch { return true; }"),
+     ("any odd key counts as a new recovery key", "index.js", "/^[0-9a-f]{16}$/.test(m.key) && ", ""),
      ("copies locked to another key", "key.js", "CFMPUB1-BJgDBQun26tk", "CFMPUB1-BGeK6VVm6qai"),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
 def one(f):
