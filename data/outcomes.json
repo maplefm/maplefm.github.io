@@ -1,8 +1,9 @@
 {
- "checked": "2026-12-24T15:10:01Z",
+ "checked": "2026-12-24T17:14:28Z",
  "shadow": true,
  "counts": {
-  "ok": 7,
+  "ok": 6,
+  "late": 1,
   "degraded": 4,
   "unverifiable": 2
  },
@@ -14,10 +15,10 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-24T15:07:48Z",
+   "result_at": "2026-12-24T17:11:52Z",
    "age_h": 0.04,
    "evidence": {
-    "rows": 1949,
+    "rows": 1951,
     "newest_scan_h": 0.1
    },
    "intervention": false
@@ -28,11 +29,11 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "ok",
-   "result_at": "2026-12-24T14:37:35Z",
-   "age_h": 0.54,
+   "verdict": "late",
+   "result_at": "2026-12-24T15:44:31Z",
+   "age_h": 1.5,
    "evidence": {
-    "scanners": 1093
+    "scanners": 1094
    },
    "intervention": false
   },
@@ -43,8 +44,8 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-24T14:28:48Z",
-   "age_h": 0.69,
+   "result_at": "2026-12-24T16:51:13Z",
+   "age_h": 0.39,
    "evidence": {
     "checks": 39,
     "failing": [
@@ -64,7 +65,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-24T12:01:44Z",
-   "age_h": 3.14,
+   "age_h": 5.21,
    "evidence": {
     "day": "2026-12-23",
     "sales": 15224,
@@ -80,7 +81,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-23T17:37:07Z",
-   "age_h": 21.55,
+   "age_h": 23.62,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -99,15 +100,15 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-23T16:53:46Z",
-   "age_h": 22.27,
+   "result_at": "2026-12-24T16:54:09Z",
+   "age_h": 0.34,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
     "items": 1446,
     "quests": 430,
     "reason": "HTTP 522",
-    "builds_missed": 14
+    "builds_missed": 15
    },
    "degraded": "a source is down (HTTP 522): the 2026-11-29 guide is kept",
    "degraded_since": "2026-11-30",
@@ -121,10 +122,10 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-24T15:10:01Z",
+   "result_at": "2026-12-24T17:14:28Z",
    "age_h": 0.0,
    "evidence": {
-    "urls": 2629,
+    "urls": 2631,
     "newest": "2026-12-24"
    },
    "intervention": false
@@ -136,7 +137,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-24T15:10:01Z",
+   "result_at": "2026-12-24T17:14:28Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -153,12 +154,12 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-24T09:21:34Z",
-   "age_h": 5.81,
+   "age_h": 7.88,
    "evidence": {
     "items": 8463,
     "started_by": "pump",
     "slot": "itemdb:2026-12-24",
-    "second_starts_stopped": 9
+    "second_starts_stopped": 10
    },
    "intervention": false
   },
@@ -169,8 +170,8 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-24T14:51:28Z",
-   "age_h": 0.31,
+   "result_at": "2026-12-24T16:56:22Z",
+   "age_h": 0.3,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-23",
@@ -191,7 +192,7 @@
    "stale_after_h": 240,
    "verdict": "ok",
    "result_at": "2026-12-22T22:37:56Z",
-   "age_h": 40.53,
+   "age_h": 42.61,
    "evidence": {
     "files": 3
    },
@@ -2052,6 +2053,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "ok"
    }
+  },
+  {
+   "at": "2026-12-24T17:14:28Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "late",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "ok"
+   }
   }
  ],
  "changes": [
@@ -2510,6 +2527,12 @@
    "check": "pump:ranks.json",
    "from": "late",
    "to": "ok"
+  },
+  {
+   "at": "2026-12-24T17:14:28Z",
+   "check": "pump:ranks.json",
+   "from": "ok",
+   "to": "late"
   }
  ]
 }
