@@ -678,10 +678,13 @@ export async function channelByName(env, name) {
   await env.ACCOUNTS.put(k, id || "-", { expirationTtl: id ? DAY : 3600 });
   return id;
 }
-// a post in a channel, or in a forum as its own thread named title
+// a post in a channel, or in a forum as its own thread named title. Only #mega-deals (both worlds) is posted to as a
+// forum here: its posts leave the channel list after 24 quiet hours. Discord's forum setting counts only for posts made in
+// its app, so the post says it itself (Dec 23 2026)
+const FORUM_HIDE_MIN = 1440;
 export async function chPost(env, ch, title, msg) {
   const [id, kind] = String(ch).split("|");
-  if (kind === "forum") return fetch(api(env) + "/channels/" + id + "/threads", { method: "POST", headers: H(env), body: JSON.stringify({ name: String(title).slice(0, 100), message: msg }) });
+  if (kind === "forum") return fetch(api(env) + "/channels/" + id + "/threads", { method: "POST", headers: H(env), body: JSON.stringify({ name: String(title).slice(0, 100), auto_archive_duration: FORUM_HIDE_MIN, message: msg }) });
   return fetch(api(env) + "/channels/" + id + "/messages", { method: "POST", headers: H(env), body: JSON.stringify(msg) });
 }
 // the middle price of the grade most copies sell at, from the summary row's price ladder (equips only)
