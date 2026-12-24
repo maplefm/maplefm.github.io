@@ -175,6 +175,10 @@ jobs:
         run: |
           node tests/sitesearch-ux.cjs chromium phone
           node tests/sitesearch-ux.cjs chromium desktop
+      - name: The site search shows the player's own world's prices, or none
+        run: |
+          python3 tests/sitesearch-build.py
+          node tests/sitesearch-world.cjs
       # Nov 25: scrolling the board felt choppy. Rows keep arriving while scrolling, icons load with their row, the Big
       # sales strip holds still during a scroll, and a card opens and closes back to the same place.
       # Nov 18: the Zenith world opened with its own economy. One button switches the board; Zenith scans never
