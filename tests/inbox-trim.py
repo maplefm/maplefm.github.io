@@ -22,8 +22,8 @@ ok("a day under the limit is untouched", inbox.trim_day(rows, 5000) is rows)
 import datetime
 now = datetime.datetime.now(datetime.timezone.utc); day = lambda n: (now - datetime.timedelta(days=n)).date().isoformat() + "|watcher-shop"
 inbox.MAX_ROWS_DOC, inbox.OLD_ROWS_DOC = 300, 100
-mk = lambda n: {"at": now.isoformat(), "rows": {str(i): {"i": "Busy", "t": i, "s": "a", "p": 1, "so": i % 2 == 0} for i in range(n)}}
-st = inbox.merge({"slots0_cleaned": 1, "ids": {"busy": {"h": 1, "nm": "B", "docs": {day(0): mk(500), day(4): mk(500)}}, "calm": {"h": 1, "nm": "C", "docs": {day(4): mk(250)}}}}, [])
+mk = lambda n, s="a": {"at": now.isoformat(), "rows": {str(i): {"i": "Busy", "t": i, "s": s, "p": 1, "so": i % 2 == 0} for i in range(n)}}
+st = inbox.merge({"slots0_cleaned": 1, "ids": {"busy": {"h": 1, "nm": "B", "docs": {day(0): mk(500), day(4): mk(500)}}, "calm": {"h": 1, "nm": "C", "docs": {day(4): mk(250, "b")}}}}, [])
 n = lambda w, d: len(st["ids"][w]["docs"][day(d)]["rows"])
 ok("today keeps the full limit, a past day that went over the smaller one", (n("busy", 0), n("busy", 4)) == (300, 100), (n("busy", 0), n("busy", 4)))
 ok("an ordinary scanner's past day stays whole", n("calm", 4) == 250, n("calm", 4))
