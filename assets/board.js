@@ -7409,7 +7409,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the deals for these words, whichever Deals list is open: they start right under the search
     function showDeals() { if (matchMedia("(pointer: coarse)").matches) q.blur(); renderView(); var f = $(state.tab === "mega" ? "mega-found" : "deal-found"), top = 0;
       [document.querySelector(".top"), $("hsearch")].forEach(function (b) { if (b && /sticky|fixed/.test(getComputedStyle(b).position)) top = Math.max(top, b.offsetHeight); });   // what stays at the top of this screen
-      f.style.scrollMarginTop = top + 8 + "px"; f.scrollIntoView({ block: "start" }); }
+      if (f.offsetHeight) window.scrollBy(0, f.getBoundingClientRect().top - top - 8); }   // measured, not scrollIntoView: older browsers cut its margin off at the panel's edge
     function leadRow(words, k) {
       var o = el("div", "so kind"); o.setAttribute("role", "option"); o.id = "so" + k; o.appendChild(el("span", "sn", words)); o.appendChild(el("span", "sp", "Show them \u2192"));
       o.addEventListener("mousedown", function (e) { e.preventDefault(); }); o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); choose(k); }); return o;
