@@ -27,6 +27,7 @@ class R:
 w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1] if r.data else (_ for _ in ()).throw(OSError("off"))
 TIP = {"name": "Diamond Ore", "stats": {}, "lines": ["Diamond Ore"]}
 fmparse.read_tooltip = lambda *a, **k: json.loads(json.dumps(TIP))
+_REAL_READ = fmparse.read_shop_checked
 fmparse.read_shop_checked = lambda img: {"seller": "MadeUp", "rows": [{"i": "Diamond Ore", "p": 9000, "q": 1, "known": True, "so": False, "y": 150}], "dropped": 0, "title": ""}
 BTN = Image.open(ROOT + "/download/stream/shop_buttons.png").convert("RGB")
 def screen(shop, cur, extra=None):
@@ -694,6 +695,7 @@ def _cuts(prices, names):
     fmparse.glyphs.read_price = lambda tile, cut=0.5: prices.get(cut)
     fmparse.glyphs.read_name = lambda tile, cut=0.5, split=True: names.get(cut)
     try: return fmparse.row_exact_scaled((_tile, None), 150)
+    except Exception as e: return "error: " + type(e).__name__
     finally: fmparse.glyphs.read_price, fmparse.glyphs.read_name = _rp, _rn
 ok("blown-up game: an item name the reader knows (test setup)", _item is not None)
 ok("blown-up game: two cuts agree, the others read nothing: taken", _cuts({0.4: (1, 9000), 0.5: (1, 9000)}, {0.5: _item}) == ((1, 9000), _item))
@@ -710,6 +712,18 @@ ok("blown-up game: the seller read two ways: not taken", fmparse.seller_exact_re
 fmparse.glyphs.read_seller = lambda plate, th=150: {170: "MadeUp"}.get(th)
 ok("blown-up game: the seller read at the stricter cut only: taken", fmparse.seller_exact_read(_tile) == "MadeUp")
 fmparse.glyphs.read_seller = _sr
+# a blown-up game: read_shop_checked tries the several-cut exact reader before the text readers, and only there
+_ev, _rf, _rs, _sheet0 = fmparse.exact_view, fmparse.read_shop_fast, fmparse.read_shop_scaled, fmparse._sheet
+_seen = []; _mark = {"seller": "MadeUp", "rows": [{"i": "x", "p": 1, "q": 1, "so": False, "known": True, "y": 150}], "fast": True}
+fmparse.read_shop_fast = lambda r: None; fmparse._sheet = lambda r: None
+fmparse.read_shop_scaled = lambda r, a: (_seen.append(1), _mark)[1]
+try:
+    fmparse.exact_view = lambda r: _tile
+    ok("blown-up game: the several-cut exact reader reads the shop", _REAL_READ(_tile) is _mark and _seen == [1], _seen)
+    _seen.clear(); fmparse.exact_view = lambda r: None
+    ok("a game at its own size: the several-cut reader isn't used", _REAL_READ(_tile) is None and _seen == [], _seen)
+finally:
+    fmparse.exact_view, fmparse.read_shop_fast, fmparse.read_shop_scaled, fmparse._sheet = _ev, _rf, _rs, _sheet0
 # an untouched shop is read a second time, once (sold rows and new items wait for two reads)
 k, l, n, _ = play("Windia", (0, 0), None, looks=4, step=0.5)
 ok("an untouched shop: read twice in two seconds, a second apart", k.count("shop") == 2, k)
