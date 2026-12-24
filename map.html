@@ -203,6 +203,12 @@ table.tw{border-collapse:collapse;width:100%}
  .tw-bar{width:64px;margin-left:auto}
  .tw-x,.tw-more{display:block}.tw-x td,.tw-more td{display:block}.tw-x td{border-radius:0 0 10px 10px}
 }
+/* a build in this browser that nobody can say whose it is: the player is asked */
+.whose{margin:0 0 10px;padding:12px 14px;border:1.5px solid var(--gold);background:var(--gold-soft);color:var(--ink);border-radius:14px;font-size:.92rem;line-height:1.45}
+.whose[hidden]{display:none}.whose p{margin:0 0 6px}.whose .wh-n{font-weight:700;overflow-wrap:anywhere}
+.wh-b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.wh-b:first-child{margin-top:0}
+.wh-b button{font:700 .92rem Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--muted);background:var(--card);color:var(--ink);cursor:pointer}
+.wh-b button.yes{background:#6d3fd1;border-color:#6d3fd1;color:#fff}.wh-b button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 /* a build that isn't in the account yet: the same strip the price board and the quest page have (.savebar in board.css) */
 .savebar{position:fixed;left:0;right:0;bottom:var(--bbh,0px);z-index:57;display:flex;align-items:center;justify-content:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:#8f2416;color:#fff;border-top:3px solid #ffb4a6;box-shadow:0 -6px 18px rgba(40,10,0,.28);font-size:.95rem}
 .savebar.ok{background:#13521f;border-color:#8fdca4}
@@ -218,7 +224,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 <section class="hero">
   <div><h1>Training and maps</h1><p><b>Where to train</b> at your level, <b>what it costs</b> in potions, and <b>how to get there</b>.</p></div>
   <div class="me">
-    <label>Level <input type="number" id="lv" min="1" max="200" placeholder="?"> <select id="cls" aria-label="Job"><option value="">Job</option><option>Beginner</option><optgroup label="Warrior"><option>Warrior</option><option>Fighter</option><option>Page</option><option>Spearman</option></optgroup><optgroup label="Magician"><option>Magician</option><option>Fire Poison Wizard</option><option>Ice Lightning Wizard</option><option>Cleric</option></optgroup><optgroup label="Bowman"><option>Bowman</option><option>Hunter</option><option>Crossbowman</option></optgroup><optgroup label="Thief"><option>Thief</option><option>Assassin</option><option>Bandit</option></optgroup></select></label>
+    <label>Level <input type="number" inputmode="numeric" id="lv" min="1" max="200" placeholder="?"> <select id="cls" aria-label="Job"><option value="">Job</option><option>Beginner</option><optgroup label="Warrior"><option>Warrior</option><option>Fighter</option><option>Page</option><option>Spearman</option></optgroup><optgroup label="Magician"><option>Magician</option><option>Fire Poison Wizard</option><option>Ice Lightning Wizard</option><option>Cleric</option></optgroup><optgroup label="Bowman"><option>Bowman</option><option>Hunter</option><option>Crossbowman</option></optgroup><optgroup label="Thief"><option>Thief</option><option>Assassin</option><option>Bandit</option></optgroup></select></label>
     <label>IGN <input type="text" id="ign" maxlength="16" placeholder="fills your level" autocomplete="off"></label>
     <small id="lvsrc">Your level and job come from classicrank.com when you enter your character name.</small>
   </div>
@@ -357,8 +363,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // The damage engine (assets/classic-dmg.js) works out how hard a build hits each monster, how often it lands and how
   // fast it kills, from the game files' skills and weapons. "Typical gear" is a clean weapon for the level and the usual
   // skill order; "My build" is what the player types (or, later, reads from a screenshot of the Stats and Skills windows).
-  var CD = window.ClassicDmg, ENG = null, BUILD = null, MODE = "typical";
-  try { BUILD = JSON.parse(localStorage.getItem("fm-build") || "null"); MODE = localStorage.getItem("fm-build-mode") || (BUILD ? "mine" : "typical"); } catch (e) {}
+  var CD = window.ClassicDmg, ENG = null, BUILD = null, MODE = "typical", BOLD = false, NEWB = false, LEFT = null;   // BOLD: the build was here before this page opened. NEWB: changed on this very page before its account answered
+  try { BUILD = JSON.parse(localStorage.getItem("fm-build") || "null"); MODE = localStorage.getItem("fm-build-mode") || (BUILD ? "mine" : "typical"); BOLD = !!BUILD; } catch (e) {}
   // a build type the site no longer offers (STR Bandit) falls back to its plain job build
   if (BUILD && BUILD.type && window.CD && CD.BUILDS && !CD.BUILDS[BUILD.type]) BUILD.type = /bandit/i.test(BUILD.type) ? "bandit" : "pure";
   var BTYPE = "", SWAP = 0; try { var bt0 = JSON.parse(localStorage.getItem("fm-build-type") || "{}"); BTYPE = bt0.type || ""; SWAP = bt0.swap || 0; } catch (e) {}
@@ -378,8 +384,10 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     return ENG.typical(job, L, buildType(job), SWAP || null);
   }
   function saveBuild(b) {
-    BUILD = b; try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; } catch (e) { BHERE = false; } mark("fm-build-mode", MODE);
-    mark("fm-build-wait", Date.now()); EDITED = true; sendBuild();
+    BUILD = b; EDITED = true; if (ACCT.signedIn ? marked("fm-build-out") && !aside("?" + Date.now()) : !unnamed()) { BHERE = false; return sendBuild(); }
+    if (ACCT.signedIn) mark("fm-build-out", "");   // another tab changed it signed out: that one is kept for the question
+    try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; } catch (e) { BHERE = false; } mark("fm-build-mode", MODE); mark("fm-build-wait", Date.now());
+    sendBuild();
   }
   // Which build is newer, this device's or the account's? fm-build-at: when the account last had this very build.
   // fm-build-wait: when it was changed here since, until the account says yes. fm-build-acct: whose account that is.
@@ -421,7 +429,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   var PRESSED = false;   // "Try again" was pressed, so a failure is told as one
   function again() {
-    clearTimeout(BTIMER); if (!BHERE && BUILD) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; } catch (e) {}
+    clearTimeout(BTIMER); if (!BHERE && BUILD && (ACCT.signedIn || unnamed())) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; } catch (e) {}
     if (ACCT.signedIn) sendBuild(); else loadAccountBuild();
   }
   function failed() {
@@ -451,19 +459,62 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // Someone else signed in on this browser (a shared computer): the last person's build never goes to this account. One that
   // hasn't reached its own account yet is set aside here until they sign in again, and this person's comes back the same way.
   // false: there is no room to set it aside, so everything stays as it was and nothing is sent.
+  var BK = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at", "fm-build-out"];
+  function aside(whose) { try { var o = {}; BK.forEach(function (k) { o[k] = marked(k); }); localStorage.setItem("fm-build-of-" + whose, JSON.stringify(o)); return true; } catch (e) { return false; } }
   function mineNow(id) {
-    var whose = marked("fm-build-acct"), K = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at"], back = null; if (!id || !whose || whose === id) return true;
-    if (BUILD && marked("fm-build-wait")) try { var o = {}; K.forEach(function (k) { o[k] = marked(k); }); localStorage.setItem("fm-build-of-" + whose, JSON.stringify(o)); } catch (e) { return false; }
+    var whose = marked("fm-build-acct"), K = BK, back = null; if (!id || !whose || whose === id) return true;
+    if (BUILD && (marked("fm-build-wait") || marked("fm-build-out")) && !aside(whose)) return false;
     try { back = JSON.parse(localStorage.getItem("fm-build-of-" + id) || "null"); localStorage.removeItem("fm-build-of-" + id); K.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     if (back) K.forEach(function (k) { mark(k, back[k] || ""); });
     try { BUILD = JSON.parse(marked("fm-build") || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); EDITED = false; FROM = 0; mark("fm-build-acct", id);
     if (TAB === "train") renderTrain(); return true;
   }
+  // fm-build-out: the build here was changed while the page didn't know who was signed in. The change that waited before it
+  // is set aside first. false: there is no room for that, so the browser keeps the earlier one and not this change
+  function unnamed() {
+    var w = marked("fm-build-acct"), out = marked("fm-build-out"), first = !ACCT.out && !NEWB; if (out && !first) return true;
+    if ((BOLD || w) && marked("fm-build") && (marked("fm-build-wait") || !known()) && !aside(out || !w ? "?" + Date.now() : w)) return false;
+    NEWB = NEWB || first; mark("fm-build-out", "1"); return true;
+  }
+  // Whose build is it? One changed on this very page moments ago is this player's. One that names no account, or was changed
+  // while nobody could say who was signed in, goes to no account by itself, on a browser of one's own too: it is set aside
+  // without a name and the player is asked. One that was already on an account has nothing to ask about
+  function whoseBuild(j) {
+    var w = marked("fm-build-acct"), id = j.id || "!"; if (!BUILD || !marked("fm-build")) return;
+    if (marked("fm-build-out")) {
+      if (!NEWB) return mark("fm-build-acct", "?" + Date.now());
+      mark("fm-build-of-" + id, ""); mark("fm-build-out", ""); if (w !== id) mark("fm-build-at", ""); mark("fm-build-acct", id);
+    } else if (!w && BOLD) { if (!known() && !marked("fm-build-wait")) mark("fm-build-wait", BUILD.updated > 1e12 ? BUILD.updated : Date.now()); mark("fm-build-acct", "?" + Date.now()); }
+  }
+  function keptBuilds() {
+    var a = []; try { a = Object.keys(localStorage).filter(function (k) { return k.indexOf("fm-build-of-?") === 0; }).sort().map(function (k) { var o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) {} return { k: k, o: o }; }); } catch (e) {}
+    return a.filter(function (x) { return x.o && x.o["fm-build"]; });
+  }
+  // nobody can tell whose it is, so the player is asked. Nothing is sent before they say so
+  function whose() {
+    var no = marked("fm-build-nope").split(" "), id = marked("fm-build-acct"), x = ACCT.signedIn && (LEFT || keptBuilds().filter(function (y) { return no.indexOf(y.k + "|" + id) < 0; })[0]), b = null; if (!x) return null;
+    try { b = JSON.parse(x.o["fm-build"]); } catch (e) {} if (!b) return null;
+    var c = el("div", "whose"), r = el("div", "wh-b"); c.setAttribute("role", "region"); c.setAttribute("aria-label", "A build kept in this browser");
+    if (LEFT) {
+      var u = el("button", null, "Undo"); u.type = "button"; r.appendChild(el("span", null, "Not used. It stays in this browser.")); r.appendChild(u); c.appendChild(r);
+      u.addEventListener("click", function () { LEFT = null; mark("fm-build-nope", no.filter(function (k) { return k !== x.k + "|" + id; }).join(" ")); renderTrain(); }); return c;
+    }
+    var p = el("p"); p.appendChild(el("b", null, "Is this your training build?")); p.appendChild(document.createTextNode(" It's in this browser but not in your account, and we can't tell who made it." + (BUILD ? " Using it replaces the build you have now." : ""))); c.appendChild(p);
+    c.appendChild(el("p", "wh-n", [(b.lv ? "Level " + b.lv + " " : "") + (b.job || "Beginner")].concat(["str", "dex", "int", "luk"].filter(function (k) { return b[k] > 4; }).map(function (k) { return k.toUpperCase() + " " + b[k]; })).join(" · ")));
+    var y = el("button", "yes", "Use this build"), n = el("button", null, "Not mine"); y.type = n.type = "button"; r.appendChild(y); r.appendChild(n); c.appendChild(r);
+    y.addEventListener("click", function () { if (marked(x.k)) { MODE = "mine"; saveBuild(b); if (BHERE) mark(x.k, ""); } renderTrain(); });
+    n.addEventListener("click", function () { LEFT = x; mark("fm-build-nope", no.concat(x.k + "|" + id).filter(Boolean).join(" ")); renderTrain(); });
+    return c;
+  }
   function loadAccountBuild() {
     if (!window.FM_API) return;
     ask({ cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) {
-      if (!j.signedIn) { ACCT.out = true; buildSaid(); return; }
-      if (!mineNow(j.id)) return;
+      if (!j.signedIn || j.id) return j;   // whose account it is, for an answer that doesn't say so itself
+      return Promise.race([fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }), new Promise(function (y, n) { setTimeout(n, 15000); })]).then(function (r) { return r.json(); }).then(function (m) { if (m.signedIn && m.account) j.id = String(m.account.id); return j; }).catch(function (e) { if (marked("fm-build-acct")) throw e; return j; });
+    }).then(function (j) {
+      if (!j.signedIn) { ACCT.out = true; NEWB = false; buildSaid(); return; }
+      whoseBuild(j); if (!mineNow(j.id || "!")) return;
+      mark("fm-build-out", ""); BOLD = NEWB = false; if (!j.id) mark("fm-build-acct", "");
       ACCT.signedIn = true; ACCT.out = false; BFAIL = false;
       var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct");
       var edited = BUILD && BUILD.updated > 1e12 ? BUILD.updated / 1000 : 0, stale = !whose && !w && edited && t > edited;   // a build from before these marks were kept: its own time decides
@@ -473,6 +524,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       else if (BUILD && there && (whose || EDITED) && w && (t <= at || w >= t)) sendBuild();   // changed here and not there yet; if both changed, the later one stays
       else if (there && (!BUILD || stale || (whose && t > at))) { mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} ACCT.synced = true; if (TAB === "train") renderTrain(); }
       else if (BUILD && there && !w && at && t === at) ACCT.synced = true;   // the account has this very build
+      if (TAB === "train" && keptBuilds().length) renderTrain();
       buildSaid();
     }).catch(function () { if (known() || EDITED && ACCT.signedIn) failed(); });
   }
@@ -595,7 +647,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // ---------------------------------------------------------------- where to train
   function bracket(L) { var b = null; (NOTES && NOTES.brackets || []).forEach(function (x) { if (L >= x.lo && L < x.hi + (x.hi >= 100 ? 1 : 0)) b = x; }); return b || (NOTES && NOTES.brackets ? NOTES.brackets[NOTES.brackets.length - 1] : null); }
   function renderTrain() {
-    var v = $("v-train"); v.textContent = "";
+    var v = $("v-train"), ask = whose(); v.textContent = ""; if (ask) v.appendChild(ask);
     var L = ME.lv;
     if (!L) { var c0 = el("div", "card"); c0.appendChild(el("h2", null, "Set your level")); c0.appendChild(el("p", "note", "Type your level and job at the top, or your character name and it fills in from classicrank.com.")); v.appendChild(c0); return; }
     if (!ENG) { v.appendChild(el("div", "card note", "Loading the damage numbers…")); return; }

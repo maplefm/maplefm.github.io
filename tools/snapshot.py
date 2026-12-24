@@ -11,9 +11,10 @@ import sys, os, json, time
 from playwright.sync_api import sync_playwright
 
 SITE, LIVE, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
-# SNAP_WORLD=zenith: the same board run on Zenith's scans alone (inbox-zenith.json), writing Zenith's own prices to
-# OUT and its public copy beside it as summary-zenith-public.json. Nothing of Windia's goes in, and the Windia-only
-# extras (the first-visit board upload, hover nudges, spelling list) are skipped.
+# SNAP_WORLD=zenith: the same board run on Zenith's scans (inbox-zenith.json) and the stream reads, writing Zenith's own
+# prices to OUT and its public copy beside it as summary-zenith-public.json. The board keeps of the stream reads only
+# those placed in Zenith (board.js streamWorld, owner decision S1): Windia's and unplaced ones never count. Nothing of
+# Windia's goes in, and the Windia-only extras (the first-visit board upload, hover nudges, spelling list) are skipped.
 WORLD = (os.environ.get("SNAP_WORLD") or "").strip().lower()
 ALT = WORLD == "zenith"
 RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/"
@@ -43,7 +44,7 @@ def answer(route, req):
         # the board's signed-in data comes from the Worker; here it is answered from the plain files just built
         if url[len(WORKER):] == "data/live":
             out = {}
-            for f in (("inbox-zenith.json",) if ALT else ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json")):
+            for f in (("inbox-zenith.json", "streams.json", "streams-vods.json") if ALT else ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json")):
                 p = os.path.join(LIVE, "data", f)
                 if os.path.isfile(p):
                     try: out["data/" + f] = trim(json.load(open(p, encoding="utf-8")))

@@ -2831,7 +2831,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     keys.forEach(function (k) { if (k !== "Other") box.appendChild(mk(k, k, cnt[k])); });
     var lv = el("span", "slv"); lv.appendChild(el("b", null, "Level"));
     [["lv-min", "from"], ["lv-max", "to"]].forEach(function (p, n) {
-      var inp = el("input"); inp.type = "number"; inp.min = 0; inp.max = 200; inp.placeholder = n ? "any" : "0"; inp.value = $(p[0]).value; inp.setAttribute("aria-label", "Level " + p[1]);
+      var inp = el("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = 0; inp.max = 200; inp.placeholder = n ? "any" : "0"; inp.value = $(p[0]).value; inp.setAttribute("aria-label", "Level " + p[1]);
       inp.addEventListener("change", function () { $(p[0]).value = inp.value; $(p[0]).dispatchEvent(new Event("input", { bubbles: true })); $(p[0]).dispatchEvent(new Event("change", { bubbles: true })); });
       if (n) lv.appendChild(el("span", null, "to")); lv.appendChild(inp);
     });
@@ -3042,6 +3042,17 @@ function holdNote(seen, post, bits, t, open, rec) {
     noteGone(k, Object.keys(was).filter(function (n) { return !now[n]; }), Object.keys(now).filter(function (n) { return !was[n]; })); SNAP[k] = now; stamp(k, [to]);
   }
   function foreign(k) { var by = loadLS("fm-lists-by", {})[k], v = getLS(k); return !!by && v != null && by.indexOf(sumOf(v)) < 0; }
+  // The page always writes a list, an empty one too. Trades that are gone or can't be read, with the notes about them still
+  // here, were lost by the browser, not taken off by the player. The notes on them go, and the account's copy comes back whole.
+  (function () {
+    if (Array.isArray(loadLS("fm-trades", null)) || !(loadLS("fm-trades-base", null) || []).length) return;
+    try {
+      var by = loadLS("fm-lists-by", {}), sent = loadLS("fm-sync-try", {}), pos = getLS("fm-pos"); delete by["fm-trades"]; delete sent["fm-trades"];
+      ["fm-trades", "fm-trades-base", "fm-trades-was", "fm-pos"].forEach(function (k) { localStorage.removeItem(k); });
+      localStorage.setItem("fm-trades", "[]"); localStorage.setItem("fm-lists-by", JSON.stringify(by)); localStorage.setItem("fm-sync-try", JSON.stringify(sent));
+      if (pos) localStorage.setItem("fm-pos-left", pos);
+    } catch (e) {}
+  })();
   var ODD = {}; ["fm-trades", "fm-sell", "fm-watch"].forEach(function (k) { if (foreign(k) || loadLS("fm-lists-odd", {})[k]) ODD[k] = 1; SNAP[k] = byName(k, loadLS(k, null)); });
   if (Object.keys(ODD).length) try { localStorage.setItem("fm-lists-odd", JSON.stringify(ODD)); } catch (e) {}   // until the account's copy has settled it
   // fm-watch-seen marks the watchlist moves already shown today ("item|day|up"). Only today's marks matter,
@@ -3146,7 +3157,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var cc = el("td", "clubonly"), wb0 = i ? shownBest(i) : null; if (i && cleanTyp(i)) { if (wb0 && wb0.u) cc.appendChild(money(wb0.u)); } else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
       var ac = el("td");
       if (WATCH[name]) {
-        var ai = el("input"); ai.type = "text"; ai.inputMode = "numeric"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
+        var ai = el("input"); ai.type = "text"; ai.inputMode = "text"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
         // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
         ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
         if (WATCH[name].under) ai.title = "Notify me at or under " + fmt(WATCH[name].under) + " mesos (100k, 1.5m and 1,500,000 work)";
@@ -5848,7 +5859,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     pop.appendChild(head);
     var mapw = el("div", "ppmap"); pop.appendChild(mapw);
     if (x.sh) pop.appendChild(el("small", "ppf", x.sh));
-    (document.querySelector("#side") || document.body).appendChild(pop);
+    // on the page itself, never in the item card: the card slides away when it is shut, so a map put into it was outside the
+    // screen (a tap on a place in a deals list showed nothing), and with the card open the search stood over it (Dec 23 2026)
+    document.body.appendChild(pop);
     placePin(pop, b);
     fmRooms().then(function (R) {
       if (PINPOP !== pop) return;
@@ -5860,6 +5873,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!room) { mapw.remove(); placePin(pop, b); return; }
       mapw.appendChild(roomMini(room, m[1], spot));
       placePin(pop, b);
+      // the picture gives the map its height only once it is here: place it again, or its lower half ends below the screen
+      mapw.querySelector("img").addEventListener("load", function () { if (PINPOP === pop) placePin(pop, b); });
     });
   }
   // which of the game's room layouts a Free Market room really is, from the spots scanners sent for it on this board:
@@ -5880,7 +5895,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function placePin(pop, b) {
     var r = b.getBoundingClientRect(), w = pop.offsetWidth || 300, h = pop.offsetHeight || 200, vw = window.innerWidth, vh = window.innerHeight;
     if (vw <= 640) { pop.classList.add("sheet"); return; }
-    var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = Math.max(8, r.top - h - 6);
+    var left = Math.min(Math.max(8, r.left), vw - w - 8), top = r.bottom + 6; if (top + h > vh - 8) top = r.top - h - 6;
+    // no room under or over it (a phone on its side): beside it, whole
+    if (top < 8) { top = Math.max(8, Math.min(r.top, vh - h - 8)); left = r.left - w - 6 >= 8 ? r.left - w - 6 : Math.min(r.right + 6, vw - w - 8); }
     pop.style.left = left + "px"; pop.style.top = top + "px";
   }
   // the in-game minimap (data/fmmini/<room>.png, from the game files): the room this one matches, its own picture when
@@ -6530,8 +6547,19 @@ function holdNote(seen, post, bits, t, open, rec) {
       try { localStorage.setItem("fm-aside-" + was, JSON.stringify(mine)); } catch (e) { return null; }   // no room to set it aside: nothing is cleared, and nothing is sent
     }
     SYNC_KEYS.concat(M).forEach(function (k) { localStorage.removeItem(k); });
-    var back = readJ(localStorage.getItem("fm-aside-" + id)); if (back) { Object.keys(back).forEach(function (k) { saveLSRaw(k, back[k]); }); localStorage.removeItem("fm-aside-" + id); }
+    if (!putBack("fm-aside-" + id)) return null;
     saveLSRaw("fm-sync-who", id); return true;
+  }
+  // An account's own copy comes back whole or not at all: notes about a list without the list itself would read as a list
+  // the player had emptied. With no room for both, the copy makes way first (it always takes more room than what is in it).
+  function putBack(name) {
+    var raw = localStorage.getItem(name) || sessionStorage.getItem(name), back = readJ(raw); if (!back) return true;
+    var all = function () {
+      try { Object.keys(back).forEach(function (k) { localStorage.setItem(k, back[k]); }); return true; }
+      catch (e) { Object.keys(back).forEach(function (k) { localStorage.removeItem(k); }); return false; }
+    };
+    if (!all()) { localStorage.removeItem(name); if (!all()) { try { setRoom(name, raw); } catch (e) { sessionStorage.setItem(name, raw); } return false; } }
+    localStorage.removeItem(name); sessionStorage.removeItem(name); return true;
   }
   // A browser that last saved with an older page has no record of what both sides held, only when that was (fm-sync-at,
   // set after a save or load that worked). What it lists from before then was in the account at that time. If the account

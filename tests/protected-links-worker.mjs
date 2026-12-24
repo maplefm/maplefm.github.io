@@ -106,9 +106,22 @@ for (const w of ["Windia", "Zenith"]) {
   r = await open(e5, "SoldElseSoldElse", as(null)); ok(w + ": sold at another price than the protected copy: public at once", !r.body.held && r.body.s === "SellerQq" && r.body.p === 12399, r.body);
   r = await open(e5, "SoldSoldSoldSold", as(null, { holdRule: async () => ({ table: null, posts: null, feed: null }) })); ok(w + ": sold, but nothing to tell by: held", r.body.held === true && !leaks(r.body), r.body);
 }
+{ // the seller has two copies at that price and the other one is the deal, by its stats: this copy's link waits as well
+  const t0 = NOW - 300, e6 = { ACCOUNTS: kv() }, X = (a) => ({ SLOTS: 5, UP: 0, ATT: a }), row = (x) => ({ s: "SellerQq", i: "Work Gloves", p: 12345, q: 1, t: t0, x });
+  const R = (at) => async () => ({ table: HD.holdTable({ rows: [{ item: "Work Gloves", typ: 9000, hl: [[30000, 5, 0, { ATT: 4 }]] }] }), posts: HD.holdPosts([{ asof: at, gaps: [] }], at), feed: [] });
+  e6.ACCOUNTS.m.set("link:TwinTwinTwinTwin", JSON.stringify({ item: "Work Gloves", w: "Zenith", s: "SellerQq", p: 12345, q: 1, t: t0, x: X(2) }));
+  const see = (at, rows) => ({ now: () => at, holdRule: R(at), fastLooks: async (e, w) => (w === "Zenith" ? HD.listings([{ at: new Date(t0 * 1000).toISOString(), rows }], at) : new Map()) });
+  r = await open(e6, "TwinTwinTwinTwin", see(t0 + 899, [row(X(2)), row(X(4))])); ok("another copy at that price is a deal by its stats: this copy's link is held too, and says until when", r.body.held === true && r.body.until === t0 + 900 && !leaks(r.body), r.body);
+  r = await open(e6, "TwinTwinTwinTwin", see(t0 + 900, [row(X(2)), row(X(4))])); ok("and opens with it", r.body.s === "SellerQq", r.body);
+  // the other copy was scanned 5 minutes after this link was made: the link follows the listing's clock, not its own
+  const late = Object.assign(row(X(4)), { t: t0 + 300 });
+  for (const [m, held] of [[299, false], [300, true], [1199, true], [1200, false]]) { r = await open(e6, "TwinTwinTwinTwin", see(t0 + m, m < 300 ? [row(X(2))] : [row(X(2)), late]));
+    ok("a second copy, a deal, 5 minutes after the link was made: " + (held ? "held" : "open") + " at " + (m / 60).toFixed(1) + " minutes", held ? r.body.held === true && !leaks(r.body) : r.body.s === "SellerQq", r.body); }
+  const next = Object.assign(row(X(4)), { t: t0 + 7200 }); r = await open(e6, "TwinTwinTwinTwin", see(t0 + 7260, [row(X(2)), next])); ok("two hours after the link was made: the same", r.body.held === true && !leaks(r.body), r.body);
+  r = await open(e6, "TwinTwinTwinTwin", see(t0 + 60, [row(X(2))])); ok("no such copy: open at once", r.body.s === "SellerQq", r.body); }
 { // one rule for every public path: the link asks hold.js and isClub, exactly as /data/live does
   const src = fs.readFileSync(path.join(SRC, "index.js"), "utf8"), lo = src.slice(src.indexOf("export async function linkOpen"), src.indexOf("export function siteLink"));
-  ok("/link uses the board's hold rule (holdRule, isHeld, heldUntil) and no private timer", /holdRule\)\(env, w\)/.test(lo) && /isHeld\(rec\.sold && R\.table \? Object\.assign\(\{ so: true \}, row\) : row, R\.table, R\.posts, nowS\)/.test(lo) && /heldUntil\(row/.test(lo) && !/<\s*HOLD_S\b/.test(lo), lo.slice(0, 120));
+  ok("/link uses the board's hold rule (holdRule, isHeld, heldUntil) and no private timer", /holdRule\)\(env, w\)/.test(lo) && /isHeld\(rec\.sold && R\.table \? Object\.assign\(\{ so: true \}, row\) : row, R\.table, R\.posts, nowS, looks \? looks\.came : 0, looks\)/.test(lo) && /heldUntil\(row/.test(lo) && !/<\s*HOLD_S\b/.test(lo), lo.slice(0, 120));
   ok("/link and /data/live decide members with the same isClub", /isClub\)\(acct, env\)/.test(lo) && /const club = acct \? await isClub\(acct, env\)/.test(src), "");
 }
 
