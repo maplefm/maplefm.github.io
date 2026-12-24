@@ -137,6 +137,10 @@ def main():
     info = {"version": new_v, "date": datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat(),
             "notes": a.notes.strip(), "sha256": hashlib.sha256(zbytes).hexdigest(), "size": len(zbytes),
             "pip": old.get("pip") or []}
+    # the release being replaced goes on top of the list of earlier releases (the Earn page shows it, the health report
+    # counts its versions); the signature covers version, sha256 and pip only, as the launcher checks
+    if old.get("version"):
+        info["history"] = [{k: old[k] for k in ("version", "date", "notes") if k in old}] + [h for h in (old.get("history") or []) if isinstance(h, dict)]
     info["sig"] = sign(n, d, message(info))
     good, _, _ = launcher_check(info, n if a.test_key else None)
     if not good: stop("the signed version.json fails the launcher's own check; nothing was written")
