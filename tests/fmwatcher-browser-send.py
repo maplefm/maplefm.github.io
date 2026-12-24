@@ -63,11 +63,11 @@ ok("stopped half way (the worker had a problem): not confirmed, nothing marked s
 reset()
 scanglue._send(cfg, [{"at": today, "src": "t", "rows": [{"s": "Seller%04d" % i, "i": "Item %05d" % (i * 7919 % 99991), "p": 1000 + i * 37, "q": 1 + i % 3, "_o": i, "w": "Zenith"} for i in range(3500)]}])
 parts = 0
-while True:
+while parts < 50:                     # a fault that hands out the same upload again must fail here, not hang
     r = scanglue.send_next()
     if not r: break
     parts += 1; scanglue.send_answer(200, '{"ok":true}')
-ok("a big sending goes out part by part, each after the answer before it (%d parts)" % parts, parts >= 2 and scanglue.send_result() is True, parts)
+ok("a big sending goes out part by part, each after the answer before it (%d parts)" % parts, 2 <= parts < 50 and scanglue.send_result() is True, parts)
 
 # the desktop still waits for each answer itself, with the same steps
 reset(); calls = []
