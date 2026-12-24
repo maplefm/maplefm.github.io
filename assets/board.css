@@ -2073,6 +2073,21 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 /* Stage 5: the per-item price beside a stack's total on the card, and the note on lower prices that are not counted */
 .hsv dd small.each { font-size: .72em; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .list .li.ncnote, .ip .lbuy .li.ncnote { display: block; min-height: 0; font-size: .8rem; color: var(--muted); padding: 6px 10px; white-space: normal; }
+/* the word at the end of the search that empties it (iPhones draw no x of their own, so the browser's x is left out everywhere).
+   It is there only while there is something to clear, and typed words never run under it */
+#q::-webkit-search-cancel-button, #q::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.search { --qr: 224px; }
+.qclr { display: none; flex: none; position: relative; z-index: 1; box-sizing: border-box; width: 62px; min-height: 44px; margin: 0 var(--qr) 0 calc(-62px - var(--qr)); padding: 0; border: 0; border-radius: 10px; background: none; color: var(--accent-ink, var(--accent)); font: 700 15px/1 var(--body); cursor: pointer; }
+#q:not(:placeholder-shown) + .qclr { display: block; }
+.hero.v2 .hsearch .search #q:not(:placeholder-shown) { padding-right: calc(66px + var(--qr)); }
+.qclr:hover { text-decoration: underline; } .qclr:focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
+@media (max-width: 700px) { .search { --qr: 53px; } }
+/* a phone on its side with the keyboard open has a strip left: the search gets it, not the header or what floats over the page */
+@media (max-height: 330px) {
+  body:has(#q:focus) .top { position: static; }
+  body:has(#q:focus) :is(.drawer:not(.open), .fbwrap, .legendbox, .nudge, .scanpill) { visibility: hidden; }
+}
+.dealalso.found { border-top: 0; border-bottom: 1px solid var(--line); font-size: .92rem; } .dealalso.found .dai { min-height: 44px; }
 
 /* a save failed (Dec 22 2026): a strip along the bottom, on phones right above the menu, so it is seen wherever the
    player has scrolled to. The page grows by its height and everything else down there moves up, so it covers nothing. */

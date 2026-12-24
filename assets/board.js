@@ -2692,8 +2692,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     return b;
   }
   // a search or a popular pick always lands on the board, whatever tab was open (My positions, Best deals...)
+  // but a search made in Deals stays there: the card opens over the deals, and closing it goes back to them (Dec 23 2026)
   function jumpToCard() {
-    if (state.tab !== "prices") $("tab-prices").click();
+    if (state.tab !== "prices" && !inDealTabs()) $("tab-prices").click();
   }
   var POP = null, POP_AT = 0;
   function loadPopular() {
@@ -2839,6 +2840,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
 
   var QHIT = {};
+  function inDealTabs() { return state.tab === "deals" || state.tab === "mega"; }
+  function dealSearch() { return inDealTabs() && !cardOpen(); }   // with a card open the search looks up another item, as everywhere
   function lvRange() { var a = $("lv-min").value, b = $("lv-max").value; return [a === "" ? null : +a, b === "" ? null : +b]; }
   function visible() {
     var q = boardQ().trim().toLowerCase(), low = $("f-low").checked, onlySold = $("f-sold").checked, onlyBids = $("f-bids").checked, cash = $("f-cash").checked, cls = +$("cls").value || 0, lr = lvRange();
@@ -3399,13 +3402,29 @@ function holdNote(seen, post, bits, t, open, rec) {
     var sold = (i.sales || []).some(function (x) { return (x.t || 0) > d.t * 1000 - 6e5 && String(x.s || "").toLowerCase() === s && Math.abs((x.u || 0) - each) < 1; });
     return sold ? ["Sold", "mg-sold"] : ["Not seen since", "mg-gone"];
   }
+  // the words in the search box, on Mega Deals: the same items they find on the other lists
+  function megaFind(L) {
+    var q = boardQ().trim(), hit = {}; if (!q) return L;
+    searchItems.inner = true; try { searchItems(q).forEach(function (r) { hit[r.n] = 1; }); } finally { searchItems.inner = false; }
+    return L.filter(function (d) { return hit[d.item] || String(d.item).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+  }
+  // from Deals to every price: the words stay in the box, only the list changes
+  function lookWord() { var q = boardQ().trim(); return "See \u201c" + (q.length > 24 ? q.slice(0, 23) + "\u2026" : q) + "\u201d in all prices"; }
+  function lookAll() { $("tab-prices").click(); window.scrollTo(0, 0); var v = $("prices-view"); v.tabIndex = -1; v.style.outline = "none"; v.focus({ preventScroll: true }); }
+  // the line over the deals while words are in the search box: how many match, and the way to every price
+  function foundLine(at, n, what) {
+    at.hidden = !boardQ().trim(); var k = n + lookWord(); if (at.hidden || at.dataset.k === k) return;   // said once, not at every redraw
+    at.dataset.k = k; at.textContent = "";
+    at.appendChild(el("b", null, (n ? fmt(n) : "No") + " " + what + (n === 1 ? " matches" : "s match") + " your search")); var b = el("button", "dai", lookWord()); b.type = "button"; b.addEventListener("click", lookAll); at.appendChild(b);
+  }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     var tb = $("mega-rows"), em = $("mega-empty"); tb.textContent = "";
-    var list = MEGA || [];
-    em.hidden = !!list.length;
+    var list = megaFind(MEGA || []), none = !list.length && !!MEGA && MEGA.length > 0;   // none: there are deals, only not for these words
+    if (MEGA && MEGA.length) foundLine($("mega-found"), list.length, "Mega Deal"); else $("mega-found").hidden = true;
+    em.hidden = !!list.length || none;
     if (!list.length) { em.querySelector("strong").textContent = MEGA_ERR ? MEGA_ERR : MEGA ? "No Mega Deals in the last 24 hours" : "Loading Mega Deals…"; em.lastChild.textContent = MEGA_ERR || !MEGA ? "" : "New ones show here the moment they post."; }
-    $("count").textContent = list.length ? fmt(list.length) + (list.length === 1 ? " Mega Deal" : " Mega Deals") + " in the last 24 hours" : "";
+    $("count").textContent = list.length ? fmt(list.length) + (list.length === 1 ? " Mega Deal" : " Mega Deals") + (boardQ().trim() ? " match your search" : " in the last 24 hours") : "";
     list.forEach(function (d) {
       var tr = el("tr"); tr.tabIndex = 0; tr.dataset.item = d.item;
       // the roll in the board's words ("1 of 5 slots used, 0 passed" reads as "slots used, no gain", like the posts)
@@ -3442,6 +3461,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var top = at >= 0 ? list.splice(at, 1)[0] : (D.byName[dt.item] ? { i: D.byName[dt.item], item: dt.item } : null);
       if (top) { top.pct = 1 - dt.u / (top.i.typ || dt.u); top.u = dt.u; top.typ = top.i.typ; top.gap = top.i.typ - dt.u; top.s = dt.s; top.t = dt.t; top.l = dt.l; top.pin = true; list.unshift(top); }
     }
+    foundLine($("deal-found"), list.length, "deal");
     var tb = $("deal-rows"); tb.textContent = "";
     list.forEach(function (d) {
       var i = d.i, tr = el("tr"); tr.tabIndex = 0; tr.dataset.item = i.item; if (state.sel === i.item) tr.className = "sel";
@@ -3460,7 +3480,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (lst && lst.s) tipAttach(tr, lst, i.item);   // a deal is one listing: hover it for the item as the game shows it
       tb.appendChild(tr);
     });
-    $("deal-empty").hidden = list.length > 0;
+    $("deal-empty").hidden = list.length > 0 || !!boardQ().trim();
     var dn = $("deal-note"); if (dn) { dn.textContent = "Equips are matched by roll, so only hovered listings show here."; dn.hidden = false; }
     // searching on this tab: say which matching items exist but aren't under typical right now, so none seem missing
     var also = $("deal-also"); also.textContent = ""; also.hidden = true;
@@ -7372,7 +7392,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   (function () {
     var q = $("q"), box = $("sugg"), hits = [], at = -1, t = null;
     function close() { box.hidden = true; q.setAttribute("aria-expanded", "false"); at = -1; }
-    function choose(k) { var r = hits[k]; if (!r) return; close(); ev("#find:" + q.value.trim().toLowerCase().slice(0, 40)); if (r.kind) return useKind(r.kind); pick(r.n); jumpToCard(); }
+    function choose(k) { var r = hits[k]; if (!r) return; close(); ev("#find:" + q.value.trim().toLowerCase().slice(0, 40)); if (r.deals) return showDeals(); if (r.kind) return useKind(r.kind); pick(r.n); jumpToCard(); }
     // "dagger 30", "lvl 35 claw", "1h sword", "hats": a type of weapon or equip, with a level if one is given, opens
     // the board on that type and level range, the same as tapping its type chip and filling the level boxes
     var KINDS = null;
@@ -7385,6 +7405,14 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!words || (L != null && (L < 1 || L > 200))) return null;
       var hit = KINDS[words]; if (!hit) return null;
       return { k: hit.k, cat: hit.cat, lo: L == null ? null : Math.max(0, L - 5), hi: L };
+    }
+    // the deals for these words, whichever Deals list is open: they start right under the search
+    function showDeals() { if (matchMedia("(pointer: coarse)").matches) q.blur(); renderView(); var f = $(state.tab === "mega" ? "mega-found" : "deal-found"), top = 0;
+      [document.querySelector(".top"), $("hsearch")].forEach(function (b) { if (b && /sticky|fixed/.test(getComputedStyle(b).position)) top = Math.max(top, b.offsetHeight); });   // what stays at the top of this screen
+      if (f.offsetHeight) window.scrollBy(0, f.getBoundingClientRect().top - top - 8); }   // measured, not scrollIntoView: older browsers cut its margin off at the panel's edge
+    function leadRow(words, k) {
+      var o = el("div", "so kind"); o.setAttribute("role", "option"); o.id = "so" + k; o.appendChild(el("span", "sn", words)); o.appendChild(el("span", "sp", "Show them \u2192"));
+      o.addEventListener("mousedown", function (e) { e.preventDefault(); }); o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); choose(k); }); return o;
     }
     function useKind(kq) {
       q.value = ""; state.cat = kq.cat; state.sub = kq.k;
@@ -7399,17 +7427,18 @@ function holdNote(seen, post, bits, t, open, rec) {
       var v = q.value.trim(); advTyped(v); if (!v || !D) { close(); return; }
       hits = searchItems(v, 5); box.textContent = ""; at = -1;
       var kq = kindQuery(v); if (kq) { hits = hits.filter(function (r) { return r.score >= 450; }).slice(0, 4); hits.unshift({ kind: kq, n: "" }); }
-      if (!hits.length) { box.appendChild(el("div", "sh", "No item matches \u201c" + v + "\u201d")); }
+      var none = !hits.length; if (dealSearch()) hits.unshift({ deals: (state.tab === "mega" ? "Mega Deals" : "Best deals") + " for \u201c" + v + "\u201d", n: "" });   // in Deals the deals come first
+      if (none) { box.appendChild(el("div", "sh", "No item matches \u201c" + v + "\u201d")); if (hits.length) box.appendChild(leadRow(hits[0].deals, 0)); }
       else {
-        var top = hits[0];
+        var top = hits[hits[0].deals ? 1 : 0], items = hits.length - (hits[0].deals ? 1 : 0);
         var h = el("div", "sh");
         if (top.why && top.why !== "initials" && top.why !== "close match") { h.appendChild(document.createTextNode(v.toUpperCase().replace(/\s*(100|60|10)\s*%?\s*/, " ").trim() + " means ")); h.appendChild(el("b", null, top.why)); }
         else if (top.why === "close match") h.textContent = "Closest matches";
-        else h.textContent = hits.length === 1 ? "1 item" : "Matches";
+        else h.textContent = items === 1 ? "1 item" : "Matches";
         box.appendChild(h);
         hits.forEach(function (r, k) {
           var o = el("div", "so"); o.setAttribute("role", "option"); o.id = "so" + k;
-          if (r.kind) { o.classList.add("kind"); o.appendChild(el("span", "sn", kindLabel(r.kind))); o.appendChild(el("span", "sp", "Show them →")); o.addEventListener("mousedown", function (e) { e.preventDefault(); }); o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); choose(k); }); box.appendChild(o); return; }
+          if (r.kind || r.deals) { box.appendChild(leadRow(r.deals || kindLabel(r.kind), k)); return; }
           o.appendChild(iconBox(r.n));
           var nm = el("span", "sn", showName(r.n)); if (!r.it) nm.appendChild(el("small", null, "not seen yet")); o.appendChild(nm);
           if (r.it && r.it.typ) { var sp = el("span", "sp"); sp.appendChild(money(r.it.typ)); o.appendChild(sp); } else o.appendChild(el("span", "sp none", "no price yet"));
@@ -7426,13 +7455,17 @@ function holdNote(seen, post, bits, t, open, rec) {
     q.addEventListener("blur", function () { setTimeout(close, 120); });
     // phones: the box sits under the sticky search bar, so scrolling the page with it open covered the results it had
     // already filtered. Touching or scrolling anywhere else closes it and puts the keyboard away.
-    document.addEventListener("touchstart", function (e) { if (!box.hidden && !box.contains(e.target) && e.target !== q) { close(); q.blur(); } }, { passive: true });
+    document.addEventListener("touchstart", function (e) { if (!box.hidden && !box.contains(e.target) && e.target !== q && e.target !== $("qclr")) { close(); q.blur(); } }, { passive: true });
     window.addEventListener("scroll", function () { if (!box.hidden && document.activeElement !== q) close(); }, { passive: true });
     var go = $("sgo");
     if (go) {
       go.addEventListener("mousedown", function (e) { e.preventDefault(); });   // keep the box focused and its list open
       go.addEventListener("click", function () { if (!q.value.trim()) { q.focus(); return; } if (box.hidden) show(); if (hits.length) choose(at < 0 ? 0 : at); else q.focus(); });
     }
+    // the keyboard leaves a strip of a sideways phone: the box and its Clear go to the top of it
+    window.addEventListener("resize", function () { if (document.activeElement === q && innerHeight <= 330) $("hsearch").scrollIntoView({ block: "start" }); });
+    $("qclr").addEventListener("mousedown", function (e) { e.preventDefault(); });   // the box keeps the focus, and a phone its keyboard
+    $("qclr").addEventListener("click", function (e) { e.preventDefault(); clearTimeout(t); q.value = ""; close(); q.dispatchEvent(new Event("input", { bubbles: true })); q.focus(); });
     q.addEventListener("keydown", function (e) {
       if (box.hidden && e.key === "ArrowDown") { show(); return; }
       if (e.key === "ArrowDown") { e.preventDefault(); at = Math.min(hits.length - 1, at + 1); mark(); }
@@ -8367,7 +8400,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "acd55791", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "dad14113", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
