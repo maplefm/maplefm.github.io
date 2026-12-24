@@ -574,4 +574,71 @@ im = screen(None, None).crop((0, 0, 1920, 1080)); t0 = time.perf_counter()
 for i in range(10): (w.find_shop_box(im) if hasattr(w, "find_shop_box") else None)
 cost = (time.perf_counter() - t0) / 10 * 1000
 ok("one whole-picture search with no shop open costs under 150 ms (measured %.0f ms; at most one every 1.5 s)" % cost, cost < 150, cost)
+
+# the approved "Game covered" line: after 3 s with most of the game covered, once, and again only after it was clear
+L = w.LoopState(); LOG.clear(); said = []
+for i in range(40): said.append(w.covered_note(L, 1000 + i * 0.1, 6))
+told = lambda: sum(w.COVERED_LINE in x for x in LOG)
+ok("game covered for 4 s: the approved line is said once", sum(said) == 1 and told() == 1, (sum(said), LOG[-2:]))
+ok("the line is the approved wording", w.COVERED_LINE == "Game covered \u00b7 Something is covering the game, so scanning is paused. Move it out of the way to carry on.")
+L = w.LoopState(); LOG.clear()
+for i in range(20): w.covered_note(L, 2000 + i * 0.1, 6 if i % 4 else 0)
+ok("a window flicked past the game (never 3 s covered): nothing said", not LOG, LOG)
+L = w.LoopState(); LOG.clear()
+for i in range(40): w.covered_note(L, 3000 + i * 0.1, 3)
+ok("a small part covered (3 of 9 points): nothing said", not LOG, LOG)
+L = w.LoopState(); LOG.clear(); T = 4000
+for i in range(40): w.covered_note(L, T + i * 0.1, 6)
+for i in range(10): w.covered_note(L, T + 5 + i * 0.1, 0)
+for i in range(40): w.covered_note(L, T + 7 + i * 0.1, 6)
+ok("covered, clear, covered again within 10 minutes: said only once", told() == 1, LOG)
+for i in range(5): w.covered_note(L, T + 800 + i * 0.1, 0)
+for i in range(40): w.covered_note(L, T + 801 + i * 0.1, 6)
+ok("clear and covered again after 10 minutes: said again", told() == 2, LOG)
+L = w.LoopState(); LOG.clear()
+for i in range(400): w.covered_note(L, 9000 + i * 5, 6)
+ok("covered without a break for over half an hour: said only once", told() == 1, len(LOG))
+_i = [wsrc.find(x) for x in ("COVER[0] = covered_points(game)", "covered_note(L, t, COVER[0])", "if COVER[0] >= 5:")]
+ok("the main loop tells the player through covered_note before skipping the look", -1 not in _i and _i[0] < _i[1] < _i[2], _i)
+
+# D4: at a scaled window with no shop open, the drawn-size search runs at most once every 4.5 s (each is a big resize)
+calls = []; _fd = w.find_drawn_size
+w.find_drawn_size = lambda sct, game: (calls.append(1), _fd(sct, game))[1]
+def playquick(looks, step):
+    cfg = dict(w.DEFAULTS, name="", save_review=False, boards=False, world="Windia")
+    big = Image.new("RGB", (3840, 2160), (120, 130, 120)); w.DRAWN.clear()
+    w.grab = ORIG_GRAB; w.HOOKS["grab"] = lambda g, b: big.crop(tuple(int(v) for v in b)); w.cursor_pos = lambda: (500, 400)
+    st = w.Store(tmp + "/q%f.json" % time.time(), 14); jobs = queue.Queue(); L = w.LoopState(); L.last_chat = 1e12
+    try:
+        for i in range(looks): w.look(cfg, None, w.view(cfg, [0, 0, 3840, 2160]), 5000 + i * step, L, jobs, st)
+    finally:
+        w.HOOKS["grab"] = None; w.view(cfg, [0, 0, 1920, 1080])
+try:
+    calls.clear(); playquick(30, 0.1)
+    ok("D4: 30 looks in 3 s at 4K with no shop: the drawn-size search runs at most once (ran %d)" % len(calls), len(calls) <= 1, len(calls))
+    calls.clear(); playquick(40, 0.5)
+    ok("D4: 40 looks in 20 s at 4K with no shop: the search runs about every 4.5 s, 3 to 5 times (ran %d)" % len(calls), 3 <= len(calls) <= 5, len(calls))
+finally:
+    w.find_drawn_size = _fd; w.DRAWN.clear()
+
+# S3: with the browser's send hook, the chores hand the sending to it and never start the desktop sending thread
+threads = []; _T = w.threading.Thread
+class _NoThread:
+    def __init__(self, *a, **k): threads.append(k.get("target"))
+    def start(self): pass
+    def is_alive(self): return False
+def chores_once(answer):
+    cfg = dict(w.DEFAULTS, name="", save_review=False, boards=False, world="Windia", publish=True, token="")
+    st = w.Store(tmp + "/c%f.json" % time.time(), 14); st.fresh = True; st.dirty = False
+    L = w.LoopState(); L.last_pub = 0.0; t = 10 ** 6
+    w.main.stats_hour = int(t // 3600); w.main.first_note = True; w.check_update.last = t; w.main.sender = None
+    sent = []; w.HOOKS["send"] = lambda c, docs: (sent.append(1), answer)[1]
+    w.threading.Thread = _NoThread
+    try: w.chores(cfg, t, L, st)
+    finally: w.threading.Thread = _T; w.HOOKS["send"] = None
+    return sent, L.last_pub, t
+threads.clear(); sent, lp, t = chores_once(True)
+ok("S3: browser chores with a sending due: the browser's hook is used, no desktop sending thread", len(sent) == 1 and not threads and lp == t, (sent, threads, lp))
+threads.clear(); sent, lp, t = chores_once(False)
+ok("S3: the hook says one is still out: nothing else is started and the time isn't moved on", len(sent) == 1 and not threads and lp == 0.0, (sent, threads, lp))
 print(fails, "failed"); sys.exit(1 if fails else 0)

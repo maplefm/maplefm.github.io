@@ -17,7 +17,7 @@ try:
 except Exception:          # numpy missing: everything else still works
     boards = None
 
-VERSION = "2026.12.24.2"
+VERSION = "2026.12.24.3"
 
 # Which stats an equip can carry, and the check on an exact read: in fmparse, shared with the browser scanner
 from fmparse import _SCROLLABLE, _WEAPON, _STATS, _SMALL, _FIT, _FIT_LOW, exact_fits
@@ -2091,6 +2091,18 @@ def worker(cfg, jobs, store):
 
 NOSHOP = {"said": 0.0}       # when the player was last told no shop was detected (reset when a shop is read)
 MAYBE = {"said": 0.0, "names": set()}   # the same for a shop that seems open but can't be read, and the items named since
+COVERED_LINE = "Game covered · Something is covering the game, so scanning is paused. Move it out of the way to carry on."
+
+def covered_note(L, t, n):
+    """The player's line once most of the game has stayed behind another window for 3 seconds: at most once in
+    10 minutes, and again only after the game has been clear in between (a quick flick past it says nothing)."""
+    if n < 5:
+        L.covered_since = None; L.covered_told = False; return False
+    if L.covered_since is None: L.covered_since = t
+    if t - L.covered_since >= 3 and not L.covered_told and t - L.covered_said > 600:
+        L.covered_said = t; L.covered_told = True; log(COVERED_LINE); return True
+    return False
+
 def shop_unread_note():
     """The player's line for a shop that seems open but can't be read, at most once in 10 minutes."""
     now = time.time()
@@ -2350,7 +2362,8 @@ class LoopState:
         self.last_shop_hash = self.last_chat_hash = None
         self.last_shop_read = self.shop_seen = 0.0
         self.nudge_at = 0.0
-        self.shop_at = None; self.shop_find = 0.0; self.covered_said = 0.0; self.drawn_try = 0.0
+        self.shop_at = None; self.shop_find = 0.0; self.covered_said = -1e9; self.drawn_try = 0.0
+        self.covered_since = None; self.covered_told = False
         self.last_chat = self.last_save = self.last_board = 0.0
         self.last_pub = time.time()
         self.chw = ChannelWatch(); self.last_chw = 0.0
@@ -2604,9 +2617,9 @@ def main():
                         vg = view(cfg, game)
                         if scaled(): log("the game draws everything bigger in a window this size: reading it scaled back to", vg[2], "x", vg[3])
                     COVER[0] = covered_points(game)
+                    covered_note(L, t, COVER[0])
                     if COVER[0] >= 5:
-                        # most of the game is behind another window: its pixels aren't the game's, so none are read
-                        if t - L.covered_said > 600: L.covered_said = t; detail("another window covers most of the game: not looking")
+                        pass        # most of the game is behind another window: its pixels aren't the game's, so none are read
                     elif look(cfg, sct, view(cfg, game), t, L, jobs, store) == "channel":
                         time.sleep(0.25); continue
                 chores(cfg, t, L, store)
