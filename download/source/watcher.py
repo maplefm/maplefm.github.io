@@ -492,25 +492,26 @@ def find_game(title, exe="maplestory.exe"):
     return found[0] if found else None
 
 GAME_HWND = [None]
-def game_covered(game):
-    """True when another window is over the game (a browser, a store page, a chat app): what the screen shows there
-    isn't the game, so nothing is looked at or saved until the game is in view again. Nine points across the window
-    (a fifth, half and four fifths each way) are asked which window they belong to; a small overlay in a corner, like
-    a frame counter, doesn't stop anything. Not knowing (no handle, an error) means not covered, as before."""
+COVER = [0]   # how many of the nine points across the game window another window covers, at the last look
+def covered_points(game):
+    """How many of nine points across the game window (a fifth, half and four fifths each way) belong to another
+    window in front of it: a browser, a store page, a chat app. Its pixels aren't the game's. With any point covered
+    no picture is saved (frames/ and review/), so nothing but the game is ever kept; with most of the game covered
+    (5 or more points) nothing is looked at either. Not knowing (no handle, an error) counts as 0, as before."""
     try:
         import ctypes
         from ctypes import wintypes
-        if not GAME_HWND[0]: return False
-        user32 = _w32()[0]; me = ctypes.cast(GAME_HWND[0], ctypes.c_void_p).value if not isinstance(GAME_HWND[0], int) else GAME_HWND[0]
-        x0, y0, w, h = game
+        if not GAME_HWND[0]: return 0
+        user32 = _w32()[0]; me = GAME_HWND[0] if isinstance(GAME_HWND[0], int) else ctypes.cast(GAME_HWND[0], ctypes.c_void_p).value
+        x0, y0, w, h = game; n = 0
         for fx in (0.2, 0.5, 0.8):
             for fy in (0.2, 0.5, 0.8):
                 top = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(int(x0 + w * fx), int(y0 + h * fy))), 2)   # GA_ROOT
                 v = top if isinstance(top, int) or top is None else ctypes.cast(top, ctypes.c_void_p).value
-                if v and v != me: return True
-        return False
+                if v and v != me: n += 1
+        return n
     except Exception:
-        return False
+        return 0
 
 def place(cfg, game):
     """Shop and chat regions for this window. The settings are measured on a 1920 x 1080 game.
@@ -1993,7 +1994,7 @@ class ChannelWatch:
             log(f"channel {how} {n} (saved to channel.txt)")
 
 def review_save(cfg, kind, img, reading):
-    if not cfg["save_review"]:
+    if not cfg["save_review"] or COVER[0]:     # never a picture with another window over the game
         return
     d = os.path.join(HERE, "review"); os.makedirs(d, exist_ok=True)
     files = sorted(os.listdir(d))
@@ -2027,7 +2028,7 @@ def size_save(stamp, nat, reading, keep=600):
 def frame_save(cfg, kind, img, info, keep=80):
     """Whole game pictures for testing the readers at every window size (frames/, kept apart from review/ so the
     busy shop pictures don't push them out). Only with save_review on; never uploaded."""
-    if not cfg.get("save_review"): return
+    if not cfg.get("save_review") or COVER[0]: return     # never a picture with another window over the game
     d = os.path.join(HERE, "frames"); os.makedirs(d, exist_ok=True)
     files = sorted(os.listdir(d))
     for f in files[:max(0, len(files) - keep * 2)]:
@@ -2552,9 +2553,10 @@ def main():
                         log("watching MapleStory,", game[2], "x", game[3]); announced = True
                         vg = view(cfg, game)
                         if scaled(): log("the game draws everything bigger in a window this size: reading it scaled back to", vg[2], "x", vg[3])
-                    if game_covered(game):
-                        # another window is in front: its pixels aren't the game's, so none are read or saved
-                        if t - L.covered_said > 600: L.covered_said = t; detail("another window covers the game: not looking")
+                    COVER[0] = covered_points(game)
+                    if COVER[0] >= 5:
+                        # most of the game is behind another window: its pixels aren't the game's, so none are read
+                        if t - L.covered_said > 600: L.covered_said = t; detail("another window covers most of the game: not looking")
                     elif look(cfg, sct, view(cfg, game), t, L, jobs, store) == "channel":
                         time.sleep(0.25); continue
                 chores(cfg, t, L, store)

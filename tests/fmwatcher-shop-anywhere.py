@@ -161,22 +161,36 @@ for W in ("Windia", "Zenith"):
 _g = []; _orig = w.grab; w.grab = lambda sct, g, b: (_g.append(list(b)), Image.new("RGB", (max(1, int(b[2] - b[0])), max(1, int(b[3] - b[1])))))[1]
 pic = w.grab_inside(None, G, [-6, 10, 237, 406]); w.grab = _orig
 ok("a shop past the left edge is taken from inside the game only, the rest black", all(b[0] >= 0 and b[1] >= 0 for b in _g) and pic.size == (243, 396), _g)
-# another window in front of the game (a browser, a store page): nothing is looked at or saved
+# another window in front of the game (a browser, a store page): no pictures kept, and nothing looked at when it covers most of it
 class FakeU:
     def __init__(self, owner): self.owner = owner
     def WindowFromPoint(self, pt): return self.owner(pt.x, pt.y)
     def GetAncestor(self, h, flag): return h
+GW = [100, 50, 1920, 1080]
 _saved = list(w._W32); w._W32[:] = [(FakeU(lambda x, y: 111), None)]; w.GAME_HWND[0] = 111
-ok("game window in front everywhere: not covered", w.game_covered([100, 50, 1920, 1080]) is False)
+ok("game window in front everywhere: no point covered", w.covered_points(GW) == 0)
 w._W32[:] = [(FakeU(lambda x, y: 222 if x > 1500 else 111), None)]
-ok("a browser over the right third of the game: covered", w.game_covered([100, 50, 1920, 1080]) is True)
+ok("a browser over the right third of the game: 3 points covered", w.covered_points(GW) == 3)
+w._W32[:] = [(FakeU(lambda x, y: 222 if x > 600 else 111), None)]
+ok("a browser over most of the game: 6 points covered", w.covered_points(GW) == 6)
 w._W32[:] = [(FakeU(lambda x, y: 222 if (x > 1900 and y < 120) else 111), None)]
-ok("a small label in the top right corner (a frame counter): not covered", w.game_covered([100, 50, 1920, 1080]) is False)
+ok("a small label in the top right corner (a frame counter): no point covered", w.covered_points(GW) == 0)
+w._W32[:] = [(FakeU(lambda x, y: 1 / 0), None)]
+ok("an error while asking Windows: counts as not covered (as before)", w.covered_points(GW) == 0)
 w.GAME_HWND[0] = None
-ok("game window not known: not covered (as before)", w.game_covered([100, 50, 1920, 1080]) is False)
+ok("game window not known: not covered (as before)", w.covered_points(GW) == 0)
 w._W32[:] = _saved
-src = open(w.__file__, encoding="utf-8").read()
-ok("the main loop skips looking (and saving pictures) while the game is covered", "if game_covered(game):" in src and src.index("if game_covered(game):") < src.index("elif look(cfg, sct, view(cfg, game)"))
+_here = w.HERE; w.HERE = tempfile.mkdtemp()
+try:
+    cpic = Image.new("RGB", (50, 50))
+    w.COVER[0] = 2; w.frame_save({"save_review": True}, "rest", cpic, {}); w.review_save({"save_review": True}, "shop", cpic, {})
+    ok("with part of the game covered no picture is saved", not os.path.exists(os.path.join(w.HERE, "frames")) and not os.path.exists(os.path.join(w.HERE, "review")))
+    w.COVER[0] = 0; w.frame_save({"save_review": True}, "rest", cpic, {})
+    ok("with the game uncovered pictures are saved as before", len(os.listdir(os.path.join(w.HERE, "frames"))) > 0)
+finally:
+    w.HERE = _here; w.COVER[0] = 0
+wsrc = open(w.__file__, encoding="utf-8").read()
+ok("the main loop skips looking while most of the game is covered", "if COVER[0] >= 5:" in wsrc and wsrc.index("COVER[0] = covered_points(game)") < wsrc.index("if COVER[0] >= 5:") < wsrc.index("elif look(cfg, sct, view(cfg, game)"))
 # NPC talk windows and scenery where the shop opens passed the name-plate test: the shop's buttons must be there too
 def plate_at_shop(d, im): d.rectangle([S[0] + P[0], S[1] + P[1], S[0] + P[2], S[1] + P[3]], fill=(40, 55, 110))
 for W in ("Windia", "Zenith"):
