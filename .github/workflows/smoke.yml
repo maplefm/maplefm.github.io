@@ -196,6 +196,7 @@ jobs:
           # no Playwright Chromium for this Ubuntu yet: tools/snapshot.py uses the runner's own Google Chrome first
           which google-chrome || python3 -m playwright install chromium
           python3 tests/cutnames.py --board
+          python3 tests/names-refresh.py
           python3 tests/unread-backing.py
       # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
