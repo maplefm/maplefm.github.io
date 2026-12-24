@@ -1,6 +1,6 @@
 # Accounts backup
 
-Switched on Dec 22 2026 on the owner's yes, locked to the owner's public key (fingerprint `5cd6d0b51ae5780a`). Whether it is running right now: the watchdog's "Accounts backup" line and `accounts-backup/status/` in the private bucket, never this file.
+Switched on Dec 22 2026 on the owner's yes, locked to the owner's public key (fingerprint `bd2fdb590a0107fe`; copies made before that key was put in are locked to the one before it, `5cd6d0b51ae5780a`. Each manifest's `key` says which). After a change of key the next run makes a copy at once. Whether it is running right now: the watchdog's "Accounts backup" line and `accounts-backup/status/` in the private bucket, never this file.
 
 A small Cloudflare Worker of its own. Every 6 hours it copies what players saved, seals the copy, stores it in the private bucket, reads it back and only then lists it. In the hours between, it re-reads stored copies. It has no web address and holds no secret.
 

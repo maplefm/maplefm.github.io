@@ -3043,6 +3043,17 @@ function holdNote(seen, post, bits, t, open, rec) {
     noteGone(k, Object.keys(was).filter(function (n) { return !now[n]; }), Object.keys(now).filter(function (n) { return !was[n]; })); SNAP[k] = now; stamp(k, [to]);
   }
   function foreign(k) { var by = loadLS("fm-lists-by", {})[k], v = getLS(k); return !!by && v != null && by.indexOf(sumOf(v)) < 0; }
+  // The page always writes a list, an empty one too. Trades that are gone or can't be read, with the notes about them still
+  // here, were lost by the browser, not taken off by the player. The notes on them go, and the account's copy comes back whole.
+  (function () {
+    if (Array.isArray(loadLS("fm-trades", null)) || !(loadLS("fm-trades-base", null) || []).length) return;
+    try {
+      var by = loadLS("fm-lists-by", {}), sent = loadLS("fm-sync-try", {}), pos = getLS("fm-pos"); delete by["fm-trades"]; delete sent["fm-trades"];
+      ["fm-trades", "fm-trades-base", "fm-trades-was", "fm-pos"].forEach(function (k) { localStorage.removeItem(k); });
+      localStorage.setItem("fm-trades", "[]"); localStorage.setItem("fm-lists-by", JSON.stringify(by)); localStorage.setItem("fm-sync-try", JSON.stringify(sent));
+      if (pos) localStorage.setItem("fm-pos-left", pos);
+    } catch (e) {}
+  })();
   var ODD = {}; ["fm-trades", "fm-sell", "fm-watch"].forEach(function (k) { if (foreign(k) || loadLS("fm-lists-odd", {})[k]) ODD[k] = 1; SNAP[k] = byName(k, loadLS(k, null)); });
   if (Object.keys(ODD).length) try { localStorage.setItem("fm-lists-odd", JSON.stringify(ODD)); } catch (e) {}   // until the account's copy has settled it
   // fm-watch-seen marks the watchlist moves already shown today ("item|day|up"). Only today's marks matter,
@@ -6537,8 +6548,19 @@ function holdNote(seen, post, bits, t, open, rec) {
       try { localStorage.setItem("fm-aside-" + was, JSON.stringify(mine)); } catch (e) { return null; }   // no room to set it aside: nothing is cleared, and nothing is sent
     }
     SYNC_KEYS.concat(M).forEach(function (k) { localStorage.removeItem(k); });
-    var back = readJ(localStorage.getItem("fm-aside-" + id)); if (back) { Object.keys(back).forEach(function (k) { saveLSRaw(k, back[k]); }); localStorage.removeItem("fm-aside-" + id); }
+    if (!putBack("fm-aside-" + id)) return null;
     saveLSRaw("fm-sync-who", id); return true;
+  }
+  // An account's own copy comes back whole or not at all: notes about a list without the list itself would read as a list
+  // the player had emptied. With no room for both, the copy makes way first (it always takes more room than what is in it).
+  function putBack(name) {
+    var raw = localStorage.getItem(name) || sessionStorage.getItem(name), back = readJ(raw); if (!back) return true;
+    var all = function () {
+      try { Object.keys(back).forEach(function (k) { localStorage.setItem(k, back[k]); }); return true; }
+      catch (e) { Object.keys(back).forEach(function (k) { localStorage.removeItem(k); }); return false; }
+    };
+    if (!all()) { localStorage.removeItem(name); if (!all()) { try { setRoom(name, raw); } catch (e) { sessionStorage.setItem(name, raw); } return false; } }
+    localStorage.removeItem(name); sessionStorage.removeItem(name); return true;
   }
   // A browser that last saved with an older page has no record of what both sides held, only when that was (fm-sync-at,
   // set after a save or load that worked). What it lists from before then was in the account at that time. If the account
