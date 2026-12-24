@@ -17,7 +17,7 @@ try:
 except Exception:          # numpy missing: everything else still works
     boards = None
 
-VERSION = "2026.12.24.1"
+VERSION = "2026.12.24.2"
 
 # Which stats an equip can carry, and the check on an exact read: in fmparse, shared with the browser scanner
 from fmparse import _SCROLLABLE, _WEAPON, _STATS, _SMALL, _FIT, _FIT_LOW, exact_fits
@@ -155,7 +155,7 @@ def load_config():
 
 # Hooks for running the same loop somewhere else (the browser scanner): where pictures, the pointer, sounds and
 # log lines come from and go. Left as None, FM Watcher uses the screen, Windows and its own window.
-HOOKS = {"grab": None, "cursor": None, "sound": None, "log": None, "defer": None}
+HOOKS = {"grab": None, "cursor": None, "sound": None, "log": None, "defer": None, "send": None}
 
 def spawn(fn, *args):
     """Run fn on its own thread; where threads aren't available (the browser), run it now."""
@@ -654,12 +654,34 @@ def find_shop_box(img):
 # any size: view() turns the real window into a 1920 x 1080 one, grab() scales each piece to it, and the pointer
 # is mapped the same way. A 1920 x 1080 window is read as is, pixel for pixel.
 VIEW = {"k": (1.0, 1.0), "o": (0, 0), "s": (1920, 1080)}
+DRAWN = {}       # real window size -> the size the game is drawn at, where that isn't 1920 x 1080 (found from a shop)
+DRAWN_SIZES = ((1920, 1080), (1366, 768), (1600, 900), (1280, 720))
+
+def find_drawn_size(sct, game):
+    """The size the game is really drawn at, in a window bigger than it: a shop open somewhere shows its buttons and
+    name plate at their own size only when the window is scaled back to that size. None when no shop shows."""
+    full = grab(sct, game, [0, 0, game[2], game[3]])
+    nat = full.info.get("native")
+    if not nat: return None
+    im, (sw, sh) = nat[0], VIEW["s"]
+    now = DRAWN.get((sw, sh)) or (1920, 1080)
+    for bw, bh in DRAWN_SIZES:
+        if (bw, bh) == tuple(now): continue
+        k = max(1.0, min(sw / bw, sh / bh))
+        if k <= 1.0001: continue
+        v = im.resize((int(round(sw / k)), int(round(sh / k))), Image.LANCZOS)
+        try: box = find_shop_box(v)
+        except Exception: box = None
+        if box and shop_here(v.crop(box)): return (bw, bh)
+    return None
 def view(cfg, game):
     """The game draws its UI at 1920 x 1080 size up to that window size (a smaller window just shows less of the map,
     at the same pixel size), and scales the whole picture up past it (2560 x 1440 is a third bigger). So a window up
     to 1920 x 1080 is read as is, and a bigger one is scaled down until it fits, keeping its shape."""
-    rw, rh = cfg.get("reference_size", [1920, 1080])
     w, h = game[2], game[3]
+    # a game set to a smaller size than the screen (1366 x 768 blown up to fill a 4K screen) draws its UI at that
+    # size: once a shop shows it (find_drawn_size), this window size is read at that size
+    rw, rh = DRAWN.get((w, h)) or cfg.get("reference_size", [1920, 1080])
     k = max(1.0, min(w / rw, h / rh)) if w and h else 1.0
     VIEW["o"] = (game[0], game[1]); VIEW["s"] = (w, h)
     if k <= 1.0001:
@@ -1581,6 +1603,21 @@ def plural(n, word):
     return "%s %s%s" % (format(n, ","), word, "" if n == 1 else "s")
 
 def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
+    """Send the listings to Club FM and wait for each answer (FM Watcher does this on its own thread). The steps are
+    send_inbox_steps; the browser scanner walks the same steps without waiting, so its reading goes on meanwhile."""
+    g = send_inbox_steps(cfg, docs, state)
+    try:
+        req = next(g)
+        while True:
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r: ans = r.read()
+            except Exception as e:
+                req = g.throw(e); continue
+            req = g.send(ans)
+    except StopIteration as done:
+        return done.value
+
+def send_inbox_steps(cfg, docs, state):
     """No token.txt: post new and changed listings of the last two days to the anonymous inbox form. Club FM keeps
     its own copy and merges each post in, so only what changed goes up. Every 6 hours everything is sent once more,
     so a lost post fixes itself. Big posts are split into parts the inbox puts back together."""
@@ -1664,8 +1701,7 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
             why = code = ""
             try:
                 req = urllib.request.Request(INBOX_FORM, data=body, headers={"User-Agent": "fm-watcher/" + VERSION})
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    ans = r.read()
+                ans = yield req                 # the answer's bytes; a failure is raised here, as urlopen would
                 try: got = json.loads(ans.decode("utf-8", "replace") or "null")
                 except Exception: got = None
                 if not (isinstance(got, dict) and got.get("ok") is True): why, code = "unconfirmed", "answer without Club FM's ok: " + repr(ans[:60])
@@ -2313,7 +2349,7 @@ class LoopState:
         self.last_shop_hash = self.last_chat_hash = None
         self.last_shop_read = self.shop_seen = 0.0
         self.nudge_at = 0.0
-        self.shop_at = None; self.shop_find = 0.0; self.covered_said = 0.0
+        self.shop_at = None; self.shop_find = 0.0; self.covered_said = 0.0; self.drawn_try = 0.0
         self.last_chat = self.last_save = self.last_board = 0.0
         self.last_pub = time.time()
         self.chw = ChannelWatch(); self.last_chw = 0.0
@@ -2354,6 +2390,16 @@ def look(cfg, sct, game, t, L, jobs, store):
             if box:
                 if box != L.shop_at: log("shop window found away from the middle of the game, reading it there")
                 L.shop_at = box; moved = grab_inside(sct, game, box)
+            elif scaled() and t - L.drawn_try >= SHOP_FIND_EVERY * 3:
+                # no shop at the size the window is read at: is the game drawn smaller and blown up? Tried every few
+                # seconds; the next look reads the window at the size found
+                L.drawn_try = t
+                try: base = find_drawn_size(sct, game)
+                except Exception: base = None
+                if base:
+                    DRAWN[tuple(VIEW["s"])] = base; L.shop_at = None
+                    detail("game drawn at", base, "in a", VIEW["s"], "window: reading it at that size")
+                    return None
         if moved is not None:
             shop_box, shop, here = L.shop_at, moved, True
     if here:
@@ -2477,7 +2523,10 @@ def chores(cfg, t, L, store):
         # new listings go up within half a minute, so deals reach the site fast; the rest every 10 minutes
         due = t - L.last_pub > max(5, cfg.get("inbox_every_minutes", 10)) * 60
         quick = store.fresh and t - L.last_pub >= (6 if getattr(store, "chat_fresh", False) else cfg.get("fast_send_seconds", 30))
-        if (due or quick) and not (getattr(main, "sender", None) and main.sender.is_alive()):
+        if HOOKS.get("send") and (due or quick):
+            # the browser scanner sends without waiting, so its reading goes on; it starts nothing while one is out
+            if HOOKS["send"](cfg, store.published_docs()): L.last_pub = t; store.hot = False; store.fresh = False; store.chat_fresh = False
+        elif (due or quick) and not (getattr(main, "sender", None) and main.sender.is_alive()):
             L.last_pub = t; store.hot = False; store.fresh = False; store.chat_fresh = False
             main.sender = threading.Thread(target=send_inbox, args=(cfg, store.published_docs()), daemon=True)
             try: main.sender.start()

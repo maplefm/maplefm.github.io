@@ -154,10 +154,55 @@ for W in ("Windia", "Zenith"):
     ok(W + " 2880x1620: popup read by text only: price sent, its stats not", len(n) == 1 and '"p": 9000' in dec(n) and '"ATT"' not in dec(n), dec(n)[:300])
     k, l, n = playsize(W, (2880, 1620), (0, 0), exact=True, tipx={"ATT": 99, "_ex": 1})
     ok(W + " 2880x1620: popup read exactly: its stats kept", len(n) == 1 and '"ATT": 99' in dec(n), dec(n)[:300])
+# a game set to a smaller size than the screen and blown up to fill it (the owner's real pictures: 1366 x 768 on a
+# 4K screen, 2.8 times): the UI is drawn at 1366 x 768 size, so the window is read at that size once a shop shows it
+def playdrawn(world, drawn, size, exact=False, shop=True, looks=6):
+    rs = fmparse.read_shop_checked; w.worker.last_shop = None; w.MAYBE.update(said=0.0, names=set())
+    if exact: fmparse.read_shop_checked = lambda img: dict(rs(img), fast=True)
+    cfg = dict(w.DEFAULTS, name="", save_review=False, boards=False, world=world)
+    vw, vh = drawn; sb, _ = w.place(cfg, [0, 0, vw, vh])
+    im = Image.new("RGB", (vw, vh), (120, 130, 120)); dr = ImageDraw.Draw(im); x, y = sb[0], sb[1]
+    if shop:
+        dr.rectangle([x, y, x + 242, y + 395], fill=(225, 225, 230)); dr.rectangle([x + P[0], y + P[1], x + P[2], y + P[3]], fill=(40, 55, 110)); im.paste(BTN, (x + 142, y + 52))
+    big = im.resize(size, Image.LANCZOS)
+    w.grab = ORIG_GRAB; w.HOOKS["grab"] = lambda g, b: big.crop(tuple(int(v) for v in b))
+    kx = size[0] / vw; w.cursor_pos = lambda: (int((x + 60) * kx / w.VIEW["k"][0]), int((y + 165) * kx / w.VIEW["k"][1]))
+    w.WORLD[0] = world; LOG.clear(); NET.clear(); w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); w.send_inbox.__defaults__[0].pop("started", None)
+    st = w.Store(tmp + "/d%f.json" % time.time(), 14); jobs = queue.Queue(); L = w.LoopState(); L.last_chat = 1e12; kinds = []; t0 = time.time()
+    w.inv_ready.__defaults__[0].update(pos=None, since=0, done=None)
+    try:
+        for i in range(looks):
+            game = w.view(cfg, [0, 0, size[0], size[1]])        # as the main loop does before every look
+            w.look(cfg, None, game, t0 + i * 1.6, L, jobs, st)
+            while not jobs.empty(): j = jobs.get(); kinds.append(j[0]); w.handle_job(cfg, j[0], j[1], j[2], st)
+        w.send_inbox(cfg, st.published_docs())
+    finally:
+        w.HOOKS["grab"] = None; w.view(cfg, [0, 0, 1920, 1080]); fmparse.read_shop_checked = rs
+    return kinds, list(LOG), list(NET)
+for W in ("Windia", "Zenith"):
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (3840, 2160), exact=True)
+    ok(W + ": game drawn at 1366x768 on a 4K screen: the size is found from the shop", w.DRAWN.get((3840, 2160)) == (1366, 768), dict(w.DRAWN))
+    ok(W + ": game drawn at 1366x768 on a 4K screen, seller read exactly: the shop is read and sent", "shop" in k and len(n) == 1, (k, l[-3:], len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (3840, 2160))
+    ok(W + ": game drawn at 1366x768 on a 4K screen, seller not read exactly: nothing sent, the player told once", "shop" in k and not n and sum("Shop not recognised" in x for x in l) == 1, (k, l[-3:], len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (3840, 2160), shop=False)
+    ok(W + ": a 4K screen with no shop open: the size isn't changed and nothing happens", not w.DRAWN and not k and not n, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear(); w.DRAWN[(3840, 2160)] = (1366, 768)
+    k, l, n = playdrawn(W, (1920, 1080), (3840, 2160), exact=True)
+    ok(W + ": the game set back to 1920x1080 in the same window: found again at that size and read", w.DRAWN.get((3840, 2160)) == (1920, 1080) and len(n) == 1, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1600, 900), (2560, 1440), exact=True)
+    ok(W + ": game drawn at 1600x900 on a 1440p screen: found and read", w.DRAWN.get((2560, 1440)) == (1600, 900) and len(n) == 1, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear()
 # a shop pushed against the game's left edge: the game keeps the window on screen, its picture starts 6 px off it
 for W in ("Windia", "Zenith"):
     k, l, n, _ = play(W, (-S[0] - 6, 0), (at[0] - S[0] - 6, at[1]))
     ok(W + ": shop against the left edge: found, read and sent once", "shop" in k and len(n) == 1, (k, l[-3:], len(n)))
+    _neg = [b for b in GRABS if b[0] < 0 or b[1] < 0]
+    ok(W + ": shop against the left edge: nothing outside the game is ever taken (no box past its edge)", not _neg, _neg[:3])
 _g = []; _orig = w.grab; w.grab = lambda sct, g, b: (_g.append(list(b)), Image.new("RGB", (max(1, int(b[2] - b[0])), max(1, int(b[3] - b[1])))))[1]
 pic = w.grab_inside(None, G, [-6, 10, 237, 406]); w.grab = _orig
 ok("a shop past the left edge is taken from inside the game only, the rest black", all(b[0] >= 0 and b[1] >= 0 for b in _g) and pic.size == (243, 396), _g)

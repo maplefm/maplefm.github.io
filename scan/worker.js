@@ -46,6 +46,37 @@ self.sync_req = function (method, url, body, headers) {
   return [x.status, x.responseText, null];
 };
 
+// ---------------------------------------------------------------- uploads, sent without stopping the looks
+// The watcher's steps hand out one upload at a time (glue.send_next) and take its answer (glue.send_answer). fetch
+// doesn't hold the worker, so frames keep being read while an upload is out; a server that never answers is given
+// up on after 60 seconds, as on the desktop, and the prices stay for the next try.
+let pumping = null;
+async function fetchAnswer(r) {
+  if (DRY && r.method !== "GET") { self.dryPosts = (self.dryPosts || 0) + 1; return [200, '{"ok":true}']; }
+  // the same bytes and headers the synchronous request sent (no content type of its own)
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 60000);
+  try {
+    const x = await fetch(r.url, { method: r.method, headers: r.headers, body: r.method === "GET" ? undefined : new TextEncoder().encode(r.body), signal: ac.signal, credentials: "omit" });
+    return [x.status, await x.text()];
+  } catch (e) { return [0, ""]; } finally { clearTimeout(tm); }
+}
+function pump() {
+  if (pumping) return pumping;
+  let r; try { r = glue.send_next(); } catch (e) { r = ""; }
+  if (!r) return Promise.resolve();          // nothing to send: no sending in progress either
+  const run = (async () => {
+    try {
+      while (r) {
+        const [st, txt] = await fetchAnswer(JSON.parse(r));
+        glue.send_answer(st, txt);
+        r = glue.send_next();
+      }
+    } catch (e) { try { glue.send_abort(); } catch (er) {} } finally { if (pumping === run) pumping = null; }
+  })();
+  pumping = run;
+  return run;
+}
+
 // ---------------------------------------------------------------- Tesseract for fmparse's text reader
 const HEAD = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n";
 self.tess_tsv = function (png, psm, allow) {
@@ -152,6 +183,7 @@ onmessage = async (e) => {
     if (Date.now() - lastKeep > 60e3) { lastKeep = Date.now(); keep(); }
     postMessage({ type: "result", ms: performance.now() - t, out });
     try { glue.run_deferred(); } catch (er) {}
+    pump();                            // an upload the look's chores started goes out now, without waiting for it
     return;
   }
   // a try-out on one pasted picture, only while nothing is being shared: read it once, keep nothing, send nothing
@@ -168,7 +200,10 @@ onmessage = async (e) => {
   if (m.type === "retag") { await ready; let n = 0; try { n = glue.retag(String(m.world)); glue.set_world(String(m.world)); } catch (er) {} postMessage({ type: "retagged", n, world: m.world }); return; }
   if (m.type === "publish") {
     await ready;
-    let ok = false; try { ok = glue.publish(); } catch (er) {}
+    // one sending at a time: let one that's out finish, then send everything now and wait for its outcome
+    if (pumping) await pumping;
+    let ok = false;
+    try { if (glue.publish()) { await pump(); ok = glue.send_result() === true; } } catch (er) {}
     await keep();
     postMessage({ type: "published", ok, counts: JSON.parse(glue.counts()) });
   }
