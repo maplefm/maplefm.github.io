@@ -55,7 +55,9 @@ F = [("parts are not read back", "copy.js", "let n = 0;\n  for (const p of parts
      ("names of left out records in the open", "copy.js", "man.left = btoa(String.fromCharCode(...await sealPart(dataKey, id, \"left\", te.encode(JSON.stringify(left.slice(0, 1000))))))", "man.left = btoa(left.join()), man.names = left"),
      ("one refused record stops a restore", "open.js", "if (++rep.failed > 20) throw e;", "throw e;"),
      ("damaged settings stop a player's restore", "open.js", "try { j = JSON.parse(r.v); } catch {}", "j = JSON.parse(r.v);"),
-     ("copies locked to another key", "key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj"),
+     ("a new recovery key waits six hours for its first copy", "index.js", " && !(await otherKey(env, copies[copies.length - 1], pub))", ""),
+     ("a copy every hour, as if the key were always new", "index.js", "&& m.key !== now;", ";"),
+     ("copies locked to another key", "key.js", "CFMPUB1-BJgDBQun26tk", "CFMPUB1-BGeK6VVm6qai"),
      ("an empty store counts as a copy", "copy.js", 'if (!seen.size) throw new Stop("empty_store");', "")]
 def one(f):
     name, file, a, b = f; d = tempfile.mkdtemp()
