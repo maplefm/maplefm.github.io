@@ -5,22 +5,23 @@ flagged, not rough, not a lead. Anything else shows no number.
 
 Shape (lists, to keep the file small):
   m: [name, slug, lv, hp, exp, weak, where, [drop names, best first], sprite id or 0]
-  i: [name, slug or "", game id, kind, [dropped by], [quests that need it], typical or 0, sales]
+  i: [name, slug or "", game id, kind, [dropped by], [quests that need it], typical or 0, sales] and, only when the
+     item has a sure Zenith price too, that typical and its sales. The two worlds trade apart, so the search shows
+     the player's own world or no number, never the other world's
   q: [name, slug, lv, area, giver, needs text, exp, meso]
   p: [name, slug, region, lv lo, lv hi, [[monster, count]]]
 """
 import json, os
 
 
-def build(out, world, guide, rows, page_of, qslug, bslug, mslug, firm, kinds=None, dbrow=None):
+def build(out, world, guide, rows, page_of, qslug, bslug, mslug, firm, kinds=None, dbrow=None, zrows=None):
     world = world or {}; guide = guide or {}
     maps, mobs = world.get("maps") or {}, world.get("mobs") or {}
     items, quests = guide.get("items") or {}, guide.get("quests") or []
     # only what has a page on disk: a slug can exist for a monster that gets no page (a test dummy with no EXP)
     def page(kind, slug): return bool(slug) and os.path.exists(os.path.join(out, kind, slug, "index.html"))
-    price = {}
-    for r in rows or []:
-        if isinstance(r, dict) and r.get("item") and firm(r): price[r["item"]] = (int(r["typ"]), int(r.get("salesN") or 0))
+    def sure(rs): return {r["item"]: (int(r["typ"]), int(r.get("salesN") or 0)) for r in rs or [] if isinstance(r, dict) and r.get("item") and firm(r)}
+    price, zprice = sure(rows), sure(zrows)
 
     # where each monster lives: its busiest maps
     homes = {}
@@ -57,7 +58,7 @@ def build(out, world, guide, rows, page_of, qslug, bslug, mslug, firm, kinds=Non
         for d in g.get("d") or []:
             if d and d[0] and d[0] not in by: by.append(d[0])
         p = price.get(n, (0, 0))
-        I.append([n, s, int(row[1]) if row else 0, kind, by[:4], sorted(set(need_by.get(n, [])))[:3], p[0], p[1]])
+        I.append([n, s, int(row[1]) if row else 0, kind, by[:4], sorted(set(need_by.get(n, [])))[:3], p[0], p[1]] + list(zprice.get(n, ())))
 
     Q = []
     for q in quests:

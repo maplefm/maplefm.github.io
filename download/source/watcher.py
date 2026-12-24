@@ -17,7 +17,7 @@ try:
 except Exception:          # numpy missing: everything else still works
     boards = None
 
-VERSION = "2026.12.3.1"
+VERSION = "2026.12.24.5"
 
 # Which stats an equip can carry, and the check on an exact read: in fmparse, shared with the browser scanner
 from fmparse import _SCROLLABLE, _WEAPON, _STATS, _SMALL, _FIT, _FIT_LOW, exact_fits
@@ -155,7 +155,7 @@ def load_config():
 
 # Hooks for running the same loop somewhere else (the browser scanner): where pictures, the pointer, sounds and
 # log lines come from and go. Left as None, FM Watcher uses the screen, Windows and its own window.
-HOOKS = {"grab": None, "cursor": None, "sound": None, "log": None, "defer": None}
+HOOKS = {"grab": None, "cursor": None, "sound": None, "log": None, "defer": None, "send": None}
 
 def spawn(fn, *args):
     """Run fn on its own thread; where threads aren't available (the browser), run it now."""
@@ -410,6 +410,17 @@ def log(*a):
     except OSError:
         pass
 
+def detail(*a):
+    """Technical detail for watcher.log only, so the window keeps to short status lines."""
+    line = datetime.datetime.now().strftime("%H:%M:%S ") + " ".join(str(x) for x in a)
+    if HOOKS.get("detail"): HOOKS["detail"](line); return
+    if HOOKS["log"]: return
+    try:
+        with open(os.path.join(HERE, "watcher.log"), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
 # ------------------------------------------------------------------ screen (Windows only)
 
 _W32 = []
@@ -426,7 +437,8 @@ def _w32():
                             ("GetClientRect", [H, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
                             ("ClientToScreen", [H, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
                             ("GetWindowThreadProcessId", [H, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
-                            ("EnumWindows", [ctypes.c_void_p, wintypes.LPARAM], wintypes.BOOL)]:
+                            ("EnumWindows", [ctypes.c_void_p, wintypes.LPARAM], wintypes.BOOL),
+                            ("WindowFromPoint", [wintypes.POINT], H), ("GetAncestor", [H, wintypes.UINT], H)]:
         f = getattr(u, name); f.argtypes = args; f.restype = res
     k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]; k.OpenProcess.restype = wintypes.HANDLE
     k.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
@@ -456,7 +468,7 @@ def find_game(title, exe="maplestory.exe"):
     import ctypes
     from ctypes import wintypes
     user32 = _w32()[0]
-    found = []
+    found = []; hwnds = []
     @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
     def cb(hwnd, _):
       try:
@@ -471,12 +483,35 @@ def find_game(title, exe="maplestory.exe"):
             rc = wintypes.RECT(); user32.GetClientRect(hwnd, ctypes.byref(rc))
             pt = wintypes.POINT(0, 0); user32.ClientToScreen(hwnd, ctypes.byref(pt))
             if rc.right > 600 and rc.bottom > 400:
-                found.append((pt.x, pt.y, rc.right, rc.bottom))
+                found.append((pt.x, pt.y, rc.right, rc.bottom)); hwnds.append(hwnd)
         return True
       except Exception:
         return True                     # one odd window must never stop the search
     user32.EnumWindows(ctypes.cast(cb, ctypes.c_void_p), 0)
+    GAME_HWND[0] = hwnds[0] if hwnds else None
     return found[0] if found else None
+
+GAME_HWND = [None]
+COVER = [0]   # how many of the nine points across the game window another window covers, at the last look
+def covered_points(game):
+    """How many of nine points across the game window (a fifth, half and four fifths each way) belong to another
+    window in front of it: a browser, a store page, a chat app. Its pixels aren't the game's. With any point covered
+    no picture is saved (frames/ and review/), so nothing but the game is ever kept; with most of the game covered
+    (5 or more points) nothing is looked at either. Not knowing (no handle, an error) counts as 0, as before."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        if not GAME_HWND[0]: return 0
+        user32 = _w32()[0]; me = GAME_HWND[0] if isinstance(GAME_HWND[0], int) else ctypes.cast(GAME_HWND[0], ctypes.c_void_p).value
+        x0, y0, w, h = game; n = 0
+        for fx in (0.2, 0.5, 0.8):
+            for fy in (0.2, 0.5, 0.8):
+                top = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(int(x0 + w * fx), int(y0 + h * fy))), 2)   # GA_ROOT
+                v = top if isinstance(top, int) or top is None else ctypes.cast(top, ctypes.c_void_p).value
+                if v and v != me: n += 1
+        return n
+    except Exception:
+        return 0
 
 def place(cfg, game):
     """Shop and chat regions for this window. The settings are measured on a 1920 x 1080 game.
@@ -493,17 +528,163 @@ def place(cfg, game):
     fit = lambda b: [max(0, b[0]), max(0, b[1]), min(w, b[2]), min(h, b[3])]
     return fit(shop), fit(chat)
 
+# A shop window opens in the middle of the game, but a player can drag it anywhere, and a shop that isn't where
+# shop_region expects it would be taken for the player's own items. When the middle shows no shop, the whole
+# picture is searched for one, at most every SHOP_FIND_EVERY seconds: the top left corner of the orange Buy Item
+# button and the Leave Store button under it find places to try, and a place counts only if the shop's buttons
+# match their picture (as the stream reader matches them) and the seller's name plate is where a shop has it.
+# A shop found there is used until it closes or moves. Needs numpy; without it only the middle is looked at.
+SHOP_FIND_EVERY = 1.5
+IDLE_LOOK = 0.3          # seconds between looks while no shop is open
+EDGE = 12                     # how far the shop picture may start left of the game's edge
+SHOP_SIZE = (243, 396)        # the shop picture fmparse reads (shop_region on a 1920 x 1080 game)
+BUY_AT = (147, 90)            # the Buy Item button's top left corner inside that picture
+# The shop's three buttons (Seller Info, Buy Item, Leave Store) in grey, 84 x 64, as the stream reader matches them
+# (download/stream/shop_buttons.png, at TPL_AT inside the shop picture). Kept here so no new file has to ship.
+SHOP_BUTTONS = "eNrtlk1v2kgYx/M5V9oDUrPdtmEJKxKnkcEV4CEY2chOMOU1WmjsiODYicohRUqlHir1FGk/QG89gBkb+AT7zNjjQFRpi2SttLv8YP6e52X+Ehz8zNevW/4NtGMltNyJkcC0vfP2S2y83WGeMbLjBp6tGGGenS7Qod96KVeq10tCTkBKtd7p6FW9062jXC6HqignlCDq1JWqUu/qShWRtjpUUZ0eJjDPXkQzjzHOE8H4eCb1ehKWen9IQYzxDOebJPc7ZIkSJHqkyRyYp2kYpmESVXBGzOIDnBRFJeuJhiFi0TDFIMZ7KIMVEu56mXPRe+btiUgRvQzKeIppEgPDYJ5Dy7KGg6E1uDr1X0vS6RsvJanvyl7FGkqeNBhU/FTl9F3ZT5Vf+6o1rHjPfa+c937105IGbdJA8svWwBoOwYh52oDj2I5tG7Lv+7II4ndlX3ZsENuRw5jUTBK+DD/AOemgrQHMcxRhtTRNmB/OD9Wmpc610YiKBnFrqM6fzQ/7I5JLzsvqHJSkNehQ5ypzYJ7jgA/jsbmQ9eLieHGs6+fy4rhGRO+SHYnl2qJ2Ox7ri/RCvy0QhUPni6JeWHRh94GYMM+P94xRY7lcNogsl9V1Ae1B+er+vrdEy16o7MiIOTDPT4/cXbQv7kDa7QvbCMVwgti++3QHC8R2yJYk2JHIgHl+jhHm+SVGQs9Y33WuG75A3RjZzrh/iIebm4e4+2/abefbBp4/0k96Jht6/l3/g+P8uYnnD/V/m0w2+e0b92/5j94VT97Hxgm7K57ECJtHlRhhnrIsK/Iq6CidPkJIQDISBKpIJltIp49CJamgsAbzVDVNXYOfAAcHEx52v1DlSTJJ0pEmJVVKksIKmsY89bMzvbYKN01wL6aJKUd20320PxVIcl9ITBPCPhQ50CmHOJC1g2e16O7deALv7vJ77q7Lwy7Du3surzWavMuHa5cvnmXdn90krOzazbvRYJ7dpwhkqKZSrgA7QedcTqdJIVyAIrgcBBzE6zDP/lOK+FUxg1/hYr8wK9AFhNteYfayUGnlZ/mWRrS3Sr/PPC8N43KNEv6tdIjhA6qYCCPz8pI+gpVESM7CpTy4mq/DPK+eonmA1JJAy32ItCCphYvwxlMHg4FK9ZGrIfO8BuxVTF2WdZM8QG2za9IkPOiCogx/sGlHpYjra+Z5Gx83zPN9jGzvitt59D+fR8HUodMGwSMaSEEmGFO08thwlH7MfHcehVOHwB+sDiRCQVUlmlxviJQ0fGcecWS4cHTacNMX0UD6iWaUWk2AJEwmOpRYQyJU2hDOo78AcQk01A=="
+BUTTONS_AT = (142, 52)
+_BTN = []
+def buttons_match(crop):
+    """How well a 243 x 396 shop picture shows the shop's buttons where a shop has them: -1 to 1, like the stream
+    reader's matchTemplate (TM_CCOEFF_NORMED), best of a 2-pixel nudge each way. 0.7 or more is a shop."""
+    import numpy as np, zlib
+    if not _BTN:
+        t = np.frombuffer(zlib.decompress(base64.b64decode(SHOP_BUTTONS)), dtype=np.uint8).reshape(64, 84).astype(np.float32)
+        t -= t.mean(); _BTN.append((t, float(np.sqrt((t * t).sum()))))
+    t, tn = _BTN[0]
+    g = np.asarray(crop.convert("L"), dtype=np.float32)
+    best = -1.0
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            y, x = BUTTONS_AT[1] + dy, BUTTONS_AT[0] + dx
+            if y < 0 or x < 0 or y + 64 > g.shape[0] or x + 84 > g.shape[1]: continue
+            a = g[y:y + 64, x:x + 84]; a = a - a.mean(); an = float(np.sqrt((a * a).sum()))
+            if an > 0 and tn > 0: best = max(best, float((a * t).sum()) / (an * tn))
+    return best
+def shop_here(crop):
+    """A shop where it opens: its name plate (the cheap test, first) and its buttons."""
+    try: return fmparse.looks_like_shop(crop) and buttons_match(crop) >= 0.7
+    except Exception: return False
+def is_shop_at(crop):
+    """The full test for a shop found away from the middle: its buttons, and the seller's name plate."""
+    try: return buttons_match(crop) >= 0.7 and fmparse.looks_like_shop(crop)
+    except Exception: return False
+def _orange(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    return (r > 200) & (g > 90) & (g < 175) & (b < 100) & (r - b > 130)
+def _run(row, x):
+    """How many pixels of row are set from x on, without a break."""
+    n = 0
+    while x + n < len(row) and row[x + n]: n += 1
+    return n
+
+def shop_signs(img):
+    """Signs of a shop window in img (the piece of the game above and right of the pointer), even one FM Watcher can't
+    read: the shop's two orange buttons (Buy Item, Leave Store) stacked one above the other on the shop's light grey
+    body (light above the first button and between the two), at any size from 0.8 to 1.6 times the usual, in
+    washed-out colours too. Returns {"at": [x, y], "w": width, "gap": rows} or None. Only used to keep
+    someone's shop item off the player's own sell list, so a false sign costs a sell-list entry, never a price."""
+    try:
+        import numpy as np
+    except Exception:
+        return None
+    a = np.asarray(img.convert("RGB"), dtype=np.int16)
+    H, W = a.shape[:2]
+    if W < 70 or H < 40: return None
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    o = (r >= 170) & (r - b >= 70) & (g * 10 >= r * 3) & (g * 20 <= r * 17)
+    mx = np.maximum(np.maximum(r, g), b); mn = np.minimum(np.minimum(r, g), b)
+    lg = (mn >= 170) & (mx - mn <= 35)                # the shop's light grey body
+    if int(o.sum()) < 400: return None
+    c = np.zeros((H, W + 1), dtype=np.int32); c[:, 1:] = np.cumsum(o, axis=1)
+    run = np.zeros((H, W), dtype=np.int32); run[:, :W - 64] = c[:, 64:W] - c[:, :W - 64]   # orange in the next 64 pixels
+    up = np.zeros_like(o); up[1:] = o[:-1]
+    left = np.zeros_like(o); left[:, 1:] = o[:, :-1]
+    ys, xs = np.nonzero(o & ~up & ~left & (run >= 50))
+    for y, x in list(zip(ys.tolist(), xs.tolist()))[:200]:
+        if y + 40 >= H or x + 44 >= W or y < 14 or o[y:y + 8, x + 2:x + 44].mean() < 0.8:  # a button at least 8 rows tall
+            continue
+        if max(lg[y - k, x + 2:x + 44].mean() for k in range(2, 14)) < 0.8:       # the light body just above Buy Item
+            continue
+        w1 = _run(o[y + 1], x)
+        if not 54 <= w1 <= 126:                       # a button is 76 pixels wide at the usual size (61 to 122 at 0.8x-1.6x)
+            continue
+        if x < 2 or max(lg[y + 1:y + 5, x + w1 + j].mean() for j in range(1, 7) if x + w1 + j < W) < 0.75 \
+                or max(lg[y + 1:y + 5, x - j].mean() for j in range(1, 7) if x - j >= 0) < 0.75:   # light body on both sides
+            continue
+        for d in range(16, 35):                       # the second button 16 to 34 rows lower (20 at the usual size)
+            if o[y + d:y + d + 6, x + 2:x + 44].mean() >= 0.8 and o[y + d - 3, x + 2:x + 44].mean() < 0.3 \
+                    and max(lg[y + k, x + 2:x + 44].mean() for k in range(8, d)) >= 0.8:  # light between the two buttons
+                # Leave Store lines up under Buy Item, the same width
+                if o[y + d + 1, max(0, x - 4):max(0, x - 1)].any() or abs(_run(o[y + d + 1], x) - w1) > max(4, w1 // 16):
+                    continue
+                return {"at": [x, y], "w": w1, "gap": d}
+    return None
+
+def find_shop_box(img):
+    """[left, top, right, bottom] of a shop window anywhere in img (the 1920 x 1080 picture of the game), or None."""
+    try:
+        import numpy as np
+    except Exception:
+        return None
+    a = np.asarray(img.convert("RGB"), dtype=np.int16)
+    H, W = a.shape[:2]
+    o = _orange(a)
+    if int(o.sum()) < 300:
+        return None
+    c = np.cumsum(o, axis=1, dtype=np.int32)
+    run = np.zeros_like(c); run[:, :W - 60] = c[:, 60:] - c[:, :W - 60]           # orange in the next 60 pixels
+    up = np.zeros_like(o); up[1:] = o[:-1]
+    left = np.zeros_like(o); left[:, 1:] = o[:, :-1]
+    ys, xs = np.nonzero(o & ~up & ~left & (run >= 54))
+    sw, sh = SHOP_SIZE
+    for y, x in list(zip(ys.tolist(), xs.tolist()))[:80]:
+        l, t = x - BUY_AT[0], y - BUY_AT[1]
+        # the game keeps a dragged window's border on screen, but the shop picture starts a few pixels left of the
+        # border: a shop pushed against the left edge starts at about -6 (Dec 23, real picture)
+        if l < -EDGE or t < 0 or l + sw > W or t + sh > H:
+            continue
+        if y + 23 >= H or o[y + 20:y + 23, x + 4:x + 60].mean() < 0.8:           # Leave Store, 20 pixels lower
+            continue
+        if is_shop_at(img.crop((l, t, l + sw, t + sh))):            # off the edge: filled with black
+            return [l, t, l + sw, t + sh]
+    return None
+
 # The game draws everything bigger or smaller with its window (a 2560 x 1440 window shows the same picture as
 # 1920 x 1080, a third larger). Every reader is measured on 1920 x 1080, so the watcher works on that picture at
 # any size: view() turns the real window into a 1920 x 1080 one, grab() scales each piece to it, and the pointer
 # is mapped the same way. A 1920 x 1080 window is read as is, pixel for pixel.
 VIEW = {"k": (1.0, 1.0), "o": (0, 0), "s": (1920, 1080)}
+DRAWN = {}       # real window size -> the size the game is drawn at, where that isn't 1920 x 1080 (found from a shop)
+DRAWN_SIZES = ((1920, 1080), (1366, 768), (1600, 900), (1280, 720))
+
+def find_drawn_size(sct, game, full=None):
+    """The size the game is really drawn at, in a window bigger than it: a shop open somewhere shows its buttons and
+    name plate at their own size only when the window is scaled back to that size. None when no shop shows.
+    Any window size: the game set to 1366 x 768 and played in a 1920 x 1080 window is blown up to fill it too."""
+    if full is None: full = grab(sct, game, [0, 0, game[2], game[3]])
+    nat = full.info.get("native")
+    im, (sw, sh) = (nat[0] if nat else full), VIEW["s"]
+    now = DRAWN.get((sw, sh)) or (1920, 1080)
+    for bw, bh in DRAWN_SIZES:
+        if (bw, bh) == tuple(now): continue
+        k = max(1.0, min(sw / bw, sh / bh))
+        if k <= 1.0001:
+            if (bw, bh) != (1920, 1080): continue
+            v = im                                  # back to the size FM Watcher reads as is
+        else: v = im.resize((int(round(sw / k)), int(round(sh / k))), Image.LANCZOS)
+        try: box = find_shop_box(v)
+        except Exception: box = None
+        if box and shop_here(v.crop(box)): return (bw, bh)
+    return None
 def view(cfg, game):
     """The game draws its UI at 1920 x 1080 size up to that window size (a smaller window just shows less of the map,
     at the same pixel size), and scales the whole picture up past it (2560 x 1440 is a third bigger). So a window up
     to 1920 x 1080 is read as is, and a bigger one is scaled down until it fits, keeping its shape."""
-    rw, rh = cfg.get("reference_size", [1920, 1080])
     w, h = game[2], game[3]
+    # a game set to a smaller size than the screen (1366 x 768 blown up to fill a 4K screen) draws its UI at that
+    # size: once a shop shows it (find_drawn_size), this window size is read at that size
+    rw, rh = DRAWN.get((w, h)) or cfg.get("reference_size", [1920, 1080])
     k = max(1.0, min(w / rw, h / rh)) if w and h else 1.0
     VIEW["o"] = (game[0], game[1]); VIEW["s"] = (w, h)
     if k <= 1.0001:
@@ -675,8 +856,8 @@ def cut_note(st={"t": 0}):
             "and their stats can't be read. Move the game window up until its bottom edge shows, or make it smaller.")
         return
     log("hover: the bottom of this item's popup is hidden (under the chat box or past the bottom of the game window), "
-        "so its stats can't be read. Drag the shop window higher, shrink the chat box, or make the game window taller "
-        "so the whole popup fits.")
+        "so its stats can't be read. Shrink the chat box or make the game window taller so the whole popup fits. "
+        "The shop window can stay where it opens.")
 
 def tip_ready(game, shop_box, t, sct=None, st={"row": None, "since": 0, "shots": 0, "fired": 0, "check": 0}):
     """While the pointer rests on a shop row, say when to read the item's tooltip. The loop runs ten times a second
@@ -791,6 +972,16 @@ def grab(sct, game, box):
     out = im.resize((max(1, r - l), max(1, b - t)), Image.LANCZOS, box=(fl - rl, ft - rt, min(fr, rr) - rl, min(fb, rb) - rt))
     # the game's own pixels at this window size ride along, so the letter shapes at this size can be learned (sizes/)
     out.info["native"] = (im, [fl - rl, ft - rt, min(fr, rr) - rl, min(fb, rb) - rt], [kx, ky], [sw, sh])
+    return out
+
+def grab_inside(sct, game, box):
+    """grab(), but only inside the game: a part of box past the game's left or top edge is black, never the screen
+    beside the game (another program's window)."""
+    l, t, r, b = [int(round(v)) for v in box]
+    if l >= 0 and t >= 0: return grab(sct, game, [l, t, r, b])
+    out = Image.new("RGB", (r - l, b - t))
+    il, it = max(0, l), max(0, t)
+    if r > il and b > it: out.paste(grab(sct, game, [il, it, r, b]), (il - l, it - t))
     return out
 
 def quick_hash(img, size):
@@ -1407,10 +1598,29 @@ def link_account(cfg):
         json.dump(saved, open(p, "w", encoding="utf-8"), indent=2)
     except Exception:
         pass
+    if res.get("ok"): cfg["linked"] = res.get("name") or True
     if res.get("ok"): log("This watcher is now linked to", res.get("name") or "your account", "on maplefm.gg. Sales you catch count toward pay.")
     else: log("Link code not accepted:", res.get("error") or "unknown error")
 
+def plural(n, word):
+    return "%s %s%s" % (format(n, ","), word, "" if n == 1 else "s")
+
 def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
+    """Send the listings to Club FM and wait for each answer (FM Watcher does this on its own thread). The steps are
+    send_inbox_steps; the browser scanner walks the same steps without waiting, so its reading goes on meanwhile."""
+    g = send_inbox_steps(cfg, docs, state)
+    try:
+        req = next(g)
+        while True:
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r: ans = r.read()
+            except Exception as e:
+                req = g.throw(e); continue
+            req = g.send(ans)
+    except StopIteration as done:
+        return done.value
+
+def send_inbox_steps(cfg, docs, state):
     """No token.txt: post new and changed listings of the last two days to the anonymous inbox form. Club FM keeps
     its own copy and merges each post in, so only what changed goes up. Every 6 hours everything is sent once more,
     so a lost post fixes itself. Big posts are split into parts the inbox puts back together."""
@@ -1423,6 +1633,7 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
     if time.time() - state["full"] > 6 * 3600:
         state["sent"] = {}; state["full"] = time.time()
     sent, out, mark = state["sent"], [], {}
+    refused = state.setdefault("refused", {})       # listings Club FM turned away: not sent again until a restart
     for d in docs:
         occ, rows = {}, []
         for r in d["rows"]:
@@ -1435,6 +1646,8 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
             # a listing seen again only goes up again when something about it changed, or every 15 minutes, so the site
             # can tell a listing still up from one that left
             if old and old[0] == sig and t - old[1] < 900:
+                continue
+            if refused.get(key) == sig:
                 continue
             r2 = dict(r); r2["_o"] = o; rows.append(r2); mark[key] = (sig, t)
         if rows:
@@ -1456,13 +1669,27 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
             cur.append(part); n += len(chunk)
     if cur:
         batches.append(cur)
-    total = 0
+    total, worlds = 0, {}
+    def keys_of(batch):
+        for d in batch:
+            for r in d["rows"]:
+                base = json.dumps([r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", "")])
+                yield d["at"][:10] + "|" + d["src"] + "|" + base + "|" + str(r["_o"])
+    def confirmed():
+        # prices that did arrive are said even when a later upload fails
+        for wn, k in sorted(worlds.items()): log(f"{wn} · Club FM confirmed receipt of {plural(k, 'price')}.")
+    turned = []                         # batches refused this time: the sending as a whole isn't confirmed
+    def refuse(batch, line):
+        for key in keys_of(batch):
+            if key in mark: refused[key] = mark[key][0]
+        turned.append(1); log(line)
     for bi, batch in enumerate(batches):
         raw = json.dumps(batch, separators=(",", ":"), sort_keys=True).encode("utf-8")
         z = base64.b64encode(zlib.compress(raw, 9)).decode()
         size = 24000                     # the inbox turns away posts over about 60,000 characters
         parts = [z[i:i + size] for i in range(0, len(z), size)] or [""]
         if len(parts) > 8:
+            refuse(batch, "Too big to send · " + plural(sum(len(d["rows"]) for d in batch), "price") + " kept on this PC, not sent again until FM Watcher restarts.")
             continue
         seq = int(time.time() * 1000) + bi
         sid, key = anon_id(), anon_key()
@@ -1472,21 +1699,46 @@ def send_inbox(cfg, docs, state={"sent": {}, "full": 0}):
                               "seq": seq, "k": k, "n": len(parts), "z": part,
                               "sig": inbox_sig(key, sid, seq, k, len(parts), part), "reg": key}, separators=(",", ":"))
             body = urllib.parse.urlencode({INBOX_FIELD: msg}).encode()
+            # Club FM answers {"ok": true} only once it has stored the upload, so only that answer counts as received.
+            # Anything else (no internet, a refusal, a page from something in between) keeps the prices on this PC
+            # and they are sent again in a few minutes.
+            why = code = ""
             try:
                 req = urllib.request.Request(INBOX_FORM, data=body, headers={"User-Agent": "fm-watcher/" + VERSION})
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    r.read()
-            except Exception:
-                log("Couldn't send prices right now, trying again in a few minutes."); return False
+                ans = yield req                 # the answer's bytes; a failure is raised here, as urlopen would
+                try: got = json.loads(ans.decode("utf-8", "replace") or "null")
+                except Exception: got = None
+                if not (isinstance(got, dict) and got.get("ok") is True): why, code = "unconfirmed", "answer without Club FM's ok: " + repr(ans[:60])
+            except urllib.error.HTTPError as e:
+                why, code = {429: "slow", 413: "refused", 400: "refused", 599: "offline"}.get(e.code, "unconfirmed"), "HTTP %s" % e.code
+            except urllib.error.URLError as e:          # couldn't get the upload out: no internet, no address, refused
+                why, code = "offline", type(e).__name__ + " " + str(getattr(e, "reason", ""))[:60]
+            except Exception as e:                      # it went out, but the answer was lost or cut off
+                why, code = "unconfirmed", type(e).__name__
+            if why == "refused":
+                # sending the same prices again would be refused again: keep them, say so, go on with the rest
+                detail("send failed:", code)
+                refuse(batch, "Club FM refused " + plural(sum(len(d["rows"]) for d in batch), "price") + " · Kept on this PC, not sent again until FM Watcher restarts. Updating FM Watcher may fix this.")
+                break
+            if why:
+                confirmed()
+                left = plural(sum(len(d["rows"]) for b in batches[bi:] for d in b), "price")
+                log({"offline": "Can't reach Club FM · " + left + " saved on this PC. Will retry automatically.",
+                     "unconfirmed": "Receipt unconfirmed · " + left + " saved on this PC. Will retry automatically.",
+                     "slow": "Club FM asked us to slow down · " + left + " queued for retry."}[why])
+                detail("send failed:", code); return False
+        if why == "refused":
+            continue
         for d in batch:
             for r in d["rows"]:
                 base = json.dumps([r.get("s"), r.get("i"), r.get("p"), r.get("q", 1), r.get("k", "")])
                 key = d["at"][:10] + "|" + d["src"] + "|" + base + "|" + str(r["_o"])
                 if key in mark: sent[key] = mark[key]
             total += len(d["rows"])
-    log("sent", total, "new prices to Club FM (on the site in about 10 minutes)")
+            for r in d["rows"]: worlds[r.get("w") or WORLD[0]] = worlds.get(r.get("w") or WORLD[0], 0) + 1
+    confirmed()
     state["started"] = True
-    return True
+    return not turned
 
 def needs_stats(item):
     """An equip with upgrade slots has stats to read off its popup; ores, potions, scrolls and NX cosmetics don't."""
@@ -1668,7 +1920,9 @@ def hud_name(sct, game, cfg, state={"votes": {}, "last": 0.0, "set": None, "dump
     LV box, below the job). Once the same name is read five times it becomes the scanner name, so nobody
     has to type it, and it rides along with the sales you catch. Only looks at the screen."""
     t = time.time()
-    if cfg.get("name"): return cfg["name"]                       # a name in config.json is the name; nothing to read
+    # a name in config.json is the name shown; nothing to read, unless this watcher is linked for Earn: then the
+    # character is still read, and sent only as "ign" so Earn can see it. It never replaces the typed name.
+    if cfg.get("name") and not cfg.get("linked"): return cfg["name"]
     if t - state["last"] < 45 or state["set"]: return state["set"]
     state["last"] = t
     try:
@@ -1695,7 +1949,8 @@ def hud_name(sct, game, cfg, state={"votes": {}, "last": 0.0, "set": None, "dump
         # five reads of the same spelling, and it has to be the clear winner, not one of several guesses
         if v[cand] >= 5 and v[cand] >= 0.7 * sum(v.values()):
             state["set"] = cand
-            log("Your character is", cand + ". Sales you catch count under that name.")
+            if cfg.get("name") and cfg["name"] != cand: log("Your character is", cand + ", for Earn. Your scans still show as", cfg["name"] + ".")
+            else: log("Your character is", cand + ". Sales you catch count under that name.")
             try:
                 p = os.path.join(HERE, "config.json"); saved = json.load(open(p, encoding="utf-8"))
                 if not saved.get("name"):
@@ -1779,7 +2034,7 @@ class ChannelWatch:
             log(f"channel {how} {n} (saved to channel.txt)")
 
 def review_save(cfg, kind, img, reading):
-    if not cfg["save_review"]:
+    if not cfg["save_review"] or COVER[0]:     # never a picture with another window over the game
         return
     d = os.path.join(HERE, "review"); os.makedirs(d, exist_ok=True)
     files = sorted(os.listdir(d))
@@ -1813,7 +2068,7 @@ def size_save(stamp, nat, reading, keep=600):
 def frame_save(cfg, kind, img, info, keep=80):
     """Whole game pictures for testing the readers at every window size (frames/, kept apart from review/ so the
     busy shop pictures don't push them out). Only with save_review on; never uploaded."""
-    if not cfg.get("save_review"): return
+    if not cfg.get("save_review") or COVER[0]: return     # never a picture with another window over the game
     d = os.path.join(HERE, "frames"); os.makedirs(d, exist_ok=True)
     files = sorted(os.listdir(d))
     for f in files[:max(0, len(files) - keep * 2)]:
@@ -1837,6 +2092,46 @@ def worker(cfg, jobs, store):
         finally:
             jobs.task_done()
 
+NOSHOP = {"said": 0.0}       # when the player was last told no shop was detected (reset when a shop is read)
+MAYBE = {"said": 0.0, "names": set()}   # the same for a shop that seems open but can't be read, and the items named since
+COVERED_LINE = "Game covered · Something is covering the game, so scanning is paused. Move it out of the way to carry on."
+
+def covered_note(L, t, n):
+    """The player's line once most of the game has stayed behind another window for 3 seconds: at most once in
+    10 minutes, and again only after the game has been clear in between (a quick flick past it says nothing)."""
+    if n < 5:
+        L.covered_since = None; L.covered_told = False; return False
+    if L.covered_since is None: L.covered_since = t
+    if t - L.covered_since >= 3 and not L.covered_told and t - L.covered_said > 600:
+        L.covered_said = t; L.covered_told = True; log(COVERED_LINE); return True
+    return False
+
+def shop_unread_note():
+    """The player's line for a shop that seems open but can't be read, at most once in 10 minutes."""
+    now = time.time()
+    if now - MAYBE["said"] > 600:
+        MAYBE["said"] = now; MAYBE["names"] = set()
+        log("Shop not recognised · A shop window seems to be open, but FM Watcher can't read it. Nothing sent, and nothing added to your sell list.")
+
+def seller_exact(img, res):
+    """True when the seller's name was read by the exact letter reader (straight, or from the game's own pixels at a
+    bigger window), the way read_shop_checked takes it: exact letters, I and l from the text reader."""
+    if res.get("fast"): return True
+    try:
+        S = fmparse.SHOP
+        for im in (img, fmparse.exact_view(img)):
+            if im is None: continue
+            gs = fmparse.glyphs.read_seller(im.crop(S["seller"]))
+            if gs and len(gs) >= 2 and fmparse._fold(gs) == fmparse._fold(res.get("seller") or "") and len(gs) == len(res.get("seller") or ""):
+                return True
+        # the stricter brightness cut too, only when every exact read that reads at all agrees
+        gs = fmparse.seller_exact_read(img, fmparse.exact_view(img)) if hasattr(fmparse, "seller_exact_read") else None
+        if gs and fmparse._fold(gs) == fmparse._fold(res.get("seller") or "") and len(gs) == len(res.get("seller") or ""):
+            return True
+    except Exception:
+        pass
+    return False
+
 def handle_job(cfg, kind, img, extra, store, backlog=0):
     """One reading job from the loop (a shop, a popup, trade chat, the Entrance boards, a sell-list hover). FM Watcher
     runs these on reader threads; the browser scanner calls this directly. Same code, same results."""
@@ -1855,7 +2150,12 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
             import copy; res = copy.deepcopy(last[2])
         else:
             res = fmparse.read_shop_checked(img)
+            # a game window stretched by Windows display scaling blurs the seller's name past the exact letter reader,
+            # and the text readers then agree on wrong spellings (an R read as k, a capital C as a small one): such a
+            # shop isn't sent, and the player is told, as for any shop that can't be read
             if res and res.get("rows"): import copy; worker.last_shop = (sh, time.time(), copy.deepcopy(res), ph)
+        if res and scaled() and not seller_exact(img, res):
+            detail("shop seller not exact at window size", VIEW["s"], res.get("seller")); shop_unread_note(); res = None; worker.last_shop = None
         if res:
             extra = extra or {}
             # the minimap title barely changes between frames: read it once per look, not once per shop frame
@@ -1892,6 +2192,10 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     # (Nov 6: Dankke on the last two rows of a shop, its popup running under the chat box)
                     if tip and not fmparse.popup_whole(tip.get("name"), tip.get("stats")): cut = True
                     if cut: tip = None
+                    # at a stretched or scaled window only an exact read of a popup is kept: text reads of its numbers
+                    # went wrong there on real pictures (Magic Def. +21 sent as 24, MaxHP +4 as 45); the price is sent
+                    if tip and scaled() and not tip["stats"].get("_ex"):
+                        detail("popup not read exactly at window size", VIEW["s"], tip.get("name")); tip = None
                     # a popup with nothing to read (a cash item, a potion, a throwing star) isn't a miss: counting
                     # those as unread made half of all hovers look like reader failures (Nov 6: 106 of 235 misses)
                     if extra.get("hid"): hv("read" if tip else "cut" if cut else "nostats" if fmparse.stat_item(hint) is False else "unread")
@@ -1962,6 +2266,11 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
                     if res.get("room") and res.get("ch"): cov_tip((res["room"], res["ch"]))
                 except Exception as e: log("tips error:", e)
                 log(f"shop  {res['seller'] or '?':<14} {res['room'] or 'room ?':<8} {('ch ' + str(res['ch'])) if res['ch'] else 'ch ?':<6} {len(res['rows'])} rows read, {res['dropped']} unsure" + (f"  ({behind} still to read)" if behind >= 4 else ""))
+                NOSHOP["said"] = 0.0; MAYBE["said"] = 0.0
+                if res['rows'] and cfg.get("publish") and not has_token(cfg):
+                    per = {}
+                    for r in res['rows']: per[r.get("w") or WORLD[0]] = per.get(r.get("w") or WORLD[0], 0) + 1
+                    for wn, k in sorted(per.items()): log(f"{wn} · {plural(k, 'price')} saved on this PC. Waiting to send.")
     elif kind == "chattip":
         tip = fmparse.read_tooltip(img, need_stats=False)
         if tip:
@@ -1973,11 +2282,24 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
             else: log(f"chat  read {tip['name']}: {hit}")
     elif kind == "inv":
         tip = fmparse.read_tooltip(img, need_stats=False)
-        if tip:
+        if tip and extra and extra.get("maybe_shop"):
+            # signs of a shop under the pointer that couldn't be read: someone's item, so nothing is added or sent
+            review_save(cfg, "inv", img, tip)
+            now = time.time()
+            shop_unread_note()
+            if tip["name"] not in MAYBE["names"]:
+                MAYBE["names"].add(tip["name"]); log("Item seen · " + tip["name"] + ". Not sent. Not added to your sell list.")
+            detail("shop not recognised:", json.dumps(extra["maybe_shop"]), tip["name"])
+        elif tip:
             review_save(cfg, "inv", img, tip)
             added = store.add_inventory(tip)
             if added:
-                log("sell list +" if added is True else "sell list (again)", tip["name"], " ".join(f"{k} {v}" for k, v in tip["stats"].items() if not k.endswith("_b")))
+                now = time.time()
+                if now - NOSHOP["said"] > 600:      # said once, then quiet while the player keeps hovering, until a shop is read
+                    NOSHOP["said"] = now
+                    log("No shop detected · Nothing sent. If you're scanning a shop, keep its whole window inside the game window.")
+                if added is True: log("Sell list · " + tip["name"] + " added to your private sell list on this PC. Nothing sent.")
+                detail("sell list +" if added is True else "sell list (again)", tip["name"], " ".join(f"{k} {v}" for k, v in tip["stats"].items() if not k.endswith("_b")))
     elif kind == "board":
         hover_wanted()
         rh = quick_hash(extra["room"], (40, 8))
@@ -2047,6 +2369,8 @@ class LoopState:
         self.last_shop_hash = self.last_chat_hash = None
         self.last_shop_read = self.shop_seen = 0.0
         self.nudge_at = 0.0
+        self.shop_at = None; self.shop_find = 0.0; self.covered_said = -1e9; self.drawn_try = 0.0
+        self.covered_since = None; self.covered_told = False; self.read_again = None
         self.last_chat = self.last_save = self.last_board = 0.0
         self.last_pub = time.time()
         self.chw = ChannelWatch(); self.last_chw = 0.0
@@ -2072,16 +2396,48 @@ def look(cfg, sct, game, t, L, jobs, store):
         if stay:
             return "channel"
     shop = grab(sct, game, shop_box)
-    if fmparse.looks_like_shop(shop):
+    # the name plate alone isn't enough where the shop opens: NPC talk windows and scenery there passed it (2 of 6 real
+    # screens with no shop, Nov 1 and 5), so the shop's buttons have to be there too (all 557 real shop pictures have)
+    here = shop_here(shop)
+    if not here and cfg.get("find_shop", True):
+        moved = None
+        if L.shop_at and L.shop_at[2] <= game[2] and L.shop_at[3] <= game[3]:
+            moved = grab_inside(sct, game, L.shop_at)
+            if not is_shop_at(moved): moved = None; L.shop_at = None
+        if moved is None and t - L.shop_find >= SHOP_FIND_EVERY:
+            L.shop_find = t
+            try: full = grab(sct, game, [0, 0, game[2], game[3]]); box = find_shop_box(full)
+            except Exception: box = full = None
+            if box:
+                if box != L.shop_at: log("shop window found away from the middle of the game, reading it there")
+                L.shop_at = box; moved = grab_inside(sct, game, box)
+            elif t - L.drawn_try >= SHOP_FIND_EVERY * 3 and (scaled() or game[2] > 1280):
+                # no shop at the size the window is read at: is the game drawn smaller and blown up? At any window
+                # size (full screen at 4K, or a 1920 x 1080 window). Tried every few seconds, on the picture just
+                # taken; the next look reads the window at the size found
+                L.drawn_try = t
+                try: base = find_drawn_size(sct, game, full)
+                except Exception: base = None
+                if base:
+                    DRAWN[tuple(VIEW["s"])] = base; L.shop_at = None
+                    detail("game drawn at", base, "in a", VIEW["s"], "window: reading it at that size")
+                    return None
+        if moved is not None:
+            shop_box, shop, here = L.shop_at, moved, True
+    if here:
         L.shop_seen = t
         h = masked_hash(shop, game, shop_box)
         tr = tip_ready(game, shop_box, t, sct)
         if tr and jobs.full(): hv("busy")   # the reader was behind, so this popup wasn't looked at
         # a changed shop is read at most once a second; a hover is read right away
-        if ((h != L.last_shop_hash and t - L.last_shop_read >= 0.9) or tr) and not jobs.full():
+        # an unchanged shop is read a second time, once, a second later: sold rows and items new to FM Watcher are
+        # sent only after two reads, and a player who opens a shop and doesn't touch it used to send neither
+        again = h == L.last_shop_hash and L.read_again == h and t - L.last_shop_read >= 1.0
+        if ((h != L.last_shop_hash and t - L.last_shop_read >= 0.9) or tr or again) and not jobs.full():
+            L.read_again = None if again or tr else h
             L.last_shop_read = t
             extra = {"room": grab(sct, game, cfg["room_region"]), "bar": grab(sct, game, cfg.get("room_bar_region", [0, 0, 360, 30])), "ch": current_channel(cfg)}
-            if extra["ch"] is None and t - L.nudge_at > 600:
+            if extra["ch"] is None and not L.nudge_at:              # once a session: it's a hint, not a warning
                 L.nudge_at = t; log("No channel known yet: open the Change Channel window once (Esc, then Change Channel) so these scans land on the right channel.")
             idx, tbox = tr if tr else hovered_row(game, shop_box)
             if idx is not None:
@@ -2115,7 +2471,13 @@ def look(cfg, sct, game, t, L, jobs, store):
             box = inv_ready.box
             tipimg = grab(sct, game, box)
             if fmparse.looks_like_tooltip(tipimg):
-                jobs.put(("inv", tipimg, None))
+                # a shop that FM Watcher can't read (covered, drawn bigger, looking different) may be open under the
+                # pointer: then this popup is someone's shop item, so it must not go on the player's own sell list.
+                # A pointer on a shop's rows has the shop's buttons above it, from a little left to well right of it
+                # (wherever the shop is, at 0.8 to 1.6 times the usual size), so only that piece is looked at.
+                try: sign = shop_signs(grab(sct, game, [max(0, cx - 110), max(0, cy - 520), min(game[2], cx + 310), min(game[3], cy + 10)]))
+                except Exception: sign = None
+                jobs.put(("inv", tipimg, {"maybe_shop": sign} if sign else None))
     elif boards and cfg.get("boards", True) and t - L.last_board >= cfg.get("board_every_seconds", 45) and jobs.qsize() < 2:
         # Free Market Entrance: read the chat bubbles over everyone's head (the worker checks the map first)
         L.last_board = t
@@ -2124,7 +2486,7 @@ def look(cfg, sct, game, t, L, jobs, store):
         look_chat(cfg, sct, game, chat_box, t, L, jobs)
     # trade chat keeps moving while a shop is open, and that's when scanners are busiest: read it then too, a little
     # less often and only when the readers aren't behind on shops
-    if fmparse.looks_like_shop(shop) and t - L.last_chat >= cfg["chat_every_seconds"] * 1.5 and jobs.qsize() < 2:
+    if here and t - L.last_chat >= cfg["chat_every_seconds"] * 1.5 and jobs.qsize() < 2:
         look_chat(cfg, sct, game, chat_box, t, L, jobs)
 
 def look_chat(cfg, sct, game, chat_box, t, L, jobs):
@@ -2187,7 +2549,10 @@ def chores(cfg, t, L, store):
         # new listings go up within half a minute, so deals reach the site fast; the rest every 10 minutes
         due = t - L.last_pub > max(5, cfg.get("inbox_every_minutes", 10)) * 60
         quick = store.fresh and t - L.last_pub >= (6 if getattr(store, "chat_fresh", False) else cfg.get("fast_send_seconds", 30))
-        if (due or quick) and not (getattr(main, "sender", None) and main.sender.is_alive()):
+        if HOOKS.get("send") and (due or quick):
+            # the browser scanner sends without waiting, so its reading goes on; it starts nothing while one is out
+            if HOOKS["send"](cfg, store.published_docs()): L.last_pub = t; store.hot = False; store.fresh = False; store.chat_fresh = False
+        elif (due or quick) and not (getattr(main, "sender", None) and main.sender.is_alive()):
             L.last_pub = t; store.hot = False; store.fresh = False; store.chat_fresh = False
             main.sender = threading.Thread(target=send_inbox, args=(cfg, store.published_docs()), daemon=True)
             try: main.sender.start()
@@ -2263,7 +2628,11 @@ def main():
                         log("watching MapleStory,", game[2], "x", game[3]); announced = True
                         vg = view(cfg, game)
                         if scaled(): log("the game draws everything bigger in a window this size: reading it scaled back to", vg[2], "x", vg[3])
-                    if look(cfg, sct, view(cfg, game), t, L, jobs, store) == "channel":
+                    COVER[0] = covered_points(game)
+                    covered_note(L, t, COVER[0])
+                    if COVER[0] >= 5:
+                        pass        # most of the game is behind another window: its pixels aren't the game's, so none are read
+                    elif look(cfg, sct, view(cfg, game), t, L, jobs, store) == "channel":
                         time.sleep(0.25); continue
                 chores(cfg, t, L, store)
             except KeyboardInterrupt:
@@ -2271,7 +2640,9 @@ def main():
             except Exception:
                 log("loop error:", traceback.format_exc().splitlines()[-1]); time.sleep(3)
             # ten looks a second while a shop is open (cheap: one small screenshot), so hovers are caught quickly
-            period = 0.1 if time.time() - L.shop_seen < 3 else cfg["shop_every_seconds"]
+            # ten looks a second while a shop is open; otherwise at least three, so a shop is seen within a third
+            # of a second of opening (config.json files from older versions all say 1 second)
+            period = 0.1 if time.time() - L.shop_seen < 3 else min(cfg["shop_every_seconds"], IDLE_LOOK)
             time.sleep(max(0.03, period - (time.time() - t)))
     store.save()
 

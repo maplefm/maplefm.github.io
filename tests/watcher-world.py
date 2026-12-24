@@ -45,5 +45,7 @@ ok("the title agreeing is remembered", w.follow_world("Zenith", st, cfg) is Fals
 ok("back in Windia the watcher follows again", w.follow_world("Windia", st, cfg) is True and w.WORLD[0] == "Windia" and w.CFG_DEALS[0])
 rows = {r["s"]: r.get("w") for d in st.published_docs() for r in d["rows"]}
 ok("a world change after the title once agreed: rows already read keep their world", rows.get("ZenGuy") == "Zenith" and rows.get("ZenGal") == "Zenith", rows)
-ok("version is 2026.12.3.1", w.VERSION == "2026.12.3.1", w.VERSION)
+_pub = json.load(open(os.path.join(ROOT, "download", "version.json"), encoding="utf-8")).get("version")
+_vt = lambda v: tuple(int(x) for x in str(v).split("."))
+ok("version is the published one, and 2026.12.3.1 or later (where the world follows the game)", w.VERSION == _pub and _vt(w.VERSION) >= (2026, 12, 3, 1), (w.VERSION, _pub))
 print("\n%d failed" % len(fails) if fails else "\nall ok"); sys.exit(1 if fails else 0)

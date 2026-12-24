@@ -333,9 +333,11 @@ def balances(all_rows, ledger, window_start, pool, life, payouts):
                 if w in per[p]: per[p][w] *= f
     paid_map = {str(k).lower(): v for k, v in (payouts or {}).items()}
     out = []
-    for p in per:
+    # everyone with a credit, not only those with a dollar week: the all-time bar (and so the unlock for meso weeks)
+    # must count for a scanner who started after pay moved to mesos too; with no dollar week, earned stays 0
+    for p in days:
         r = meta.get(p, {"name": p, "tag": p.lower(), "owner": p.lower() in OWNER})
-        earned = round(sum(per[p].values()), 2)
+        earned = round(sum(per[p].values()), 2) if p in per else 0.0
         hist = paid_map.get(p.lower()) or paid_map.get(str(r.get("name", "")).lower()) or paid_map.get(str(r.get("tag", "")).lower()) or []
         paid = round(sum(float(x.get("amount") or 0) for x in hist), 2)
         owed = round(max(0.0, earned - paid), 2)
