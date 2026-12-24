@@ -336,18 +336,20 @@ def balances(all_rows, ledger, window_start, pool, life, payouts):
     # never locks it again. Kept in this private ledger as "unlocked": {person: {"at": first day, "w": install tags}},
     # added the first time the bar is at the line, never removed here. A person whose installs include every install of
     # a kept person (a re-link: two keys became one) keeps that unlock; a key split off with only some of them does
-    # not. The owner's undo: "unlock_revoked": [person] in the same ledger; the 500 bar then applies to them again.
+    # not; the copy names the keys it came from ("from"). The owner's undo: "unlock_revoked": [person] in the same
+    # ledger, an old key or the new one; the 500 bar then applies to them again.
     # Only the unlock is kept: credits, the bar, earned and owed are always the recount's.
     kept = {str(q): e for q, e in (ledger.get("unlocked") or {}).items() if isinstance(e, dict)}
     revoked = {str(x).lower() for x in (ledger.get("unlock_revoked") or [])}
     today = datetime.datetime.now(ET).date().isoformat()
     def tags_of(p): return {str(t).lower() for n, t in TAGS.items() if t and person(n) == p}
+    def undone(q, e): return q.lower() in revoked or any(str(f).lower() in revoked for f in (e.get("from") or []))
     def kept_for(p, tags):
         if p.lower() in revoked: return None
-        if p in kept: return kept[p]
+        if p in kept: return None if undone(p, kept[p]) else kept[p]
         for q, e in sorted(kept.items()):
             w = set(e.get("w") or [])
-            if w and w <= tags and q.lower() not in revoked: return dict(e, via=q)
+            if w and w <= tags and not undone(q, e): return dict(e, **{"from": sorted({q} | set(e.get("from") or []))})
         return None
     out = []
     # everyone with a credit, not only those with a dollar week: the all-time bar (and so the unlock for meso weeks)
@@ -362,8 +364,9 @@ def balances(all_rows, ledger, window_start, pool, life, payouts):
         bar = round(sum(days[p].values()), 1); unlocked = bar >= unlock
         tags = tags_of(p); k = kept_for(p, tags) if unlock > 0 else None
         if unlock > 0 and p.lower() not in revoked and (unlocked or k):
-            e = kept.get(p) or {"at": (k or {}).get("at") or today}
+            e = kept.get(p) or {"at": (k or {}).get("at") or today, "from": (k or {}).get("from")}
             kept[p] = {"at": e.get("at") or today, "w": sorted(set(e.get("w") or []) | tags)}
+            if e.get("from"): kept[p]["from"] = e["from"]      # the keys it came from: undoing any of them undoes this one
         held = bool(k) and not unlocked          # unlocked only because it was reached before
         unlocked = unlocked or bool(k)
         # paid by hand outside PayPal (pay.json direct_pay): still counted and owed, never in the PayPal batch

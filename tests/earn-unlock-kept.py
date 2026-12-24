@@ -57,7 +57,7 @@ if o1:
     o4, l4 = run([("Guest-abcd", "abcd1111", 4), ("Guest-cdef", "cdef3333", 1)], l1, lk)
     m = row(o4, "linked one")
     ok("re-linked: the new person holds every kept install, so pay stays unlocked", m and m["bar"] < 500 and m["unlocked"] and m.get("unlock_kept") == TODAY, m and (m["bar"], m["unlocked"], m.get("unlock_kept")))
-    ok("... the ledger adds the new person with the first day and both installs, and keeps the old key", U(l4, "linked one") == {"at": TODAY, "w": ["abcd", "cdef"]} and U(l4, "guest-abcd") is not None, l4.get("unlocked"))
+    ok("... the ledger adds the new person with the first day and both installs, and keeps the old key", U(l4, "linked one") == {"at": TODAY, "w": ["abcd", "cdef"], "from": ["guest-abcd"]} and U(l4, "guest-abcd") is not None, l4.get("unlocked"))
     # a split: a kept person of two installs comes apart; neither part had its own 500
     ls = {"unlocked": {"linked one": {"at": "2026-12-01", "w": ["abcd", "cdef"]}}}
     o5, l5 = run([("Guest-abcd", "abcd1111", 5), ("Guest-cdef", "cdef3333", 1)], ls)
@@ -77,5 +77,12 @@ if o1:
     lr4 = {"unlocked": {"guest-abcd": {"at": "2026-12-01", "w": ["abcd"]}}, "unlock_revoked": ["guest-abcd"]}
     o9, _ = run([("Guest-abcd", "abcd1111", 4), ("Guest-cdef", "cdef3333", 1)], lr4, lk)
     ok("an undone person doesn't come back through a re-link under a new key", not row(o9, "linked one")["unlocked"], row(o9, "linked one"))
+    # undone by the old key's name after the re-link has already been stored (02's case A)
+    la = json.loads(json.dumps(l4)); la["unlock_revoked"] = ["guest-abcd"]
+    oa, la2 = run([("Guest-abcd", "abcd1111", 4), ("Guest-cdef", "cdef3333", 1)], la, lk)
+    ok("undone by the old key after a re-link was stored: the new person is locked too", not row(oa, "linked one")["unlocked"] and row(oa, "linked one")["pays"] == 0, row(oa, "linked one"))
+    lb = json.loads(json.dumps(l4)); lb["unlock_revoked"] = ["linked one"]
+    ob, _ = run([("Guest-abcd", "abcd1111", 4), ("Guest-cdef", "cdef3333", 1)], lb, lk)
+    ok("... and by the new name too", not row(ob, "linked one")["unlocked"], row(ob, "linked one"))
     ok("the ledger's other records are untouched", l2.get("cred") and l2.get("days") is not None and set(l1) <= set(l2) | {"updated"}, sorted(l2))
 print(fails, "failed"); sys.exit(1 if fails else 0)
