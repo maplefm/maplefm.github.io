@@ -8444,6 +8444,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
   // raw listings, or a world whose board can't be fetched, reloads the old way.
   var WBOARD = {}, WSWITCH = 0, WNEWS = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
+  if (/&picked=1(&|$)/.test(location.search)) { PICKED = WORLD; try { history.replaceState(history.state, "", location.pathname + location.search.replace(/&picked=1(?=&|$)/, "") + location.hash); } catch (e) {} }
   function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
@@ -8464,7 +8465,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
   }
   function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
-  function worldGo(w) { try { localStorage.setItem("fm-world", w); } catch (e) {} location.href = "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()); }
+  // Where the browser can't keep the pick, the address carries it over the reload; the page takes "picked" out at once,
+  // so a copied address is a plain link
+  function worldGo(w) {
+    try { localStorage.setItem("fm-world", w); } catch (e) {}
+    location.href = "/" + (savedWorld() !== w ? "?w=" + w.toLowerCase() + "&picked=1" : w === "Windia" ? "" : "?w=" + w.toLowerCase());
+  }
   function worldBoard(w) {
     if (WBOARD[w]) return Promise.resolve(WBOARD[w]);
     if (WBOARD["p" + w]) return WBOARD["p" + w];
