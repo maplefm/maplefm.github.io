@@ -35,7 +35,7 @@ ok("nothing stored, listed or logged names an account or shows a value", !/90000
 ok("the owner's page file holds the counts", r.last().last_copy.accounts === 60 && r.last().state === "ok" && r.last().copies === 1, r.last());
 
 // ---- opening it
-ok("copies are locked to the key the owner sent on Dec 22 2026, and to no other", (await fingerprint(RECOVERY_PUBLIC_KEY)) === "5cd6d0b51ae5780a");
+ok("copies are locked to the key the owner sent on Dec 23 2026, and to no other", (await fingerprint(RECOVERY_PUBLIC_KEY)) === "bd2fdb590a0107fe");
 ok("another recovery key can't open it", (await throws(() => openCopy(m, r.get(m.id), other.key))) === "other_recovery_key" && (await throws(() => unlock(other.key, m.id, m.locks.map((l) => ({ ...l, to: "" }))))) !== "");
 ok("the key test works from the manifest alone", (await testKey(m, owner.key)) === true && (await throws(() => testKey(m, other.key))) === "other_recovery_key");
 ok("a mistyped recovery key is refused", (await throws(() => testKey(m, owner.key.slice(0, 20) + (owner.key[20] === "A" ? "B" : "A") + owner.key.slice(21)))) !== "");
@@ -83,6 +83,14 @@ r.clock.t += 3600; let x = await r.go(); ok("an hour later: no new copy, the sto
 r.clock.t += 5 * 3600; x = await r.go(); ok("six hours later: a second copy, the first untouched", x.state === "ok" && r.copies().length === 2 && r.env.DATA.over === 0 && x.previous === m.id, x);
 r.b.get(V1 + m.id + "/" + P).u = flip(whole, 900); r.clock.t += 3600; x = await r.go(); ok("a stored copy that changed is noticed within the hour", x.bad === 1 && r.marks().includes(m.id + ".damaged") && r.last().last_check.damaged === 1, x);
 r.b.delete(V1 + m.id + "/" + P); r.clock.t += 3600; ok("so is one with a part gone", (await r.go()).bad === 1);
+
+// ---- a new recovery key
+r = await rig({ n: 12, big: [] }); const k1 = await r.go(); r.clock.t += 6 * 3600; const k2 = await r.go(); const stored0 = JSON.stringify([...r.b].filter(([k]) => k.startsWith(V1)).map(([k, v]) => [k, String(v.u)])); r.clock.t += 3600; x = await r.go(other.pub);
+ok("a new recovery key: the next hour makes a copy, it doesn't wait for the six hours", x.state === "ok" && x.key === (await fingerprint(other.pub)) && r.copies().length === 3, [x.state, r.copies().length]);
+ok("  the new copy opens with the new key only", (await openCopy(x, r.get(x.id), other.key)).length === x.records && (await throws(() => openCopy(x, r.get(x.id), owner.key))) === "other_recovery_key");
+ok("  the earlier ones are untouched and still open with the earlier key only", JSON.stringify([...r.b].filter(([k]) => k.startsWith(V1) && !k.includes(x.id)).map(([k, v]) => [k, String(v.u)])) === stored0 && r.env.DATA.deletes === 0 && (await openCopy(k1, r.get(k1.id), owner.key)).length === k1.records && (await openCopy(k2, r.get(k2.id), owner.key)).length === k2.records && (await throws(() => openCopy(k2, r.get(k2.id), other.key))) === "other_recovery_key");
+const same = []; for (let h = 1; h <= 6; h++) { r.clock.t += 3600; const y = await r.go(other.pub); same.push([y.state, y.bad]); } ok("  then every six hours as before, and the earlier copies are re-read like all others", same.map(([s]) => s).join() === "checked,checked,checked,checked,checked,ok" && same.slice(0, 5).every(([, b]) => b === 0), same);
+r = await rig({ n: 12, big: [] }); await r.go(); r.fail.get = 99; r.clock.t += 3600; const f1 = await r.go(other.pub); r.fail.get = 0; r.clock.t += 3600; const f2 = await r.go(other.pub); ok("  a first try that fails is made up the next hour", f1.state === "failed" && f2.state === "ok" && f2.key !== k1.key, [f1.state, f2.state]);
 
 // ---- failures
 r = await rig({ n: 10, big: [] }); for (let i = 0; i < 40; i++) { await r.go(); r.clock.t += 6 * 3600; } const victim = r.copies()[17]; r.b.delete(V1 + victim + "/part-0001"); r.clock.t -= 5 * 3600; let hours = 0; const noticed = () => r.marks().includes(victim + ".damaged"); for (; hours < 30 && !noticed(); hours++) { await r.go(); r.clock.t += 3600; } ok("any one of 40 stored copies is re-read within a day (this one: " + hours + " hours)", noticed() && hours <= 24);

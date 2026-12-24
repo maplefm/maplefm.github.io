@@ -142,17 +142,19 @@ with tempfile.TemporaryDirectory() as out:
     ok("6h3. two quests with one name keep two pages", "http-equiv" not in pg("twin-quest-60") and pg("twin-quest-60") and pg("twin-quest-61"))
     ok("6h4. ... and a rename forwards to the right one", 'url=/quest/twin-quest-60/' in pg("twin-old") and 'url=/quest/twin-quest-60/' in pg("twin-old-60"), pg("twin-old")[:200])
 src = open(os.path.join(R, "quests.html"), encoding="utf-8").read()
-m = re.search(r"  function carryNames\(\) \{.*?\n  \}\n", src, re.S)
-ok("6i. the Quest Log carries marks across a rename", bool(m) and "carryNames();" in src)
+m = re.search(r"  function carry\(l\) \{.*?\n  \}\n", src, re.S)
+names = re.search(r"  function carryNames\(\) \{[^\n]*\}\n", src)
+ok("6i. the Quest Log carries marks across a rename", bool(m) and bool(names) and "    carryNames();" in src)
 a = re.search(r"  function addCustoms\(\) \{.*?\n  \}\n", src, re.S)
-if m and a and shutil.which("node"):
-    def run(log, steps):
-        js = m.group(0) + a.group(0) + """
+if m and names and a and shutil.which("node"):
+    def run(log, steps, signed=True):
+        js = m.group(0) + names.group(0) + a.group(0) + """
 var Q = [{n: "Talk to the Giver", was: ["Talk To Giver", "Other Quest"]}, {n: "Other Quest"}, {n: "Second", was: ["Second Old"]}, {n: "Third", was: ["Third Old"]}, {n: "Fourth", was: ["Other Quest"]}], BYID = {};
-var LOG = """ + json.dumps(log) + """, sent = [];
+var LOG = """ + json.dumps(log) + """, sent = [], kept = 0, EARLY = {}, SIGNED = """ + json.dumps(signed) + """;
+function saveLocal() { kept++; }
 function push(up) { sent.push(JSON.parse(JSON.stringify(up))); }
 """ + steps + """
-console.log(JSON.stringify({log: LOG, sent: sent, quests: Q.map(function (q) { return q.n; })}));"""
+console.log(JSON.stringify({log: LOG, sent: sent, kept: kept, quests: Q.map(function (q) { return q.n; })}));"""
         p = subprocess.run(["node", "-e", js], capture_output=True, text=True)
         return json.loads(p.stdout or "{}")
     start = {"done": {"Talk To Giver": 111, "Third": 5, "Third Old": 6}, "doing": {"Second Old": 222, "Other Quest": 333}}
@@ -173,6 +175,8 @@ console.log(JSON.stringify({log: LOG, sent: sent, quests: Q.map(function (q) { r
     ok("6r. Done changed to Started stays Started", l3.get("doing", {}).get("Third") == 9 and "Third" not in l3.get("done", {}), l3)
     r4 = run(start, "carryNames(); addCustoms();")
     ok("6s. the old name is not listed as a quest of its own", sorted(r4.get("quests", [])) == sorted(["Talk to the Giver", "Other Quest", "Second", "Third", "Fourth"]), r4.get("quests"))
+    r5 = run(start, "carryNames();", signed=False)
+    ok("6t. signed out: the marks move the same way and are kept in this browser, with nothing sent", r5.get("log") == lg and r5.get("sent") == [] and r5.get("kept") == 1, r5)
 else:
     ok("6j. node is there to run the Quest Log code", False)
 
