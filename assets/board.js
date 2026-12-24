@@ -7992,7 +7992,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     try { history.replaceState(null, "", location.pathname + location.search + "#positions"); } catch (e) {}
     var n = 0, t = setInterval(function () { if (!(D && D.list && D.list.length) && ++n < 80) return; clearInterval(t); try { showForm(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); } catch (e) {} }, 250);
   })();
-  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
+  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) { try { state.sel = decodeURIComponent(m[1]); } catch (e) { /* a damaged link opens the board without an item */ } } })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
   var HASHT = 0;
@@ -8007,9 +8007,14 @@ function holdNote(seen, post, bits, t, open, rec) {
       var now = /item=([^&]+)/.exec(location.hash), nn = ""; try { nn = now ? decodeURIComponent(now[1]) : ""; } catch (e) {}
       if (nn !== name) { first = false; return clearInterval(t); }
       if (!D || !D.list || !D.list.length) return;
-      clearInterval(t);
-      var hit = null;
+      var hit = null, lk = name.toLowerCase();
       for (var i = 0; i < D.list.length; i++) if (D.list[i].item === name) { hit = name; break; }
+      if (!hit && !DBN && tries < 40) return;   // the list of every known item usually follows the prices within seconds
+      clearInterval(t);
+      // Dec 22 2026: a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave
+      // Glowing Mushroom Spore and its prices). It opens itself; only a name no list knows goes to the nearest match.
+      if (!hit) for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === lk) { hit = D.list[i].item; break; }
+      if (!hit && DB[lk]) hit = DB[lk][0];
       if (!hit) { var h = searchItems(name, 1); if (h.length) hit = h[0].n; }
       if (hit && (hit !== state.sel || !cardOpen())) { try { pick(hit, first ? "load" : true); jumpToCard(); } catch (e) {} }
       else if (hit && !(history.state || {}).fmfrom) { try { jumpToCard(); } catch (e) {} }   // Back to an item from its trade form keeps the list it was opened from
