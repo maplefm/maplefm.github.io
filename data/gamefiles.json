@@ -160,7 +160,7 @@
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2026-12-24T09:31:05Z",
+  "at": "2026-12-24T10:52:56Z",
   "obs": {
    "newest": "3.1",
    "patch": "3.1.0",
@@ -173,40 +173,8 @@
    ]
   }
  },
- "rev": 115,
+ "rev": 116,
  "runs": [
-  {
-   "attempt": 1,
-   "commit": "a55a9a9ca8f5",
-   "duration_ms": 1518,
-   "error": null,
-   "events": [],
-   "evidence": {
-    "changes": [],
-    "found": [],
-    "newest": "1.2",
-    "patch": "3.0.0",
-    "probes": 15,
-    "requests": 17,
-    "unknown": [],
-    "versions": [
-     "1",
-     "1.2"
-    ]
-   },
-   "finished": "2026-12-19T06:59:14Z",
-   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
-   "intervention": false,
-   "job": "gamefiles",
-   "partial": false,
-   "retries": 0,
-   "run_id": "gamefiles:2026-12-19T06:1",
-   "shadow": true,
-   "slot": "2026-12-19T06",
-   "started": "2026-12-19T06:59:12Z",
-   "status": "succeeded",
-   "verified": "version list and every probe read"
-  },
   {
    "attempt": 1,
    "commit": "a55a9a9ca8f5",
@@ -2271,8 +2239,42 @@
    "started": "2026-12-24T09:31:05Z",
    "status": "succeeded",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "ba53f5205ad6",
+   "duration_ms": 132,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "3.1",
+    "patch": "3.1.0",
+    "probes": 0,
+    "requests": 2,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2",
+     "3.0",
+     "3.1"
+    ]
+   },
+   "finished": "2026-12-24T10:52:57Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-24T10:1",
+   "shadow": true,
+   "slot": "2026-12-24T10",
+   "started": "2026-12-24T10:52:56Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2026-12-24T09:31:05Z"
+ "updated": "2026-12-24T10:52:57Z"
 }
