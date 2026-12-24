@@ -17,7 +17,7 @@ try:
 except Exception:          # numpy missing: everything else still works
     boards = None
 
-VERSION = "2026.12.24.3"
+VERSION = "2026.12.24.4"
 
 # Which stats an equip can carry, and the check on an exact read: in fmparse, shared with the browser scanner
 from fmparse import _SCROLLABLE, _WEAPON, _STATS, _SMALL, _FIT, _FIT_LOW, exact_fits
@@ -657,19 +657,21 @@ VIEW = {"k": (1.0, 1.0), "o": (0, 0), "s": (1920, 1080)}
 DRAWN = {}       # real window size -> the size the game is drawn at, where that isn't 1920 x 1080 (found from a shop)
 DRAWN_SIZES = ((1920, 1080), (1366, 768), (1600, 900), (1280, 720))
 
-def find_drawn_size(sct, game):
+def find_drawn_size(sct, game, full=None):
     """The size the game is really drawn at, in a window bigger than it: a shop open somewhere shows its buttons and
-    name plate at their own size only when the window is scaled back to that size. None when no shop shows."""
-    full = grab(sct, game, [0, 0, game[2], game[3]])
+    name plate at their own size only when the window is scaled back to that size. None when no shop shows.
+    Any window size: the game set to 1366 x 768 and played in a 1920 x 1080 window is blown up to fill it too."""
+    if full is None: full = grab(sct, game, [0, 0, game[2], game[3]])
     nat = full.info.get("native")
-    if not nat: return None
-    im, (sw, sh) = nat[0], VIEW["s"]
+    im, (sw, sh) = (nat[0] if nat else full), VIEW["s"]
     now = DRAWN.get((sw, sh)) or (1920, 1080)
     for bw, bh in DRAWN_SIZES:
         if (bw, bh) == tuple(now): continue
         k = max(1.0, min(sw / bw, sh / bh))
-        if k <= 1.0001: continue
-        v = im.resize((int(round(sw / k)), int(round(sh / k))), Image.LANCZOS)
+        if k <= 1.0001:
+            if (bw, bh) != (1920, 1080): continue
+            v = im                                  # back to the size FM Watcher reads as is
+        else: v = im.resize((int(round(sw / k)), int(round(sh / k))), Image.LANCZOS)
         try: box = find_shop_box(v)
         except Exception: box = None
         if box and shop_here(v.crop(box)): return (bw, bh)
@@ -2399,16 +2401,17 @@ def look(cfg, sct, game, t, L, jobs, store):
             if not is_shop_at(moved): moved = None; L.shop_at = None
         if moved is None and t - L.shop_find >= SHOP_FIND_EVERY:
             L.shop_find = t
-            try: box = find_shop_box(grab(sct, game, [0, 0, game[2], game[3]]))
-            except Exception: box = None
+            try: full = grab(sct, game, [0, 0, game[2], game[3]]); box = find_shop_box(full)
+            except Exception: box = full = None
             if box:
                 if box != L.shop_at: log("shop window found away from the middle of the game, reading it there")
                 L.shop_at = box; moved = grab_inside(sct, game, box)
-            elif scaled() and t - L.drawn_try >= SHOP_FIND_EVERY * 3:
-                # no shop at the size the window is read at: is the game drawn smaller and blown up? Tried every few
-                # seconds; the next look reads the window at the size found
+            elif t - L.drawn_try >= SHOP_FIND_EVERY * 3 and (scaled() or game[2] > 1280):
+                # no shop at the size the window is read at: is the game drawn smaller and blown up? At any window
+                # size (full screen at 4K, or a 1920 x 1080 window). Tried every few seconds, on the picture just
+                # taken; the next look reads the window at the size found
                 L.drawn_try = t
-                try: base = find_drawn_size(sct, game)
+                try: base = find_drawn_size(sct, game, full)
                 except Exception: base = None
                 if base:
                     DRAWN[tuple(VIEW["s"])] = base; L.shop_at = None

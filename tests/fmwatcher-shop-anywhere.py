@@ -66,8 +66,8 @@ def play(world, shop, cur, name="", cfgx=None, looks=4, step=1.2, extra=None, L=
     return kinds, list(LOG), list(NET), L
 at = (S[0] + 60, S[1] + 165)
 FINDS = []; _find = getattr(w, "find_shop_box", None)          # an older watcher.py has no search at all
-if _find: w.find_shop_box = lambda img: (FINDS.append(1), _find(img))[1]
-full = lambda: len(FINDS)
+if _find: w.find_shop_box = lambda img: (FINDS.append(img.size), _find(img))[1]
+full = lambda: sum(1 for z in FINDS if tuple(z) == (1920, 1080))     # the drawn-size tries (smaller sizes) are counted apart
 for W in ("Windia", "Zenith"):
     k, l, n, _ = play(W, (0, 0), at)
     ok(W + ": shop in the middle: read and sent, no whole-screen search", "shop" in k and len(n) == 1 and full() == 0, (k, n, full()))
@@ -201,6 +201,38 @@ for W in ("Windia", "Zenith"):
     k, l, n = playdrawn(W, (1600, 900), (2560, 1440), exact=True)
     ok(W + ": game drawn at 1600x900 on a 1440p screen: found and read", w.DRAWN.get((2560, 1440)) == (1600, 900) and len(n) == 1, (dict(w.DRAWN), k, len(n)))
     w.DRAWN.clear()
+# a game set to 1366 x 768 played in a WINDOW (the owner's Windows check, Dec 24: a 1920 x 1080 window, the game drawn
+# smaller and stretched to fill it; the public version saw no shop and wrote hovered items to the sell list)
+for W in ("Windia", "Zenith"):
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (1920, 1080), exact=True)
+    ok(W + ": 1920x1080 window, game drawn at 1366x768: the size is found from the shop", w.DRAWN.get((1920, 1080)) == (1366, 768), dict(w.DRAWN))
+    ok(W + ": 1920x1080 window, game drawn at 1366x768, seller read exactly: the shop is read and sent", "shop" in k and len(n) == 1, (k, l[-3:], len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (1920, 1080))
+    ok(W + ": 1920x1080 window, seller not read exactly: nothing sent, the player told once, no sell list line", "shop" in k and not n and sum("Shop not recognised" in x for x in l) == 1 and not any("sell list" in x and "added" not in x.lower() for x in l), (k, l[-3:], len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (1920, 1080), shop=False)
+    ok(W + ": 1920x1080 window with no shop open: the size isn't changed and nothing happens", not w.DRAWN and not k and not n, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (1920, 1080), buttons=False)
+    ok(W + ": 1920x1080 window, a navy plate without shop buttons: the size isn't changed, nothing sent", not w.DRAWN and not n, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (1600, 900), exact=True)
+    ok(W + ": 1600x900 window, game drawn at 1366x768: found and sent", w.DRAWN.get((1600, 900)) == (1366, 768) and len(n) == 1, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear(); w.DRAWN[(1920, 1080)] = (1366, 768)
+    k, l, n = playdrawn(W, (1920, 1080), (1920, 1080), exact=True)
+    ok(W + ": the game set back to 1920x1080 in that window: read as is again and sent", w.DRAWN.get((1920, 1080)) == (1920, 1080) and len(n) == 1, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1920, 1080), (1920, 1080), exact=True)
+    ok(W + ": an ordinary 1920x1080 game: read as before, no drawn size set", not w.DRAWN and len(n) == 1, (dict(w.DRAWN), k, len(n)))
+w.DRAWN.clear()
+_big = Image.new("RGB", (1920, 1080), (120, 130, 120)); _cfg = dict(w.DEFAULTS, name="", save_review=False, boards=False)
+w.view(_cfg, [0, 0, 1920, 1080]); t0 = time.perf_counter()
+for i in range(5): w.find_drawn_size(None, [0, 0, 1920, 1080], _big)
+cost = (time.perf_counter() - t0) / 5 * 1000
+ok("the drawn-size search at a 1920x1080 window with no shop costs under 400 ms (measured %.0f ms; at most one every 4.5 s)" % cost, cost < 400, cost)
+
 # a shop pushed against the game's left edge: the game keeps the window on screen, its picture starts 6 px off it
 for W in ("Windia", "Zenith"):
     k, l, n, _ = play(W, (-S[0] - 6, 0), (at[0] - S[0] - 6, at[1]))
@@ -603,7 +635,7 @@ ok("the main loop tells the player through covered_note before skipping the look
 
 # D4: at a scaled window with no shop open, the drawn-size search runs at most once every 4.5 s (each is a big resize)
 calls = []; _fd = w.find_drawn_size
-w.find_drawn_size = lambda sct, game: (calls.append(1), _fd(sct, game))[1]
+w.find_drawn_size = lambda *a: (calls.append(1), _fd(*a))[1]
 def playquick(looks, step):
     cfg = dict(w.DEFAULTS, name="", save_review=False, boards=False, world="Windia")
     big = Image.new("RGB", (3840, 2160), (120, 130, 120)); w.DRAWN.clear()
