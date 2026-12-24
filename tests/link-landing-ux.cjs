@@ -97,7 +97,8 @@ const state = (p, list, seller) => p.evaluate(([list, seller]) => {
   // Dec 5 2026 (owner): the linked listing stays lit while its card is open, and clears once another item is opened
   ok("deal link: the highlight is still on after 7 seconds", after.hl, JSON.stringify(after));
   ok("deal link: and it stays at the top", after.firstTxt.toLowerCase().includes(L.s.toLowerCase()), after.firstTxt.slice(0, 80));
-  await p.evaluate(() => window.fmQA.pick("Work Gloves")); await p.waitForTimeout(600);
+  // Dec 23 2026: another item really is another one: the linked listing itself can be Work Gloves on the live board
+  await p.evaluate((n) => window.fmQA.pick(n === "Work Gloves" ? (window.fmD().list.find((i) => i.item !== n) || {}).item : "Work Gloves"), L.n); await p.waitForTimeout(600);
   await p.evaluate((n) => window.fmQA.pick(n), L.n); await p.waitForTimeout(600);
   ok("deal link: opening another item ends the highlight", await p.evaluate(() => !document.querySelector("#side .li.linkhit")));
   await ctx.close();
