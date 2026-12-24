@@ -2996,7 +2996,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         $("empty").hidden = false; $("count").textContent = "Showing 0 of " + fmt(D.list.length) + " items"; return;
       }
     }
-    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
+    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : "")); $("empty").appendChild(el("span", null, D.list.length ? "Clear the search, pick another category or class, or open Filters." : "")); if (!D.list.length) noneSay(); }
     $("count").textContent = "Showing " + shown.length + " of " + D.list.length + " items";
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { if (b.dataset.k === state.sortK) b.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else b.removeAttribute("aria-sort"); });
@@ -4072,15 +4072,20 @@ function holdNote(seen, post, bits, t, open, rec) {
   // A redraw that nobody asked for (fresh scans every 15 to 20 seconds, the server board every 90, ladders worked out)
   // waits for the scroll to stop and for a quiet moment: it rebuilds every row on screen, a hitch mid-scroll, and the
   // further down the page the bigger (speed plan, Nov 28 2026)
-  var QR_T = 0;
+  // Right after a world switch it waits a second more, and a switch made while one is waiting takes its place (Dec 24 2026):
+  // the switch has just drawn the whole board, and a tap straight back to the other world stood behind the extra redraws.
+  var QR_T = 0, QR_N = 0, QR_HOLD = 0;
   function quietRender() {
     if (QR_T) return;
-    var go = function () {
-      if (document.documentElement.classList.contains("fm-scrolling")) { QR_T = setTimeout(go, 300); return; }
+    var n = QR_N, go = function () {
+      if (n !== QR_N) return;
+      var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : QR_HOLD - Date.now();
+      if (wait > 0) { QR_T = setTimeout(go, wait); return; }
       QR_T = 0; if (!D) return; keepRows = shownRows(); render(); keepRows = 0;
     };
     QR_T = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go(); }, 0);
   }
+  function quietDrawn() { clearTimeout(QR_T); QR_T = 0; QR_N++; LADQ_MOVED = false; QR_HOLD = Date.now() + 1000; }   // a switch drew it all
   var LADQ = [], LADQS = new Set(), LADQ_T = null;
   function ladLater(i) {
     if (LADQS.has(i)) return; LADQS.add(i); LADQ.push(i);
@@ -7145,6 +7150,18 @@ function holdNote(seen, post, bits, t, open, rec) {
   // not known yet, or known only from an older answer, or the time itself isn't known. No prices: the server answered and
   // has none, never a failed download (owner, Dec 23 2026). The age is said on hover, and by a tap or Enter (pillTip): only
   // what was seen, never that anyone is scanning now
+  // No prices at all for the world on screen (owner, Dec 24 2026). A server that can't reach its own store answers with an
+  // empty list too, so that alone never means the world has none yet: only when the server also says that no finished board
+  // was ever made for it. Otherwise they are missing right now, and the last board that did arrive says when that was
+  var LASTUP = {};   // world -> { at: when its last finished board was made, none: the server knows of none }
+  function lastUp(w, at) { var u = LASTUP[w] || (LASTUP[w] = { at: 0, none: false }); if (at > 1.7e12) u.at = Math.max(u.at, at); else if (at === 0) u.none = true; livePill(); }
+  function neverHad() { var u = LASTUP[WORLD]; return !!u && u.none && !u.at && !(LIFE && LIFE.items > 0); }
+  function lastUpSay() { var u = LASTUP[WORLD], now = clock(); return u && u.at && now ? " Last successful update: " + longAgo(Math.max(0, now - u.at)) + "." : ""; }
+  function noneSay() {
+    var e = $("empty"), b = e.firstChild, x = e.lastChild; if (!D || D.list.length || D.preview || !b || b === x || b.tagName !== "STRONG" || x.tagName !== "SPAN") return;
+    var h = neverHad() ? "No " + WORLD + " prices yet" : "No " + WORLD + " prices right now", t = neverHad() ? "Prices show here as players scan its Free Market." : "This page tries again every minute." + lastUpSay();
+    if (b.textContent !== h) b.textContent = h; if (x.textContent !== t) x.textContent = t;
+  }
   function livePill() {
     var real = clock(), dev = Date.now(), got = !!D && D.list.length > 0 && !WWAIT, t = got ? scanLast() : 0;
     // without the server's time, only the board's own is certain: it is at least that late
@@ -7155,9 +7172,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     var none = !!D && !D.preview && !D.list.length && !WWAIT && !!(D.snap || D.engine || bundleOk), late = !WWAIT && performance.now() > 1e4;
     var say = live ? "Live" : old && heard ? "Delayed" : none ? "No prices" : "Loading", age = t && (real || old) ? "Newest shop scan in " + WORLD + ": " + (real ? "" : "at least ") + longAgo(now - t) + "." : "";
     var why = live ? age : say === "Delayed" ? (cut ? "This page can't reach the newest scans right now. " : "No new shop scans in the last 30 minutes. ") + age + (!cut && streamNew(now) ? " Prices read from streams are newer. This sign counts shop scans only." : "")
-      : none ? "There are no prices for " + WORLD + " yet."
-      : age ? "Looking for newer scans. " + age : got && late ? (t ? "This page can't check the time with the price server, so it can't say how old the newest scan is." : "The time of the newest scan isn't known yet.") : late ? "Prices didn't load. The page tries again every minute." : "Prices are loading.";
-    var b = $("livepill"), x = $("livetxt"), tip = $("livetip"); b.classList.toggle("stale", !live);
+      : none ? (neverHad() ? "There are no prices for " + WORLD + " yet." : "No prices for " + WORLD + " right now. The page tries again every minute." + lastUpSay())
+      : age ? "Looking for newer scans. " + age : got && late ? (t ? "This page can't check the time with the price server, so it can't say how old the newest scan is." : "The time of the newest scan isn't known yet.") : late ? "Prices didn't load. The page tries again every minute." + lastUpSay() : "Prices are loading.";
+    var b = $("livepill"), x = $("livetxt"), tip = $("livetip"); b.classList.toggle("stale", !live); noneSay();
     if (x.textContent !== say) x.textContent = say; if (b.title !== why) b.title = why; if (!tip.hidden && tip.textContent !== why) tip.textContent = why;
     clearTimeout(PILLT); if (live) PILLT = setTimeout(livePill, Math.max(50, t + 30 * 6e4 - now + 20));   // it turns on the minute, not at the next look
   }
@@ -8214,6 +8231,8 @@ function holdNote(seen, post, bits, t, open, rec) {
         return r.ok ? r.json() : null;
       }).then(function (b) {
         mark("liveJson");
+        // an empty answer isn't kept: it can come from a server that can't reach its own store, and the next minute's look asks afresh
+        if (b && first && !Object.keys(b).some(function (k) { return (b[k] || []).length; })) { bundleOk = true; MEMBER = true; $("gate").hidden = true; return b; }
         if (b && first) {
           BUNDLE = b; bundleFull = 0; bundleAt = at; bundleOk = true; MEMBER = true; $("gate").hidden = true;
           setTimeout(function () { bundleAt = -1; poll(); }, 2500);
@@ -8489,7 +8508,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Switching worlds swaps boards in the page, no reload: each world's finished board is fetched in a helper worker
   // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
   // raw listings, or a world whose board can't be fetched, reloads the old way.
-  var WBOARD = {}, WSWITCH = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
+  var WBOARD = {}, WSWITCH = 0, WNEWS = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
   function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
@@ -8553,9 +8572,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); MKT.L = null; MKT.at = 0;   // the player market is per world too
       if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
-      FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
+      FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); quietDrawn(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
-      snapRefresh(); FRESH_T = 0; freshPoll();
+      // Newer listings and a newer board are asked for a second later (Dec 24 2026): unpacking a board that arrived at once
+      // held up a tap straight back to the other world. Switching again before that starts the second over.
+      FRESH_T = Date.now(); clearTimeout(WNEWS); WNEWS = setTimeout(function () { snapRefresh(); FRESH_T = 0; freshPoll(); }, 1000);
     };
     if (WBOARD[w]) { apply(WBOARD[w]); return; }
     WWAIT = true; livePill();
@@ -8690,13 +8711,13 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   setInterval(freshPoll, 5000);   // a cheap check; freshPoll itself waits 15 seconds (members) or 20 (everyone) between asks
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
-  (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
+  (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st) lastUp(w, st.error ? -1 : st.at || 0); if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
     SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
-    if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { getBundle(); return; }   // stale copy: build it here instead
+    if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { lastUp(WORLD, d.snapAt); getBundle(); return; }   // stale copy: build it here instead
     D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
