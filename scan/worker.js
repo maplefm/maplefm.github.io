@@ -36,6 +36,9 @@ let DRY = false;     // a copy of the page anywhere but maplefm.gg (a test, a pr
 self.sync_req = function (method, url, body, headers) {
   if (DRY && method !== "GET") { self.dryPosts = (self.dryPosts || 0) + 1; return [200, '{"ok":true}', null]; }
   const x = new XMLHttpRequest(); x.open(method, url, false);
+  // the look loop waits while a request is out: a server that never answers would stop the scanner, so give up after
+  // 10 seconds (allowed for a worker's synchronous request); the watcher keeps the prices and sends them again later
+  try { x.timeout = 10000; } catch (e) {}
   x.responseType = "";               // text; binary bodies aren't fetched by the watcher
   const hs = headers.toJs ? headers.toJs({ dict_converter: Object.fromEntries }) : headers;
   for (const k of Object.keys(hs || {})) { if (!/^(user-agent|content-length)$/i.test(k)) try { x.setRequestHeader(k, hs[k]); } catch (e) {} }

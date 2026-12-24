@@ -42,7 +42,7 @@ def screen(shop, cur, extra=None):
     return im
 def play(world, shop, cur, name="", cfgx=None, looks=4, step=1.2, extra=None, L=None, t0=None, times=None, curs=None, keep_noshop=False):
     w.WORLD[0] = world; LOG.clear(); NET.clear(); GRABS.clear(); FINDS.clear()
-    w.send_inbox.__defaults__[0].update(sent={}, full=0); w.send_inbox.__defaults__[0].pop("started", None)
+    w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); w.send_inbox.__defaults__[0].pop("started", None)
     now = {"cur": cur}; pic = {"im": screen(shop, cur, extra), "cur": cur}
     def frame():
         if pic["cur"] != now["cur"]: pic.update(im=screen(shop, now["cur"], extra), cur=now["cur"])
@@ -115,7 +115,10 @@ k, l, n, _ = play("Zenith", (0, -60), (at[0], at[1] - 60), cfgx={"find_shop": Fa
 ok("find_shop false in config.json: only the middle is looked at", "shop" not in k and not n and full() == 0, (k, n))
 # other window sizes: smaller windows show the same-size shop, centred; bigger ones are the same picture scaled up
 # (Windows display scaling only changes the window's pixel size, which is what these cover)
-def playsize(world, size, d, cur_d=None):
+def playsize(world, size, d, cur_d=None, exact=False, tipx=None):
+    rs = fmparse.read_shop_checked; rt = fmparse.read_tooltip; w.worker.last_shop = None; w.MAYBE.update(said=0.0, names=set())
+    if exact: fmparse.read_shop_checked = lambda img: dict(rs(img), fast=True)      # the seller read by the exact letter reader
+    if tipx is not None: fmparse.read_tooltip = lambda *a, **k: {"name": "Diamond Ore", "stats": dict(tipx), "lines": ["Diamond Ore"]}
     W_, H_ = size; cfg = dict(w.DEFAULTS, name="", save_review=False, boards=False, world=world)
     k = max(1.0, min(W_ / 1920, H_ / 1080)); vw, vh = int(round(W_ / k)), int(round(H_ / k))
     sb, _ = w.place(cfg, [0, 0, vw, vh])
@@ -124,19 +127,66 @@ def playsize(world, size, d, cur_d=None):
     big = im.resize((W_, H_), Image.LANCZOS) if k > 1 else im
     w.grab = ORIG_GRAB; w.HOOKS["grab"] = lambda g, b: big.crop(tuple(int(v) for v in b))
     game = w.view(cfg, [0, 0, W_, H_]); w.cursor_pos = lambda: (x + 60, y + 165)
-    w.WORLD[0] = world; LOG.clear(); NET.clear(); w.send_inbox.__defaults__[0].update(sent={}, full=0); w.send_inbox.__defaults__[0].pop("started", None)
+    w.WORLD[0] = world; LOG.clear(); NET.clear(); w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); w.send_inbox.__defaults__[0].pop("started", None)
     st = w.Store(tmp + "/z%f.json" % time.time(), 14); jobs = queue.Queue(); L = w.LoopState(); L.last_chat = 1e12; kinds = []; t0 = time.time()
     w.inv_ready.__defaults__[0].update(pos=None, since=0, done=None)
     for i in range(4):
         w.look(cfg, None, game, t0 + i * 1.2, L, jobs, st)
         while not jobs.empty(): j = jobs.get(); kinds.append(j[0]); w.handle_job(cfg, j[0], j[1], j[2], st)
     w.send_inbox(cfg, st.published_docs()); w.HOOKS["grab"] = None; w.view(cfg, [0, 0, 1920, 1080])
+    fmparse.read_shop_checked = rs; fmparse.read_tooltip = rt
     return kinds, list(LOG), list(NET)
+# a window stretched by Windows display scaling: the seller's name only by the text readers (they agreed on wrong
+# spellings on real pictures), so the shop isn't sent and the player is told; popups read only by text keep no stats
+for W in ("Windia", "Zenith"):
+    for size in ((2400, 1350), (2880, 1620)):
+        k, l, n = playsize(W, size, (0, 0))
+        ok("%s %dx%d stretched, seller not read exactly: nothing sent" % (W, size[0], size[1]), "shop" in k and not n, (k, l[-3:], n))
+        ok("%s %dx%d stretched, seller not read exactly: player told the shop can't be read" % (W, size[0], size[1]), sum("Shop not recognised" in x for x in l) == 1, l)
+        k, l, n = playsize(W, size, (0, 0), exact=True)
+        ok("%s %dx%d, seller read exactly: sent" % (W, size[0], size[1]), "shop" in k and len(n) == 1, (k, l[-3:], len(n)))
+    k, l, n = playsize(W, (1920, 1080), (0, 0))
+    ok(W + " 1920x1080, seller by the text readers: sent as before", "shop" in k and len(n) == 1, (k, l[-3:], len(n)))
+    # at a stretched window a popup read only by the text reader keeps no stats; an exact read keeps them
+    w.MAYBE.update(said=0.0, names=set())
+    k, l, n = playsize(W, (2880, 1620), (0, 0), exact=True, tipx={"ATT": 99})
+    dec = lambda posts: json.dumps([json.loads(__import__("zlib").decompress(__import__("base64").b64decode(m["z"]))) for m in posts if m.get("z")])
+    ok(W + " 2880x1620: popup read by text only: price sent, its stats not", len(n) == 1 and '"p": 9000' in dec(n) and '"ATT"' not in dec(n), dec(n)[:300])
+    k, l, n = playsize(W, (2880, 1620), (0, 0), exact=True, tipx={"ATT": 99, "_ex": 1})
+    ok(W + " 2880x1620: popup read exactly: its stats kept", len(n) == 1 and '"ATT": 99' in dec(n), dec(n)[:300])
+# a shop pushed against the game's left edge: the game keeps the window on screen, its picture starts 6 px off it
+for W in ("Windia", "Zenith"):
+    k, l, n, _ = play(W, (-S[0] - 6, 0), (at[0] - S[0] - 6, at[1]))
+    ok(W + ": shop against the left edge: found, read and sent once", "shop" in k and len(n) == 1, (k, l[-3:], len(n)))
+_g = []; _orig = w.grab; w.grab = lambda sct, g, b: (_g.append(list(b)), Image.new("RGB", (max(1, int(b[2] - b[0])), max(1, int(b[3] - b[1])))))[1]
+pic = w.grab_inside(None, G, [-6, 10, 237, 406]); w.grab = _orig
+ok("a shop past the left edge is taken from inside the game only, the rest black", all(b[0] >= 0 and b[1] >= 0 for b in _g) and pic.size == (243, 396), _g)
+# another window in front of the game (a browser, a store page): nothing is looked at or saved
+class FakeU:
+    def __init__(self, owner): self.owner = owner
+    def WindowFromPoint(self, pt): return self.owner(pt.x, pt.y)
+    def GetAncestor(self, h, flag): return h
+_saved = list(w._W32); w._W32[:] = [(FakeU(lambda x, y: 111), None)]; w.GAME_HWND[0] = 111
+ok("game window in front everywhere: not covered", w.game_covered([100, 50, 1920, 1080]) is False)
+w._W32[:] = [(FakeU(lambda x, y: 222 if x > 1500 else 111), None)]
+ok("a browser over the right third of the game: covered", w.game_covered([100, 50, 1920, 1080]) is True)
+w._W32[:] = [(FakeU(lambda x, y: 222 if (x > 1900 and y < 120) else 111), None)]
+ok("a small label in the top right corner (a frame counter): not covered", w.game_covered([100, 50, 1920, 1080]) is False)
+w.GAME_HWND[0] = None
+ok("game window not known: not covered (as before)", w.game_covered([100, 50, 1920, 1080]) is False)
+w._W32[:] = _saved
+src = open(w.__file__, encoding="utf-8").read()
+ok("the main loop skips looking (and saving pictures) while the game is covered", "if game_covered(game):" in src and src.index("if game_covered(game):") < src.index("elif look(cfg, sct, view(cfg, game)"))
+# NPC talk windows and scenery where the shop opens passed the name-plate test: the shop's buttons must be there too
+def plate_at_shop(d, im): d.rectangle([S[0] + P[0], S[1] + P[1], S[0] + P[2], S[1] + P[3]], fill=(40, 55, 110))
+for W in ("Windia", "Zenith"):
+    k, l, n, _ = play(W, None, at, extra=plate_at_shop)
+    ok(W + ": a name plate where the shop opens but no buttons: not read as a shop, nothing sent", "shop" not in k and not n, (k, n))
 for W in ("Windia", "Zenith"):
     for size in ((1920, 1080), (1366, 768), (1280, 720), (2560, 1440), (3840, 2160)):
         for label, d in (("where it opens", (0, 0)), ("60 px higher", (0, -60)), ("150 px left", (-150, 0))):
             if size[1] < 800 and d == (0, -60): d = (0, -40)        # a 720-768 px window has less room above the shop
-            k, l, n = playsize(W, size, d)
+            k, l, n = playsize(W, size, d, exact=True)
             ok("%s %dx%d: shop %s: read and received once" % (W, size[0], size[1], label), "shop" in k and len(n) == 1 and any(W + " · Club FM confirmed receipt of 1 price." in x for x in l), (k, l[-3:], len(n)))
 # what the player is told about sending: received only on Club FM's own "ok", anything else waits and goes again
 import urllib.error, io
@@ -144,7 +194,6 @@ def herr(c): return urllib.error.HTTPError("https://api.maplefm.gg/inbox", c, "x
 for W in ("Windia", "Zenith"):
     for label, ans, want in (("Club FM says ok", b'{"ok":true}', W + " · Club FM confirmed receipt of 1 price."),
                              ("Club FM refuses: slow down", herr(429), "Club FM asked us to slow down · 1 price queued for retry."),
-                             ("Club FM can't read it", herr(400), "Club FM refused this upload · 1 price saved on this PC. Will retry automatically"),
                              ("Club FM server error", herr(500), "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically."),
                              ("a page from something in between (200, not Club FM's ok)", b"<html>Sign in to this Wi-Fi</html>", "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically."),
                              ("Club FM says not ok", b'{"ok":false}', "Receipt unconfirmed · 1 price saved on this PC. Will retry automatically."),
@@ -166,6 +215,19 @@ for W in ("Windia", "Zenith"):
             again = [r for x in NET for r in json.loads(__import__("zlib").decompress(__import__("base64").b64decode(x["z"])))[0]["rows"]]
             ok(W + ": " + label + ": the next try sends the same listing with its first reading time, then says received",
                len(again) == 1 and (not first or again[0].get("t") == first[0].get("t")) and any("confirmed receipt of 1 price" in x for x in LOG), (first, again, LOG))
+    # a refusal that would only repeat: said once, kept on the PC, not sent again until a restart; a new listing still goes
+    for code in (400, 413):
+        ANSWER[0] = herr(code)
+        k, l, n, _ = play(W, (0, -60), (at[0], at[1] - 60))
+        ok(W + ": Club FM refuses (%d): the player is told 'Club FM refused 1 price · Kept on this PC, not sent again until FM Watcher restarts.'" % code,
+           any("Club FM refused 1 price · Kept on this PC, not sent again until FM Watcher restarts. Updating FM Watcher may fix this." in x for x in l)
+           and not any("Will retry" in x or "confirmed receipt" in x for x in l), l)
+        ANSWER[0] = b'{"ok":true}'; NET.clear(); LOG.clear()
+        w.send_inbox(dict(w.DEFAULTS, name="", world=W), STORE[0].published_docs())
+        ok(W + ": Club FM refused (%d): the same listing is not sent again, and nothing more is said" % code, not NET and not LOG, (len(NET), LOG))
+        w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); w.send_inbox.__defaults__[0].pop("started", None)    # a restart
+        w.send_inbox(dict(w.DEFAULTS, name="", world=W), STORE[0].published_docs())
+        ok(W + ": Club FM refused (%d): after a restart it is sent once more" % code, len(NET) == 1 and any("confirmed receipt of 1 price" in x for x in LOG), (len(NET), LOG))
     ANSWER[0] = b'{"ok":true}'
     k, l, n, _ = play(W, (0, -60), (at[0], at[1] - 60))
     ok(W + ": after a shop is read the player sees '" + W + " · 1 price saved on this PC. Waiting to send.'", any(x.endswith(W + " · 1 price saved on this PC. Waiting to send.") for x in l), l)
@@ -207,7 +269,7 @@ for W in ("Windia", "Zenith"):
     # restart after a failed send: the saved store and a fresh watcher send the same rows again
     ANSWER[0] = herr(500); k, l, n, _ = play(W, (0, -60), (at[0], at[1] - 60)); first = rows_of(n); STORE[0].save()
     re_st = w.Store(STORE[0].path, 14) if hasattr(STORE[0], "path") else None
-    w.send_inbox.__defaults__[0].update(sent={}, full=0); w.send_inbox.__defaults__[0].pop("started", None)
+    w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); w.send_inbox.__defaults__[0].pop("started", None)
     ANSWER[0] = b'{"ok":true}'; NET.clear(); LOG.clear()
     w.send_inbox(dict(w.DEFAULTS, name="", world=W), (re_st or STORE[0]).published_docs()); again = rows_of(NET)
     ok(W + ": restart after a failed send: the saved prices go again with their first reading time", re_st is not None and first and [strip(r) for r in first] == [strip(r) for r in again], (re_st is not None, first, again))
@@ -380,20 +442,34 @@ ok("shop signs: two stacked orange bars without the shop's light body are not a 
 w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1]
 ANSWER[0] = b'{"ok":true}'; w.WORLD[0] = "Zenith"
 huge = [{"at": time.strftime("%Y-%m-%d") + "T12:00:00", "src": "shop", "rows": [{"s": "MadeUp", "i": "".join(random.choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(200)), "p": i, "q": 1, "t": 1} for i in range(1500)]}]
-random.seed(3); w.send_inbox.__defaults__[0].update(sent={}, full=0); NET.clear(); LOG.clear()
+random.seed(3); w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); NET.clear(); LOG.clear()
 w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), huge)
-ok("a too-big upload: nothing sent, the player is told 'Too big to send · 1,500 prices kept on this PC. Nothing sent.'", not NET and any("Too big to send · 1,500 prices kept on this PC. Nothing sent." in x for x in LOG), LOG)
+ok("a too-big upload: nothing sent, the player is told 'Too big to send · 1,500 prices kept on this PC, not sent again until FM Watcher restarts.'", not NET and any("Too big to send · 1,500 prices kept on this PC, not sent again until FM Watcher restarts." in x for x in LOG), LOG)
 two = [{"at": time.strftime("%Y-%m-%d") + "T12:00:00", "src": "shop", "rows": [{"s": "MadeUp", "i": "Item %s%d" % (tag, i), "p": i + 1, "q": 1, "t": 1} for i in range(n_)]} for n_, tag in ((1500, "A"), (7, "B"))]
 def second_fails(r, timeout=0):
     m = json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0]); NET.append(m)
     if len(NET) > 1: raise urllib.error.URLError("down")
     return R()
-w.urllib.request.urlopen = second_fails; w.send_inbox.__defaults__[0].update(sent={}, full=0); NET.clear(); LOG.clear()
+w.urllib.request.urlopen = second_fails; w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); NET.clear(); LOG.clear()
 w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), two)
 ok("two uploads, the second can't get through: the player is told only the 7 left are waiting", any("Can't reach Club FM · 7 prices saved on this PC" in x for x in LOG), LOG)
+ok("two uploads, the second can't get through: the 1,500 that did arrive are said first", any("Zenith · Club FM confirmed receipt of 1,500 prices." in x for x in LOG)
+   and [i for i, x in enumerate(LOG) if "confirmed receipt" in x][0] < [i for i, x in enumerate(LOG) if "Can't reach" in x][0], LOG)
 w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1]; NET.clear(); LOG.clear()
 w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), two)
 ok("two uploads, then the retry: only the 7 left go again", len(rows_of(NET)) == 7 and any("confirmed receipt of 7 prices" in x for x in LOG), (len(rows_of(NET)), LOG))
+def second_refused(r, timeout=0):
+    m = json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0]); NET.append(m)
+    if len(NET) > 1: raise herr(400)
+    return R()
+w.urllib.request.urlopen = second_refused; ANSWER[0] = b'{"ok":true}'; w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); NET.clear(); LOG.clear()
+w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), two)
+ok("two uploads, the second refused: the 1,500 are confirmed and the 7 are said to be refused and kept", any("Zenith · Club FM confirmed receipt of 1,500 prices." in x for x in LOG)
+   and any("Club FM refused 7 prices · Kept on this PC" in x for x in LOG) and not any("Will retry" in x for x in LOG), LOG)
+NET.clear(); LOG.clear(); w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), two)
+ok("two uploads, the second refused: nothing is sent again before a restart", not NET, len(NET))
+w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={})
+w.urllib.request.urlopen = lambda r, timeout=0: (NET.append(json.loads(urllib.parse.parse_qs(r.data.decode())["m"][0])), R())[1]
 # an upload in parts where one part fails: nothing counts as received, and every part goes again
 random.seed(7); w.WORLD[0] = "Zenith"
 big = [{"at": time.strftime("%Y-%m-%d") + "T12:00:00", "src": "shop", "rows": [{"s": "MadeUp", "i": "".join(random.choice("abcdefghij") for _ in range(30)), "p": i, "q": 1, "t": 1}] } for i in range(1400)]
@@ -403,7 +479,7 @@ def part_fail(r, timeout=0):
     if m["k"] == 1 and calls.get("fail", True): calls["fail"] = False; raise urllib.error.URLError("dropped")
     return R()
 w.urllib.request.urlopen = part_fail; ANSWER[0] = b'{"ok":true}'
-w.send_inbox.__defaults__[0].update(sent={}, full=0); NET.clear(); LOG.clear()
+w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); NET.clear(); LOG.clear()
 r1 = w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), big); parts1 = [(m["seq"], m["k"], m["n"]) for m in NET]
 NET.clear(); l1 = list(LOG); LOG.clear()
 r2 = w.send_inbox(dict(w.DEFAULTS, name="", world="Zenith"), big); parts2 = [(m["k"], m["n"]) for m in NET]
@@ -420,7 +496,7 @@ def time_looks(n_):
     for i in range(n_): w.look(cfg, None, G, 1000 + i * 0.1, L, jobs, st)
     return (time.perf_counter() - t0) / n_ * 1000
 quiet = time_looks(30)
-th = threading.Thread(target=w.send_inbox, args=(dict(w.DEFAULTS, name="", world="Zenith"), big)); w.send_inbox.__defaults__[0].update(sent={}, full=0); th.start()
+th = threading.Thread(target=w.send_inbox, args=(dict(w.DEFAULTS, name="", world="Zenith"), big)); w.send_inbox.__defaults__[0].update(sent={}, full=0, refused={}); th.start()
 busy = time_looks(30); still = th.is_alive(); th.join()
 ok("detection while a slow upload runs: looks go on at the same pace (%.1f ms quiet, %.1f ms during the upload)" % (quiet, busy), still and busy < quiet * 2 + 5, (quiet, busy, still))
 def time_empty(n_):          # no shop anywhere: the cost of looking, with the search
