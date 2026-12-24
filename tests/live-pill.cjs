@@ -46,6 +46,7 @@ async function open(s, o) {
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/fast/, (r) => J(r, net.fastMs, () => JSON.stringify({ at: net.noTime ? undefined : clk(), docs: /zenith/.test(r.request().url()) ? [] : net.fast })));
   await c.route(/live\/data\/summary-public\.json/, (r) => J(r, net.sumMs, () => JSON.stringify(early(net.w, clk, { old: net.oldSum }))));
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/(sig|live)/, (r) => { const g = /sig/.test(r.request().url()); if (net.dead || (g ? net.noTime : !net.raw)) return r.abort(); return J(r, net.sigMs, () => g ? JSON.stringify({ v: 1, at: clk() }) : JSON.stringify(net.raw(clk))); });
+  if (o.empty) await c.route(/\/live\/data\/icons\//, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: "{}" }));   // the made-up item has no picture in the pack
   if (o.empty) await c.route(/^https:\/\/(raw\.githubusercontent\.com\/.*summary|api\.maplefm\.gg\/data\/snap)/, (r) => r.fulfill({ status: 404, headers: HDR, body: "" }));
   if (o.dead) await c.route(/^https:\/\/(raw\.githubusercontent\.com|api\.maplefm\.gg)\//, (r) => net.dead || !/data\/(sig|live)/.test(r.request().url()) ? r.abort() : r.fallback());
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()); if (/^\/(data|i)\//.test(u.pathname)) return o.dead ? r.abort() : r.fallback(); const f = path.join(R, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: /\.js$/.test(f) ? "text/javascript" : /\.css$/.test(f) ? "text/css" : /\.html$/.test(f) ? "text/html" : "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
@@ -112,6 +113,12 @@ async function sights(s) {
   await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Windia"]').click(); }); ok(s + ": and back again it is that world's own Live", await until(p, "Live green", 5000), await said(p)); await p.context().close();
   // the server answers and has none
   p = await open(s, { empty: true, w: 0, z: 0, raw: () => ({}) }); const none = await until(p, "No prices", 30000); L = await said(p); ok(s + ": No prices only when the server answered and has none", none && only(L, ["Loading", "No prices"]) && (await title(p)) === "There are no prices for Windia yet.", [L, await title(p)]); await p.context().close();
+  // a page that builds the board itself from the scans: a row without a time of its own carries its upload's, seconds old,
+  // and is no proof that a shop was just scanned (the price job leaves such rows out before that: tests/scan-time.py)
+  const doc = (clk, inbox, sec, rows) => ({ at: new Date(clk() - sec * 1e3).toISOString(), src: "watcher-shop", who: "Tester", inbox, rows }), old = (clk) => Array.from({ length: 9 }, (x, k) => ({ s: "Shop" + k, i: "Steel Plate", p: 1e5 + k, q: 1, t: Math.floor(clk() / 1000) - 3600 - k * 4000, r: "FM3", c: 2 }));
+  p = await open(s, { empty: true, w: 0, z: 0, raw: (clk) => ({ "data/inbox.json": [doc(clk, "aaaa", 3500, old(clk)), doc(clk, "aaab", 5, [{ s: "Timeless", i: "Steel Plate", p: 100500, q: 1, r: "FM4", c: 2 }])] }) });
+  await until(p, "Delayed", 30000); await wait(1500); L = await said(p); const T = await title(p), there = await p.evaluate(() => fmD().L.some((l) => l.s === "Timeless" && l.tx === false && l.t > Math.max(...fmD().L.filter((x) => x.s !== "Timeless").map((x) => x.t))));
+  ok(s + ": a row without a time of its own is there, the newest of all, and doesn't make it Live", there && only(L, ["Loading", "Delayed"]) && L[L.length - 1] === "Delayed" && T.includes("in Windia: 1 hour ago."), [there, L, T]); await p.context().close();
 }
 // a player's own clock can be wrong, and the server's time can be missing: never Live by guessing
 async function clocks(s) {
@@ -122,6 +129,16 @@ async function clocks(s) {
     if (w === 2 && behind > 0) { await p.evaluate(() => { const R = Date.now; Date.now = () => R() - 72e5; document.dispatchEvent(new Event("visibilitychange")); }); await wait(500); ok(s + ": and when the clock is set back further while the page is open the age stays true", (await title(p)).endsWith("2 minutes ago."), await title(p)); }
     await p.context().close();
   }
+  // exactly 30 minutes is Delayed, a thousandth of a second less is Live. Both clocks are stopped, and what time the sign
+  // takes it to be is found from its own words: "1 minute ago" begins at 60,000 thousandths
+  p = await open(s, { w: 2 * MIN, z: 2 * MIN }); await full(p); await until(p, "Live green", 9000); await wait(500);
+  const edge = await p.evaluate(() => {
+    const N = Date.now(), P = performance.now(); Date.now = () => N; performance.now = () => P;
+    const D = fmD(), b = document.getElementById("livepill"), say = (t) => { D._scanF = 0; D._scanT = t; document.dispatchEvent(new Event("visibilitychange")); return [document.getElementById("livetxt").textContent, b.title]; };
+    let lo = N - 6e5, hi = N + 6e5; while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (/less than a minute/.test(say(m)[1])) hi = m; else lo = m; }
+    const now = lo + 6e4; return { at: say(now - 18e5), before: say(now - 18e5 + 1), after: say(now - 18e5 - 1) };
+  });
+  ok(s + ": exactly 30 minutes is Delayed, a thousandth of a second less is Live", edge.at[0] === "Delayed" && edge.after[0] === "Delayed" && edge.before[0] === "Live" && /30 minutes ago/.test(edge.at[1]) && /29 minutes ago/.test(edge.before[1]), edge); await p.context().close();
   // the time comes late: Loading until then. It never comes: Loading, and it says why. A board that is itself 30 minutes newer than its last scan is proof enough
   p = await open(s, { w: 2 * MIN, z: 2 * MIN, sigMs: 9000, fastMs: 9000 }); await full(p); await wait(1500); L = await said(p); const late = await until(p, "Live green", 20000); ok(s + ": the server's time comes late: Loading until it is there, then Live", only(L, ["Loading"]) && late, [L, await said(p)]); await p.context().close();
   p = await open(s, { w: 2 * MIN, z: 2 * MIN, noTime: true }); await full(p); await wait(11000); L = await said(p); let T = await title(p); ok(s + ": the server's time never comes: never Live, and it says why", only(L, ["Loading"]) && /can't check the time with the price server/.test(T), [L, T]); await p.context().close();
