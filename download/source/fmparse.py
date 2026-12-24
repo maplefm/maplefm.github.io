@@ -515,64 +515,11 @@ def exact_view(region):
         return None
 
 
-SCALED_CUTS = (0.3, 0.4, 0.5, 0.6, 0.7)
-
-def row_exact_scaled(views, y):
-    """One shop row of a blown-up game by the exact letter reader: tried on each view (the smooth picture and the game's
-    own pixels) at several ink cuts. Taken only when at least one try reads the price and one the item, and every try
-    that reads anything at all reads the same: one price and bundle size, one known item, no other spelling."""
-    S = SHOP; prices = set(); names = set(); items = set()
-    for v, im in enumerate(views):
-        if im is None: continue
-        for cut in SCALED_CUTS:
-            tile = im.crop((S["x0"], y, S["x1"], y + 38))
-            gp = glyphs.read_price(tile, cut)
-            if gp: prices.add(gp)
-            # touching letters are pulled apart only on the smooth picture at the middle cuts: elsewhere that search
-            # is slow (most of a second a shop) and rarely reads
-            nm = glyphs.read_name(tile, cut, v == 0 and cut in (0.4, 0.5))
-            if nm:
-                names.add(_fold(nm)); it, known = glyph_item(nm)
-                if known: items.add(it)
-    if len(prices) == 1 and len(items) == 1 and len(names) == 1:
-        return next(iter(prices)), next(iter(items))
-    return None
-
-
-def read_shop_scaled(region, alt):
-    """The whole shop of a blown-up game (a 1920 x 1080 window drawn at 1366 x 768, 4K) read by the exact letter
-    reader at several ink cuts, each part taken only when every try agrees (row_exact_scaled, seller_exact_read).
-    None when any row or the seller isn't certain, and the text readers take over."""
-    seller = seller_exact_read(region, alt)
-    if not seller: return None
-    rows = []
-    for y, grey in _shop_rows(region):
-        got = row_exact_scaled((region, alt), y)
-        if not got: return None
-        (q, p), name = got
-        rows.append({"i": name, "p": p, "q": q, "so": bool(grey), "known": True, "y": y})
-    if not rows: return None
-    return resolve_tiers(region, {"title": "", "seller": seller, "rows": rows, "dropped": 0, "fast": True})
-
-
-def seller_exact_read(region, alt=None):
-    """The seller's name by the exact letter reader, tried on the picture and on the game's own pixels (alt), at the
-    usual brightness cut and a stricter one (a game blown up smoothly greys the letters' edges). Taken only when every
-    try that reads at all gives the same name; None when none reads or two disagree."""
-    reads = set()
-    for im in (region, alt):
-        if im is None: continue
-        for th in (150, 170):
-            g = glyphs.read_seller(im.crop(SHOP["seller"]), th)
-            if g and len(g) >= 2: reads.add(g)
-    return reads.pop() if len(reads) == 1 else None
-
-
 def read_shop_checked(region):
     """Read the shop. Straight off the pixels when every row is certain; otherwise with two independent text readers,
     keeping a row only when its price is certain (exact pixel read, or both readers agree)."""
     alt = exact_view(region)
-    fast = read_shop_fast(region) or (alt is not None and read_shop_fast(alt)) or (alt is not None and read_shop_scaled(region, alt)) or None
+    fast = read_shop_fast(region) or (alt is not None and read_shop_fast(alt)) or None
     STATS["shops"] += 1
     if fast:
         STATS["fast"] += 1
@@ -589,7 +536,6 @@ def read_shop_checked(region):
     seller = re.sub(r"[^A-Za-z0-9]", "", "".join(l["text"] for l in rl[1])) or re.sub(r"[^A-Za-z0-9]", "", "".join(l["text"] for l in tl[1]))
     gs = glyphs.read_seller(region.crop(S["seller"]))
     if not gs and alt is not None: gs = glyphs.read_seller(alt.crop(S["seller"]))
-    if not gs: gs = seller_exact_read(region, alt)
     if gs and len(gs) >= 2:
         # exact, except capital I and small l look the same: take the text reader's I/l where it agrees otherwise
         # letter by letter, so only I or l comes from the text reader; its other letters can be the wrong case
@@ -619,9 +565,6 @@ def read_shop_checked(region):
         # exact or nothing. When it reads, it decides the price and bundle size; the text readers only give the name.
         gp = glyphs.read_price(region.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38)))
         if not gp and alt is not None: gp = glyphs.read_price(alt.crop((S["x0"], meta[i][2], S["x1"], meta[i][2] + 38)))
-        if not gp and alt is not None:
-            got = row_exact_scaled((region, alt), meta[i][2])
-            if got: gp = got[0]
         if gp:
             qty, price = gp
             if not tm:

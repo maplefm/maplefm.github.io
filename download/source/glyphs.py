@@ -19,17 +19,16 @@ def _table():
         except Exception: _TABLE = {}
     return _TABLE
 
-def ink_mask(tile, cut=0.5):
+def ink_mask(tile):
     """True where a letter is drawn. Works on white, blue (selected) and faded (sold) rows: ink is whatever is much
-    darker than the row's own background, judged from the left part where text always starts. cut is where between
-    the ink and the background the line is drawn (halfway; a blown-up game is read at other cuts too)."""
+    darker than the row's own background, judged from the left part where text always starts."""
     a = np.asarray(tile.convert("RGB"), dtype=np.int16).min(axis=2)
     bg = np.percentile(a, 80)
     left = a[:, : max(1, int(a.shape[1] * 0.55))]
     fg = np.percentile(left, 1)
     if bg - fg < 35:
         return None
-    m = a < (fg + bg) / 2 if cut == 0.5 else a < fg + cut * (bg - fg)
+    m = a < (fg + bg) / 2
     # anything covering the right side (a popup, the pointer) is not text: cut from the first column that is mostly ink
     full = m.mean(axis=0) > 0.6
     if full.any():
@@ -144,10 +143,10 @@ def text_of(gl):
 # spaces aren't kept: the line's shape alone says where the words are
 _PR = re.compile(r"^(\d+)for(\d{1,3}(?:,\d{3})*)mesos$")
 
-def read_price(tile, cut=0.5):
+def read_price(tile):
     """(bundle size, price) from one shop row's tile, or None unless every letter of the price line is known."""
     try:
-        m = ink_mask(tile, cut)
+        m = ink_mask(tile)
         if m is None: return None
         ls = lines_of(m)
         if not ls: return None
@@ -182,26 +181,26 @@ def _names():
         except Exception: _NAMES = {}
     return _NAMES
 
-def decode(gl, table, split=True):
+def decode(gl, table):
     s = ""
     for i, g in enumerate(gl):
         t = table.get(g[2])
-        if t is None and split: t = split_touching(g[0], g[1], table)
+        if t is None: t = split_touching(g[0], g[1], table)
         if t is None: return None
         if i and g[0] - gl[i - 1][1] >= 4: s += " "
         s += t
     return s
 
-def read_name(tile, cut=0.5, split=True):
+def read_name(tile):
     """The item name on a shop row (first line), exactly as drawn, or None if any letter isn't one the table knows.
     A cut-off name ends in '...'."""
     try:
-        m = ink_mask(tile, cut)
+        m = ink_mask(tile)
         if m is None: return None
         ls = lines_of(m)
         if len(ls) < 2: return None
         gl = glyphs_of(m, *ls[0]); t = _names()
-        s = decode(gl, t, split)
+        s = decode(gl, t)
         if s is not None: return s
         # a stray mark after the name, set apart by a gap (the pointer's tip resting at the row's end): the name
         # without it, only when every letter before the gap is known. The caller still requires a real item name.
@@ -214,30 +213,16 @@ def read_name(tile, cut=0.5, split=True):
     except Exception:
         return None
 
-def plate_mask(img, th=150):
-    """Light letters on the navy seller plate, frame left out. The plate is found from its navy: a long name can
-    fill it to the edge, so a fixed margin would cut its first letter (an S drawn against the plate's left edge in a
-    game blown up from 1366 x 768). Off the navy, the fixed margins as before."""
+def plate_mask(img):
+    """Light letters on the navy seller plate, frame left out."""
     a = np.asarray(img.convert("RGB"), dtype=int).max(axis=2)
-    m = a > th
-    h, w = m.shape
-    l, r, t, b = 7, w - 6, 6, h - 3
-    try:
-        dark = ~m
-        cols = np.where(dark[6:h - 3].mean(axis=0) > 0.5)[0]
-        rows = np.where(dark[:, 7:w - 6].mean(axis=1) > 0.6)[0]
-        if len(cols) and len(rows):
-            cl, cr, rt, rb = int(cols[0]), int(cols[-1]) + 1, int(rows[0]), int(rows[-1]) + 1
-            # only a plate that sits where the fixed margins say, give or take two pixels
-            if 4 <= cl <= 7 and w - 8 <= cr <= w - 4 and 4 <= rt <= 7 and h - 5 <= rb <= h - 2: l, r, t, b = cl, cr, rt, rb
-    except Exception:
-        pass
-    out = np.zeros_like(m); out[t:b, l:r] = m[t:b, l:r]
-    return out
+    m = a > 150
+    m[:6, :] = False; m[-3:, :] = False; m[:, :7] = False; m[:, -6:] = False
+    return m
 
-def read_seller(plate, th=150):
+def read_seller(plate):
     try:
-        m = plate_mask(plate, th)
+        m = plate_mask(plate)
         ls = lines_of(m)
         if len(ls) != 1: return None
         s = decode(glyphs_of(m, *ls[0]), _names())
