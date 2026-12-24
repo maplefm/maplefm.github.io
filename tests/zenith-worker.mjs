@@ -26,6 +26,8 @@ posts.length = 0; for (const k of Object.keys(kv)) delete kv[k];
 await zenithOutbox(env, { box, now: t, feed: "FEED", mega: "MEGA" });
 const by = (id) => posts.filter((p) => p[0].includes("/channels/" + id + "/"));
 ok("a fresh deal goes to Zenith mega-deals as a thread at once", by("MEGA").some((p) => /threads$/.test(p[0]) && /Sai/.test(JSON.stringify(p[1]))), posts.map((p) => p[0]));
+ok("each mega-deals post asks to be hidden after 24 quiet hours", by("MEGA").length > 0 && by("MEGA").every((p) => p[1].auto_archive_duration === 1440), by("MEGA").map((p) => p[1].auto_archive_duration));
+ok("a market-feed message doesn't carry that", by("FEED").length > 0 && by("FEED").every((p) => !("auto_archive_duration" in p[1])), by("FEED").length);
 ok("and not to market-feed yet", !by("FEED").some((p) => /Sai/.test(JSON.stringify(p[1]))), by("FEED"));
 ok("an older deal is in market-feed", by("FEED").some((p) => /Pan Lid/.test(JSON.stringify(p[1]))), by("FEED"));
 ok("sales go to market-feed only", by("FEED").some((p) => /Cromi/.test(JSON.stringify(p[1]))) && !by("MEGA").some((p) => /Cromi/.test(JSON.stringify(p[1]))));
