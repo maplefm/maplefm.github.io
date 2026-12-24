@@ -1107,7 +1107,7 @@ def main():
     # the site search (assets/sitesearch.js) reads one small index of every page built above
     try:
         import sitesearch
-        sitesearch.build(out, wj, gfull, summ.get("rows") or [], {n: s for n, s in page_of.items() if s in keep}, QSLUG, BSLUG, MSLUG, firm, KINDS, dbrow)
+        sitesearch.build(out, wj, gfull, summ.get("rows") or [], {n: s for n, s in page_of.items() if s in keep}, QSLUG, BSLUG, MSLUG, firm, KINDS, dbrow, list(ZEN.values()))
     except Exception as e:
         print("site search index not built:", e)
 

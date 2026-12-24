@@ -4091,15 +4091,20 @@ function holdNote(seen, post, bits, t, open, rec) {
   // A redraw that nobody asked for (fresh scans every 15 to 20 seconds, the server board every 90, ladders worked out)
   // waits for the scroll to stop and for a quiet moment: it rebuilds every row on screen, a hitch mid-scroll, and the
   // further down the page the bigger (speed plan, Nov 28 2026)
-  var QR_T = 0;
+  // Right after a world switch it waits a second more, and a switch made while one is waiting takes its place (Dec 24 2026):
+  // the switch has just drawn the whole board, and a tap straight back to the other world stood behind the extra redraws.
+  var QR_T = 0, QR_N = 0, QR_HOLD = 0;
   function quietRender() {
     if (QR_T) return;
-    var go = function () {
-      if (document.documentElement.classList.contains("fm-scrolling")) { QR_T = setTimeout(go, 300); return; }
+    var n = QR_N, go = function () {
+      if (n !== QR_N) return;
+      var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : QR_HOLD - Date.now();
+      if (wait > 0) { QR_T = setTimeout(go, wait); return; }
       QR_T = 0; if (!D) return; keepRows = shownRows(); render(); keepRows = 0;
     };
     QR_T = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go(); }, 0);
   }
+  function quietDrawn() { clearTimeout(QR_T); QR_T = 0; QR_N++; LADQ_MOVED = false; QR_HOLD = Date.now() + 1000; }   // a switch drew it all
   var LADQ = [], LADQS = new Set(), LADQ_T = null;
   function ladLater(i) {
     if (LADQS.has(i)) return; LADQS.add(i); LADQ.push(i);
@@ -7989,7 +7994,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
     }, 900);
   })();
-  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
+  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) { try { state.sel = decodeURIComponent(m[1]); } catch (e) { /* a damaged link opens the board without an item */ } } })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
   var HASHT = 0;
@@ -8004,9 +8009,14 @@ function holdNote(seen, post, bits, t, open, rec) {
       var now = /item=([^&]+)/.exec(location.hash), nn = ""; try { nn = now ? decodeURIComponent(now[1]) : ""; } catch (e) {}
       if (nn !== name) { first = false; return clearInterval(t); }
       if (!D || !D.list || !D.list.length) return;
-      clearInterval(t);
-      var hit = null;
+      var hit = null, lk = name.toLowerCase();
       for (var i = 0; i < D.list.length; i++) if (D.list[i].item === name) { hit = name; break; }
+      if (!hit && !DBN && tries < 40) return;   // the list of every known item usually follows the prices within seconds
+      clearInterval(t);
+      // Dec 22 2026: a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave
+      // Glowing Mushroom Spore and its prices). It opens itself; only a name no list knows goes to the nearest match.
+      if (!hit) for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === lk) { hit = D.list[i].item; break; }
+      if (!hit && DB[lk]) hit = DB[lk][0];
       if (!hit) { var h = searchItems(name, 1); if (h.length) hit = h[0].n; }
       if (hit && (hit !== state.sel || !cardOpen())) { try { pick(hit, first ? "load" : true); jumpToCard(); } catch (e) {} }
       else if (hit) { try { jumpToCard(); } catch (e) {} }
@@ -8466,7 +8476,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Switching worlds swaps boards in the page, no reload: each world's finished board is fetched in a helper worker
   // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
   // raw listings, or a world whose board can't be fetched, reloads the old way.
-  var WBOARD = {}, WSWITCH = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
+  var WBOARD = {}, WSWITCH = 0, WNEWS = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
   function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
@@ -8530,9 +8540,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
       if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
-      FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); ev("#world:" + w);
+      FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); quietDrawn(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
-      snapRefresh(); FRESH_T = 0; freshPoll();
+      // Newer listings and a newer board are asked for a second later (Dec 24 2026): unpacking a board that arrived at once
+      // held up a tap straight back to the other world. Switching again before that starts the second over.
+      FRESH_T = Date.now(); clearTimeout(WNEWS); WNEWS = setTimeout(function () { snapRefresh(); FRESH_T = 0; freshPoll(); }, 1000);
     };
     if (WBOARD[w]) { apply(WBOARD[w]); return; }
     $("livetxt").textContent = "Loading"; $("livepill").classList.add("stale");
