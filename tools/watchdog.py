@@ -91,6 +91,14 @@ def ledger_vs_backup(gh, last=None):
     return False, f"{what} (scan vault run of {when}; counts in that run's annotation)"
 
 
+def backup_reminder(path="/tmp/accounts_backup.json", now=None):
+    """A second line while the backup stays broken: its name changes once a day. The server sends a message only for a name
+    that wasn't failing before, so one message a night ago would otherwise be the last word on it."""
+    try: r = json.load(open(path)); days = int(((now or NOW) - r["good"]) // 86400)
+    except Exception: return None
+    return f"Accounts backup, day {days + 1}" if not r.get("ok") and days >= 1 else None
+
+
 def accounts_backup(path="/tmp/accounts_backup.json", on=None, now=None):
     """The accounts backup, as tools/backupwatch.py found it a moment ago. None while it is switched off. Switched on, a
     missing or old result is a failure: silence is never read as fine."""
@@ -115,6 +123,56 @@ def private_archive(read=0, path="/tmp/private_archive.json", now=None, hours=6)
             return False, "not fully checked for %d hours, GitHub does not answer: %s" % ((now - read) / 3600, r["detail"]), read
         return r["ok"] is True, str(r["detail"]), read
     except Exception: return False, "the check of the private archive did not run", read
+
+
+def world_listings(world, pumping, path="/tmp/private_archive.json", now=None, hours=2):
+    """Is this world still getting listings? "Fresh prices" can't tell: Windia alone keeps it green. On Dec 22 2026 Zenith
+    stopped at 5:58 AM Eastern and nothing said so. 2 hours: from Nov 28 to Dec 22 that would have told 9 stops in Windia and
+    10 in Zenith, each of 4 hours or more, and no ordinary quiet spell. Only the main feed counts: a few rows from streams don't
+    make a world covered. The time is the scan report's own, made every half hour.
+    pumping: prices are being built. When they are not, "Fresh prices" is the alarm and an old report here is not a second one."""
+    now = now or NOW
+    try:
+        r = json.load(open(path)); s = r["scans"]
+        if now - r["at"] > 3600: return False, "the check of the scan feeds did not run"
+        if s is None: return True, "not read this time"          # for how long is watched by "Private archive"
+        if now - s["at"] > 3 * 3600: return (True, "not known while prices are stopped") if not pumping else (False, "the scan report is missing or over 3 hours old")
+        if world not in s["min"]: return False, "the stored scans could not be read"
+        m = s["min"][world]
+        if m is None or m >= hours * 60: return False, "the main scan feed has sent no %s shops for %s. Check that the scanners are on and signed in to %s" % (world, "over a week" if m is None else "%d hours" % (m / 60), world)
+        return True, "the main scan feed's newest shop was %d min old at the last report" % m
+    except Exception: return False, "the check of the scan feeds did not run"
+
+
+def factcheck_parts(get, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
+    """The weekly fact check's parts (tools/factstatus.py): (ok, detail), or None when the file can't be read or is from
+    before parts were recorded (unknown, never a pass or a failure). A part its source kept it from checking fails
+    until a run checks it again; the detail names each such part and since when, and stays the same through an outage,
+    so it is one alert when the outage starts, not one a week."""
+    st, body, ms = get(base + "factcheck.json?t=" + str(int(time.time())))
+    try: parts = json.loads(body).get("parts") if st == 200 else None
+    except Exception: parts = None
+    if not isinstance(parts, dict) or not parts: return None
+    day = lambda t: time.strftime("%b %d", time.gmtime(int(t))).replace(" 0", " ") if t else "never on record"
+    bad = [p for p in parts.values() if isinstance(p, dict) and not p.get("checked")]
+    if not bad: return True, "every part checked (%d)" % len(parts), ms
+    return False, "not checked: " + "; ".join("%s since %s (%s)" % (str(p.get("name") or "a part").lower(), day(p.get("since")), p.get("why") or "no reason given") for p in bad)[:400], ms
+
+
+def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
+    """Each world's public price file: readable, 100 items or more, and not left behind by the other world's. Both are
+    rebuilt every pass (longest gap Dec 21 to 22: 28 minutes). pumping: scans are being taken in ("Fresh prices" is green).
+    Both old while pumping: the board isn't being built, and only this can see it. Both old and not pumping: "Fresh prices"
+    is the alarm, so it isn't told twice. Returns (ok, detail, ms)."""
+    bad, said, ages, total = [], [], {}, 0
+    for world, name in (("Windia", "summary-public.json"), ("Zenith", "summary-zenith-public.json")):
+        st, body, ms = get(base + name + "?t=" + str(int(now))); total += ms or 0
+        try: d = json.loads(body); n, ages[world] = len(d["rows"]), (now - d["at"] / 1000) / 60
+        except Exception: bad.append("%s prices can't be read (status %s)" % (world, st)); continue
+        if n < 100: bad.append("%s has only %d items" % (world, n))
+        said.append("%s %d items, %.0f min old" % (world, n, ages[world]))
+    if pumping or (ages and min(ages.values()) < 45): bad += ["%s prices are %.0f min old" % (w, a) for w, a in ages.items() if a > 60]
+    return not bad, "; ".join(bad or said), total
 
 
 checks, repairs = [], []
@@ -342,12 +400,7 @@ except Exception:
 fresh = age is not None and age < 45
 check("Fresh prices", fresh, f"updated {age:.0f} min ago" if age is not None else f"no signature (status {st})", ms, None if fresh else "pump")
 
-st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json?t=" + str(int(NOW)))
-try:
-    n = len(json.loads(body).get("rows") or json.loads(body))
-except Exception:
-    n = 0
-check("Price data", n > 100, f"{n} items" if n else f"unreadable (status {st})", ms)
+check("Price data", *price_data(get, NOW, fresh))
 
 # 3b. Scanners: the pump's hourly health check (tools/health.py): a watcher that stops reading rooms, falls behind or
 # runs an old release
@@ -355,6 +408,10 @@ st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/
 try:
     hj = json.loads(body); hf = hj.get("flags") or []; hage = (NOW * 1000 - hj.get("at", 0)) / 3600000
     check("Scanner health", not hf and hage < 6, "all scanners within the bars" if not hf and hage < 6 else ("; ".join(hf)[:300] if hf else f"health check last ran {hage:.0f} h ago"), ms)
+    # and its comparison of the Mega Deals posted with the ones on the site's list (tools/dealcheck.py; what is wrong, no counts: those are in the private archive)
+    if isinstance(hj.get("deals"), dict):
+        df = hj["deals"].get("flags") or []
+        check("Mega Deals list", not df, "; ".join(df)[:300] if df else "every posted deal is on the site's list", ms)
 except Exception:
     check("Scanner health", True, "no health file yet", ms)
 
@@ -432,12 +489,18 @@ if TOKEN:
 # 4c2. The accounts backup (Dec 22 2026): its own small step lists the backup's file names with the pump's key
 _ab = accounts_backup()
 if _ab: check("Accounts backup", *_ab)
+if _ab and not _ab[0] and backup_reminder(): check(backup_reminder(), False, "still no complete account backup. What to do: worker-backup/RECOVERY.md, part A")
 
 # 4c3. The private archive and its token (Dec 22 2026): price updates stop without them
 try: _read = json.load(open(OUT)).get("archive_read")
 except Exception: _read = 0
 _ok, _detail, archive_read = private_archive(_read)
 check("Private archive", _ok, _detail)
+# 4c4. Each world's listings by itself (Dec 22 2026)
+for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))
+# 4c5. The weekly fact check's sources (Dec 23 2026): a part it couldn't check is not a pass
+_fp = factcheck_parts(get)
+if _fp: check("Weekly fact check", *_fp)
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.
@@ -456,6 +519,20 @@ if TOKEN:
     except Exception as e:
         qa, qa_loud = [{"key": "qawatch", "name": "QA outcome watch", "ok": None, "detail": "could not run: " + type(e).__name__}], []
 
+# 4e. Discord posts that didn't go out (tools/postwatch.py): read from every start of a job, kept 30 days, and in the next
+# morning summary also when a second start or a later run ended green
+posts, posts_new = old.get("posts") or {}, 0
+if TOKEN:
+    try:
+        import postwatch
+        posts, posts_new, _quiet = postwatch.run(lambda path: gh(path), posts, NOW)
+        _name, _ok, _detail = postwatch.check(posts, NOW)
+        check(_name, _ok, _detail + (" (GitHub didn't answer for %d jobs, asked again next time)" % len(_quiet) if _quiet else ""))
+    except ImportError:
+        pass    # not copied next to this file (older workflow)
+    except Exception as e:
+        print("failed posts: could not look, " + type(e).__name__)
+
 # 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
 failing = sorted(c["name"] for c in checks if not c["ok"])
 hist = old.get("history", [])
@@ -464,9 +541,9 @@ if failing != old.get("failing", []) or repairs:
 beat = old.get("beat", 0)
 # Dec 15 2026: the status is published about once an hour even when nothing changed (it was every 6 hours). Without it
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
-changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or NOW - beat > 55 * 60
+changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or bool(posts_new) or (bool(posts) and not old.get("posts")) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa, "archive_read": int(archive_read)}
+       "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read)}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")

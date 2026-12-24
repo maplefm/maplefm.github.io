@@ -64,6 +64,60 @@ def run_deferred():
     return len(DEFER)
 
 
+# ---------------------------------------------------------------- sending without waiting
+# The watcher's own steps (watcher.send_inbox_steps) hand out each upload and take its answer. The worker sends each
+# one with fetch and passes the answer back in, so looks go on while an upload is out. One sending at a time.
+SEND = {"g": None, "req": None, "out": False, "result": None, "since": 0.0}
+
+def _advance(val=None, err=None, first=False):
+    g = SEND["g"]
+    try:
+        req = next(g) if first else (g.throw(err) if err is not None else g.send(val))
+        SEND.update(req=req, out=False)
+    except StopIteration as done:
+        SEND.update(g=None, req=None, out=False, result=bool(done.value))
+    except Exception as e:
+        _log("send error: " + str(e)[:200]); SEND.update(g=None, req=None, out=False, result=False)
+
+def _send(cfg, docs):
+    """The watcher's chores asking to send: start, unless one is still out. True when started."""
+    if SEND["g"] is not None: return False
+    SEND.update(g=watcher.send_inbox_steps(cfg, docs, watcher.send_inbox.__defaults__[0]), result=None, since=time.time())
+    _advance(first=True)
+    return True
+
+def send_next():
+    """The next upload for the worker to send, once: '' when there's none (or it's already out)."""
+    req = SEND["req"]
+    if req is None or SEND["out"]: return ""
+    SEND["out"] = True
+    return json.dumps({"method": req.get_method(), "url": req.full_url, "body": (req.data or b"").decode("latin-1"),
+                       "headers": {k: v for k, v in req.header_items() if k.lower() not in ("user-agent", "content-length")}})
+
+def send_answer(status, text):
+    """The answer to the upload that was out. 0 means no answer (no internet, timed out), as the desktop's
+    errors would be; it's raised into the watcher's steps at the same place."""
+    import urllib.error, io
+    if SEND["g"] is None or not SEND["out"]: return
+    status = int(status or 0)
+    if status == 0 or status >= 400:
+        _advance(err=urllib.error.HTTPError(SEND["req"].full_url, status or 599, "HTTP %s" % (status or 599), {}, io.BytesIO(str(text or "").encode())))
+    else:
+        _advance(val=str(text or "").encode("utf-8"))
+
+def send_abort():
+    """Something went wrong between the worker and these steps: stop this sending, unconfirmed. The prices stay
+    unsent and go with the next one."""
+    g = SEND["g"]
+    SEND.update(g=None, req=None, out=False, result=False)
+    try: g and g.close()
+    except Exception: pass
+
+def send_result():
+    """None while sending, else whether the last sending was confirmed."""
+    return None if SEND["g"] is not None else SEND["result"]
+
+
 def init(name="", ign=""):
     """Load the watcher's store and settings, and point its hooks at the shared frame."""
     cfg = dict(watcher.load_config()) if hasattr(watcher, "load_config") else {}
@@ -72,7 +126,7 @@ def init(name="", ign=""):
     cfg.update({"publish": True, "save_review": False, "name": name, "ign": "", "browser": True})
     ST["hud"] = {"name": "", "browser": True}
     ST["cfg"] = cfg
-    watcher.HOOKS.update({"grab": _grab, "cursor": _cursor, "log": _log, "sound": _sound, "defer": _defer})
+    watcher.HOOKS.update({"grab": _grab, "cursor": _cursor, "log": _log, "sound": _sound, "defer": _defer, "send": _send})
     # worlds with fewer than 40 channels (Zenith): the watcher's reader first, then the short window
     if not getattr(fmparse.read_channel_dialog, "short", False):
         full = fmparse.read_channel_dialog
@@ -535,7 +589,7 @@ def publish():
     S = ST["store"]
     if S is None or ST.get("hold"): return False
     S.fresh = False; ST["L"].last_pub = time.time()
-    return bool(watcher.send_inbox(ST["cfg"], S.published_docs()))
+    return _send(ST["cfg"], S.published_docs())     # the worker sends it and asks send_result() for the outcome
 
 
 def save():

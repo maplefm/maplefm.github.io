@@ -1,12 +1,16 @@
 {
- "version": "2026.12.3.1",
- "date": "2026-12-03T06:33:28+00:00",
- "notes": "Zenith: the Change Channel window (10 channels) is now read, so Zenith scans carry their channel. The watcher also reads the world's name off that window: if the game says another world than config.json, it switches to the game's world and says so, so one world's prices never land on the other.",
- "sha256": "d3fad1d0282a562100568ce93d8d4fbc28617507953f4d4ca4f68962b1f9f0c6",
- "size": 188954,
+ "version": "2026.12.24.5",
+ "date": "2026-12-24T06:36:33+00:00",
+ "notes": "Finds and reads shops anywhere on screen, also in a window or on a 4K screen, reads faster, and says plainly when it can't read a shop, when something covers the game, and when Club FM has confirmed your prices.",
+ "sha256": "c233a3ea64c1210105706e0c26be0ce086377a13123ad22effd0eda6f68a9c80",
+ "size": 199526,
  "pip": [],
- "sig": "7112834e469b2a5f62c8889246bf65ce5cab2d70ce1b941455d464eb62e7c47b1c627d9347e581ec4c83b76e11606ceba85ec2540fb995c6355a4e0710d569f4e0bcd0b7b5db696c48326b603cd62ba6b88f1f1882bfe929ffa6854e66079e88fdc7fb6aab8a2fa6742f9d69976cf95a1e15f7f9343411749d34887e14dbc68b20cf94ca656ebbacc8052701d5447148a10d9d3d380fa4f3a14e5c869faf443a769d9cc3977ca72c69fa9ed041ce33e8200fae429d8fb9af310b309809c10c01e5406ab03b6bee9d254ef75209d88214e576f2e4f97ddd58ba790fffd8ddfd82ca85e7f74e76fc80b420b91f9d02c4d385a47020456fcc1b5717429f902ec47d",
  "history": [
+  {
+   "version": "2026.12.3.1",
+   "date": "2026-12-03T06:33:28+00:00",
+   "notes": "Zenith: the Change Channel window (10 channels) is now read, so Zenith scans carry their channel. The watcher also reads the world's name off that window: if the game says another world than config.json, it switches to the game's world and says so, so one world's prices never land on the other."
+  },
   {
    "version": "2026.11.21.1",
    "date": "2026-11-21T13:35:09+00:00",
@@ -112,5 +116,6 @@
    "date": "2026-10-31",
    "notes": "Popups that name another item are never put on a row; a 0 price is never sent"
   }
- ]
+ ],
+ "sig": "1840c237988f812f6cdfc07d345d0d82119694dec4092365affd94c65b6685c05135a6114bc8f4ecc7308d2ac4473dac4780af37086d56ba465aef0091017679bf483364c688fd1812a799a52626e92e83316de7baf3ebf58d02653e8afd9e88c31d40b1e8a6bf6d810106a7fc5946f214d616af01932271281bf21a94788a9197236b69be33a09595c2355657fc26e33e3c7fb35df0ca30508e2ac3109964802db214f09a7455b014be9ba1b5fe1eb9c27aa0bcc4d908891a1f59c7f0b06639d1324865df51d8bdd6e44cb0ffbcc1e0d39cbe4ab01065431144f186134849767c60cb8da161748a0963751a693594e36e08d72bf8b90a63ce9278cc1d2f27c1"
 }

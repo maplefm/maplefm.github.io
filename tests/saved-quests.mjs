@@ -1,7 +1,7 @@
 // The quest log and the training build are still there afterwards (Dec 22 2026, saved-data audit). Real pages, real Worker
 // code, made-up accounts, storage and quests (tests/signedin/rig.mjs).
 //
-//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=<checkout> its pages, ONLY=<case,case>; WORKER_ROOT=<checkout> pairs the pages with that Worker
+//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=<checkout> its pages, ONLY=<case,case>; WORKER_ROOT=<checkout> pairs the pages with that Worker; ENGINE=firefox|webkit
 import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import fs from "fs"; import path from "path";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE = process.env.ROOT || HERE;
 const rq = createRequire(import.meta.url), pw = rq("playwright"), fx = rq("./fixture.cjs");
@@ -13,17 +13,20 @@ const ok = (id, t, c, x) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FA
 // check says "later" and why. Once that file is in worker/src it counts like any other.
 const VERSIONS = fs.existsSync(path.join(process.env.WORKER_ROOT || SITE, "worker/src/settings.js")), later = (id, t, c, x) => { if (c || VERSIONS) return ok(id, t, c, x); console.log("later " + id + " " + t + " (needs the server part)"); };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" }, CORS = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type" };
+const AT = fx.now(), NOW = Date.now;   // a page's clock starts at the pack's moment when its browser is made
+// a browser and a server whose clocks agree
+const sameClock = async () => { Date.now = NOW; const off = AT - NOW(), x = await ctx(), r = await makeRig({}); r.clock.off = off; return [x, r]; };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const Q = ["Quest A", "Quest B", "Quest C", "Quest D"], GUIDE = JSON.stringify({ items: { Apple: {} }, ids: {}, mobimg: {}, quests: Q.map((q, k) => ({ id: 1001 + k, n: q, lv: 1, g: "Roger", gid: 3, a: "Maple Island", rep: 0, jobs: [0], pre: [], need: [], kill: [], exp: 2, meso: 0, fame: 0, get: [], end: 3, town: "Amherst" })) });
 const WORLD = { at: 1797000000, built: "2026-12-01", credit: "Made-up map data.", maps: { "Town A": { id: 1, name: "Town A", region: "Victoria Island", town: true, mobs: [], portals: [] } }, mobs: {}, cabs: [], vip: [], boats: [], scrolls: {}, pots: {}, first: {}, unreleased: 0 };
-const b = fx.attach(await pw.chromium.launch());
+const b = fx.attach(await pw[process.env.ENGINE || "chromium"].launch());
 async function ctx() {
   const c = await b.newContext({ viewport: { width: 1280, height: 900 } });
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
   await c.route(/api\.maplefm\.gg\/(hit|speed)/, (r) => r.fulfill({ status: 204, body: "" }));
   await c.route(/live\/data\/itemguide\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: GUIDE }));
   const json = (re, o) => c.route(re, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) }));
-  await json(/live\/data\/summary-public\.json/, { rows: [] }); await json(/live\/data\/world\.json/, WORLD);
+  await json(/live\/data\/(summary-public|prices-windia)\.json/, { rows: [] }); await json(/live\/data\/world\.json/, WORLD);
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });
   return c;
 }
@@ -31,15 +34,25 @@ async function link(c, rig, st) {
   await c.route(/^https:\/\/api\.maplefm\.gg\/me/, async (route) => {
     const q = route.request(), u = new URL(q.url()); if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     if (st.mode === "off") return route.abort();
+    if (st.mode === "hang") { await new Promise((r) => (st.held = st.held || []).push(r)); return route.abort().catch(() => {}); }
+    if (st.nome && u.pathname === "/me") return route.fulfill({ status: 500, headers: CORS, body: "error code: 1101" });
     if (st.mode === "500" && q.method() === "POST") return route.fulfill({ status: 500, headers: CORS, body: "error code: 1101" });
+    if (st.late && q.method() === "GET") await new Promise((r) => (st.held = st.held || []).push(r));   // the answer comes when the case lets it
     const res = await rig.call(u.pathname + u.search, st.who, { method: q.method(), headers: { "Content-Type": "application/json" }, body: q.method() === "POST" ? q.postData() || "" : undefined });
     await route.fulfill({ status: res.status, headers: Object.assign({ "content-type": "application/json" }, CORS), body: await res.text() });
   });
 }
-const quests = async (c) => { const p = await c.newPage(); await p.goto("https://maplefm.gg/quests.html", { waitUntil: "load" }); await p.waitForFunction(() => document.getElementById("acct").textContent.length > 5 && document.querySelector('[id^="q-100"]'), null, { timeout: 30000 }); await wait(400); return p; };
+const quests = async (c) => { const p = await c.newPage(); await p.goto("https://maplefm.gg/quests.html", { waitUntil: "load" }); await p.waitForFunction(() => document.getElementById("acct").textContent.length > 5 && document.querySelector('[id^="q-100"],[id^="w-100"]'), null, { timeout: 30000 }); await wait(400); return p; };
 const done = async (p, q) => { const id = "#q-" + (1001 + Q.indexOf(q)); await p.evaluate((h) => { location.hash = ""; location.hash = h; }, id); await p.locator(id + " button.ok").first().click({ timeout: 8000 }); };
 const here = (p) => p.evaluate(() => Object.keys((JSON.parse(localStorage.getItem("fm-qlog") || "{}").done) || {}));
 const there = async (rig, who) => Object.keys((await (await rig.call("/me/quests", who || "member")).json()).done);
+// what the page asks about marks or a build that nobody can say whose they are ("" when it doesn't ask)
+const asks = (p, at) => p.evaluate((s) => { const e = document.querySelector(s); return e && !e.hidden ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, at || "#whose");
+// as today's page left it: no name on it, and nothing that says it was on an account
+const age = (p) => p.evaluate(() => { const l = JSON.parse(localStorage.getItem("fm-qlog")); delete l.who; delete l.acct; delete l.signed; delete l.out; localStorage.setItem("fm-qlog", JSON.stringify(l)); });
+// leaves the browser no room for one more character
+const fill = (p) => p.evaluate(() => { let v = "", s = "x".repeat(1 << 22); while (s.length) try { localStorage.setItem("other", v + s); v += s; } catch (e) { s = s.slice(Math.ceil(s.length / 2)); if (s.length === 1 && v.length % 2) s = ""; } });
+const setMarks = (rig, o, w) => rig.call("/me/quests", w || "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ set: o }) });
 const build = async (c) => { const p = await c.newPage(); await p.goto("https://maplefm.gg/map.html#train", { waitUntil: "load" }); await p.waitForFunction(() => window.fmFillBuild && window.__CDATA && document.getElementById("v-train").children.length > 0, null, { timeout: 60000 }); await wait(1500); return p; };
 const level = (p, str) => p.evaluate((s) => window.fmFillBuild({ str: s, updated: Date.now() }), str), str = (p) => p.evaluate(() => (JSON.parse(localStorage.getItem("fm-build") || "{}")).str), strThere = async (rig, who) => ((await (await rig.call("/me/build", who || "member")).json()).build || {}).str;
 
@@ -64,8 +77,51 @@ const CASES = {
   async failed(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); st.mode = "500"; await done(p, Q[0]); await wait(1200);
     const says = await p.innerText("#acct"); ok("failed", "the server failed the save: the page doesn't say it is on the account", !/^Synced/.test(says), says);
-    st.mode = ""; await wait(6500); ok("failed", "and it is sent again by itself", same(await there(rig), [Q[0]]), await there(rig));
+    // on a phone this line used to be hidden, so a failed save showed nothing at all (Dec 22 2026)
+    await p.setViewportSize({ width: 390, height: 844 }); const bar = await p.evaluate(() => { const e = document.getElementById("savebar"), r = e.getBoundingClientRect(); return [e.textContent, r.height > 20 && r.top >= 0 && r.bottom <= innerHeight]; });
+    ok("failed", "on a phone too: said where it can be seen, with Try again", /^Not saved to your account yet.*kept in this browser.*Try again$/.test(bar[0]) && bar[1], bar);
+    st.mode = "off"; await p.reload(); await p.waitForSelector("#savebar:not([hidden])", { timeout: 9000 }).catch(() => {}); ok("failed", "the same after a refresh while the account can't be reached", /^Not saved to your account yet/.test(await p.textContent("#savebar")), await p.textContent("#savebar"));
+    st.mode = "500"; await p.click("#savebar button").catch(() => {}); await wait(2500); ok("failed", "Try again while saving still fails: it doesn't say saved", /^Still not saved/.test(await p.textContent("#savebar")), await p.textContent("#savebar"));
+    st.mode = ""; await p.click("#savebar button").catch(() => {}); await p.waitForSelector("#savebar.ok", { timeout: 9000 }).catch(() => {}); ok("failed", "Try again once it works: the account has it, and only then does it say saved", same(await there(rig), [Q[0]]) && (await p.textContent("#savebar")) === "Saved to your account", [await there(rig), await p.textContent("#savebar")]); await wait(4500); ok("failed", "and it is sent again by itself", same(await there(rig), [Q[0]]), await there(rig));
     ok("failed", "after which the page says so", /Synced/.test(await p.innerText("#acct")), await p.innerText("#acct"));
+  },
+  // "we keep trying" is true: the account couldn't be reached as the page opened, and nobody taps anything
+  async asksagain(c) {
+    const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z); const p = await quests(c[0]); await done(p, Q[0]); await wait(1200); const o = await quests(c[1]); await done(o, Q[2]); await wait(1200);
+    a.mode = "off"; await done(p, Q[1]); await wait(600); await p.reload(); await p.waitForSelector("#savebar:not([hidden])", { timeout: 9000 }).catch(() => {}); const s = await p.textContent("#savebar"); a.mode = ""; await p.waitForSelector("#savebar.ok", { timeout: 20000 }).catch(() => {}); await wait(400);
+    ok("asksagain", "saved by itself once the account answers, with what another device marked", /Changes to your quest marks are kept in this browser\. We keep trying\./.test(s) && same(await there(rig), [Q[0], Q[1], Q[2]]) && same(await here(p), [Q[0], Q[1], Q[2]]), [s, await there(rig), await here(p)]);
+  },
+  // no answer at all; long outages; what a screen reader is given
+  async hang(c) {
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]), bar = () => p.textContent("#savebar"), until = async (re, ms) => { for (const t = Date.now(); Date.now() - t < ms && !re.test(await bar());) await wait(100); return bar(); };
+    ok("hang", "the line for screen readers is there from the start, and empty", await p.evaluate(() => { const e = document.getElementById("savesay"); return e.getAttribute("role") === "alert" && e.textContent === "" && getComputedStyle(e).display !== "none"; }));
+    st.mode = "hang"; await done(p, Q[0]); await p.fill("#lv", "31"); await p.dispatchEvent("#lv", "change"); let s = await until(/Not saved/, 15000); ok("hang", "no answer at all: said, with what waits", /^Not saved to your account yet.*quest marks and level are kept/.test(s), s); await wait(200); ok("hang", "and spoken", /^Not saved to your account yet\. Changes to your quest marks and level/.test(await p.textContent("#savesay")), await p.textContent("#savesay"));
+    st.mode = ""; await p.click("#savebar button"); s = await until(/^Saved/, 9000); ok("hang", "Try again doesn't wait for the one that hangs: saved once it answers", s === "Saved to your account" && same(await there(rig), [Q[0]]), [s, await there(rig)]);
+    st.mode = "500"; await done(p, Q[1]); await until(/Not saved/, 9000); await p.evaluate(() => localStorage.setItem("fm-qwait-at", String(Date.now() - 864e5 * 4))); st.mode = "off"; await p.reload(); s = await until(/since/, 15000); ok("hang", "days later: since when", /Waiting since \w+ \d+\./.test(s), s);
+    st.mode = "hang"; const t = Date.now(); await p.reload(); await p.waitForFunction(() => document.querySelector('[id^="q-100"]'), null, { timeout: 30000 }).catch(() => {}); s = await until(/Not saved/, 9000); ok("hang", "opened while the account doesn't answer: the quests still come, and the warning", (await p.locator('[id^="q-100"]').count()) > 0 && /^Not saved/.test(s) && Date.now() - t < 28000, [s, Date.now() - t]);
+    (st.held || []).forEach((f) => f()); st.mode = ""; await p.click("#savebar button"); await until(/^Saved/, 9000); ok("hang", "saved in the end, and the time is forgotten", same(await there(rig), [Q[0], Q[1]]) && await p.evaluate(() => localStorage.getItem("fm-qwait-at")) === null, await there(rig));
+  },
+  // a quest that got a new name: a mark under the earlier one moves over, also when the account answers late
+  async renamed(c) {
+    const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
+    const p = await quests(c[0]); await done(p, Q[0]); await wait(1200); const o = await quests(c[1]); await done(o, Q[1]); await wait(1200); await o.close();
+    const g = JSON.parse(GUIDE); g.quests[1].n = "Quest New"; g.quests[1].was = [Q[1]];
+    for (const x of c) await x.route(/live\/data\/itemguide\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(g) }));
+    a.mode = "off"; await p.reload(); await p.waitForFunction(() => document.querySelector('[id^="q-100"]'), null, { timeout: 30000 }); await wait(400); a.mode = ""; for (const t = Date.now(); Date.now() - t < 20000 && !(await here(p)).includes("Quest New");) await wait(200); await wait(1500);
+    ok("renamed", "the account answers late: the mark is under the new name, once, here and there", same(await there(rig), [Q[0], "Quest New"]) && same(await here(p), [Q[0], "Quest New"]), [await there(rig), await here(p)]);
+    const q = await quests(c[1]); await wait(1200); ok("renamed", "and on the other device", same(await there(rig), [Q[0], "Quest New"]) && same(await here(q), [Q[0], "Quest New"]), [await there(rig), await here(q)]);
+  },
+  // the new name is no mark of the player's: it never makes a question, and a question shows it
+  async renamedasks() {
+    const g = JSON.parse(GUIDE); g.quests[1].n = "Quest New"; g.quests[1].was = [Q[1]]; const rename = (x) => x.route(/live\/data\/itemguide\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(g) }));
+    { const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await done(p, Q[1]); await wait(1200); await p.close();
+      await rename(x); st.who = "visitor"; p = await quests(x); await wait(600); const out = await here(p); await p.close(); st.who = "member"; p = await quests(x); await wait(1500);
+      ok("renamedasks", "opened signed out: the new name shows, and nobody is asked about it", same(out, [Q[0], "Quest New"]) && !(await asks(p)) && same(await there(rig), [Q[0], "Quest New"]) && same(await here(p), [Q[0], "Quest New"]) && !(await p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fm-qlog-")))), [out, await asks(p), await there(rig), await here(p)]); await x.close(); }
+    { const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[1]); await wait(1200); await p.reload(); await wait(1200); await age(p); await p.close();
+      await rename(x); p = await quests(x); await wait(1500); ok("renamedasks", "a log without a name, everything in it on the account under the earlier name: nothing to ask about", !(await asks(p)) && same(await there(rig), ["Quest New"]) && same(await here(p), ["Quest New"]), [await asks(p), await there(rig), await here(p)]); await x.close(); }
+    { const [x, rig] = await sameClock(), st = { who: "member", mode: "500" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[1]); await wait(800); await age(p); await p.close();
+      st.who = "club"; st.mode = ""; p = await quests(x); await wait(1200); const q0 = await asks(p); await p.close(); await rename(x); p = await quests(x); await wait(1500); const q = await asks(p), t = await there(rig, "club"); ok("renamedasks", "somebody else's, set aside before the quest got its new name: asked under the new one, and nothing is sent", /Quest B/.test(q0) && /^Did you make this quest mark\?.*Quest New/.test(q) && !/Quest B|taken off/.test(q) && !t.length, [q0, q, t]);
+      await p.click("#whose button.yes"); await wait(1500); ok("renamedasks", "added when the player says so, once", same(await there(rig, "club"), ["Quest New"]) && same(await here(p), ["Quest New"]) && !(await asks(p)), [await there(rig, "club"), await here(p)]); await x.close(); }
   },
   async offline(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); await done(p, Q[0]); await done(p, Q[1]); await wait(1200);
@@ -78,10 +134,164 @@ const CASES = {
   },
   async signin(c) {
     const rig = await makeRig({}), st = { who: "visitor" }; await link(c[0], rig, st); const p = await quests(c[0]); await done(p, Q[0]); await p.close(); st.who = "member"; const q = await quests(c[0]); await wait(1200);
-    ok("signin", "a quest marked before signing in reaches the account", same(await there(rig), [Q[0]]), await there(rig));
+    ok("signin", "a quest marked before signing in: asked, and nothing sent yet", /Quest A/.test(await asks(q)) && !(await there(rig)).length, [await asks(q), await there(rig)]);
+    await q.click("#whose .yes"); await wait(1200); ok("signin", "Add to my account: it is there", same(await there(rig), [Q[0]]) && !(await asks(q)), [await there(rig), await asks(q)]);
     st.who = "club"; await q.close(); const s = await quests(c[0]); await wait(1200);
-    later("signin", "someone else signs in on the same browser: their account doesn't get it", !(await there(rig, "club")).length && !(await here(s)).length, { account: await there(rig, "club"), browser: await here(s) });
+    ok("signin", "someone else signs in on the same browser: their account doesn't get it", !(await there(rig, "club")).length && !(await here(s)).length, { account: await there(rig, "club"), browser: await here(s) });
     await s.close(); st.who = "member"; const t = await quests(c[0]); ok("signin", "and the first person still has theirs", same(await here(t), [Q[0]]), await here(t));
+  },
+  // signing out can't drop a mark or a build that isn't in the account yet: it waits in this browser
+  async signout(c) {
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await quests(c[0]); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; st.who = "visitor"; await p.reload(); await wait(1800);
+    ok("signout", "signed out with a mark unsent: it is still in this browser, and the account hasn't got it", same(await here(p), [Q[0], Q[1]]) && same(await there(rig), [Q[0]]), [await here(p), await there(rig)]);
+    await p.close(); st.who = "member"; p = await quests(c[0]); await wait(1200); ok("signout", "signed in again: it reaches the account", same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]), [await there(rig), await here(p)]);
+    st.mode = "off"; await done(p, Q[2]); await wait(400); st.mode = ""; await p.close(); st.who = "club"; p = await quests(c[0]); await wait(1200); ok("signout", "someone else signs in here instead: they don't get it", !(await there(rig, "club")).length, await there(rig, "club"));
+    await p.close(); st.who = "member"; p = await quests(c[0]); await wait(1200); ok("signout", "and the first player's mark still reaches their own account", same(await there(rig), Q.slice(0, 3)), await there(rig)); await p.close();
+  },
+  async fullswitch(c) {
+    const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); const p = await quests(c[0]); await done(p, Q[0]); await wait(1200); a.mode = "off"; await done(p, Q[1]); await wait(400);
+    await fill(p);
+    a.mode = ""; a.who = "kofi"; await p.reload(); await wait(2000); await done(p, Q[2]); await wait(1200); const other = await there(rig, "kofi");
+    a.who = "member"; await p.reload(); await wait(2500);
+    ok("fullswitch", "a full browser, someone else signs in and marks a quest: it goes to their account only", same(other, [Q[2]]), other);
+    ok("fullswitch", "the first person signs in again: the mark that was never saved reaches their account", same(await there(rig), [Q[0], Q[1]]) && same(await there(rig, "kofi"), [Q[2]]), { first: await there(rig), other: await there(rig, "kofi") });
+  },
+  // A log kept by an older version of the page, which didn't write down whose it is. It goes to no account by itself, however
+  // well its times fit: the player is asked, and nothing is sent before they say so.
+  async oldlog() {
+    for (const [nome, plain, theirs] of [[0, 1, 0], [0, 0, 0], [1, 1, 1], [1, 0, 1], [0, 1, 1]]) {
+      const [x, rig] = await sameClock(), t = [plain ? "marks at the account's own times" : "marks at this device's times", nome && "the server can't say who this is", theirs && "they have a log of their own"].filter(Boolean).map((y) => ", " + y).join(""), st = { who: "member" }; await link(x, rig, st);
+      let p = await quests(x); await done(p, Q[0]); await wait(1200); if (plain) { await p.reload(); await wait(1500); } st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; await age(p); await p.close();
+      const own = theirs ? [Q[3]] : []; if (theirs) { await wait(1100); await setMarks(rig, { [Q[3]]: "done" }, "kofi"); }
+      st.who = "kofi"; st.nome = nome; p = await quests(x); await wait(2000); ok("oldlog", "someone else signs in" + t + ": nothing of the first player's goes to them or shows as theirs", same(await there(rig, "kofi"), own) && same(await here(p), own), [await there(rig, "kofi"), await here(p)]);
+      const q = await asks(p); ok("oldlog", "they are asked" + t, q.includes("Quest B") && !q.includes("Quest D"), q);
+      await done(p, Q[2]); await wait(1200); await p.click("#whose button:not(.yes)"); await wait(200); const gone = await asks(p); await p.reload(); await wait(2000); ok("oldlog", "Not mine" + t + ": not added, and they aren't asked again", /^Not added/.test(gone) && (nome || !(await asks(p))) && same(await there(rig, "kofi"), [...own, Q[2]]), [gone, await asks(p), await there(rig, "kofi")]); await p.close();
+      st.who = "member"; st.nome = 0; p = await quests(x); await wait(2000);
+      { const w = await asks(p); ok("oldlog", "the first player again" + t + ": asked, and nothing sent yet", w.includes("Quest B") && same(await there(rig), [Q[0]]), [w, await there(rig)]); while (await asks(p)) { if ((await asks(p)).includes("Quest B")) await p.click("#whose .yes"); else break; await wait(1200); } }
+      ok("oldlog", "the first player again" + t + ", after Add to my account: the mark that was waiting reaches their account", (await there(rig)).includes(Q[1]) && (await here(p)).includes(Q[1]) && !(await there(rig)).includes(Q[3]), [await there(rig), await here(p)]);
+      ok("oldlog", "and the second player's account is as they left it" + t, same(await there(rig, "kofi"), [...own, Q[2]]), await there(rig, "kofi")); await x.close();
+    }
+  },
+  // the same in a browser with no room left: nothing can be set aside, so the log stays where it is, whoever signs in
+  async fulllog() {
+    const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await wait(1200); await p.reload(); await wait(1500); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; await age(p); await fill(p);
+    st.who = "kofi"; await p.reload(); await wait(2000); const q = await asks(p); await done(p, Q[2]); await wait(1200); ok("fulllog", "a full browser, a log that names nobody, someone else signs in: asked, and only their own mark goes to them", /Quest B/.test(q) && same(await there(rig, "kofi"), [Q[2]]), [q, await there(rig, "kofi")]);
+    await p.click("#whose button:not(.yes)"); await wait(300); await p.reload(); await wait(1500); ok("fulllog", "Not mine, and opened again: still not theirs", same(await there(rig, "kofi"), [Q[2]]) && same(await here(p), [Q[0], Q[1]]), [await there(rig, "kofi"), await here(p)]);
+    st.who = "member"; await p.reload(); await wait(2500); const w = await asks(p), t0 = await there(rig); await p.click("#whose .yes"); await wait(1500); ok("fulllog", "the first player again: asked, nothing sent yet", /Quest B/.test(w) && same(t0, [Q[0]]), [w, t0]);
+    ok("fulllog", "Add to my account: the mark that was waiting reaches their account, and only theirs", same(await there(rig), [Q[0], Q[1]]) && same(await there(rig, "kofi"), [Q[2]]), [await there(rig), await there(rig, "kofi")]); await x.close();
+  },
+  // the same for a player who is alone on their browser: asked about what waits, and only that
+  async oldalone() {
+    const off = { [Q[0]]: null, [Q[1]]: null };
+    for (const [what, plain, elsewhere, quiet] of [["nothing changed elsewhere, marks at the account's times", 1, null, 0], ["nothing changed elsewhere, marks at this device's times", 0, null, 0], ["everything taken off on another device", 1, off, 0], ["one marked again on another device", 1, { [Q[0]]: "done" }, 0]]) {
+      const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await done(p, Q[1]); await wait(1200); if (plain) { await p.reload(); await wait(1500); }
+      await wait(1100); if (elsewhere) await setMarks(rig, elsewhere); st.mode = "off"; await done(p, Q[3]); await wait(400); st.mode = ""; await age(p); await p.close(); p = await quests(x); await wait(1800);
+      const q = await asks(p); ok("oldalone", what + (quiet ? ": they aren't asked" : ": they are asked, about what waits only, and nothing is sent yet"), quiet ? !q : /Did you make this quest mark\?/.test(q) && q.includes("Quest D") && !(await there(rig)).includes(Q[3]), [q, await there(rig)]);
+      if (!quiet) { await p.click("#whose .yes"); await wait(1500); } const want = elsewhere === off ? [Q[3]] : [Q[0], Q[1], Q[3]]; ok("oldalone", what + ": it reaches their account and is on the page", same(await there(rig), want) && same(await here(p), want), [await there(rig), await here(p)]);
+      await p.reload(); await wait(1800); ok("oldalone", what + ": and stays, and nothing is asked", same(await there(rig), want) && same(await here(p), want) && !(await asks(p)), [await there(rig), await here(p), await asks(p)]); await x.close();
+    }
+  },
+  // marks made while nobody is signed in go to nobody by themselves, in a browser of one's own too: the player is asked
+  async guest() {
+    const [x, rig] = await sameClock(), st = { who: "visitor" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await p.reload(); await wait(800); await done(p, Q[1]); await p.close();
+    st.who = "kofi"; p = await quests(x); await wait(1500); ok("guest", "marked signed out on two visits, and the first to sign in is somebody else: asked, and nothing goes to them", /these 2 quest marks/.test(await asks(p)) && !(await there(rig, "kofi")).length && !(await here(p)).length, [await asks(p), await there(rig, "kofi"), await here(p)]);
+    await p.click("#whose button:not(.yes)"); await wait(200); await p.reload(); await wait(1500); ok("guest", "Not mine: not asked again, and still nothing of it on their account", !(await asks(p)) && !(await there(rig, "kofi")).length, [await asks(p), await there(rig, "kofi")]); await p.close();
+    st.who = "member"; p = await quests(x); await wait(1500); ok("guest", "the player who made them signs in: asked", /these 2 quest marks/.test(await asks(p)) && !(await there(rig)).length, [await asks(p), await there(rig)]);
+    await p.click("#whose .yes"); await wait(1500); ok("guest", "Add to my account: both are there, and nothing is asked", same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]) && !(await asks(p)), [await there(rig), await here(p), await asks(p)]); await p.close();
+    st.who = "visitor"; p = await quests(x); await done(p, Q[2]); await p.close(); st.who = "kofi"; p = await quests(x); await wait(1500);
+    ok("guest", "marked in an account's log after signing out, then someone else signs in: asked about that mark only, and nothing sent", /Quest C/.test(await asks(p)) && !/Quest [ABD]/.test(await asks(p)) && !(await there(rig, "kofi")).length && !(await here(p)).length, [await asks(p), await there(rig, "kofi")]); await p.close();
+    st.who = "member"; p = await quests(x); await wait(1500); ok("guest", "the account's owner again: asked too, their own marks untouched", /Quest C/.test(await asks(p)) && same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]), [await asks(p), await there(rig)]);
+    await p.click("#whose .yes"); await wait(1500); ok("guest", "and it is theirs once they say so", same(await there(rig), Q.slice(0, 3)) && !(await asks(p)), [await there(rig), await asks(p)]);
+    await p.close(); st.who = "visitor"; p = await quests(x); await done(p, Q[0]); await p.close(); st.who = "member"; p = await quests(x); await wait(1500); const w = await asks(p), left = Q.slice(0, 3);
+    ok("guest", "a mark taken off signed out: asked, and still on until then", /Quest A \(mark taken off\)/.test(w) && same(await there(rig), left) && same(await here(p), left), [w, await there(rig), await here(p)]); await p.close(); await x.close();
+    // the level goes the same way: shown, and never sent by itself
+    const [y, r2] = await sameClock(), s2 = { who: "visitor" }; await link(y, r2, s2); p = await quests(y); await p.fill("#lv", "31"); await p.dispatchEvent("#lv", "change"); await wait(300); await p.close(); s2.who = "member"; p = await quests(y); await wait(1500);
+    const lv = async () => (await (await r2.call("/me/quests", "member")).json()).level || 0, box = () => p.inputValue("#lv"); ok("guest", "a level typed signed out: still in the box after signing in, and not sent", (await box()) === "31" && !(await lv()), [await box(), await lv()]);
+    await p.fill("#lv", "32"); await p.dispatchEvent("#lv", "change"); await wait(1200); ok("guest", "typed again signed in: it is on the account", (await lv()) === 32, await lv()); await y.close();
+  },
+  // two accounts with the same quest marked at the very same second: the times say nothing about whose log it is
+  async sametime() {
+    for (const full of [0, 1]) {
+      const [x, rig] = await sameClock(), st = { who: "member" }, t = full ? ", in a full browser" : ""; await link(x, rig, st); const D = Date.now, at = Math.ceil(D() / 1000 + 1) * 1000; Date.now = () => at;
+      try { await setMarks(rig, { [Q[0]]: "done" }); await setMarks(rig, { [Q[0]]: "done" }, "kofi"); } finally { Date.now = D; }
+      const T = async (w) => (await (await rig.call("/me/quests", w)).json()).done[Q[0]]; ok("sametime", "the two accounts have it at the same second" + t, (await T("member")) === (await T("kofi")) && (await T("member")) > 0, [await T("member"), await T("kofi")]);
+      let p = await quests(x); await wait(600); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; await age(p); if (full) await fill(p); await p.close();
+      st.who = "kofi"; p = await quests(x); await wait(1500); ok("sametime", "the other player signs in" + t + ": asked, and the first player's waiting mark doesn't go to them", /Quest B/.test(await asks(p)) && same(await there(rig, "kofi"), [Q[0]]) && same(await here(p), full ? [Q[0], Q[1]] : [Q[0]]), [await asks(p), await there(rig, "kofi"), await here(p)]); await p.close();
+      st.who = "member"; p = await quests(x); await wait(1500); const w = await asks(p); await p.click("#whose .yes"); await wait(1500); ok("sametime", "the first player" + t + ": asked, and it reaches their account when they say so", /Quest B/.test(w) && same(await there(rig), [Q[0], Q[1]]) && same(await there(rig, "kofi"), [Q[0]]), [w, await there(rig), await there(rig, "kofi")]); await x.close();
+    }
+  },
+  // the account answers late: what is marked before it does belongs to whoever is at the page now, not to the last player here
+  async lateanswer() {
+    for (const full of [0, 1]) {
+      const [x, rig] = await sameClock(), st = { who: "member" }, t = full ? ", in a full browser" : ""; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await p.fill("#lv", "40"); await p.dispatchEvent("#lv", "change"); await wait(400); st.mode = "";
+      const free = async () => { for (const r of st.held || []) r(); st.held = []; st.late = 0; await wait(2500); }, slow = async () => { st.late = 1; const q = await x.newPage(); q.goto("https://maplefm.gg/quests.html").catch(() => {}); await q.waitForFunction(() => document.getElementById("lv"), null, { timeout: 30000 }); return q; };
+      await p.close(); st.who = "kofi"; p = await slow(); if (full) { await p.evaluate(() => localStorage.setItem("room", "x".repeat(400))); await fill(p); await p.evaluate(() => localStorage.removeItem("room")); }
+      await p.fill("#lv", "22"); await p.dispatchEvent("#lv", "change"); await free(); const L = async (w) => (await (await rig.call("/me/quests", w)).json()).level || 0;
+      ok("lateanswer", "someone else opens the page, sets a level before the account answers" + t + ": it is theirs", (await L("kofi")) === 22 && !(await there(rig, "kofi")).length, [await L("kofi"), await there(rig, "kofi")]); await p.close();
+      st.who = "member"; p = await x.newPage(); await p.goto("https://maplefm.gg/quests.html"); await wait(3500); ok("lateanswer", "the first player again" + t + ": their own waiting mark and level, untouched, reach their account", same(await there(rig), [Q[0], Q[1]]) && (await L("member")) === 40 && !(await asks(p)), [await there(rig), await L("member"), await asks(p)]); await x.close();
+    }
+  },
+  // marked while the account couldn't be reached, page closed: nobody can say who that was
+  async outage() {
+    const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await wait(300); await p.close();
+    p = await quests(x); await done(p, Q[1]); await done(p, Q[2]); await wait(300); st.mode = ""; await p.close(); st.who = "kofi"; p = await quests(x); await wait(1500);
+    const q0 = await asks(p); ok("outage", "someone else signs in: asked, and nothing sent", /Quest C/.test(q0) && !(await there(rig, "kofi")).length, [q0, await there(rig, "kofi")]); await p.click("#whose .yes"); await wait(1200); ok("outage", "theirs once they say so", (await there(rig, "kofi")).includes(Q[2]), await there(rig, "kofi")); await p.close();
+    st.who = "member"; p = await quests(x); await wait(1800); ok("outage", "the first player: the mark they made signed in, which waited all along, reaches their account, and nothing of the other's", same(await there(rig), [Q[0], Q[1]]), await there(rig)); await p.close();
+    // the same page still open when the account answers again: whose it is, is known then
+    st.mode = "off"; p = await quests(x); await done(p, Q[3]); await wait(300); st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2500); ok("outage", "still open when the account answers: sent, and nothing asked", same(await there(rig), [Q[0], Q[1], Q[3]]) && !(await asks(p)), [await there(rig), await asks(p)]);
+    // the same, by somebody else, under a quest the first player had a change waiting for
+    st.mode = "off"; await done(p, Q[0]); await wait(300); await p.close(); st.who = "club"; p = await quests(x); await done(p, Q[0]); await done(p, Q[2]); await wait(300); st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2500);
+    ok("outage", "someone else marks quests before the account answers: theirs", same(await there(rig, "club"), [Q[0], Q[2]]) && same(await here(p), [Q[0], Q[2]]), [await there(rig, "club"), await here(p)]); await p.close(); st.who = "member"; p = await quests(x); await wait(2000);
+    ok("outage", "and the first player's own change to the same quest still reaches their account", same(await there(rig), [Q[1], Q[3]]) && same(await here(p), [Q[1], Q[3]]), [await there(rig), await here(p)]); await x.close();
+  },
+  // two tabs, one of them opened signed out: what is marked there isn't sent by the other one, which still counts as signed in
+  async twotabs() {
+    const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); const p = await quests(x); await done(p, Q[0]); await wait(1200);
+    st.who = "visitor"; const q = await quests(x); await done(q, Q[1]); await q.fill("#lv", "1"); await q.dispatchEvent("#lv", "change"); await wait(400); st.who = "member"; await done(p, Q[2]); await wait(1500); const L = (await (await rig.call("/me/quests", "member")).json()).level || 0;
+    ok("twotabs", "the signed-in tab sends its own mark only", same(await there(rig), [Q[0], Q[2]]) && !L, [await there(rig), L]); await p.close(); await q.close();
+    const r = await quests(x); await wait(1500); ok("twotabs", "opened again: asked about the other one", /Quest B/.test(await asks(r)) && !/Quest C/.test(await asks(r)) && same(await there(rig), [Q[0], Q[2]]), [await asks(r), await there(rig)]); await r.close();
+    let m = await build(x); await level(m, 44); await wait(1300); st.who = "visitor"; const n = await build(x); await level(n, 77); await wait(400); st.who = "member"; await level(m, 55); await wait(1500); await m.close(); await n.close(); m = await build(x); await wait(1200);
+    ok("twotabs", "the same for builds: the signed-in tab's is on the account, the other is kept and asked about", (await strThere(rig)) === 55 && (await str(m)) === 55 && /STR 77/.test(await asks(m, ".whose")), [await strThere(rig), await str(m), await asks(m, ".whose")]); await x.close();
+  },
+  // one kept log that can't be read doesn't hide the others, and isn't thrown away
+  async damaged() {
+    const [x, rig] = await sameClock(), st = { who: "visitor" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await p.evaluate(() => { localStorage.setItem("fm-qlog-?1", '{"done":{"Quest C":17'); localStorage.setItem("fm-build-of-?1", '{"fm-bu'); }); await p.close(); st.who = "member"; p = await quests(x); await wait(1500);
+    ok("damaged", "asked about the one that can be read, the other stays where it is", /Quest A/.test(await asks(p)) && (await p.evaluate(() => localStorage.getItem("fm-qlog-?1"))) === '{"done":{"Quest C":17', await asks(p)); await p.close(); st.who = "visitor"; p = await build(x); await level(p, 33); await wait(300); await p.close(); st.who = "member"; p = await build(x);
+    ok("damaged", "the same for builds", /STR 33/.test(await asks(p, ".whose")) && (await p.evaluate(() => localStorage.getItem("fm-build-of-?1"))) === '{"fm-bu', await asks(p, ".whose")); await x.close();
+  },
+  async oldbuild() {
+    const old = (p) => p.evaluate(() => localStorage.removeItem("fm-build-acct")), post = (rig, w, n) => rig.call("/me/build", w, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Assassin", str: n }) });
+    for (const nome of [0, 1]) for (const has of [0, 1]) {
+      const [x, rig] = await sameClock(), t = (has ? " who has a build" : "") + (nome ? ", and the server can't say who this is" : ""), st = { who: "member" }; if (has) await post(rig, "kofi", 11);
+      const theirs = has ? 11 : undefined; await link(x, rig, st); await wait(1100); let p = await build(x); await level(p, 44); await wait(1300); st.mode = "off"; await level(p, 66); await wait(400); st.mode = ""; await old(p); await p.close();
+      st.who = "kofi"; st.nome = nome; p = await build(x); await wait(1200); const q = await asks(p, ".whose"); await p.reload(); await wait(2000); ok("oldbuild", "someone else" + t + " signs in: asked, and the first player's build doesn't go to them", /Is this your training build\?/.test(q) && /STR 66/.test(q) && (await strThere(rig, "kofi")) === theirs && (await str(p)) === theirs, [q, await strThere(rig, "kofi"), await str(p)]);
+      await p.click(".whose button:not(.yes)"); await wait(200); const l = await asks(p, ".whose"); await p.reload(); await wait(1500); ok("oldbuild", "Not mine: not used, and not asked again" + t, /^Not used/.test(l) && (nome || !(await asks(p, ".whose"))) && (await strThere(rig, "kofi")) === theirs, [l, await asks(p, ".whose")]); await p.close();
+      st.who = "member"; st.nome = 0; p = await build(x); await wait(1500); const w = await asks(p, ".whose"), t0 = await strThere(rig); await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "the first player again, after someone" + t + ": asked, nothing sent yet", /STR 66/.test(w) && t0 === 44, [w, t0]);
+      ok("oldbuild", "Use this build" + t + ": their waiting change reaches their account", (await strThere(rig)) === 66 && (await str(p)) === 66 && (await strThere(rig, "kofi")) === theirs, [await strThere(rig), await str(p), await strThere(rig, "kofi")]); await p.close(); await x.close();
+    }
+    // a player who is alone here, with a build saved on another device in between
+    let [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await build(x); await level(p, 44); await wait(1300); await post(rig, "member", 55); await wait(1100);
+    st.mode = "off"; await level(p, 66); await wait(400); st.mode = ""; await old(p); await p.close(); p = await build(x); await wait(1500);
+    ok("oldbuild", "alone on their browser, a build saved elsewhere in between: asked, with the account's build in use until then", /STR 66/.test(await asks(p, ".whose")) && (await strThere(rig)) === 55 && (await str(p)) === 55, [await asks(p, ".whose"), await strThere(rig), await str(p)]);
+    await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "Use this build: it reaches their account, and nothing is asked", (await strThere(rig)) === 66 && (await str(p)) === 66 && !(await asks(p, ".whose")), [await strThere(rig), await str(p), await asks(p, ".whose")]); await x.close();
+    // made signed out: to nobody by itself, whoever signs in first
+    [x, rig] = await sameClock(); st = { who: "visitor" }; await link(x, rig, st); p = await build(x); await level(p, 33); await wait(400); await p.close(); st.who = "kofi"; p = await build(x); await wait(1200); ok("oldbuild", "made signed out, and somebody else is the first to sign in: asked, and it doesn't go to them", /STR 33/.test(await asks(p, ".whose")) && (await strThere(rig, "kofi")) === undefined && (await str(p)) === undefined, [await asks(p, ".whose"), await strThere(rig, "kofi"), await str(p)]); await p.close();
+    st.who = "member"; p = await build(x); await wait(1200); await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "the player who made it says so: on their account", (await strThere(rig)) === 33 && !(await asks(p, ".whose")), [await strThere(rig), await asks(p, ".whose")]); await wait(1100); st.mode = "off"; await level(p, 44); await wait(300); st.mode = ""; await p.close();
+    st.who = "visitor"; p = await build(x); await level(p, 77); await wait(400); await p.close(); st.who = "kofi"; p = await build(x); await wait(1500); const a = await asks(p, ".whose"), k = await strThere(rig, "kofi"); await p.close(); st.who = "member"; p = await build(x); await wait(1500);
+    ok("oldbuild", "changed signed out over a change that waited: the one that waited reaches its account, the other is asked about and goes to neither", /STR 77/.test(a) && k === undefined && /STR 77/.test(await asks(p, ".whose")) && (await strThere(rig)) === 44 && (await str(p)) === 44, [a, k, await asks(p, ".whose"), await strThere(rig), await str(p)]); await p.close();
+    // the account answers late: the change made before it does is of whoever is at the page now
+    await wait(1100); p = await build(x); st.mode = "off"; await level(p, 55); await wait(300); st.mode = ""; await p.close(); st.who = "club"; st.late = 1; p = await build(x); await level(p, 88); for (const f of st.held || []) f(); st.held = []; st.late = 0; await wait(2500); const c = await strThere(rig, "club"); await p.close(); st.who = "member"; p = await build(x); await wait(2000);
+    ok("oldbuild", "someone else changes it before the account answers: it is theirs, and the first player's waiting change still reaches its own account", c === 88 && (await strThere(rig)) === 55 && (await str(p)) === 55, [c, await strThere(rig), await str(p)]); await x.close();
+    // two accounts with a build saved at the very same second
+    [x, rig] = await sameClock(); st = { who: "member" }; await link(x, rig, st); const D = Date.now, at = Math.ceil(D() / 1000 + 1) * 1000; Date.now = () => at; try { await post(rig, "member", 21); await post(rig, "kofi", 22); } finally { Date.now = D; }
+    p = await build(x); await wait(1500); const mine = await str(p); st.mode = "off"; await level(p, 66); await wait(300); st.mode = ""; await old(p); await p.close(); st.who = "kofi"; p = await build(x); await wait(1500); ok("oldbuild", "saved at the same second on two accounts: the other player is asked, and keeps their own", mine === 21 && /STR 66/.test(await asks(p, ".whose")) && (await strThere(rig, "kofi")) === 22 && (await str(p)) === 22, [mine, await asks(p, ".whose"), await strThere(rig, "kofi"), await str(p)]); await x.close();
+  },
+  async buildsignout(c) {
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await build(c[0]); await level(p, 44); await wait(1500); st.mode = "off"; await level(p, 66); await wait(500); await p.close(); st.mode = ""; st.who = "visitor"; p = await build(c[0]);
+    ok("buildsignout", "signed out with a build unsent: it is still in this browser", (await str(p)) === 66, await str(p)); await p.close(); st.who = "member"; p = await build(c[0]); await wait(1200);
+    ok("buildsignout", "signed in again: it is still here, never replaced by the older one", (await str(p)) === 66, await str(p)); ok("buildsignout", "and it reaches the account", (await strThere(rig)) === 66, await strThere(rig));
+    await wait(1100); st.mode = "off"; await level(p, 77); await wait(500); await p.close(); st.mode = ""; st.who = "club"; p = await build(c[0]); await wait(1200); ok("buildsignout", "someone else signs in here instead: they don't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+    await p.close(); st.who = "member"; p = await build(c[0]); await wait(1200); ok("buildsignout", "and the first player's build reaches their own account", (await strThere(rig)) === 77 && (await str(p)) === 77, [await strThere(rig), await str(p)]);
   },
   async build(c) {
     const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
@@ -99,8 +309,8 @@ const CASES = {
   async buildoffline(c) {
     const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); const p = await build(c[0]); await level(p, 44); await wait(1500); a.mode = "off"; await level(p, 66); await wait(500); const said = await p.evaluate(() => (document.getElementById("bsave") || {}).textContent || "");
     ok("buildoffline", "a save that didn't reach the account isn't called saved there", !/account/.test(said), said); await p.close(); a.mode = ""; const q = await build(c[0]); await wait(800);
-    later("buildoffline", "and it reaches the account the next time", (await strThere(rig)) === 66 && (await str(q)) === 66, { account: await strThere(rig), browser: await str(q) });
-    await q.close(); a.who = "club"; const s = await build(c[0]); await wait(800); later("buildoffline", "someone else signs in on the same browser: their account doesn't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+    ok("buildoffline", "and it reaches the account the next time", (await strThere(rig)) === 66 && (await str(q)) === 66, { account: await strThere(rig), browser: await str(q) });
+    await q.close(); a.who = "club"; const s = await build(c[0]); await wait(800); ok("buildoffline", "someone else signs in on the same browser: their account doesn't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
   },
 };
 // contexts first: the rig moves this process's clock
