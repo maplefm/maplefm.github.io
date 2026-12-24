@@ -183,14 +183,15 @@ w._W32[:] = _saved
 _here = w.HERE; w.HERE = tempfile.mkdtemp()
 try:
     cpic = Image.new("RGB", (50, 50))
-    w.COVER[0] = 2; w.frame_save({"save_review": True}, "rest", cpic, {}); w.review_save({"save_review": True}, "shop", cpic, {})
+    w.COVER[0] = 2; w.frame_save({"save_review": True}, "rest", cpic, {}); w.review_save({"save_review": True, "review_limit": 50}, "shop", cpic, {})
     ok("with part of the game covered no picture is saved", not os.path.exists(os.path.join(w.HERE, "frames")) and not os.path.exists(os.path.join(w.HERE, "review")))
-    w.COVER[0] = 0; w.frame_save({"save_review": True}, "rest", cpic, {})
-    ok("with the game uncovered pictures are saved as before", len(os.listdir(os.path.join(w.HERE, "frames"))) > 0)
+    w.COVER[0] = 0; w.frame_save({"save_review": True}, "rest", cpic, {}); w.review_save({"save_review": True, "review_limit": 50}, "shop", cpic, {})
+    ok("with the game uncovered pictures are saved as before", len(os.listdir(os.path.join(w.HERE, "frames"))) > 0 and len(os.listdir(os.path.join(w.HERE, "review"))) > 0)
 finally:
     w.HERE = _here; w.COVER[0] = 0
 wsrc = open(w.__file__, encoding="utf-8").read()
-ok("the main loop skips looking while most of the game is covered", "if COVER[0] >= 5:" in wsrc and wsrc.index("COVER[0] = covered_points(game)") < wsrc.index("if COVER[0] >= 5:") < wsrc.index("elif look(cfg, sct, view(cfg, game)"))
+_i = [wsrc.find(x) for x in ("COVER[0] = covered_points(game)", "if COVER[0] >= 5:", "elif look(cfg, sct, view(cfg, game)")]
+ok("the main loop counts covered points, then skips looking while most of the game is covered", -1 not in _i and _i[0] < _i[1] < _i[2], _i)
 # NPC talk windows and scenery where the shop opens passed the name-plate test: the shop's buttons must be there too
 def plate_at_shop(d, im): d.rectangle([S[0] + P[0], S[1] + P[1], S[0] + P[2], S[1] + P[3]], fill=(40, 55, 110))
 for W in ("Windia", "Zenith"):
