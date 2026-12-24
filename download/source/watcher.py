@@ -1675,10 +1675,11 @@ def send_inbox_steps(cfg, docs, state):
     def confirmed():
         # prices that did arrive are said even when a later upload fails
         for wn, k in sorted(worlds.items()): log(f"{wn} · Club FM confirmed receipt of {plural(k, 'price')}.")
+    turned = []                         # batches refused this time: the sending as a whole isn't confirmed
     def refuse(batch, line):
         for key in keys_of(batch):
             if key in mark: refused[key] = mark[key][0]
-        log(line)
+        turned.append(1); log(line)
     for bi, batch in enumerate(batches):
         raw = json.dumps(batch, separators=(",", ":"), sort_keys=True).encode("utf-8")
         z = base64.b64encode(zlib.compress(raw, 9)).decode()
@@ -1734,7 +1735,7 @@ def send_inbox_steps(cfg, docs, state):
             for r in d["rows"]: worlds[r.get("w") or WORLD[0]] = worlds.get(r.get("w") or WORLD[0], 0) + 1
     confirmed()
     state["started"] = True
-    return True
+    return not turned
 
 def needs_stats(item):
     """An equip with upgrade slots has stats to read off its popup; ores, potions, scrolls and NX cosmetics don't."""
