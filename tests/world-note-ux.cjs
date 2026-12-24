@@ -8,7 +8,7 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
 (async () => {
   const b = require("./fixture.cjs").attach(await ENGINE.launch());
   // noStore: nothing can be kept (a full or refused store); "full": the same, with Zenith kept from before.
-  // held: ms the finished board comes late, so a tap on the other world comes before it and the page loads again
+  // held: the finished board waits for p.letIn(), so a tap on the other world always comes before it and the page loads again
   const visit = async (world, noStore, held) => {
     const c = await b.newContext(PHONE ? pw.devices["iPhone 13"] : { viewport: { width: 1280, height: 900 } });
     await c.route(/classicrank\.com|api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
@@ -17,7 +17,8 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
     else if (world) await c.addInitScript((w) => { try { if (!localStorage.getItem("fm-world")) localStorage.setItem("fm-world", w); } catch (e) {} }, world);
     // left out: Chromium's own page fade, cut short when the test loads the page again at once
     const p = await c.newPage(); p.errs = []; p.loads = 0; p.on("domcontentloaded", () => p.loads++);
-    if (held) await p.route(/\/data\/snap(\?|$)/, async (r) => { await new Promise((f) => setTimeout(f, held)); await r.fallback().catch(() => {}); });
+    const gate = new Promise((f) => { p.letIn = f; });
+    if (held) await p.route(/\/data\/snap(\?|$)/, async (r) => { await gate; await r.fallback().catch(() => {}); });
     p.on("pageerror", (e) => { if (!/^Transition was /.test(e.message)) p.errs.push(e.message); }); return p;
   };
   const ready = (p, w, ms) => p.waitForFunction((w) => document.querySelectorAll("#rows tr[data-item]").length > 5 && document.querySelector('#worldsw [aria-pressed="true"]').dataset.world === w, w, { timeout: ms || 60000 });
@@ -52,14 +53,14 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
   const full = (p, w) => p.waitForFunction((w) => window.fmQA && document.querySelector('#worldsw [aria-pressed="true"]').dataset.world === w && !/Loading/.test(document.getElementById("livetxt").textContent), w, { timeout: 60000 });
   const want = {}; for (const w of ["Windia", "Zenith"]) { p = await visit(w); await go(p, "/?w=" + w.toLowerCase(), w); await full(p, w); await p.waitForTimeout(3000); want[w] = await top(p); await p.context().close(); }
   for (const [was, pick, name] of [["", "Zenith", "keeps nothing"], ["Zenith", "Windia", "can't save any more, Zenith saved before"]]) {
-    p = await visit(was, true, 6000);
-    if (was) { await p.goto("https://maplefm.gg/"); await p.waitForSelector('#worldsw [data-world="' + was + '"][aria-pressed="true"]'); } else await go(p, "/", "Windia");   // Zenith has no first rows of its own: its list comes with the board
-    const n0 = p.loads; await tap(p, '#worldsw [data-world="' + pick + '"]');
+    p = await visit(was, true, true); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
+    if (was) await p.waitForSelector('#worldsw [data-world="' + was + '"][aria-pressed="true"]'); else await ready(p, "Windia");   // Zenith has no first rows of its own: its list comes with the board
+    const n0 = p.loads; await tap(p, '#worldsw [data-world="' + pick + '"]'); p.letIn();
     const n = "a browser that " + name + ", " + pick + " picked before the board is in: ";
     const there = await ready(p, pick, 30000).then(() => 1, () => 0); await p.waitForTimeout(600); s = await see(p);
     ok(n + "the page loaded again, on " + pick, there && p.loads === n0 + 1 && s.world === pick, [p.loads - n0, s.world]); ok(n + "no note", !s.note, s);
     ok(n + "the address is a plain link", /^\/(\?w=[a-z]+)?$/.test(await p.evaluate(() => location.pathname + location.search)), p.url());
-    if (there) { await full(p, pick); await p.waitForTimeout(9000); } const got = there ? await top(p) : []; ok(n + pick + "'s own prices", got.length === 15 && got.join() === want[pick].join() && want.Windia.join() !== want.Zenith.join(), [got[0], want[pick][0]]);
+    if (there) { await full(p, pick); await p.waitForTimeout(3000); } const got = there ? await top(p) : []; ok(n + pick + "'s own prices", got.length === 15 && got.join() === want[pick].join() && want.Windia.join() !== want.Zenith.join(), [got[0], want[pick][0]]);
     ok(n + "no script errors", !p.errs.length, p.errs); await p.context().close();
   }
   p = await visit("", true); await go(p, "/?w=zenith", "Zenith"); s = await see(p); ok("a browser that keeps nothing: a Zenith link still says so", s.note.startsWith("Showing Zenith From the link you opened."), s); await p.context().close();
