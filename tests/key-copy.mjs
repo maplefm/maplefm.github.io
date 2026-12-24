@@ -65,7 +65,7 @@ await stops("nor one that opens the scans but not the newest streams", { keys: {
 await stops("no copy to test on: stops", { gone: true }, "missing");
 await stops("a store that fails: stops, and its message is not passed on", { fail: "archive", puts: 1 }, "storing it in the private bucket failed");
 await stops("a copy that doesn't read back whole: said", { damage: true, puts: 1 }, "did not read back whole");
-ok("the real job locks to the key the owner sent on Dec 22 2026", (await fingerprint(RECOVERY_PUBLIC_KEY)) === "5cd6d0b51ae5780a");
+ok("the real job locks to the same key as the backups, and to no other", (await fingerprint(RECOVERY_PUBLIC_KEY)) === "bd2fdb590a0107fe");
 const src = readFileSync(new URL("../tools/keycopy/seal-job.mjs", import.meta.url), "utf8"); ok("the job never deletes, forces or lists other secrets", !/DELETE|force|PATCH/.test(src) && [...src.matchAll(/e\.([A-Z_]+)/g)].every((m) => ["INBOX_KEY", "INBOX_PULL_KEY", "ARCHIVE_TOKEN"].includes(m[1])));
 
 // ---- the two real writers, against a made-up network
@@ -94,7 +94,7 @@ globalThis.fetch = async (u, o = {}) => { const m = o.method || "GET", b = o.bod
   ok("nothing it prints holds a key, a token or a held-back line", clean(out) && !out.includes("held back"), "(not shown)");
   ok("no address may pass its request on to another (made-up network refuses otherwise)", sent.length >= 10, sent.length);
   ok("nothing it sends holds the key: addresses, bodies and all", hides(JSON.stringify(sent), KEY) && !TOKENS.some((x) => JSON.stringify(sent).includes(x)));
-  const got = [sent.find((x) => x[0] === "PUT")[2], JSON.parse(sent.find((x) => x[1].endsWith("git/trees"))[2]).tree[0].content]; ok("both places got the same file, with one lock: the owner's", got[0] === got[1] && JSON.parse(got[0]).locks.map((l) => l.to).join() === "5cd6d0b51ae5780a");
+  const got = [sent.find((x) => x[0] === "PUT")[2], JSON.parse(sent.find((x) => x[1].endsWith("git/trees"))[2]).tree[0].content]; ok("both places got the same file, with one lock: the owner's", got[0] === got[1] && JSON.parse(got[0]).locks.map((l) => l.to).join() === "bd2fdb590a0107fe");
   ok("it writes one new file in each place and nothing else", sent.filter((x) => x[0] !== "GET").map((x) => x[0] + " " + x[1].replace(/inbox-key.*/, "")).join() === "PUT https://api.maplefm.gg/store/archive/keys/," + ["trees", "commits", "refs"].map((x) => "POST https://api.github.com/repos/maplefm/clubfm-archive/git/" + x).join());
   const w = start({ BREAK: "1" }), wo = w.stdout + w.stderr; ok("a network error that carries the key in its message: only fixed words", w.status === 1 && wo.trim() === "stopped: opening a stored scan copy failed", wo.length);
   rmSync(dir, { recursive: true, force: true });

@@ -61,7 +61,7 @@ F = [("a wrong key is sealed", J, "if (!(await sampleOpens(key, { name: e.key, b
      ("someone else's code runs in the job", W, "    steps:\n", "    steps:\n      - uses: actions/checkout@v4\n"),
      ("any recovery key is called right", O, "eq(x, probe), () => false", "eq(x, probe), () => true"),
      ("any signing key is called right", O, "if (await S.verify(RSA, pub, await S.sign(RSA, k, probe), probe))", "if (k)"),
-     ("locked to another key", "worker-backup/src/key.js", "CFMPUB1-BGeK6VVm6qai", "CFMPUB1-BGeK6VVm6qaj")]
+     ("locked to another key", "worker-backup/src/key.js", "CFMPUB1-BJgDBQun26tk", "CFMPUB1-BGeK6VVm6qai")]
 def one(f):
     name, file, *swaps = f; d = tempfile.mkdtemp()
     try:
