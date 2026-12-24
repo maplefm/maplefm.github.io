@@ -13,7 +13,7 @@ const quiet = async (ctx) => { await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r
   const c0 = await b.newContext(); await quiet(c0); await local(c0); await c0.route(/api\.maplefm\.gg\/data\/snap/, (r) => r.fulfill({ status: 404, body: "" }));
   const p0 = await c0.newPage(); await p0.goto("https://maplefm.gg/?w=zenith", { waitUntil: "load" });
   await p0.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && window.fmD().list.length > 20, null, { timeout: 180000 }); await p0.waitForTimeout(2000);
-  const zs = await p0.evaluate(() => window.fmSnap()); const zat = JSON.parse(zs).at; await c0.close();
+  const zs = await p0.evaluate(() => window.fmSnap()); const zat = JSON.parse(zs).at; let zat2 = 0; await c0.close();
   ok("Zenith board built", zs.length > 1000, zs.length + " bytes");
   // 2. the site with both boards
   const ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 } }); await quiet(ctx); await local(ctx);
@@ -21,7 +21,8 @@ const quiet = async (ctx) => { await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/", { waitUntil: "load" });
   await p.waitForFunction(() => window.fmD && window.fmD() && !window.fmD().preview && document.querySelectorAll("#rows tr[data-item]").length > 10, null, { timeout: 180000 }); await p.waitForTimeout(8000);
-  await p.evaluate(() => { window.__same = 1; });
+  // when the page asks the server for news, against the last switch (Dec 24 2026: asking in the switch itself held up the next tap)
+  await p.evaluate(() => { window.__same = 1; window.__sw = 0; window.__ask = []; const f = window.fetch; window.fetch = function (u) { const m = /\/data\/(snap-status|fast)/.exec(String(u && u.url || u)); if (m && window.__sw) window.__ask.push([m[1], /world=zenith|w=zenith/.test(String(u && u.url || u)) ? "Zenith" : "Windia", Math.round(performance.now() - window.__sw)]); return f.apply(this, arguments); }; document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#worldsw")) { window.__sw = performance.now(); window.__ask = []; } }, true); });
   const typ = () => p.evaluate(() => { const D = window.fmD(); return { n: D.list.length, at: D.snapAt, alt: document.body.classList.contains("altworld") }; });
   const win0 = await typ(); const times = [];
   for (let k = 0; k < 3; k++) for (const w of ["Zenith", "Windia"]) {
@@ -32,6 +33,13 @@ const quiet = async (ctx) => { await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r
     if (w === "Zenith") ok("switch " + (k + 1) + " to Zenith shows Zenith's board", now.alt && now.at === zat && /w=zenith/.test(p.url()), JSON.stringify(now) + " " + p.url());
     else ok("switch " + (k + 1) + " back to Windia shows Windia's board", !now.alt && now.at === win0.at && !/w=zenith/.test(p.url()), JSON.stringify(now) + " " + p.url());
   }
+  // the news still comes, a second after the switch: a newer Zenith board that is waiting on the server gets on the page
+  zat2 = zat + 1000; const zs2 = zs.replace(/"at":\d+/, '"at":' + zat2); if (JSON.parse(zs2).at !== zat2) throw new Error("the newer board has no new stamp");
+  await ctx.route(/api\.maplefm\.gg\/data\/snap(-status)?\?w=zenith/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: r.request().url().includes("status") ? JSON.stringify({ at: zat2 + 500, board: zat2, ok: true }) : zs2 }));
+  const last = p.locator('#worldsw button[data-world="Zenith"]'); if (PHONE) await last.tap(); else await last.click();
+  await p.waitForFunction((at) => window.fmD().snapAt === at, zat2, { timeout: 30000 }).catch(() => null); const now2 = await typ(), ask = await p.evaluate(() => window.__ask);
+  ok("a newer board and new listings are asked for after the switch, not in it", ["snap-status", "fast"].every((k) => ask.some((x) => x[0] === k && x[1] === "Zenith")) && ask.every((x) => x[2] >= 900), JSON.stringify(ask));
+  ok("the newer board gets on the page", now2.alt && now2.at === zat2, JSON.stringify(now2) + " newer " + zat2);
   ok("no page reload while switching", await p.evaluate(() => window.__same === 1));
   ok("every switch shows its board within a second here", times.every((x) => x[1] < 1000), JSON.stringify(times));
   ok("no script errors", !errs.length, errs.slice(0, 2).join("; "));
