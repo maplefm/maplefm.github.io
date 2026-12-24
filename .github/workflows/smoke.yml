@@ -772,6 +772,10 @@ jobs:
           PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert survive
       - name: "Every other button that saves something says so when it did not (Earn, training build, player market, quest reports)"
         run: PHONE=1 node tests/save-everywhere.mjs && node --experimental-sqlite tests/market-lost.mjs
+      - name: Small faults stay fixed (crew link, scan page market link, Market Close load failure, quest route on phones, damaged item links, share picture)
+        env:
+          FIXTURE: market-a
+        run: node tests/small-fixes.cjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
