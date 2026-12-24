@@ -2300,7 +2300,7 @@ async function interactions(req, env) {
   if (!(await verifyDiscord(req, env, body))) return new Response("bad signature", { status: 401 });
   const it = JSON.parse(body);
   if (it.type === 1) return json({ type: 1 });
-  if (it.type === 3 && it.data && /^fm(claim|usual):/.test(String(it.data.custom_id || ""))) return json(await earnInteraction(env, it));
+  if (it.type === 3 && it.data && /^fm(claim|usual|paid|unpaid):/.test(String(it.data.custom_id || ""))) return json(await earnInteraction(env, it));
   if (it.type === 2 && it.data && it.data.name === "crew") return json(await crewCommand(env, it));
   const opt = ((it.data && it.data.options) || []).find((o) => o.name === "item");
   const q = opt ? String(opt.value || "") : "";
@@ -3940,6 +3940,7 @@ const ADMIN_JOBS = [
     { name: "Server jobs", when: "Every 5 minutes", what: "Watchlist DMs, deal feed, Earn name reads, role sync on the hour." } ] },
   { group: "Every day", items: [
     { name: "Morning summary", when: "8:30 AM Eastern", what: "Yesterday's visitors, coverage, flags and the stat check. Lands in this inbox." },
+    { name: "Claims to pay", when: "10 AM Eastern", what: "A Discord message with every Earn claim still to pay, each with a Paid button. Nothing is sent when none is waiting." },
     { name: "Scanners today", when: "Just before midnight Eastern", what: "Each scanner's day and credits. Lands in this inbox." },
     { name: "Market report", when: "Nightly, about 11:55 PM Eastern", what: "The market close and coverage posts in Discord.", file: "report.yml" },
     { name: "Nightly site check", when: "Overnight", what: "Opens every kind of page and checks it.", file: "sitecheck.yml" },

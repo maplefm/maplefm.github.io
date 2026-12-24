@@ -10,7 +10,7 @@ const OWNER = new RegExp(["A", "dam"].join(""));   // the owner's first name, ne
 const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + String(JSON.stringify(x)).slice(0, 300)));
 
 const sq = new DatabaseSync(":memory:");
-const D1 = { prepare(sql) { const st = { args: [], bind(...a) { st.args = a.map((v) => v === undefined ? null : v); return st; }, run() { sq.prepare(sql).run(...st.args); return {}; }, all() { return { results: sq.prepare(sql).all(...st.args) }; }, first() { return sq.prepare(sql).get(...st.args) || null; } }; return st; },
+const D1 = { prepare(sql) { const st = { args: [], bind(...a) { st.args = a.map((v) => v === undefined ? null : v); return st; }, run() { return { meta: { changes: Number(sq.prepare(sql).run(...st.args).changes) } }; }, all() { return { results: sq.prepare(sql).all(...st.args) }; }, first() { return sq.prepare(sql).get(...st.args) || null; } }; return st; },
   batch(arr) { for (const s of arr) s.run(); return []; } };
 const kv = new Map();
 const KV = { async get(k, t) { const v = kv.get(k); if (v == null) return null; return t === "json" || (t && t.type === "json") ? JSON.parse(v) : v; }, async put(k, v) { kv.set(k, String(v)); }, async delete(k) { kv.delete(k); },

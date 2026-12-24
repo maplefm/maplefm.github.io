@@ -17,7 +17,7 @@ let fails = 0, id = ""; const ok = (n, c, x) => { console.log((c ? "ok   " : "FA
 // check says "later" and why. Once that file is in worker/src it counts like any other.
 const VERSIONS = fs.existsSync(path.join(HERE, "worker/src/settings.js")), later = (n, c, x) => { if (c || VERSIONS) return ok(n, c, x); console.log("later " + id + ": " + n + " (needs the server part)"); };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" };
-const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "retries", "tabs", "cleared", "clearedoff", "oldcleared", "paused", "oldrace", "marks", "itempage"];
+const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "fullswitch", "listgone", "retries", "tabs", "cleared", "clearedoff", "oldcleared", "paused", "oldrace", "marks", "itempage"];
 // most of the time is waiting for the page to save, so the cases run three at a time, each in a process of its own
 if (!process.argv[2]) {
   const todo = NAMES.slice(); let bad = 0;
@@ -153,6 +153,25 @@ const CASES = {
     st.who = "member"; await again(second); await wait(PUSH);
     ok("the first person signs in again: their lists are back, with the trade that was never saved, and nothing of the other's", (await acct(rig, "member")).trades === "Dark Shadow," + A && (await here(second)).trades === "Dark Shadow," + A && (await here(second)).sell === C + " 2", [await acct(rig, "member"), await here(second)]);
     ok("and the second person's account is as they left it", (await acct(rig, "kofi")).trades === "Red Whip," + B, await acct(rig, "kofi"));
+  },
+  // two people, one browser with next to no room left: the first one's lists come back whole, or the copy stays set aside
+  async fullswitch() {
+    const rig = await rigOf(), st = { who: "member" }, c = await browser(rig, st), first = await open(c), many = Array.from({ length: 300 }, (_, n) => ({ id: "m" + n, i: B, side: "buy", q: 1, p: 1e6 + n, t: 1797000000000 + n }));
+    await put(rig, { "fm-trades": J(many) }); await again(first); st.mode = "off"; await trade(first, "Dark Shadow"); await wait(400); st.mode = ""; await first.close(); st.who = "kofi"; const p = await open(c); await wait(PUSH); await ready(p); await trade(p, "Red Whip"); await wait(PUSH);
+    const full = await p.evaluate(() => { let v = "", s = "x".repeat(1 << 22); while (s.length > 800) try { localStorage.setItem("other", v + s); v += s; } catch (e) { s = s.slice(s.length / 2); } return Object.keys(localStorage).filter((k) => /^fm-aside-/.test(k)).map((k) => localStorage.getItem(k).length > 15000); });
+    st.who = "member"; await again(p); await again(p); const now = async () => p.evaluate(() => { const l = JSON.parse(localStorage.getItem("fm-trades") || "[]"); return [l.length, l.some((t) => t.i === "Dark Shadow"), Object.keys(localStorage).filter((k) => /^fm-aside-/.test(k)).length]; }), n = await now(), l = JSON.parse((await read(rig)).settings["fm-trades"]);
+    ok("the browser is nearly full, the first person signs in again: every trade is here and on the account, the one that was never saved too", J(full) === "[true]" && n[0] === 301 && n[1] && l.length === 301 && l.some((t) => t.i === "Dark Shadow"), [full, n, l.length]);
+    ok("and the other person's account is as they left it", (await acct(rig, "kofi")).trades === "Red Whip", await acct(rig, "kofi"));
+  },
+  // the browser lost the trades, or can't read them, but still has the notes about them
+  async listgone() {
+    for (const [what, text, lost] of [["gone", null, 1], ["unreadable", "[{\"id\":", 0]]) {
+      const rig = await rigOf(), st = { who: "member" }, c = await browser(rig, st), p = await open(c); await start(rig, p); if (lost) { st.mode = "deaf"; await trade(p, "Dark Shadow"); await wait(PUSH); }
+      await p.goto("https://maplefm.gg/empty"); st.mode = ""; await p.evaluate((t) => { if (t == null) localStorage.removeItem("fm-trades"); else localStorage.setItem("fm-trades", t); }, text);
+      await p.goto("https://maplefm.gg/#positions"); await ready(p); await wait(PUSH); await ready(p); const want = { trades: (lost ? "Dark Shadow," : "") + B + "," + A, sell: C + " 5," + KN + " 14" };
+      ok("the trades in this browser are " + what + (lost ? ", after a save whose answer was lost" : "") + ": the account keeps them all and they come back once", eq(await acct(rig), want) && eq(await here(p), want), [await acct(rig), await here(p)]);
+      await untrade(p, A); await wait(PUSH); ok("and one taken off afterwards stays off", (await acct(rig)).trades === want.trades.replace("," + A, ""), await acct(rig)); await c.close();
+    }
   },
   // saves that arrive but are never answered, several times over
   async retries() {
