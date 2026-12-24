@@ -1,4 +1,4 @@
-"""Planted faults for the pump hook and its safety wrapper (finding G, M3): each copies tools/inbox.py, statefile.py,
+"""Planted faults for the pump hook and its safety wrapper (finding G, M3): each copies tools/inbox.py, statefile.py, scanstages.py,
 salesledger/ and equipprice/ to a temporary folder, breaks one rule in hook.py or inbox.py, runs the ledger tests and
 expects the named test to FAIL (an assertion) for that reason. A crash or an import error (ERROR) counts as NOT caught.
 Synthetic data only.   python3 tools/salesledger/tests/hook_faults.py"""
@@ -56,7 +56,7 @@ for name, rel, a, b, want in FAULTS:
     tmp = tempfile.mkdtemp(); dst = os.path.join(tmp, "tools")
     shutil.copytree(SRC, os.path.join(dst, "salesledger"), ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(TOOLS, "equipprice"), os.path.join(dst, "equipprice"), ignore=shutil.ignore_patterns("__pycache__"))
-    for f in ("inbox.py", "statefile.py"): shutil.copy(os.path.join(TOOLS, f), dst)
+    for f in ("inbox.py", "statefile.py", "scanstages.py"): shutil.copy(os.path.join(TOOLS, f), dst)
     p = os.path.join(dst, rel); s = open(p).read()
     if s.count(a) != 1: print(f"SETUP  {name}: anchor found {s.count(a)} times"); shutil.rmtree(tmp); continue
     open(p, "w").write(s.replace(a, b))

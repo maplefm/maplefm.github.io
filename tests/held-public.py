@@ -156,15 +156,20 @@ CASES = [
     {"why": "one copy sold, the same seller still has another at that price", "i": ITEM, "looks": [(1, None, True), (1, None, False)], "begun": (6, 5), "feed": {"sent": 4}, "show": False},
     {"why": "sold out inside its 10 minutes: the sale is news", "i": ITEM, "looks": [(5, None, False), (1, None, True)], "begun": (6, 5), "feed": {"sent": 4}, "show": True},
 ]
-for n, c in enumerate(CASES): c.update(s="Case%sXq" % "ABCDEFGHJKMNPQRSU"[n], p=(2700000 if c["i"] == ROLL else 91000) + 101 * n + 7, room="FM%d" % (n % 9 + 9), ch=21 + n)
-for attempt in (1, 2):
+for n, c in enumerate(CASES): c.update(s="Case%sXq" % "ABCDEFGHJKMNPQRSU"[n], p=(2700000 if c["i"] == ROLL else 91000) + 101 * n + n * n + 7, room="FM%d" % (n % 9 + 9), ch=21 + n)
+# A day's price is the middle of what was seen that day, so the average of two public prices is a public number. No protected
+# price may equal one (Dec 23 2026: 92522 lay between 92421 and 92623, and the test failed from 03:00 to 03:10 UTC)
+OPEN_P = [c["p"] for c in CASES if c["show"]] + [r["p"] for r in base_rows(int(time.time()))]
+SAME = [c["p"] for c in CASES if not c["show"] and any(abs((a + b) / 2 - c["p"]) < 1 for a in OPEN_P for b in OPEN_P)]
+if SAME: print("a protected made-up price is also the middle of two public ones, so finding it would prove nothing: not run", SAME); sys.exit(2)
+for attempt in (1, 2, 3, 4):      # base sales cross an hour at :00:00, :00:20 and :10:00, so three tries in a row can each meet one
     with ThreadPoolExecutor(3) as ex:
         S, S0, ZS, ZS0, A, B, C, E, G, R, ZA, ZB, ZC = [f.result() for f in [ex.submit(run, *a) for a in (("cases", None, None, "", None, CASES), ("cases-public", None, None, "", None, [c for c in CASES if c["show"]]), ("zenith-cases", None, None, "-zenith", None, CASES), ("zenith-cases-public", None, None, "-zenith", None, [c for c in CASES if c["show"]]), ("without", None), ("with-held", 120), ("after-hold", 690, 660), ("edge-just-inside", 690, 540), ("never-posted", 960), ("seen-again", 60, None, "", SEEN),
                                                                                         ("zenith-without", None, None, "-zenith"), ("zenith-held", 690, 540, "-zenith"), ("zenith-after", 690, 660, "-zenith"))]]
     if len({str(buckets(n // 1000)) for n in NOWS.values()}) == 1: break
     print("note: the builds straddled an hour boundary for a base sale; building them again (attempt %d)" % attempt)
 else:
-    print("could not build the runs inside one hour twice in a row: not run"); sys.exit(2)
+    print("could not build the runs inside one hour four times in a row: not run"); sys.exit(2)
 report = {}
 for f in PUBLIC:
     pa, pb = os.path.join(A, f), os.path.join(B, f)
