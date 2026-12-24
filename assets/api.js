@@ -23,11 +23,26 @@
   function swap(u) { return B + u.slice(A.length); }
   function useAlt() { window.FM_API = B; try { localStorage.setItem("fm-api-alt", String(Date.now())); } catch (e) {} relink(); }
   function relink() { document.querySelectorAll('a[href^="' + A + '"]').forEach(function (a) { a.href = swap(a.getAttribute("href")); }); }
+  // A save the server turned down (too big, or a fault of its own) is counted, so the watchdog can say so. Which save and the
+  // answer's number, nothing about who or what; the same one at most every 10 minutes from a page. An ordinary "no" (signed
+  // out, an offer too low) isn't counted. Too big has a name of its own (save-big): the server's total by name is never cut.
+  var TOLD = {};
+  function refused(u, o, r) {
+    try {
+      if (!r || !o || !/^(POST|PUT|DELETE)$/i.test(o.method || "") || !(r.status === 413 || r.status >= 500) || navigator.webdriver || !navigator.sendBeacon) return r;
+      var p = u.slice(A.length).split("?")[0]; if (/^\/(hit|speed)$/.test(p)) return r;
+      var k = "#jserr:save" + (r.status === 413 ? "-big:" : ":") + r.status + " " + p.split("/").slice(0, 3).join("/").replace(/[^a-z/-]+/gi, ""), t = Date.now();
+      if (TOLD[k] && t - TOLD[k] < 10 * 60e3) return r;
+      TOLD[k] = t; navigator.sendBeacon(A + "/hit", new Blob([JSON.stringify({ p: k, r: "", q: "" })], { type: "text/plain" }));
+    } catch (e) {}
+    return r;
+  }
   window.fetch = function (u, o) {
     if (u && typeof u === "object" && u.url) return f0(u, o);
     if (typeof u !== "string" || u.indexOf(A) !== 0) return f(u, o);
-    if (window.FM_API === B) return f(swap(u), o);
-    return f(u, o).catch(function (e) { useAlt(); return f(swap(u), o); });
+    var note = function (r) { return refused(u, o, r); };
+    if (window.FM_API === B) return f(swap(u), o).then(note);
+    return f(u, o).catch(function (e) { useAlt(); return f(swap(u), o); }).then(note);
   };
   if (navigator.sendBeacon) { var sb = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = function (u, d) { return sb(typeof u === "string" && u.indexOf(A) === 0 && window.FM_API === B ? swap(u) : u, d); }; }
   // links made later (sign-in buttons and the like) follow along when clicked
