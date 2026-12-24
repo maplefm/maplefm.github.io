@@ -704,6 +704,17 @@ ok("blown-up game: one cut reads another bundle size: not taken", _cuts({0.4: (1
 ok("blown-up game: one cut spells the name differently: not taken", _cuts({0.5: (1, 9000)}, {0.4: _item, 0.6: _item + "s"}) is None)
 ok("blown-up game: a price but no item name: not taken", _cuts({0.5: (1, 9000)}, {}) is None)
 ok("blown-up game: an item but no price: not taken", _cuts({}, {0.5: _item}) is None)
+ok("blown-up game: every cut reads the same name, but it isn't a known item: not taken", _cuts({0.4: (1, 9000), 0.5: (1, 9000)}, {0.4: "Zzqx Made Up Thing", 0.5: "Zzqx Made Up Thing"}) is None)
+# the seller check at a blown-up window: the several-cut read must match the text read letter for letter in length too
+_ser, _ev2, _rs2 = fmparse.seller_exact_read, fmparse.exact_view, fmparse.glyphs.read_seller
+fmparse.glyphs.read_seller = lambda plate, th=150: None; fmparse.exact_view = lambda r: None
+try:
+    fmparse.seller_exact_read = lambda r, a=None: "MadeUp"
+    ok("seller check: the several-cut read agrees with the text read: exact", w.seller_exact(_tile, {"seller": "MadeUp"}))
+    ok("seller check: same letters but another length: not exact", not w.seller_exact(_tile, {"seller": "Made.Up"}))
+    ok("seller check: another name: not exact", not w.seller_exact(_tile, {"seller": "MadeUq"}))
+finally:
+    fmparse.seller_exact_read, fmparse.exact_view, fmparse.glyphs.read_seller = _ser, _ev2, _rs2
 _sr = fmparse.glyphs.read_seller
 fmparse.glyphs.read_seller = lambda plate, th=150: {150: "MadeUp", 170: "MadeUp"}.get(th)
 ok("blown-up game: the seller read the same at both cuts: taken", fmparse.seller_exact_read(_tile) == "MadeUp")
