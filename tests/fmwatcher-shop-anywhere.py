@@ -673,4 +673,51 @@ threads.clear(); sent, lp, t = chores_once(True)
 ok("S3: browser chores with a sending due: the browser's hook is used, no desktop sending thread", len(sent) == 1 and not threads and lp == t, (sent, threads, lp))
 threads.clear(); sent, lp, t = chores_once(False)
 ok("S3: the hook says one is still out: nothing else is started and the time isn't moved on", len(sent) == 1 and not threads and lp == 0.0, (sent, threads, lp))
+# ---- 2026.12.24.5: tonight's windowed game (a long seller name, the game blown up from 1366 x 768), speed
+import numpy as _np
+# a name long enough to touch the navy plate's left edge: its first letter was cut by the fixed margin
+_pl = Image.new("RGB", (96, 24), (200, 200, 205)); _d = ImageDraw.Draw(_pl); _d.rectangle([6, 6, 90, 20], fill=(20, 30, 80))
+_d.rectangle([6, 10, 6, 15], fill=(255, 255, 255)); _d.rectangle([10, 10, 12, 15], fill=(255, 255, 255))
+_m = fmparse.glyphs.plate_mask(_pl)
+ok("long seller name: a letter against the plate's left edge is kept", bool(_m[12, 6]) and bool(_m[12, 11]), _np.argwhere(_m)[:5])
+ok("long seller name: the light frame around the plate is still left out", not _m[:, :6].any() and not _m[:6].any() and not _m[21:].any(), _np.argwhere(_m)[:5])
+_pl2 = Image.new("RGB", (96, 24), (200, 200, 205))
+ok("no navy plate found: the fixed margins as before", not fmparse.glyphs.plate_mask(_pl2)[:, :7].any() and not fmparse.glyphs.plate_mask(_pl2)[:, -6:].any())
+_pl3 = Image.new("RGB", (96, 24), (200, 200, 205)); ImageDraw.Draw(_pl3).rectangle([20, 6, 90, 20], fill=(20, 30, 80))
+_old = _np.asarray(_pl3.convert("RGB"), dtype=int).max(axis=2) > 150; _old[:6, :] = False; _old[-3:, :] = False; _old[:, :7] = False; _old[:, -6:] = False
+ok("a dark patch that isn't where the plate sits: the fixed margins as before", (fmparse.glyphs.plate_mask(_pl3) == _old).all())
+# the exact reader at several ink cuts: taken only when every try that reads at all agrees
+_rp, _rn = fmparse.glyphs.read_price, fmparse.glyphs.read_name
+_item = "Diamond Ore" if fmparse.glyph_item("Diamond Ore")[1] else None
+_tile = Image.new("RGB", (243, 396), (230, 230, 230))
+def _cuts(prices, names):
+    fmparse.glyphs.read_price = lambda tile, cut=0.5: prices.get(cut)
+    fmparse.glyphs.read_name = lambda tile, cut=0.5, split=True: names.get(cut)
+    try: return fmparse.row_exact_scaled((_tile, None), 150)
+    finally: fmparse.glyphs.read_price, fmparse.glyphs.read_name = _rp, _rn
+ok("blown-up game: an item name the reader knows (test setup)", _item is not None)
+ok("blown-up game: two cuts agree, the others read nothing: taken", _cuts({0.4: (1, 9000), 0.5: (1, 9000)}, {0.5: _item}) == ((1, 9000), _item))
+ok("blown-up game: one cut reads another price: not taken", _cuts({0.4: (1, 9000), 0.5: (1, 8000)}, {0.5: _item}) is None)
+ok("blown-up game: one cut reads another bundle size: not taken", _cuts({0.4: (1, 9000), 0.6: (4, 9000)}, {0.5: _item}) is None)
+ok("blown-up game: one cut spells the name differently: not taken", _cuts({0.5: (1, 9000)}, {0.4: _item, 0.6: _item + "s"}) is None)
+ok("blown-up game: a price but no item name: not taken", _cuts({0.5: (1, 9000)}, {}) is None)
+ok("blown-up game: an item but no price: not taken", _cuts({}, {0.5: _item}) is None)
+_sr = fmparse.glyphs.read_seller
+fmparse.glyphs.read_seller = lambda plate, th=150: {150: "MadeUp", 170: "MadeUp"}.get(th)
+ok("blown-up game: the seller read the same at both cuts: taken", fmparse.seller_exact_read(_tile) == "MadeUp")
+fmparse.glyphs.read_seller = lambda plate, th=150: {150: "MadeUp", 170: "MadeUpp"}.get(th)
+ok("blown-up game: the seller read two ways: not taken", fmparse.seller_exact_read(_tile) is None)
+fmparse.glyphs.read_seller = lambda plate, th=150: {170: "MadeUp"}.get(th)
+ok("blown-up game: the seller read at the stricter cut only: taken", fmparse.seller_exact_read(_tile) == "MadeUp")
+fmparse.glyphs.read_seller = _sr
+# an untouched shop is read a second time, once (sold rows and new items wait for two reads)
+k, l, n, _ = play("Windia", (0, 0), None, looks=4, step=0.5)
+ok("an untouched shop: read twice in two seconds, a second apart", k.count("shop") == 2, k)
+k, l, n, _ = play("Windia", (0, 0), None, looks=20, step=0.5)
+ok("an untouched shop for ten seconds: still read only twice", k.count("shop") == 2, k)
+k, l, n, _ = play("Windia", (0, 0), None, looks=2, step=0.5)
+ok("an untouched shop: not read again within the first second", k.count("shop") == 1, k)
+# no shop open: looked for at least three times a second, whatever an older config.json says
+import inspect as _insp
+ok("no shop open: at most 0.3 s between looks", getattr(w, "IDLE_LOOK", 9) <= 0.3 and 'min(cfg["shop_every_seconds"], IDLE_LOOK)' in _insp.getsource(w.main))
 print(fails, "failed"); sys.exit(1 if fails else 0)

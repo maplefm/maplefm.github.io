@@ -17,7 +17,7 @@ try:
 except Exception:          # numpy missing: everything else still works
     boards = None
 
-VERSION = "2026.12.24.4"
+VERSION = "2026.12.24.5"
 
 # Which stats an equip can carry, and the check on an exact read: in fmparse, shared with the browser scanner
 from fmparse import _SCROLLABLE, _WEAPON, _STATS, _SMALL, _FIT, _FIT_LOW, exact_fits
@@ -535,6 +535,7 @@ def place(cfg, game):
 # match their picture (as the stream reader matches them) and the seller's name plate is where a shop has it.
 # A shop found there is used until it closes or moves. Needs numpy; without it only the middle is looked at.
 SHOP_FIND_EVERY = 1.5
+IDLE_LOOK = 0.3          # seconds between looks while no shop is open
 EDGE = 12                     # how far the shop picture may start left of the game's edge
 SHOP_SIZE = (243, 396)        # the shop picture fmparse reads (shop_region on a 1920 x 1080 game)
 BUY_AT = (147, 90)            # the Buy Item button's top left corner inside that picture
@@ -2123,6 +2124,10 @@ def seller_exact(img, res):
             gs = fmparse.glyphs.read_seller(im.crop(S["seller"]))
             if gs and len(gs) >= 2 and fmparse._fold(gs) == fmparse._fold(res.get("seller") or "") and len(gs) == len(res.get("seller") or ""):
                 return True
+        # the stricter brightness cut too, only when every exact read that reads at all agrees
+        gs = fmparse.seller_exact_read(img, fmparse.exact_view(img)) if hasattr(fmparse, "seller_exact_read") else None
+        if gs and fmparse._fold(gs) == fmparse._fold(res.get("seller") or "") and len(gs) == len(res.get("seller") or ""):
+            return True
     except Exception:
         pass
     return False
@@ -2365,7 +2370,7 @@ class LoopState:
         self.last_shop_read = self.shop_seen = 0.0
         self.nudge_at = 0.0
         self.shop_at = None; self.shop_find = 0.0; self.covered_said = -1e9; self.drawn_try = 0.0
-        self.covered_since = None; self.covered_told = False
+        self.covered_since = None; self.covered_told = False; self.read_again = None
         self.last_chat = self.last_save = self.last_board = 0.0
         self.last_pub = time.time()
         self.chw = ChannelWatch(); self.last_chw = 0.0
@@ -2425,7 +2430,11 @@ def look(cfg, sct, game, t, L, jobs, store):
         tr = tip_ready(game, shop_box, t, sct)
         if tr and jobs.full(): hv("busy")   # the reader was behind, so this popup wasn't looked at
         # a changed shop is read at most once a second; a hover is read right away
-        if ((h != L.last_shop_hash and t - L.last_shop_read >= 0.9) or tr) and not jobs.full():
+        # an unchanged shop is read a second time, once, a second later: sold rows and items new to FM Watcher are
+        # sent only after two reads, and a player who opens a shop and doesn't touch it used to send neither
+        again = h == L.last_shop_hash and L.read_again == h and t - L.last_shop_read >= 1.0
+        if ((h != L.last_shop_hash and t - L.last_shop_read >= 0.9) or tr or again) and not jobs.full():
+            L.read_again = None if again or tr else h
             L.last_shop_read = t
             extra = {"room": grab(sct, game, cfg["room_region"]), "bar": grab(sct, game, cfg.get("room_bar_region", [0, 0, 360, 30])), "ch": current_channel(cfg)}
             if extra["ch"] is None and not L.nudge_at:              # once a session: it's a hint, not a warning
@@ -2631,7 +2640,9 @@ def main():
             except Exception:
                 log("loop error:", traceback.format_exc().splitlines()[-1]); time.sleep(3)
             # ten looks a second while a shop is open (cheap: one small screenshot), so hovers are caught quickly
-            period = 0.1 if time.time() - L.shop_seen < 3 else cfg["shop_every_seconds"]
+            # ten looks a second while a shop is open; otherwise at least three, so a shop is seen within a third
+            # of a second of opening (config.json files from older versions all say 1 second)
+            period = 0.1 if time.time() - L.shop_seen < 3 else min(cfg["shop_every_seconds"], IDLE_LOOK)
             time.sleep(max(0.03, period - (time.time() - t)))
     store.save()
 
