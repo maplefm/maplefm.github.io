@@ -4,7 +4,7 @@
 // the owner's PUBLIC recovery key. Runs without Claude, GitHub or anyone's computer. How to recover: RECOVERY.md.
 import { RECOVERY_PUBLIC_KEY } from "./key.js";
 import { makeCopy, leftOutOf, whole, listAll, ops, toDelete, makeId, idTime, Stop, ROOT, V1, STATUS, ACCEPT, HOUR, DAY } from "./copy.js";
-import { sha256 } from "./seal.js";
+import { sha256, fingerprint } from "./seal.js";
 const EVERY = 6 * HOUR, SLACK = 10 * 60;      // a copy every 6 hours; a run that failed is tried again the next hour
 const CHECK = 6;                              // stored copies re-read each hour
 
@@ -24,7 +24,7 @@ async function run(env, { pub, now, log }) {
   try {
     if (!pub) throw new Stop("no_recovery_key");
     const files = await listAll(env.DATA, ROOT), copies = files.filter((f) => f.key.startsWith(V1) && f.key.endsWith("/manifest.json")).map((f) => f.key.slice(V1.length, -14)).filter(idTime).sort();
-    if (copies.length && t - idTime(copies[copies.length - 1]) < EVERY - SLACK) return await recheck(env, files, copies, t, mark, log);
+    if (copies.length && t - idTime(copies[copies.length - 1]) < EVERY - SLACK && !(await otherKey(env, copies[copies.length - 1], pub))) return await recheck(env, files, copies, t, mark, log);
     const accepted = files.filter((f) => f.key.startsWith(ACCEPT)).map((f) => f.key.slice(ACCEPT.length)).sort().pop();
     // records that stay unreadable: after two failed runs in a row, or a copy that already lacked more than a few
     const prev = await lastGood(env, copies, accepted), lasting = (prev && prev.unread > 5) || files.filter((f) => /\.failed-(kv_get|db_read)$/.test(f.key) && t - f.at < 2.5 * HOUR).length >= 2;
@@ -38,6 +38,11 @@ async function run(env, { pub, now, log }) {
     const why = e instanceof Stop ? e.why : "error_" + at.step; await mark(id + ".failed-" + why); log("copy failed: " + why);   // never the error's own words: they could hold a key's name
     return { state: "failed", why };
   }
+}
+
+// A new recovery key: the newest copy is still locked to the one before it, so the next one is due now, not after six hours.
+async function otherKey(env, id, pub) {
+  try { const m = await (await env.DATA.get(V1 + id + "/manifest.json")).json(), now = await fingerprint(pub); return /^[0-9a-f]{16}$/.test(m.key) && m.key !== now; } catch { return false; }
 }
 
 // status/last.json: how the last run went, for the owner's private totals page. Counts only. Nothing here decides by it.
