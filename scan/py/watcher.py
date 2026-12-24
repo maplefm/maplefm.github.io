@@ -2094,7 +2094,7 @@ def handle_job(cfg, kind, img, extra, store, backlog=0):
         else:
             res = fmparse.read_shop_checked(img)
             # a game window stretched by Windows display scaling blurs the seller's name past the exact letter reader,
-            # and the text readers then agree on wrong spellings (HiMaWakiii for HiMaWaRiii, ocam for oCam): such a
+            # and the text readers then agree on wrong spellings (an R read as k, a capital C as a small one): such a
             # shop isn't sent, and the player is told, as for any shop that can't be read
             if res and res.get("rows"): import copy; worker.last_shop = (sh, time.time(), copy.deepcopy(res), ph)
         if res and scaled() and not seller_exact(img, res):
