@@ -135,6 +135,12 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .panel .row{grid-template-columns:30px minmax(0,1fr)}.panel .ic{width:30px;height:30px}
 .tot{font-weight:800;margin-top:8px}
 .note{color:var(--muted);font-size:.84rem}
+/* marks in this browser that nobody can say whose they are: the player is asked */
+.whose{margin:0 0 10px;padding:12px 14px;border:1.5px solid var(--gold);background:var(--gold-soft);color:var(--ink);border-radius:14px;font-size:.92rem;line-height:1.45}
+.whose[hidden]{display:none}.whose p{margin:0 0 6px}.whose .wh-n{font-weight:700;overflow-wrap:anywhere}
+.wh-b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.wh-b:first-child{margin-top:0}
+.wh-b button{font:700 .92rem Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--muted);background:var(--card);color:var(--ink);cursor:pointer}
+.wh-b button.yes{background:#6d3fd1;border-color:#6d3fd1;color:#fff}.wh-b button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}
 .foot{color:var(--muted);font-size:.78rem;margin-top:20px}
 .ph{width:26px;height:26px;border-radius:8px;background:var(--line);display:grid;place-items:center;color:var(--muted);font:800 .8rem Outfit,sans-serif}
@@ -180,6 +186,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 </div>
 <div class="layout">
   <div>
+    <div class="whose" id="whose" role="region" aria-label="Marks kept in this browser" hidden></div>
     <div class="fill" id="fill" hidden></div>
     <div class="fill" id="addq" hidden><span>Started a quest that isn't listed?</span><input type="text" id="addn" maxlength="60" placeholder="Its name, as the game shows it" aria-label="Quest name"><button type="button" id="addb">Add it</button></div>
     <p class="note" id="wn" hidden></p>
@@ -229,21 +236,32 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // ---- my log: this browser, plus the Discord account when signed in. Level and class are shared with Training.
   // LOG.wait holds every mark the account hasn't confirmed yet ("done", "doing" or null, plus the level), so a save that
   // fails, or a page closed too soon, is sent again. LOG.acct says whose account this log was last matched with.
-  var LOG = {};
+  // LOG.who: the same, for an answer that doesn't say so itself. LOG.out: marks made while the page didn't know who was
+  // signed in, each with what waited under that quest before (0: nothing); LOG.outlv the same for the level. EARLY: those of
+  // them made on this very page before its account answered. LOG.lvq: a level nobody can say whose it is, shown and never sent.
+  // FRESH: the log was empty when this page opened.
+  var LOG = {}, FRESH = true, LV0 = 0, EARLY = {}, LVEARLY = false;
   function readLog() {
     var s0 = null; try { s0 = JSON.parse(localStorage.getItem("fm-qlog") || "null"); } catch (e) {}
     LOG = s0 || {}; LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {}; LOG.level = LOG.level || 0; LOG.wait = LOG.wait || {};
+    FRESH = !Object.keys(LOG.done).length && !Object.keys(LOG.doing).length && !Object.keys(LOG.wait.set || {}).length && LOG.wait.level == null; LV0 = LOG.level;
   }
   readLog();
-  try { var pl = JSON.parse(localStorage.getItem("fm-play") || "null"); if (pl) { if (!LOG.level && pl.lv) LOG.level = pl.lv; if (!LOG.fam && pl.fam) LOG.fam = pl.fam; } } catch (e) {}
+  try { var pl = JSON.parse(localStorage.getItem("fm-play") || "null"); if (pl) { if (!LOG.level && pl.lv) { LOG.level = pl.lv; if (!LOG.who && !LOG.acct) LOG.lvq = 1; } if (!LOG.fam && pl.fam) LOG.fam = pl.fam; } } catch (e) {}
   var CHECK = {}; try { CHECK = JSON.parse(localStorage.getItem("fm-qcheck") || "{}") || {}; } catch (e) {}
-  var SIGNED = false, KEPT = true, SENDING = false, FAILED = 0, AGAIN = 0, NOACC = "";   // NOACC: why the account isn't here, "out" (signed out) or "down" (no answer)
+  var SIGNED = false, KEPT = true, SENDING = false, FAILED = 0, AGAIN = 0, NOACC = "", HOLD = false;   // NOACC: why the account isn't here, "out" (signed out) or "down" (no answer)
   function waiting() { return !!LOG.signed && (Object.keys(LOG.wait.set || {}).length > 0 || LOG.wait.level != null) && !localStorage.getItem("fm-signed-out"); }
-  function saveLocal() { var k = true; try { localStorage.setItem("fm-qlog", JSON.stringify(LOG)); localStorage.setItem("fm-play", JSON.stringify({ lv: LOG.level || 0, fam: LOG.fam || 0 })); } catch (e) { k = false; } if (k !== KEPT) { KEPT = k; accountLine(); } }
+  function saveLocal() { var k = !HOLD; if (k) try { localStorage.setItem("fm-qlog", JSON.stringify(LOG)); localStorage.setItem("fm-play", JSON.stringify({ lv: LOG.level || 0, fam: LOG.fam || 0 })); } catch (e) { k = false; } if (k !== KEPT) { KEPT = k; accountLine(); } }
   function saveCheck() { try { localStorage.setItem("fm-qcheck", JSON.stringify(CHECK)); } catch (e) {} }
   // another tab of this page saved: go on from what it saved, or the next mark here would undo it
-  window.addEventListener("storage", function (e) { if (e.key === "fm-qlog" && e.newValue) { readLog(); if (LOG.level) $("lv").value = LOG.level; render(); } });
+  window.addEventListener("storage", function (e) { if (e.key === "fm-qlog" && e.newValue) { readLog(); if (LOG.level) $("lv").value = LOG.level; render(); whose(); } });
   function push(set, level) {
+    if (!SIGNED) {
+      var o = LOG.out = LOG.out || {}, w = LOG.wait.set || {}, here = NOACC !== "out";
+      Object.keys(set || {}).forEach(function (n) { if (here) EARLY[n] = 1; if (o[n] === undefined) o[n] = w[n] === undefined ? 0 : w[n]; });
+      if (level != null) { if (here) LVEARLY = true; if (LOG.outlv === undefined) LOG.outlv = LOG.wait.level == null ? 0 : LOG.wait.level; }
+    }
+    if (level != null) delete LOG.lvq;
     if (set) { LOG.wait.set = Object.assign(LOG.wait.set || {}, set); } if (level != null) LOG.wait.level = level;
     saveLocal(); send();
   }
@@ -253,8 +271,9 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // one save at a time, and a mark leaves the waiting list only when the account has said yes to it
   function send() {
     clearTimeout(AGAIN); if (!SIGNED && NOACC) accountLine(); if (!SIGNED || SENDING) return;
-    var w = LOG.wait, names = Object.keys(w.set || {}).slice(0, 300), body = {}; if (!names.length && w.level == null) { if (FAILED) { FAILED = 0; accountLine(); } return; }
-    if (names.length) { body.set = {}; names.forEach(function (n) { body.set[n] = w.set[n]; }); } if (w.level != null) body.level = w.level;
+    // what another tab marked while signed out waits for the question, whoever this tab belongs to
+    var w = LOG.wait, out = LOG.out || {}, names = Object.keys(w.set || {}).filter(function (n) { return out[n] === undefined; }).slice(0, 300), body = {}; if (!names.length && (w.level == null || LOG.outlv !== undefined)) { if (FAILED) { FAILED = 0; accountLine(); } return; }
+    if (names.length) { body.set = {}; names.forEach(function (n) { body.set[n] = w.set[n]; }); } if (w.level != null && LOG.outlv === undefined) body.level = w.level;
     SENDING = true; SENT = Date.now(); var slow = setTimeout(function () { FAILED = FAILED || 1; accountLine(); }, 10000);   // no answer yet: said now, while it goes on
     ask("/me/quests", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 60000).then(function (r) {
       clearTimeout(slow); if (r.status === 401) { SIGNED = false; NOACC = "out"; SENDING = false; accountLine(); return; }
@@ -273,21 +292,27 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   // a quest that changed name (the full build spelling it the wiki's way, say) lists its earlier names in "was": a mark
   // made under one moves to the current name, here and to the account, in one save. A mark already under the current
-  // name stays as it is, and the earlier name is cleared either way, so it runs once and never lists a second quest
-  function carryNames() {
-    var now = {}, up = {}; Q.forEach(function (q) { now[q.n] = 1; });
+  // name stays as it is, and the earlier name is cleared either way, so it runs once and never lists a second quest.
+  // carry: the same for any log, a kept one or the account's too, so that they can be compared. It gives what changed
+  function carry(l) {
+    var now = {}, up = {}, w = l.wait && l.wait.set || {}, out = l.out || {}; Q.forEach(function (q) { now[q.n] = 1; });
     Q.forEach(function (q) {
       (q.was || []).forEach(function (old) {
-        if (now[old] || !(LOG.done[old] || LOG.doing[old])) return;
-        if (!LOG.done[q.n] && !LOG.doing[q.n]) {
-          if (LOG.done[old]) { LOG.done[q.n] = LOG.done[old]; up[q.n] = "done"; }
-          else { LOG.doing[q.n] = LOG.doing[old]; up[q.n] = "doing"; }
+        if (now[old]) return;
+        if (out[old] !== undefined && out[q.n] === undefined) { out[q.n] = out[old]; if (l === LOG && EARLY[old]) EARLY[q.n] = 1; }
+        if (w[old]) { if (w[q.n] === undefined) w[q.n] = w[old]; w[old] = null; } else if (w[old] === null && w[q.n] === undefined && !l.done[q.n] && !l.doing[q.n]) w[q.n] = null;
+        if (!(l.done[old] || l.doing[old])) return;
+        if (!l.done[q.n] && !l.doing[q.n]) {
+          if (l.done[old]) { l.done[q.n] = l.done[old]; up[q.n] = "done"; }
+          else { l.doing[q.n] = l.doing[old]; up[q.n] = "doing"; }
         }
-        delete LOG.done[old]; delete LOG.doing[old]; up[old] = null;
+        delete l.done[old]; delete l.doing[old]; up[old] = null;
       });
     });
-    if (Object.keys(up).length) push(up);
+    return up;
   }
+  // signed out, a new name is no change of the player's: the account gets it when it is there
+  function carryNames() { var up = carry(LOG); if (!Object.keys(up).length) return; if (SIGNED) push(up); else saveLocal(); }
   // "Nothing under Available in game": at your level everything else is done, except what's in progress, the steps
   // that come after an in-progress quest, and other classes' job quests
   function fillable() {
@@ -679,14 +704,23 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 
   // the account's quest log. No answer while this browser has marks for it: asked again until there is one, "we keep trying" has to be true
   var ASKED = 0, ASKING = false;
-  function read() { SENT = Date.now(); return ask("/me/quests", { cache: "no-store" }, 15000).then(function (r) { NOACC = r.ok ? "" : r.status === 401 ? "out" : "down"; return r.ok ? JSON.parse(r.body) : null; }).catch(function () { NOACC = "down"; return null; }); }
+  function read() {
+    SENT = Date.now();
+    return ask("/me/quests", { cache: "no-store" }, 15000).then(function (r) { NOACC = r.ok ? "" : r.status === 401 ? "out" : "down"; if (NOACC === "out") { EARLY = {}; LVEARLY = false; } return r.ok ? JSON.parse(r.body) : null; }).then(function (a) {
+      if (!a || !a.signedIn || a.id) return a;
+      return who().then(function (m) { if (m && m.id) a.who = String(m.id); else if (LOG.who) throw new Error("whose log is it?"); return a; });
+    }).catch(function () { NOACC = "down"; return null; });
+  }
+  // whose account it is, for an answer that doesn't say so itself
+  var ME = null;
+  function who() { return ME = ME || Promise.race([fetch(ACCT + "/me", { credentials: "include", cache: "no-store" }), new Promise(function (y, n) { setTimeout(n, 15000); })]).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && m.signedIn && m.account || null; }).catch(function () { return null; }).then(function (m) { if (!m) ME = null; return m; }); }
   function meet(said) {
     if (ASKING || SIGNED) return; ASKING = true; clearTimeout(AGAIN);
-    read().then(function (a) { ASKING = false; if (a) { takeAcct(a); if (SIGNED) { carryNames(); if (LOG.level) $("lv").value = LOG.level; if (Q.length) render(); } } else later(); accountLine(); if (said) said(); });
+    read().then(function (a) { ASKING = false; if (a) { takeAcct(a); if (SIGNED) { if (LOG.level) $("lv").value = LOG.level; if (Q.length) render(); } } else later(); accountLine(); if (said) said(); });
   }
   function later() { if (NOACC !== "down" || !LOG.signed) return; ASKED++; clearTimeout(AGAIN); AGAIN = setTimeout(meet, Math.min(300, 5 * Math.pow(3, ASKED - 1)) * 1000); }
   var acct = read();
-  var meIgn = fetch(ACCT + "/me", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && m.signedIn && m.account ? m.account.ign || "" : ""; }).catch(function () { return ""; });
+  var meIgn = who().then(function (m) { return m && m.ign || ""; });
   var playP = fetch("/data/play.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) { if (p) PLAY = p; }).catch(function () {});
   // The quest list lives on the data host (raw.githubusercontent.com). If it doesn't answer, try once more, then fall back
   // to the last copy this browser loaded, and say how old it is (quest page incident, Dec 20 2026).
@@ -715,13 +749,83 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     b.style.cssText = "background:#fff4d6;border:1px solid #e8c15a;color:#6b4a00;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:600";
     $("qs").parentNode.insertBefore(b, $("qs"));
   }
+  // what this log still has to send, as far as it can say
+  function unsent(l) { return !!l.mid || !l.signed && Object.keys(l.done).length + Object.keys(l.doing).length > 0 || Object.keys(l.wait.set || {}).length > 0 || l.wait.level != null; }
+  // what a kept log has that this one hasn't: marks no account had confirmed, as far as the log can say
+  function offers(l) {
+    var w = l.wait && l.wait.set || {}, o = {}, now = function (n) { return LOG.done[n] ? "done" : LOG.doing[n] ? "doing" : null; };
+    ["doing", "done"].forEach(function (k) { Object.keys(l[k] || {}).forEach(function (n) { if (l[k][n] > 1e11 && !l.signed && w[n] === undefined && !now(n)) o[n] = k; }); });
+    Object.keys(w).forEach(function (n) { if (w[n] !== now(n)) o[n] = w[n]; });
+    return { set: o, level: l.wait && l.wait.level && l.wait.level !== LOG.level ? l.wait.level : null, n: Object.keys(o).length };
+  }
+  var ROOM = null;   // a log there was no room to set aside: it is still in its old place
+  function kept() {
+    var a = []; try { a = Object.keys(localStorage).filter(function (k) { return k.indexOf("fm-qlog-?") === 0; }).sort().map(function (k) { var l = null; try { l = JSON.parse(localStorage.getItem(k)); if (l) { l.done = l.done || {}; l.doing = l.doing || {}; carry(l); } } catch (e) { l = null; } return { k: k, l: l }; }); } catch (e) {}   // one that can't be read doesn't hide the others
+    if (LOG.mid) a.push({ k: "mid", l: LOG.mid }); if (ROOM) a.push({ k: "room", l: ROOM });
+    return a.filter(function (x) { return x.l && (LOG.nope || []).indexOf(x.k) < 0; });
+  }
+  // the changes of a kept log go into this one, and leave their old place only when this one is stored
+  function add(x) {
+    var o = offers(x.l), s = LOG.wait.set = LOG.wait.set || {};
+    Object.keys(o.set).forEach(function (n) { if (s[n] !== undefined) return; var v = s[n] = o.set[n]; delete LOG.done[n]; delete LOG.doing[n]; if (v) LOG[v][n] = x.l[v] && x.l[v][n] || Date.now(); });
+    if (o.level && LOG.wait.level == null) LOG.wait.level = LOG.level = o.level;
+    if (x.k === "mid") delete LOG.mid; if (x.k === "room") { ROOM = null; HOLD = false; }
+    saveLocal(); if (KEPT && x.k.indexOf("fm-") === 0) try { localStorage.removeItem(x.k); } catch (e) {}
+  }
+  // nobody can tell whose these are, so the player is asked. Nothing is sent before they say so
+  function whose() {
+    var b = $("whose"), x = SIGNED && kept().filter(function (y) { return offers(y.l).n; })[0]; if (b.dataset.left) return;
+    b.hidden = !x; b.textContent = ""; if (!x) return;
+    var o = offers(x.l), names = Object.keys(o.set).map(function (n) { return n + (o.set[n] === "done" ? "" : o.set[n] ? " (in progress)" : " (mark taken off)"); }), more = names.length - 5;
+    if (o.level) names.splice(5, 0, "level " + o.level);
+    var p = el("p"); p.appendChild(el("b", null, o.n === 1 ? "Did you make this quest mark?" : "Did you make these " + o.n + " quest marks?"));
+    p.appendChild(document.createTextNode((o.n === 1 ? " It's" : " They're") + " in this browser but not in your account, and we can't tell who made " + (o.n === 1 ? "it" : "them") + ".")); b.appendChild(p);
+    b.appendChild(el("p", "wh-n", names.slice(0, o.level ? 6 : 5).join(", ") + (more > 0 ? " and " + more + " more" : "")));
+    var r = el("div", "wh-b"), y = el("button", "yes", "Add to my account"), n = el("button", null, "Not mine"); y.type = n.type = "button"; r.appendChild(y); r.appendChild(n); b.appendChild(r);
+    y.addEventListener("click", function () { var z = kept().filter(function (w) { return w.k === x.k; })[0]; if (z) { add(z); send(); if (LOG.level) $("lv").value = LOG.level; render(); accountLine(); } whose(); });
+    n.addEventListener("click", function () {
+      LOG.nope = (LOG.nope || []).concat(x.k); saveLocal(); b.textContent = ""; b.dataset.left = 1;
+      var d = el("div", "wh-b"), u = el("button", null, "Undo"); u.type = "button"; d.appendChild(el("span", null, "Not added. They stay in this browser.")); d.appendChild(u); b.appendChild(d); u.focus({ preventScroll: true });
+      u.addEventListener("click", function () { LOG.nope = LOG.nope.filter(function (w) { return w !== x.k; }); saveLocal(); delete b.dataset.left; whose(); });
+    });
+  }
   // what the account has, joined with what this browser still has to send
   function takeAcct(a) {
-    if (a && !a.signedIn) NOACC = "out";
+    if (a && !a.signedIn) { NOACC = "out"; EARLY = {}; LVEARLY = false; saveLocal(); }
     if (a && a.signedIn) {
       SIGNED = true; ASKED = 0; try { localStorage.removeItem("fm-signed-out"); } catch (e) {}
-      // a log last matched with someone else's account (a shared computer) is set aside, never sent to this one
-      if (LOG.acct && a.id && LOG.acct !== a.id) { try { localStorage.setItem("fm-qlog-" + LOG.acct, JSON.stringify(LOG)); LOG = JSON.parse(localStorage.getItem("fm-qlog-" + a.id) || "null") || { fam: 0 }; } catch (e) { LOG = {}; } LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {}; LOG.wait = LOG.wait || {}; LOG.level = LOG.level || 0; }
+      var moved = carry(a); carry(LOG);
+      // Whose log is it? One last matched with someone else's account (a shared computer) is set aside for them, never sent to
+      // this one. One that names no account is set aside without a name and the player is asked, however well it seems to
+      // fit: two accounts can have the same quest marked at the same second.
+      var me = a.id || a.who, last = LOG.acct || LOG.who, lost = !last && !FRESH, away = lost || !!last && last !== me, l0 = LOG, w0 = LOG.wait.set || {}, out = LOG.out || {};
+      if (!last && !lost && LOG.level === LV0 && LOG.wait.level == null) LOG.level = a.level || 0;
+      // Marks made while nobody could say who was signed in: those made on this very page, moments ago, are this player's.
+      // Any other may be anybody's, on a browser of one's own too: kept without a name, and asked about. What waited under
+      // the same quest before stays with the log it was in.
+      var mine = {}, mid = { done: {}, doing: {}, wait: { set: {} } }, minelv = null;
+      Object.keys(out).forEach(function (n) {
+        if (w0[n] === undefined || EARLY[n] && !away || !EARLY[n] && lost) return;
+        var v = w0[n], t = v && LOG[v][n] || Date.now(); if (EARLY[n]) mine[n] = [v, t]; else { mid.wait.set[n] = v; if (v) mid[v][n] = t; }
+        delete LOG.done[n]; delete LOG.doing[n]; if (out[n] === 0) delete w0[n]; else { w0[n] = out[n]; if (out[n]) LOG[out[n]][n] = t; }
+      });
+      if (LOG.outlv !== undefined && LOG.wait.level != null && (LVEARLY ? away : !lost)) {
+        if (LVEARLY) minelv = LOG.wait.level; else mid.wait.level = LOG.wait.level;
+        if (LOG.outlv) LOG.wait.level = LOG.level = LOG.outlv; else { delete LOG.wait.level; if (away) LOG.level = 0; else LOG.lvq = 1; }
+      }
+      delete LOG.out; delete LOG.outlv; EARLY = {}; LVEARLY = false;
+      if (Object.keys(mid.wait.set).length || mid.wait.level != null) try { localStorage.setItem("fm-qlog-?" + Date.now(), JSON.stringify(mid)); } catch (e) { var m0 = LOG.mid || mid; Object.assign(m0.done, mid.done); Object.assign(m0.doing, mid.doing); Object.assign(m0.wait.set, mid.wait.set); if (mid.wait.level != null) m0.wait.level = mid.wait.level; LOG.mid = m0; LOG.nope = (LOG.nope || []).filter(function (k) { return k !== "mid"; }); }
+      if (away) {
+        // One without a name that is all on an account already needs no keeping. No room to set it aside: it stays where it is while it has something to send, and this account's log is kept on the account only
+        HOLD = false; if (!lost || unsent(LOG)) try { localStorage.setItem("fm-qlog-" + (lost ? "?" + Date.now() : last), JSON.stringify(LOG)); } catch (e) { HOLD = unsent(LOG); if (HOLD) try { localStorage.setItem("fm-qlog", JSON.stringify(LOG)); } catch (x) {} }
+        try { LOG = JSON.parse(localStorage.getItem("fm-qlog-" + me) || "null") || { fam: lost ? l0.fam : 0 }; } catch (e) { LOG = {}; }
+        LOG.done = LOG.done || {}; LOG.doing = LOG.doing || {}; LOG.wait = LOG.wait || {}; LOG.level = LOG.level || 0; ROOM = HOLD && lost ? l0 : null; carry(LOG);
+        w0 = LOG.wait.set = LOG.wait.set || {};
+        Object.keys(mine).forEach(function (n) { var v = w0[n] = mine[n][0]; delete LOG.done[n]; delete LOG.doing[n]; if (v) LOG[v][n] = mine[n][1]; });
+        if (minelv != null) { LOG.wait.level = LOG.level = minelv; delete LOG.lvq; }
+        else if (lost && !LOG.level && !a.level && l0.level) { LOG.level = l0.level; LOG.lvq = 1; }
+      }
+      if (me) LOG.who = me; FRESH = false;
       var has = Object.keys(a.done).length + Object.keys(a.doing).length, up = LOG.wait.set || {};
       // first time with this account, or it has never held a log: anything marked here and not there goes up. One that was
       // emptied on another device has a time on it, and stays empty
@@ -730,10 +834,10 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       var here = LOG.done, nd = Object.assign({}, a.done), ng = Object.assign({}, a.doing);
       Object.keys(up).forEach(function (n) { delete nd[n]; delete ng[n]; if (up[n] === "done") nd[n] = here[n] || Date.now(); else if (up[n] === "doing") ng[n] = LOG.doing[n] || Date.now(); });
       Object.keys(nd).forEach(function (n) { delete ng[n]; });
-      LOG.done = nd; LOG.doing = ng; LOG.wait.set = up; LOG.signed = 1; if (a.id) LOG.acct = a.id;
-      if (LOG.wait.level == null) { if (a.level) LOG.level = a.level; else if (LOG.level) LOG.wait.level = LOG.level; }
+      LOG.done = nd; LOG.doing = ng; LOG.wait.set = up = Object.assign(moved, up); LOG.signed = 1; if (a.id) LOG.acct = a.id;
+      if (LOG.wait.level == null) { if (a.level) { LOG.level = a.level; delete LOG.lvq; } else if (LOG.level && !LOG.lvq) LOG.wait.level = LOG.level; }
       send();
-      saveLocal();
+      saveLocal(); whose();
     }
   }
   Promise.all([guideP, sumP, acct, playP]).then(function (res) {
