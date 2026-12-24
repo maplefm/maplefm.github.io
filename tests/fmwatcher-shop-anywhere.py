@@ -156,14 +156,15 @@ for W in ("Windia", "Zenith"):
     ok(W + " 2880x1620: popup read exactly: its stats kept", len(n) == 1 and '"ATT": 99' in dec(n), dec(n)[:300])
 # a game set to a smaller size than the screen and blown up to fill it (the owner's real pictures: 1366 x 768 on a
 # 4K screen, 2.8 times): the UI is drawn at 1366 x 768 size, so the window is read at that size once a shop shows it
-def playdrawn(world, drawn, size, exact=False, shop=True, looks=6):
+def playdrawn(world, drawn, size, exact=False, shop=True, looks=6, buttons=True):
     rs = fmparse.read_shop_checked; w.worker.last_shop = None; w.MAYBE.update(said=0.0, names=set())
     if exact: fmparse.read_shop_checked = lambda img: dict(rs(img), fast=True)
     cfg = dict(w.DEFAULTS, name="", save_review=False, boards=False, world=world)
     vw, vh = drawn; sb, _ = w.place(cfg, [0, 0, vw, vh])
     im = Image.new("RGB", (vw, vh), (120, 130, 120)); dr = ImageDraw.Draw(im); x, y = sb[0], sb[1]
     if shop:
-        dr.rectangle([x, y, x + 242, y + 395], fill=(225, 225, 230)); dr.rectangle([x + P[0], y + P[1], x + P[2], y + P[3]], fill=(40, 55, 110)); im.paste(BTN, (x + 142, y + 52))
+        dr.rectangle([x, y, x + 242, y + 395], fill=(225, 225, 230)); dr.rectangle([x + P[0], y + P[1], x + P[2], y + P[3]], fill=(40, 55, 110))
+        if buttons: im.paste(BTN, (x + 142, y + 52))
     big = im.resize(size, Image.LANCZOS)
     w.grab = ORIG_GRAB; w.HOOKS["grab"] = lambda g, b: big.crop(tuple(int(v) for v in b))
     kx = size[0] / vw; w.cursor_pos = lambda: (int((x + 60) * kx / w.VIEW["k"][0]), int((y + 165) * kx / w.VIEW["k"][1]))
@@ -190,6 +191,9 @@ for W in ("Windia", "Zenith"):
     w.DRAWN.clear()
     k, l, n = playdrawn(W, (1366, 768), (3840, 2160), shop=False)
     ok(W + ": a 4K screen with no shop open: the size isn't changed and nothing happens", not w.DRAWN and not k and not n, (dict(w.DRAWN), k, len(n)))
+    w.DRAWN.clear()
+    k, l, n = playdrawn(W, (1366, 768), (3840, 2160), buttons=False)
+    ok(W + ": a 4K screen with a navy name plate but no shop buttons (an NPC window): the size isn't changed, nothing sent", not w.DRAWN and not n, (dict(w.DRAWN), k, len(n)))
     w.DRAWN.clear(); w.DRAWN[(3840, 2160)] = (1366, 768)
     k, l, n = playdrawn(W, (1920, 1080), (3840, 2160), exact=True)
     ok(W + ": the game set back to 1920x1080 in the same window: found again at that size and read", w.DRAWN.get((3840, 2160)) == (1920, 1080) and len(n) == 1, (dict(w.DRAWN), k, len(n)))
