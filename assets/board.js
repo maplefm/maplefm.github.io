@@ -2848,6 +2848,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function lvRange() { var a = $("lv-min").value, b = $("lv-max").value; return [a === "" ? null : +a, b === "" ? null : +b]; }
   function visible() {
     var q = boardQ().trim().toLowerCase(), low = $("f-low").checked, onlySold = $("f-sold").checked, onlyBids = $("f-bids").checked, cash = $("f-cash").checked, cls = +$("cls").value || 0, lr = lvRange();
+    // the server's list is made over 7 days without the spot holders: neither choice changes it, so the 7 days are said and neither is offered.
+    // They come back when this page builds the list itself from the listings.
+    var own = !(D.snap || D.preview) || !!D.engine || hasRaw(); $("win").hidden = $("fspot").hidden = !own; $("fwin7").hidden = own; if (!own) { $("win").value = "7"; $("f-spot").checked = false; }
     var fon = low || !cash || $("f-spot").checked || onlySold || onlyBids || lr[0] != null || lr[1] != null || $("win").value !== "7";
     $("fon").hidden = !fon;
     $("spotn").textContent = "Junk put up at silly prices to hold a shop spot" + (D.spotN ? " · " + fmt(D.spotN) + ($("f-spot").checked ? " shown" : " left out") : "");
@@ -3293,12 +3296,15 @@ function holdNote(seen, post, bits, t, open, rec) {
     return { quick: nice(quick), fair: nice(fair), patient: nice(patient), low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, why: why.join("; ") };
   }
   // removed game items remember when they were removed; hovering the item in game again brings it back
-  var GAME = [], HIDE = loadLS("fm-sell-hide", {});
+  var GAME = [], HOVER = false, HIDE = loadLS("fm-sell-hide", {});
   Object.keys(HIDE).forEach(function (k) { if (HIDE[k] === 1) HIDE[k] = Math.floor(Date.now() / 1000); });
   function gameKey(g) { return g.i + "|" + JSON.stringify(g.x || {}); }
   function loadGame() {
     var src = ""; try { src = localStorage.getItem("fm-sell-src") || ""; } catch (e) {}
     $("sell-src").value = src;
+    // the hovered items come only with the raw listings: without them there is nothing to load, so it isn't offered
+    HOVER = Array.prototype.some.call($("sell-src").options, function (o) { return o.value && ((BUNDLE && BUNDLE[o.value]) || ENG_SELL[o.value]); });
+    $("sell-hover").hidden = $("sell-refresh").hidden = !HOVER;
     if (!src) { GAME = []; return Promise.resolve(); }
     var x = (BUNDLE && BUNDLE[src]) || ENG_SELL[src]; GAME = Array.isArray(x) ? x : []; return Promise.resolve();
   }
@@ -3358,7 +3364,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     rich($("count"), rows.length && !D.preview ? rows.length + " items, about " + M(total) + " at sell fast prices" : "");
     $("sell-clear").disabled = !rows.length;
     if (SELL_NEW) { SELL_NEW = null; var ja = tb.querySelector("tr.justadded"); if (ja && ja.getBoundingClientRect().top < 0) ja.scrollIntoView({ block: "center", behavior: "smooth" }); }
-    $("sell-help").textContent = noRoom() ? NOROOM_SAY : "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
+    $("sell-help").textContent = noRoom() ? NOROOM_SAY : !HOVER ? "" : "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
   }
   var SELL_NEW = null;
   function addSell(name, q) {
@@ -5472,9 +5478,12 @@ function holdNote(seen, post, bits, t, open, rec) {
       for (var e = ip; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) keep.push([e, e.scrollTop]);
       [":scope > .lbuy", ".salesw .list"].forEach(function (q) { var x = ip.querySelector(q); if (x && x.scrollTop > 0) keep.push([q, x.scrollTop]); });
     }
-    var was = ip && ip.dataset.item;
+    var was = ip && ip.dataset.item, same = ip && was && was === state.sel;
+    // new prices draw the card again: a wrong-price report being written stays open, with its words and the cursor
+    var rep = same && ip.querySelector(".wrongf"), at = rep && rep.contains(document.activeElement) ? document.activeElement : null, cut = at && at.selectionStart;
     try { renderItem1(); } finally { RIW = 0; }
-    if (ip && was && was === state.sel) keep.forEach(function (k) { var x = typeof k[0] === "string" ? ip.querySelector(k[0]) : k[0]; if (x) x.scrollTop = k[1]; });
+    if (rep) { var rb = ip.querySelector(".wrongl"), rf = rb && rb.closest(".ifoot"); if (rf) { rf.parentNode.insertBefore(rep, rf); if (at) { at.focus({ preventScroll: true }); if (cut != null) at.setSelectionRange(cut, cut); } } }
+    if (same) keep.forEach(function (k) { var x = typeof k[0] === "string" ? ip.querySelector(k[0]) : k[0]; if (x) x.scrollTop = k[1]; });
     if (ip) ip.dataset.item = state.sel || "";
   }
   function renderItem1() {
@@ -5766,17 +5775,22 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // the same sorts as the column headings, as a menu people can see: "Sort by  Last seen"
   var SORTMENU = [["seen", "Last seen"], ["price", "Lowest price"], ["-price", "Highest price"], ["stock", "Most in stock"], ["where", "Channel and room"], ["shop", "Shop name"]];
-  function sortMenu() {
+  // Stock says something only when a row shows more than 1 there: shops of one each, and sets (a set shows 1, its size stands
+  // under the price), get no column of 1s to sort by
+  function stocked(rows) { return rows.some(function (x) { return !(x.n > 1) && x.q > 1; }); }
+  function sortKey(key, stk, home) { return !stk && key.replace(/^-/, "") === "stock" ? home : key; }
+  function sortMenu(stk) {
     var lab = el("label", "lsortm"); lab.appendChild(el("span", null, "Sort by"));
     var sel = el("select"); sel.setAttribute("aria-label", "Sort Where to buy");
-    SORTMENU.forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; if (BUYSORT === o[0]) op.selected = true; sel.appendChild(op); });
+    SORTMENU.forEach(function (o) { if (o[0] === "stock" && !stk) return; var op = el("option", null, o[1]); op.value = o[0]; if (BUYSORT === o[0]) op.selected = true; sel.appendChild(op); });
     if (!SORTMENU.some(function (o) { return o[0] === BUYSORT; })) { var cur = el("option", null, "Custom (" + (SORTS[BUYSORT.replace(/^-/, "")] || ["column"])[0].toLowerCase() + ")"); cur.value = BUYSORT; cur.selected = true; sel.appendChild(cur); }
     sel.addEventListener("change", function () { BUYSORT = sel.value; renderItem(); });
     lab.appendChild(sel); return lab;
   }
-  function listHead(mode) {
-    var cur = mode === "buy" ? BUYSORT : SALESORT, h = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales"));
+  function listHead(mode, stk) {
+    var cur = mode === "buy" ? BUYSORT : SALESORT, h = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales") + (stk ? "" : " nostk"));
     ["price", "stock", "shop", "where", "seen"].forEach(function (k) {
+      if (k === "stock" && !stk) return;
       var on = cur.replace(/^-/, "") === k, desc = cur.charAt(0) === "-", nat = SORTS[k][1];
       var b = el("button", "lsort" + (on ? " on" : ""), mode === "sales" && k === "seen" ? "Sold" : mode === "sales" && k === "shop" ? "Seller" : SORTS[k][0]); b.type = "button";
       if (on) { var up = (nat > 0) !== desc; b.appendChild(el("span", "lsarr", up ? "▲" : "▼")); b.setAttribute("aria-sort", up ? "ascending" : "descending"); }
@@ -5965,7 +5979,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (/^Equip/.test(DBK[nr[5]] || "") && !nr[4]) { var nbt = baseText(nr[0]); if (nbt) { var nbl = el("p", "baseln"); nbl.appendChild(el("b", null, "Base ")); nbl.appendChild(document.createTextNode(nbt.t)); nt.appendChild(nbl); } }
       var nv = vendor(nr[0]); if (nv) { var nvl = el("p", "vend"); nvl.appendChild(document.createTextNode("Vendor price ")); nvl.appendChild(money(nv)); nvl.appendChild(document.createTextNode(" each")); nt.appendChild(nvl); }
       nh.appendChild(nt); ip.appendChild(nh);
-      ip.appendChild(el("p", "note nosale", "No sales yet. Try Last 30 days in Filters, or open a shop that sells it with FM Watcher running."));
+      ip.appendChild(el("p", "note nosale", "No sales seen yet. To scan a listing, open the shop with FM Watcher running."));
       return;
     }
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
@@ -6060,11 +6074,12 @@ function holdNote(seen, post, bits, t, open, rec) {
       tabs.appendChild(b);
     });
     wt.appendChild(tabs);
-    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu());
+    var stk = stocked(buyRows); BUYSORT = sortKey(BUYSORT, stk, "seen");
+    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu(stk));
     ip.appendChild(wt);
     buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
-    ip.appendChild(listHead("buy"));
-    var ls = el("div", "list lbuy");
+    ip.appendChild(listHead("buy", stk));
+    var ls = el("div", "list lbuy" + (stk ? "" : " nostk"));
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
     var cheapest = buyRows.filter(function (x) { return !x.chat && x.st !== "sold"; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     // the highlighted row is the one the headline shows, when it is in the list (Stage 5); an equip priced clean keeps its own
@@ -6084,7 +6099,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // Recent sales, in the same place as Where to buy when its tab is picked
     var sw = { box: el("section", "salesw ltab-sales"), open: soldView }; sw.body = sw.box; if (!soldView) sw.box.hidden = true;
     if (sw.open) {
-      if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
+      if (sales.length) { var stk2 = stocked(sales); SALESORT = sortKey(SALESORT, stk2, "seen"); sw.body.appendChild(listHead("sales", stk2)); var sl = el("div", "list lsales" + (stk2 ? "" : " nostk")); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
       else sw.body.appendChild(el("p", "note", "No sales seen yet."));
     }
     ip.appendChild(sw.box);
@@ -6284,7 +6299,9 @@ function holdNote(seen, post, bits, t, open, rec) {
           box.textContent = ""; box.appendChild(el("b", null, "Thanks, sent. We check every report."));
         }).catch(function () { go.disabled = false; msg.textContent = "Couldn't send. Try again in a minute."; });
       });
-      var foot = ip.querySelector(".ifoot"); ip.insertBefore(box, foot); ta.focus();
+      // the button can sit inside the More stats fold: the box opens right above the row the button is in
+      var foot = a.closest(".ifoot"); if (foot && foot.parentNode) foot.parentNode.insertBefore(box, foot); else ip.appendChild(box);
+      ta.focus();
     });
     return a;
   }
@@ -6320,7 +6337,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       });
       if (mine.length > 5) { var m = el("a", "mkr mkmore", "All " + mine.length + " listings →"); m.href = "/market.html#q=" + encodeURIComponent(showName(n)); box.appendChild(m); }
       if (ip.querySelector(":scope > .salesw")) { ip.insertBefore(box, ip.querySelector(":scope > .salesw")); return; }   // listings-first card: right under Where to buy
-      if (late) ip.insertBefore(box, ip.querySelector(".ifoot")); else ip.insertBefore(box, ip.children[1] || null);   // the card may have redrawn since: its own foot
+      if (late) ip.insertBefore(box, ip.querySelector(":scope > .ifoot")); else ip.insertBefore(box, ip.children[1] || null);   // the card may have redrawn since: its own foot
     };
     // already loaded: drawn with the card in the same frame; still on its way: added at the card's foot when it lands
     if (MKT.L) { addMkt(MKT.L); if (Date.now() - MKT.at > 60000) mktLoad(); } else mktLoad().then(addMkt);
@@ -7786,6 +7803,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }).catch(function () { $("fb-msg").textContent = "Couldn't send. Check your connection and try again."; }).then(function () { b.disabled = false; });
     });
   })();
+  $("m-items").addEventListener("click", function () { closeMenus(); location.href = "/items/"; });
   $("m-contrib").addEventListener("click", function () { closeMenus(); location.href = "contribute.html"; });
   $("m-short").addEventListener("click", function () { closeMenus(); location.href = "shortcuts.html"; });
   $("m-bot").addEventListener("click", function () { closeMenus(); location.href = "bot/"; });
@@ -7963,7 +7981,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var m = /[#&]plog=([bs]),(\d+),(\d+),([^&]+)/.exec(location.hash); if (!m) return;
     var item = ""; try { item = decodeURIComponent(m[4]); } catch (e) { return; }
     setTimeout(function () {
-      try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); } catch (e) {}
+      try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); if (+m[2]) $("pos-paid").value = (+m[2]).toLocaleString("en-US"); } catch (e) {}
       try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
     }, 900);
   })();
@@ -8677,7 +8695,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (meta && !meta.querySelector(".cgo")) {
         var mk = function (t, href) { var a = el("a", "cgo", t); a.href = href; a.setAttribute("data-go", ""); return a; };
         var pg = /[?&]page=([a-z0-9-]+)/.exec(location.search);   // the page around the card knows when the item has its own page
-        if (pg || ITEMPAGES[CARD]) meta.insertBefore(mk("Full page", "/item/" + (pg ? pg[1] : itemSlug(CARD)) + "/"), meta.firstChild);
+        if (pg || ITEMPAGES[CARD]) meta.insertBefore(mk("Full page", "/item/" + (pg ? pg[1] : itemSlug(CARD)) + "/" + (WORLD !== "Windia" ? "?w=" + WORLD.toLowerCase() : "")), meta.firstChild);   // in the card's world
         meta.insertBefore(mk("Price board", "/" + (WORLD !== "Windia" ? "?w=" + WORLD.toLowerCase() : "") + "#item=" + encodeURIComponent(CARD)), meta.firstChild);
       }
       cardSay({ ready: 1, at: d.snapAt || 0 }); return;

@@ -133,6 +133,12 @@ jobs:
           node tests/maple-island-faults.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
+      # Dec 22 2026: Back between maps, shared routes, quest links under the top bar, and the
+      # item window's Full page in Zenith. Uses /tmp/world.json from the step above.
+      - name: Back, shared links and the top bar keep the visitor's place (maps, routes, quest links, Zenith item window)
+        env:
+          FIXTURE: market-a
+        run: node tests/nav-place.cjs /tmp/world.json
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -165,6 +171,13 @@ jobs:
         run: node tests/pages-ux.cjs /tmp/ip
       - name: Every weekly recap has the site's search box
         run: python3 tests/recap-search.py
+      - name: Controls that change nothing are not offered
+        run: node tests/dead-controls.cjs
+      # Nov 28 to Dec 22 2026: the button opened nothing on ordinary items, and no test pressed it
+      - name: Report a wrong price opens, keeps the note when sending fails and sends once
+        run: node tests/wrong-price-report.cjs
+      - name: Buttons that used to do nothing do what they say
+        run: node tests/quiet-buttons.cjs
       - run: node tools/smoke.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
@@ -518,6 +531,8 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/settings-size.mjs && node --experimental-sqlite tests/saved-size.mjs
+      - name: The item prices index hides what search, categories and Show all leave out (computer and phone)
+        run: node tests/items-index-filter.cjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:

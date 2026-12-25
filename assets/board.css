@@ -520,6 +520,7 @@ a.slink:hover { text-decoration-color: var(--accent); }
 .fbtn svg { width: 18px; height: 18px; }
 .fbtn .on { position: absolute; right: -2px; top: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); border: 2px solid var(--panel); }
 .fbox { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 270px; background: var(--panel); border: var(--bw) solid var(--wood); border-radius: 12px; box-shadow: var(--shadow); padding: 12px; display: grid; gap: 9px; }
+#fwin7 { margin: 0; font-size: .82rem; font-weight: 800; }
 .fbox h4 { margin: 2px 0 0; font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 900; }
 .tog { display: flex; gap: 9px; align-items: flex-start; font-weight: 800; font-size: .86rem; cursor: pointer; }
 .tog small { display: block; color: var(--muted); font-weight: 700; font-size: .72rem; }
@@ -1820,6 +1821,10 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .wtb small { color: var(--muted); font-weight: 700; font-size: .8rem; }
 .lhead, .ip .lbuy .li, .ip .lsales .li { display: grid; grid-template-columns: minmax(84px, 1.1fr) 74px minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr) 62px; gap: 0 10px; align-items: center; }
 .lhead.lhsales, .ip .lsales .li { grid-template-columns: minmax(84px, 1.1fr) 74px minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr); }
+/* no listing of more than one: no Stock column */
+.lhead.nostk, .ip .lbuy.nostk .li { grid-template-columns: minmax(84px, 1.1fr) minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr) 62px; }
+.lhead.lhsales.nostk, .ip .lsales.nostk .li { grid-template-columns: minmax(84px, 1.1fr) minmax(0, 2.6fr) minmax(118px, 1.5fr) minmax(64px, .8fr); }
+.nostk .lq { display: none; }
 .lhead { padding: 0 10px; min-height: 34px; border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--panel2); }
 .lhead + .list { border-top-left-radius: 0; border-top-right-radius: 0; }
 .lsort { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; font: 800 .7rem var(--body); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
@@ -1881,6 +1886,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 @media (max-width: 640px) {
   .lhead, .lhead.lhsales { grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 0 6px; }
   .ip .lbuy .li, .ip .lsales .li { grid-template-columns: 82px minmax(0, 1fr) auto; grid-template-areas: "p s w" "q s w" "n s a"; row-gap: 0; padding: 8px 10px; }
+  .lhead.nostk, .lhead.lhsales.nostk { grid-template-columns: repeat(4, auto); }
+  .ip .lbuy.nostk .li, .ip .lsales.nostk .li { grid-template-columns: 82px minmax(0, 1fr) auto; grid-template-areas: "p s w" "n s a"; }
   .ip .li .p { grid-area: p; } .ip .li .lq { grid-area: q; font-size: .72rem; color: var(--muted); } .ip .li .lq::after { content: " in stock"; }
   .ip .li .lshop { grid-area: s; } .ip .li .lwhere { grid-area: w; } .ip .li .lseen { grid-area: n; font-size: .7rem; } .ip .li .lact { grid-area: a; }
   .pin { min-height: 44px; }
