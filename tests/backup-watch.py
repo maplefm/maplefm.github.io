@@ -22,7 +22,7 @@ v = lambda f: B.verdict(f, NOW)
 ok("a fresh, checked copy passes", v(store())[0], v(store()))
 ok("the very first copy passes before any re-read", v(store((1,), checked=None))[0], v(store((1,), checked=None)))
 for n, f, say in [("no copy at all", {}, "no account backup"), ("the newest copy is 9 hours old", store((9, 15)), "9 hours old"), ("the copy is much smaller", store(state="review"), "smaller"), ("a new kind of record", store(state="incomplete"), "leave something out"),
-                  ("a stored copy is damaged", mark(store(), cid(NOW - 14 * 3600) + ".damaged", 3), "damaged"), ("the copies stopped being re-read", store(checked=9), "re-read"), ("a copy with no contents", store(parts=False), "no contents"),
+                  ("a stored copy is damaged", mark(store(), cid(NOW - 14 * 3600) + ".damaged", 3), "damaged"), ("the copies stopped being re-read", store(checked=9), "re-read"), ("a copy with no contents", store(parts=False), "no contents"), ("the newest copy has no result", {k: x for k, x in store().items() if k != B.ST + cid(NOW - 2 * 3600) + ".ok"}, "no result"),
                   ("runs keep failing: the reason is said", mark(store((9,)), cid(NOW - 3600) + ".failed-kv_list", 1), "kv list")]:
     r = v(f); ok(n + ": reported", r[0] is False and say in r[1], r)
 ok("damage found on a copy that is gone since is not repeated", v(mark(store(), "20260101T000000Z-0a1b2c3d.damaged", 3))[0])
