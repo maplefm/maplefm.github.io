@@ -85,7 +85,7 @@ jobs:
         run: |
           for f in tools/*.py; do python3 -m py_compile "$f"; done
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
           mkdir -p /tmp/wp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
@@ -638,7 +638,7 @@ jobs:
       - name: Every item page shows a Zenith player only Zenith's prices
         run: |
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
           node tests/item-world-all.cjs /tmp/summary-public.json /tmp/itemguide.json /tmp/world.json /tmp/summary-zenith-public.json
   backup-rehearsal:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
