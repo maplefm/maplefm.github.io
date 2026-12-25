@@ -8,7 +8,9 @@ can be added with FIXTURE_NAMES=/path/to/list (one name per line), for a local r
 Output is counts per file only; a matched name is never printed.
 
 Three checks:
-  1. tests/: none at all (as since Dec 19 2026).
+  1. tests/: no test file may hold more real names or tags than on the base, and a new test file holds none (Dec 25
+     2026: a scanner who joined the ladder under an ordinary English word failed every pull request, though no test
+     had changed). The count still in tests/ is printed beside it.
   2. every other tracked text file outside data/: no file may hold more than it does on the base (the pull request's
      target, or the commit before on a push to main). Old mentions are listed by count, new ones fail. A ratchet
      against the same name list on both sides, so a new scanner joining the ladder never fails an unrelated change.
@@ -91,9 +93,9 @@ def private_names():
     return {l.strip() for l in open(p) if l.strip()} if p and os.path.isfile(p) else set()
 
 
-def scan(files, names, tags):
-    """{file: hits}: a whole word that is a real name (case-insensitive, 3+ letters) or a real install tag (exact),
-    also as the start of a longer id ('1a2babcd' is install 1a2b)."""
+def scan_names(files, names, tags):
+    """{file: {name or tag: hits}}: a whole word that is a real name (case-insensitive, 3+ letters) or a real install
+    tag (exact), also as the start of a longer id ('1a2babcd' is install 1a2b). Kept in memory only, never printed."""
     low = {n.lower() for n in names if len(n) >= 3 and n.lower() not in ALLOW}
     out = {}
     for f in files:
@@ -101,11 +103,21 @@ def scan(files, names, tags):
             s = open(f, encoding="utf-8").read()
         except (UnicodeDecodeError, OSError):
             continue
-        n = sum(1 for w in re.findall(r"[A-Za-z0-9_]+", s) if w.lower() in low)
-        n += sum(1 for w in re.findall(r"(?<![0-9A-Za-z])([0-9a-f]{4})(?![0-9])", s) if w in tags)
-        if n:
-            out[f] = n
+        c = {}
+        for w in re.findall(r"[A-Za-z0-9_]+", s):
+            if w.lower() in low:
+                c[w.lower()] = c.get(w.lower(), 0) + 1
+        for w in re.findall(r"(?<![0-9A-Za-z])([0-9a-f]{4})(?![0-9])", s):
+            if w in tags:
+                c["#" + w] = c.get("#" + w, 0) + 1
+        if c:
+            out[f] = c
     return out
+
+
+def scan(files, names, tags):
+    """{file: hits}, the totals of scan_names."""
+    return {f: sum(c.values()) for f, c in scan_names(files, names, tags).items()}
 
 
 # the scanner itself, on made-up names first: a check that cannot find a planted name proves nothing
@@ -118,12 +130,16 @@ h = scan([os.path.join(d, x) for x in ("a.py", "b.mjs", "c.py")], {"Zorblax"}, {
 ok("the scan finds a planted name and tag, in any case, and passes made-up ones", h == {os.path.join(d, "a.py"): 3, os.path.join(d, "b.mjs"): 2}, str(sorted(h.values())))
 
 def ratchet(base, new, files, words, tags):
-    """[(file, base hits, new hits)] for every file that holds more real names or tags than on the base."""
-    hb = scan([os.path.join(base, f) for f in files if os.path.isfile(os.path.join(base, f))], words, tags)
-    hn = scan([os.path.join(new, f) for f in files], words, tags)
+    """[(file, base hits, new hits)] for every file in which any one real name or tag stands more often than on the
+    base (Dec 25 2026, 02's F1: per file only, swapping an ordinary-word name for another real name kept the total and
+    passed). Second value: {file: total hits} on the new side."""
+    hb = scan_names([os.path.join(base, f) for f in files if os.path.isfile(os.path.join(base, f))], words, tags)
+    hn = scan_names([os.path.join(new, f) for f in files], words, tags)
     hb = {os.path.relpath(k, base): v for k, v in hb.items()}
     hn = {os.path.relpath(k, new): v for k, v in hn.items()}
-    return sorted((f, hb.get(f, 0), n) for f, n in hn.items() if n > hb.get(f, 0)), hn
+    up = sorted((f, sum(hb.get(f, {}).values()), sum(c.values())) for f, c in hn.items()
+                if any(k > hb.get(f, {}).get(w, 0) for w, k in c.items()))
+    return up, {f: sum(c.values()) for f, c in hn.items()}
 
 
 # the ratchet on made-up files: same count passes, one more fails, a new file with a tag fails, fewer passes, and a
@@ -136,6 +152,28 @@ for root, body in ((b, {"x.js": "// Zorblax read it\n", "y.py": "a = 1\n", "z.js
 up, _ = ratchet(b, n, ["x.js", "y.py", "z.js", "board.js", "w.md"], {"Zorblax"}, {"9c9c"})
 ok("the ratchet fails only what grew: a new name, a new file with a tag, a returning tag table",
    up == [("board.js", 0, 1), ("w.md", 0, 1), ("y.py", 0, 1)], str([(a, c, e) for a, c, e in up]))
+
+# tests/ on made-up files: a ladder name that is an ordinary word already in a test passes; the same word added once
+# more, a planted name in an existing test and a planted name in a new test file each fail
+tb, tn = tempfile.mkdtemp(), tempfile.mkdtemp()
+for root, body in ((tb, {"t1.py": "ponder = 1  # ponder it\n", "t2.mjs": "// nothing here\n"}),
+                   (tn, {"t1.py": "ponder = 1  # ponder it\n", "t2.mjs": "// nothing here\n", "t3.py": "x = 1\n"}),):
+    for f, t in body.items():
+        open(os.path.join(root, f), "w").write(t)
+same, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Ponder", "Zorblax"}, set())
+ok("tests: a new ladder name that is an ordinary word already in a test does not fail an unrelated change", same == [], str(same))
+open(os.path.join(tn, "t1.py"), "w").write("ponder = 1  # ponder it, ponder\n")
+open(os.path.join(tn, "t2.mjs"), "w").write("// Zorblax scanned it\n")
+open(os.path.join(tn, "t3.py"), "w").write('rows = [{"who": "zorblax"}]\n')
+up, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Ponder", "Zorblax"}, set())
+ok("tests: the word once more, a planted name in an old test and one in a new test file all fail",
+   sorted(f for f, _, _ in up) == ["t1.py", "t2.mjs", "t3.py"], str(up))
+open(os.path.join(tn, "t1.py"), "w").write("ponder = 1  # Zorblax it\n")
+open(os.path.join(tn, "t2.mjs"), "w").write("// nothing here\n")
+open(os.path.join(tn, "t3.py"), "w").write("x = 1\n")
+up, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Ponder", "Zorblax"}, set())
+ok("tests: one ordinary-word match swapped for a planted real name fails, though the file's total stayed the same (02's F1)",
+   [f for f, _, _ in up] == ["t1.py"], str(up))
 
 names = ranks_names()
 ok("the public ranks ladder was read (a check that could not read it is not a pass)", bool(names), "" if names else "could not read " + LIVE)
@@ -153,10 +191,7 @@ if "--path" in sys.argv:
     sys.exit(1 if fails else 0)
 
 tracked = subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, text=True).stdout.split()
-files = [os.path.join(ROOT, f) for f in tracked if f.startswith("tests/") and re.search(r"\.(py|mjs|cjs|js|json|txt|md|sh|ya?ml)$", f) and not f.endswith("fixture-names.py")]
-hits = scan(files, words, tags)
-ok("no real scanner name or install tag in %d test files (%d names, %d tags checked)" % (len(files), len(words), len(tags)),
-   not hits, "; ".join("%s: %d" % (os.path.relpath(f, ROOT), n) for f, n in sorted(hits.items())))
+testfiles = [f for f in tracked if f.startswith("tests/") and re.search(r"\.(py|mjs|cjs|js|json|txt|md|sh|ya?ml)$", f) and not f.endswith("fixture-names.py")]
 
 # the rest of the public code, against the base
 pub = [f for f in tracked if not f.startswith(("tests/", "data/")) and re.search(TEXT, f)]
@@ -208,7 +243,11 @@ ok("the base (%s) was read (a ratchet with nothing to compare is not a pass)" % 
    (arc.stderr.decode(errors="replace")[-200:] + (" | git fetch: " + fetch_err[-1] if fetch_err else "")))
 if arc.returncode == 0:
     up, now = ratchet(base, ROOT, pub, words, tags)
-    ok("no public file holds more real scanner names or install tags than on %s (%d files checked)" % (ref, len(pub)),
+    ok("no real scanner name or install tag stands more often in any public file than on %s (%d files checked; totals shown)" % (ref, len(pub)),
        not up, "; ".join("%s: %d -> %d" % (f, a, c) for f, a, c in up))
     print("     older mentions still in public code: %d in %d files (counts only; lower them, never raise them)" % (sum(now.values()), len(now)))
+    up, now = ratchet(base, ROOT, testfiles, words, tags)
+    ok("no real scanner name or install tag stands more often in any test file than on %s, and no new test file holds one (%d files, %d names, %d tags checked; totals shown)" % (ref, len(testfiles), len(words), len(tags)),
+       not up, "; ".join("%s: %d -> %d" % (f, a, c) for f, a, c in up))
+    print("     matches still in tests: %d in %d files (counts only; a name that is also an ordinary word goes in ALLOW, a real name is replaced)" % (sum(now.values()), len(now)))
 sys.exit(1 if fails else 0)
