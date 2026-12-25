@@ -91,10 +91,10 @@ r = H.pump(*prices(), True, Mon.now); ok("fresh prices and scans in both worlds:
 r = H.pump(*prices(age_z=2000), True, Mon.now); ok("only Zenith's prices old: only that is bad", [k for k, v in r.items() if v[0] is False] == ["prices-zenith"])
 r = H.pump(*prices(rows=5), True, Mon.now); ok("a nearly empty price file is bad", r["prices-windia"][0] is False)
 r = H.pump(*prices(), False, Mon.now); ok("prices not saved online are bad", r["prices-windia"][0] is False and r["prices-zenith"][0] is False)
-r = H.pump(*prices(scan_z=7 * 3600), True, Mon.now); ok("no Zenith shops for 7 hours: only that is bad", [k for k, v in r.items() if v[0] is False] == ["scans-zenith"], r["scans-zenith"][1])
-r = H.pump(*prices(scan=5 * 3600), True, Mon.now); ok("a feed quiet for 5 hours is not yet an alarm", r["scans-windia"][0] is True and r["scans-zenith"][0] is True)
+r = H.pump(*prices(scan_z=4 * 3600), True, Mon.now); ok("no Zenith shops for 4 hours: only that is bad", [k for k, v in r.items() if v[0] is False] == ["scans-zenith"], r["scans-zenith"][1])
+r = H.pump(*prices(scan=2.5 * 3600), True, Mon.now); ok("a feed quiet for 2.5 hours is not yet an alarm", r["scans-windia"][0] is True and r["scans-zenith"][0] is True)
 r = H.pump(*prices(scan_z=None), True, Mon.now); ok("no Zenith shops at all: bad", r["scans-zenith"][0] is False)
-r = H.pump(*prices(scan=350 * 60, src_age=1200), True, Mon.now); ok("the report's own age counts", r["scans-windia"][0] is False)
+r = H.pump(*prices(scan=170 * 60, src_age=1200), True, Mon.now); ok("the report's own age counts", r["scans-windia"][0] is False)
 r = H.pump(*prices(src_age=9000), True, Mon.now); ok("an old report on the feeds is unknown", r["scans-windia"][0] is None and r["prices-windia"][0] is True)
 Y, YY = "2026-12-21", "2026-12-20"; N = 1797950000
 ok("night good: both copies done and yesterday saved", H.vault("success", "success", Y, N)["vault"][0] is True, H.vault("success", "success", Y, N))

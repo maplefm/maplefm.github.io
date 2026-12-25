@@ -4,6 +4,21 @@
 (function () {
   var DETAIL = /^\/(item|quest|monster|map|crafting|guides)\/[^/]+\/$/;
   var here = location.pathname;
+  // A link that opened the other world (?w=zenith, from Discord say) keeps it from page to page: without this the next
+  // page went back to the saved world's prices. Only while it differs from the saved one, and never over a link that
+  // names a world itself.
+  (function () {
+    var w = (/[?&]w=(windia|zenith)\b/i.exec(location.search) || [])[1], mine = "";
+    try { mine = localStorage.getItem("fm-world") || "Windia"; } catch (e) {}
+    if (!w || w.toLowerCase() === mine.toLowerCase()) return;
+    function keep(e) {
+      var a = e.target && e.target.closest && e.target.closest("a[href]"); if (!a) return;
+      var u; try { u = new URL(a.href); } catch (x) { return; }
+      if (u.origin !== location.origin || u.searchParams.has("w") || (u.pathname === here && u.hash) || !/(^|\/)([^/.]*|[^/]+\.html)$/.test(u.pathname)) return;
+      u.searchParams.set("w", w.toLowerCase()); a.href = u.pathname + u.search + u.hash;
+    }
+    ["pointerdown", "keydown", "click"].forEach(function (t) { document.addEventListener(t, keep, true); });
+  })();
   if (!DETAIL.test(here)) return;
   var title = (document.querySelector("h1") || {}).textContent || document.title.split(" · ")[0];
   title = String(title).replace(/\s+price$/i, "").trim();

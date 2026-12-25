@@ -101,6 +101,7 @@ if got is not None:
 tmp = tempfile.mkdtemp(prefix="partner-name-")
 try:
     shutil.copytree(os.path.join(ROOT, "tools"), os.path.join(tmp, "tools"))
+    os.makedirs(os.path.join(tmp, "worker", "src")); shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(tmp, "worker", "src"))      # the head start's rules, which ranks.py reads
     os.makedirs(os.path.join(tmp, "data"))
     json.dump({"unpaid_tags": ["9c9c"], "rank_as": {"9c9c": "Maya"}}, open(os.path.join(tmp, "data", "pay.json"), "w"))
     scans = os.path.join(tmp, "scans"); os.makedirs(scans)

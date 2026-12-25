@@ -96,6 +96,11 @@ h2::before{display:none}h2{padding-left:0}
   .ptabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
   .lay.tabbed section.blk[data-tab]:not(.head):not(.on){display:none}
   .qlist ul{max-height:none}
+  /* the tab bar comes with a script: its room is kept from the first moment, so the cards don't move down when it arrives.
+     Only where a bar will come: two cards or more besides the header (in one column, or in two), and not in the mini window */
+  html:not(.mini) .lay[data-tabs]:not(.tabbed,:has(.ptabs)):is(:has(.blk[data-tab]:not(.head)~.blk[data-tab]:not(.head)),:has(.col:nth-child(1)>.blk[data-tab]:not(.head)):has(.col:nth-child(n+2)>.blk[data-tab]:not(.head)),:has(.col:nth-child(2)>.blk[data-tab]:not(.head)):has(.col:nth-child(n+3)>.blk[data-tab]:not(.head)))::before{content:"\a0";order:-1;margin:0 0 2px;padding:15px 0;font:700 .88rem Inter,system-ui,sans-serif;line-height:normal}
+  .lay[data-tabs]:not(.tabbed) .blk.head{order:-2}
+  .lay[data-first="Exits"]:not(.tabbed) .blk:not(.head,.exits){order:1}   /* a map page opens on its exits */
 }
 
 /* map pages (assets/mapnav.js): every exit labeled on the minimap with its number */

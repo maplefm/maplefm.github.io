@@ -18,7 +18,7 @@ def obs_for(scans):
         argv = sys.argv
         sys.argv = ["report.py", d, db, os.path.join(d, "out.json")]
         try:
-            g = {"__name__": "report_reader"}
+            g = {"__name__": "report_reader", "__file__": os.path.join(ROOT, "tools", "report.py")}
             exec(compile(SRC[:CUT], "report.py", "exec"), g)
         finally:
             sys.argv = argv
