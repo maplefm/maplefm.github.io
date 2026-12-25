@@ -156,22 +156,22 @@ ok("the ratchet fails only what grew: a new name, a new file with a tag, a retur
 # tests/ on made-up files: a ladder name that is an ordinary word already in a test passes; the same word added once
 # more, a planted name in an existing test and a planted name in a new test file each fail
 tb, tn = tempfile.mkdtemp(), tempfile.mkdtemp()
-for root, body in ((tb, {"t1.py": "give = 1  # give it time\n", "t2.mjs": "// nothing here\n"}),
-                   (tn, {"t1.py": "give = 1  # give it time\n", "t2.mjs": "// nothing here\n", "t3.py": "x = 1\n"}),):
+for root, body in ((tb, {"t1.py": "ponder = 1  # ponder it\n", "t2.mjs": "// nothing here\n"}),
+                   (tn, {"t1.py": "ponder = 1  # ponder it\n", "t2.mjs": "// nothing here\n", "t3.py": "x = 1\n"}),):
     for f, t in body.items():
         open(os.path.join(root, f), "w").write(t)
-same, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Give", "Zorblax"}, set())
+same, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Ponder", "Zorblax"}, set())
 ok("tests: a new ladder name that is an ordinary word already in a test does not fail an unrelated change", same == [], str(same))
-open(os.path.join(tn, "t1.py"), "w").write("give = 1  # give it time, give\n")
+open(os.path.join(tn, "t1.py"), "w").write("ponder = 1  # ponder it, ponder\n")
 open(os.path.join(tn, "t2.mjs"), "w").write("// Zorblax scanned it\n")
 open(os.path.join(tn, "t3.py"), "w").write('rows = [{"who": "zorblax"}]\n')
-up, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Give", "Zorblax"}, set())
+up, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Ponder", "Zorblax"}, set())
 ok("tests: the word once more, a planted name in an old test and one in a new test file all fail",
    sorted(f for f, _, _ in up) == ["t1.py", "t2.mjs", "t3.py"], str(up))
-open(os.path.join(tn, "t1.py"), "w").write("give = 1  # Zorblax it time\n")
+open(os.path.join(tn, "t1.py"), "w").write("ponder = 1  # Zorblax it\n")
 open(os.path.join(tn, "t2.mjs"), "w").write("// nothing here\n")
 open(os.path.join(tn, "t3.py"), "w").write("x = 1\n")
-up, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Give", "Zorblax"}, set())
+up, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Ponder", "Zorblax"}, set())
 ok("tests: one ordinary-word match swapped for a planted real name fails, though the file's total stayed the same (02's F1)",
    [f for f, _, _ in up] == ["t1.py"], str(up))
 
