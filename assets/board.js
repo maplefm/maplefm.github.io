@@ -1511,11 +1511,17 @@
     // A scroll whose tier was cut off joins the tier it's priced like, when one is close.
     var byN = {}; L.forEach(function (l) { if (!l.tl && !l.b) (byN[l.i] || (byN[l.i] = [])).push(l.u); });
     // The hover text gives the success rate, and the rate tells the tier: 100% Lesser, 60% Intermediate, 10% Greater.
+    // Chaos scrolls succeed 10% of the time too, so a 10% says Greater or Chaos (Dec 25 2026: Chaos scrolls, 3-30x the
+    // Greater's price, were filed as Greater): a row read as Chaos stays Chaos, the hover's own tier word ("...Scroll:
+    // Chaos") decides a cut-off tier, and without it the tier whose price the listing sits on, when both are known.
     var RATE = { 100: "Lesser", 60: "Intermediate", 10: "Greater" };
     var rateTier = {};
     L.forEach(function (l) {
       var t = l.x && RATE[l.x.SUCCESS];
       if (!t) return;
+      if (t === "Greater" && / Scroll: Chaos$/.test(l.i)) return;      // the row's own tier agrees with its 10%
+      var hw = (l.xt || []).map(function (x) { var m = /Scroll: (Lesser|Intermediate|Greater|Chaos)\b/.exec(x); return m ? m[1] : ""; }).filter(Boolean)[0];
+      if (l.tl && hw === "Chaos" && t === "Greater") t = "Chaos";      // a row read as Greater keeps Greater: its 10% agrees
       var b = l.tl ? l.i : splitTier(l.i).b;
       if (!/Scroll$/.test(b)) {     // the row name was cut off, but the hover text has the full name
         var full = (l.xt || []).map(function (x) { var m = /([A-Za-z][A-Za-z.\- ]+Scroll)\b/.exec(x); return m ? m[1].trim() : ""; }).filter(Boolean)[0];
@@ -1534,6 +1540,10 @@
       if (nt && nt !== t && /Scroll$/.test(b)) {
         var an = byN[b + ": " + nt], ar = byN[b + ": " + t];
         if (an && ar && an.length >= 3 && ar.length >= 3 && Math.abs(Math.log(l.u / median(an))) < Math.abs(Math.log(l.u / median(ar)))) { delete l.x.SUCCESS; return; }
+      }
+      if (l.tl && t === "Greater" && !hw && /Scroll$/.test(b) && DB[b.toLowerCase() + ": chaos"]) {
+        var ag = byN[b + ": Greater"], ac = byN[b + ": Chaos"];
+        if (ag && ac && ag.length >= 3 && ac.length >= 3 && Math.abs(Math.log(l.u / median(ac))) < Math.abs(Math.log(l.u / median(ag)))) t = "Chaos";
       }
       if (/Scroll$/.test(b) && tieredBase(b)) { l.i = b + ": " + t; l.tl = false; rateTier[String(l.s).toLowerCase() + "|" + b + "|" + l.p] = t; }
     });
@@ -1610,7 +1620,7 @@
     L.forEach(function (l) {
       if (!l.tl) return;
       var best = "", bd = Math.log(2.5);
-      ["Lesser", "Intermediate", "Greater", "Superior"].forEach(function (t) { var n = l.i + ": " + t, a = byN[n]; if (!a || a.length < 2) return; var d = Math.abs(Math.log(l.u / median(a))); if (d < bd) { bd = d; best = n; } });
+      ["Lesser", "Intermediate", "Greater", "Superior", "Chaos"].forEach(function (t) { var n = l.i + ": " + t, a = byN[n]; if (!a || a.length < 2) return; var d = Math.abs(Math.log(l.u / median(a))); if (d < bd) { bd = d; best = n; } });
       if (best) { l.i = best; l.tl = false; }
       else if (!/\u2026$/.test(l.i)) l.i = l.i + "\u2026";   // tier still unknown: a cut-off name, kept out of the table like other cut-offs
     });
