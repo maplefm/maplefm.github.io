@@ -5,7 +5,10 @@
 import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import fs from "fs"; import path from "path";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE = process.env.ROOT || HERE;
 const rq = createRequire(import.meta.url), pw = rq("playwright"), fx = rq("./fixture.cjs");
-const { makeRig, token, IDS } = await import(pathToFileURL(path.join(process.env.WORKER_ROOT || SITE, "tests/signedin/rig.mjs")).href);
+const { makeRig: rigFor, token, IDS } = await import(pathToFileURL(path.join(process.env.WORKER_ROOT || SITE, "tests/signedin/rig.mjs")).href);
+// The server takes 60 saves of a build an hour from one account and counts them in this process, so the cases would use up each
+// other's. Every made-up server gets accounts with ids of its own (the last two digits still say which one it is)
+let rigs = 0; const makeRig = (o) => { rigs++; for (const k of Object.keys(IDS)) IDS[k] = "9" + String(rigs).padStart(15, "0") + IDS[k].slice(-2); return rigFor(o); };
 if (fx.mode !== "replay") { console.log("FAIL saved-quests needs FIXTURE=<pack>"); process.exit(1); }
 const ONLY = (process.env.ONLY || "").split(",").filter(Boolean); let n = 0, bad = 0;
 const ok = (id, t, c, x) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + id + " " + t + (c ? "" : " | " + JSON.stringify(x))); };
@@ -571,6 +574,16 @@ const CASES = {
     { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }, got = []; await two(rig); await link(x, rig, a); const p = await build(x), other = await token(IDS.club);
       a.sees = (w, who) => { if (w === "GET /me") a.cookie = other; else if (w.startsWith("POST")) got.push(who); }; await level(p, 46); await wait(1500);
       ok("otherbuild", "someone else signs in between the page's question and its save: it reaches the account it was made for", (await strThere(rig)) === 46 && (await strThere(rig, "club")) === 55 && got[0] === "member", { first: await strThere(rig), theirs: await strThere(rig, "club"), got }); await x.close(); }
+  },
+  // the server takes no more saves from this account for the rest of the hour: the page says so, keeps the change and sends it later
+  async buildlimit() {
+    const [x, rig] = await sameClock(), a = { who: "member" }, bar = (p) => p.evaluate(() => { const e = document.getElementById("savebar"); return e.hidden ? "" : e.textContent; }); await link(x, rig, a); let last = 0;
+    for (let k = 0; k < 60; k++) last = (await rig.call("/me/build", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", lv: 0, str: 44 }) })).status;
+    const p = await build(x); await level(p, 46); await wait(1500);
+    ok("buildlimit", "refused: the page says it isn't saved, and the change stays in this browser", last === 200 && /^Not saved to your account yet.*kept in this browser/.test(await bar(p)) && (await str(p)) === 46 && (await strThere(rig)) === 44, { last, bar: await bar(p), here: await str(p), account: await strThere(rig) });
+    await p.reload(); await wait(3500); ok("buildlimit", "the same after a refresh", /^Not saved to your account yet/.test(await bar(p)) && (await str(p)) === 46, { bar: await bar(p), here: await str(p) });
+    rig.step(3600); for (const t = NOW(); NOW() - t < 40000 && (await strThere(rig)) !== 46;) await wait(500);
+    ok("buildlimit", "the next hour: it reaches the account by itself, and the page says so", (await strThere(rig)) === 46 && (await str(p)) === 46 && !/^Not saved/.test(await bar(p)), { bar: await bar(p), here: await str(p), account: await strThere(rig) }); await x.close();
   },
   // an old change that was kept isn't offered over what the player did later
   async lateroverold() {
