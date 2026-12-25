@@ -1,4 +1,4 @@
-"""Archive separation by period (Cycle 8, R5): the old repository is never changed, the new one starts from an exact
+"""Archive separation by period: the old repository is never changed, the new one starts from an exact
 copy of its last state, history reads across the boundary as one, and the stream copy carries on across it without a
 gap or a repeat. Made-up repositories and rows only; test-only key; in-memory store."""
 import contextlib, gzip, io, json, os, shutil, subprocess, sys, tempfile
@@ -41,7 +41,12 @@ old_head = A.head(old)
 # seed
 new = os.path.join(base, "new"); g(base, "init", "-q", "-b", "live", new)
 g(new, "config", "uploadpack.allowFilter", "true"); g(new, "config", "uploadpack.allowAnySHA1InWant", "true")
+# the seed commit's own date is fixed too (Dec 25 2026: it took the wall clock, so once real time passed NOW the stream
+# copy's "before today" cut hid the seed and the planted fault "reads the seed as a publish" went uncaught)
+os.environ["GIT_AUTHOR_DATE"] = os.environ["GIT_COMMITTER_DATE"] = "@%d +0000" % (T0 + 99999)
 s = A.seed(old, new, "2027", "maplefm/clubfm-archive", now=T0 + 99999)
+for k in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"): os.environ.pop(k)
+ok("seed: its commit date is the test's own, not the wall clock", int(g(new, "log", "-1", "--format=%ct", "live").strip()) == T0 + 99999)
 ok("seed: the old repository is unchanged (every ref, every commit)", refs(old) == before)
 ok("seed: the new repository has exactly one commit, with no parent", g(new, "rev-list", "--count", "live").strip() == "1" and A.seed_commit(new) == s)
 ln = A.lineage(new)

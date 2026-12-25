@@ -1,4 +1,4 @@
-"""Archive separation by period (Development Cycle 8, R5): start a new archive repository for a new period from the
+"""Archive separation by period: start a new archive repository for a new period from the
 last state of the old one, without deleting or rewriting anything in the old one, and read across periods as one.
 
 The old repository is never changed: no branch, commit or file is removed or rewritten. The new one starts with ONE

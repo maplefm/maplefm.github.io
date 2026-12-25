@@ -1,4 +1,4 @@
-"""Planted faults for archive separation (Cycle 8, R5): copies tools/ to a temp folder, changes one line of
+"""Planted faults for archive separation: copies tools/ to a temp folder, changes one line of
 tools/archsplit.py or tools/streamvault.py at a time, and runs tests/archsplit.py against the copy (ARCHSPLIT_DIR).
 A fault counts as caught only when the check named for it fails and nothing crashes. The unchanged copy must pass."""
 import os, re, shutil, subprocess, sys, tempfile
