@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Player saves · Club FM admin</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<style>
+:root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--ok:#16794a;--bad:#b42318;--hi:#efe8ff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#120e1d;--card:#1c1730;--fg:#efe9ff;--mut:#a59fbf;--line:#2e2747;--acc:#a78bfa;--ok:#4ade80;--bad:#f87171;--hi:#2a2050;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0)) 48px max(16px,env(safe-area-inset-left,0))}
+.wrap{max-width:760px;margin:0 auto}
+header{padding:18px 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+h1{font-size:1.2rem;margin:0}
+h2{font-size:.8rem;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.st{font-size:.85rem;color:var(--mut)}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.c b{display:block;font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.c b.txt{font-size:1.05rem;line-height:1.9}
+.c span{color:var(--mut);font-size:.9rem}
+.c.ok b{color:var(--ok)}.c.bad b{color:var(--bad)}
+.note{color:var(--mut);font-size:.9rem;margin:10px 2px 0}
+a{color:var(--acc)}
+@media (max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Player saves</h1><span class="st" id="at" role="status"></span></header>
+<div id="gate" class="msg" hidden>Admin only. <a href="https://api.maplefm.gg/login?back=saves">Sign in with your Discord admin account</a>.</div>
+<div id="main" hidden></div>
+</div>
+<script>
+// counts only: the server's answer holds no name, id, item, price or address (worker/src/savedcheck.js)
+(function () {
+  var API = "https://api.maplefm.gg", TOK = ""; try { TOK = localStorage.getItem("fm-tok") || ""; } catch (e) {}
+  function $(id) { return document.getElementById(id); }
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+  var hm = /[#&]fmt=([^&]+)/.exec(location.hash);
+  if (hm) { TOK = decodeURIComponent(hm[1]); try { localStorage.setItem("fm-tok", TOK); } catch (e) {} }
+  if (location.hash) try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  function part(p) {
+    return fetch(API + "/admin/saved-check?part=" + p, { credentials: "include", cache: "no-store", headers: TOK ? { Authorization: "Bearer " + TOK } : {} })
+      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+  function num(n) { return n == null ? "?" : Number(n).toLocaleString("en-US"); }
+  // tone: "zero" = green at 0 and red above it
+  function block(title, cards, note) {
+    var m = $("main"), g = el("div", "grid"); m.appendChild(el("h2", null, title));
+    cards.forEach(function (c) { var d = el("div", "c" + (c[2] === "zero" ? (c[1] ? " bad" : " ok") : c[2] ? " " + c[2] : "")), t = typeof c[1] === "string"; d.appendChild(el("b", t ? "txt" : "", t ? c[1] : num(c[1]))); d.appendChild(el("span", null, c[0])); g.appendChild(d); });
+    m.appendChild(g); if (note) m.appendChild(el("p", "note", note));
+  }
+  Promise.all(["settings", "saves", "accounts", "alerts"].map(part)).then(function (r) {
+    var s = r[0], v = r[1], a = r[2], l = r[3], near = (s.characters["54,000 to 59,999 (at the old limit)"] || 0), links = a.scanners.missingFromTheAccount + a.characters.missingFromTheAccount + a.twitch.missingFromTheAccount;
+    $("main").hidden = false; $("at").textContent = "Totals only, " + new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
+    block("Accounts", [["Registered", a.accounts], ["With saved items", s.withInventory], ["With saved trades", s.withTrades], ["Close to the size limit", s.nearLimit]]);
+    block("Saves, last 30 days", [["Failed", v.failed, "zero"], ["Two devices at once", v.conflicts], ["Of those, combined", v.settled], ["Accounts to look at", v.accountsWithACopyToLookAt]], "A save that fails because the database is down can't be counted here.");
+    block("What we could put back", [["Earlier copies", v.earlierCopies], ["Accounts that have one", v.accountsWithEarlierCopies], ["Second copies late now", v.secondCopiesLate, "zero"], [v.backup ? "Accounts in the backup of " + new Date(v.backup.at * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric" }) + " ET" : "Backup", v.backup ? v.backup.accounts : "None yet", v.backup && !v.backup.late ? "ok" : "bad"]]);
+    // nothing stored can prove one, so Confirmed is only raised by hand
+    block("Losses before this update", [["Confirmed", 0], ["Suspected: list stopped at the old limit", near], ["Suspected: link missing from its account", links], ["Suspected: alert that never sends", l.neverSent]], "Entries one device overwrote on another left no trace, so how many is unknown.");
+  }).catch(function (e) { if (e.message === "gate") { $("gate").hidden = false; return; } $("main").hidden = false; $("main").textContent = ""; $("main").appendChild(el("div", "msg", "Couldn't load the totals. Reload to try again.")); });
+})();
+</script>
+</body>
+</html>
