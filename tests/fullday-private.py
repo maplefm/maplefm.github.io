@@ -140,6 +140,14 @@ def checks(tool):
            "a trial first run on Jan 14 starts on Jan 14")
         # a lost start.json does not start the two weeks again: the oldest comparison written says when it began
         if os.path.exists(os.path.join(out, "start.json")): os.remove(os.path.join(out, "start.json"))
+        code, so, se = run(tool, [led, items, store, out, "--now", at(13)])
+        ok(so.strip() == "full-day comparison: written privately", "with start.json lost, day 14 still writes (the start is not taken a day early)")
+        open(os.path.join(out, "start.json"), "w").write("{not json")
+        code, so, se = run(tool, [led, items, store, out, "--now", at(13)])
+        ok(so.strip() == "full-day comparison: written privately", "a damaged start.json falls back to the oldest comparison: day 14 still writes")
+        code, so, se = run(tool, [led, items, store, out, "--now", at(14)])
+        ok(so.strip() == "full-day comparison: trial over, nothing written", "a damaged start.json still ends the trial on day 15")
+        os.remove(os.path.join(out, "start.json"))
         code, so, se = run(tool, [led, items, store, out, "--now", at(20)])
         ok(so.strip() == "full-day comparison: trial over, nothing written" and not os.path.exists(os.path.join(out, "start.json")),
            "with start.json lost, the oldest comparison still ends the trial")
@@ -172,6 +180,8 @@ FAULTS = [
     ("trial never ends", 'if today > end:', 'if False:'),
     ("trial one day long too many", 'timedelta(days=TRIAL_DAYS - 1)', 'timedelta(days=TRIAL_DAYS)'),
     ("start never kept", 'if not os.path.exists(os.path.join(a.out, "start.json")):', 'if False:'),
+    ("lost start a day early", 'return (datetime.date.fromisoformat(days[0]) + datetime.timedelta(days=1)).isoformat() if days else None', 'return days[0] if days else None'),
+    ("damaged start crashes", 'except (OSError, ValueError, KeyError, TypeError): pass', 'except OSError: pass'),
     ("lost start restarts", 'return (datetime.date.fromisoformat(days[0]) + datetime.timedelta(days=1)).isoformat() if days else None', 'return None'),
     ("starts any time", 'if today > LAST_START:', 'if False:'),
     ("sets counted as unknown", 'if i // 10000 in (207, 233): return "set"', 'pass'),
