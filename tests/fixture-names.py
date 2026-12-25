@@ -8,7 +8,9 @@ can be added with FIXTURE_NAMES=/path/to/list (one name per line), for a local r
 Output is counts per file only; a matched name is never printed.
 
 Three checks:
-  1. tests/: none at all (as since Dec 19 2026).
+  1. tests/: no test file may hold more real names or tags than on the base, and a new test file holds none (Dec 25
+     2026: a scanner who joined the ladder under an ordinary English word failed every pull request, though no test
+     had changed). The count still in tests/ is printed beside it.
   2. every other tracked text file outside data/: no file may hold more than it does on the base (the pull request's
      target, or the commit before on a push to main). Old mentions are listed by count, new ones fail. A ratchet
      against the same name list on both sides, so a new scanner joining the ladder never fails an unrelated change.
@@ -137,6 +139,22 @@ up, _ = ratchet(b, n, ["x.js", "y.py", "z.js", "board.js", "w.md"], {"Zorblax"},
 ok("the ratchet fails only what grew: a new name, a new file with a tag, a returning tag table",
    up == [("board.js", 0, 1), ("w.md", 0, 1), ("y.py", 0, 1)], str([(a, c, e) for a, c, e in up]))
 
+# tests/ on made-up files: a ladder name that is an ordinary word already in a test passes; the same word added once
+# more, a planted name in an existing test and a planted name in a new test file each fail
+tb, tn = tempfile.mkdtemp(), tempfile.mkdtemp()
+for root, body in ((tb, {"t1.py": "give = 1  # give it time\n", "t2.mjs": "// nothing here\n"}),
+                   (tn, {"t1.py": "give = 1  # give it time\n", "t2.mjs": "// nothing here\n", "t3.py": "x = 1\n"}),):
+    for f, t in body.items():
+        open(os.path.join(root, f), "w").write(t)
+same, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Give", "Zorblax"}, set())
+ok("tests: a new ladder name that is an ordinary word already in a test does not fail an unrelated change", same == [], str(same))
+open(os.path.join(tn, "t1.py"), "w").write("give = 1  # give it time, give\n")
+open(os.path.join(tn, "t2.mjs"), "w").write("// Zorblax scanned it\n")
+open(os.path.join(tn, "t3.py"), "w").write('rows = [{"who": "zorblax"}]\n')
+up, _ = ratchet(tb, tn, ["t1.py", "t2.mjs", "t3.py"], {"Give", "Zorblax"}, set())
+ok("tests: the word once more, a planted name in an old test and one in a new test file all fail",
+   sorted(f for f, _, _ in up) == ["t1.py", "t2.mjs", "t3.py"], str(up))
+
 names = ranks_names()
 ok("the public ranks ladder was read (a check that could not read it is not a pass)", bool(names), "" if names else "could not read " + LIVE)
 names = (names or set()) | pay_names() | private_names()
@@ -153,10 +171,7 @@ if "--path" in sys.argv:
     sys.exit(1 if fails else 0)
 
 tracked = subprocess.run(["git", "-C", ROOT, "ls-files"], capture_output=True, text=True).stdout.split()
-files = [os.path.join(ROOT, f) for f in tracked if f.startswith("tests/") and re.search(r"\.(py|mjs|cjs|js|json|txt|md|sh|ya?ml)$", f) and not f.endswith("fixture-names.py")]
-hits = scan(files, words, tags)
-ok("no real scanner name or install tag in %d test files (%d names, %d tags checked)" % (len(files), len(words), len(tags)),
-   not hits, "; ".join("%s: %d" % (os.path.relpath(f, ROOT), n) for f, n in sorted(hits.items())))
+testfiles = [f for f in tracked if f.startswith("tests/") and re.search(r"\.(py|mjs|cjs|js|json|txt|md|sh|ya?ml)$", f) and not f.endswith("fixture-names.py")]
 
 # the rest of the public code, against the base
 pub = [f for f in tracked if not f.startswith(("tests/", "data/")) and re.search(TEXT, f)]
@@ -211,4 +226,8 @@ if arc.returncode == 0:
     ok("no public file holds more real scanner names or install tags than on %s (%d files checked)" % (ref, len(pub)),
        not up, "; ".join("%s: %d -> %d" % (f, a, c) for f, a, c in up))
     print("     older mentions still in public code: %d in %d files (counts only; lower them, never raise them)" % (sum(now.values()), len(now)))
+    up, now = ratchet(base, ROOT, testfiles, words, tags)
+    ok("no test file holds more real scanner names or install tags than on %s, and no new test file holds one (%d files, %d names, %d tags checked)" % (ref, len(testfiles), len(words), len(tags)),
+       not up, "; ".join("%s: %d -> %d" % (f, a, c) for f, a, c in up))
+    print("     matches still in tests: %d in %d files (counts only; a name that is also an ordinary word goes in ALLOW, a real name is replaced)" % (sum(now.values()), len(now)))
 sys.exit(1 if fails else 0)
