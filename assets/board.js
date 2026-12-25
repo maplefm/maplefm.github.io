@@ -1521,7 +1521,6 @@
       if (!t) return;
       if (t === "Greater" && / Scroll: Chaos$/.test(l.i)) return;      // the row's own tier agrees with its 10%
       var hw = (l.xt || []).map(function (x) { var m = /Scroll: (Lesser|Intermediate|Greater|Chaos)\b/.exec(x); return m ? m[1] : ""; }).filter(Boolean)[0];
-      if (l.tl && hw === "Chaos" && t === "Greater") t = "Chaos";      // a row read as Greater keeps Greater: its 10% agrees
       var b = l.tl ? l.i : splitTier(l.i).b;
       if (!/Scroll$/.test(b)) {     // the row name was cut off, but the hover text has the full name
         var full = (l.xt || []).map(function (x) { var m = /([A-Za-z][A-Za-z.\- ]+Scroll)\b/.exec(x); return m ? m[1].trim() : ""; }).filter(Boolean)[0];
@@ -1534,6 +1533,9 @@
           if (bk.length === 1) { var row = DB[bk[0] + ": " + t.toLowerCase()] || DB[Object.keys(DB).filter(function (k) { return k.indexOf(bk[0] + ": ") === 0; })[0]]; if (row) b = String(row[0]).split(": ")[0]; }
         }
       }
+      // a cut-off tier whose hover names Chaos is Chaos, when the item list has that Chaos scroll (a row read as Greater keeps
+      // Greater: its 10% agrees, and the hover may be the next row's)
+      if (l.tl && hw === "Chaos" && t === "Greater" && /Scroll$/.test(b) && DB[b.toLowerCase() + ": chaos"]) t = "Chaos";
       // the row's own tier comes from its icon; a popup rate that disagrees wins only when the price agrees with it
       // (a 10% scroll at the 10% price, carrying a 60% popup from the next row, stays a 10%: no fake 80% deal)
       var nt = !l.tl && splitTier(l.i).t;
