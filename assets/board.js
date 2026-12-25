@@ -985,6 +985,8 @@
     var n = String(raw || "").replace(/Â/g, "").replace(/â€\S?/g, "").replace(/[‘’]/g, "'").replace(/[“”—–]/g, "").replace(/¥/g, "V");
     var cut = /\(name cut off\)\s*$|\.{2,}[\s.,;]*$|…[\s.,;]*$/.test(n), tl = /\(tier cut off\)\s*$/.test(n);
     n = n.replace(/\((name|tier) cut off\)\s*$/, "").replace(/(\.{2,}|…)[\s.,;]*$/, "");
+    // a real item's own name is no misreading: "White Seal Pillow" is not a Scroll, "Rusty Screw" not one either
+    if (!cut && !tl && DB[n.replace(/\s+/g, " ").trim().toLowerCase()]) return { s: n.replace(/\s+/g, " ").trim(), cut: false, tl: false };
     n = n.replace(/(^|[\s-])(?:[VY][VvWwYy]+|v[VvWwYy]+|W[WwVv]+)(?=[a-z])/g, "$1W");
     n = n.replace(/\bS[ce][xcr]?[oa][l1|][l1|]?(?=[:\s]|$)/g, "Scroll");                 // "Sexoll", "Scoll"
     n = n.replace(/\s+(?:to|t0|TO|T0)\s+S\w{0,3}\s*$/, "");                               // "Garnet TO SELL" from chat
@@ -1066,9 +1068,10 @@
   // hour, so a name's place can still change as more spellings of it come in.
   var CNC = { cl: {}, out: {}, db: -1, at: 0 }, NAMES_IN = null;
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
-  var CLEANV = 7;   // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
+  var CLEANV = 8;   // 8: real item names kept as they are; names worked out again when the item list grows (Dec 24 2026)
+                    // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
                     // 7: names settled while the list held id 0 stand-ins for Zelya’s statues are worked out again (Dec 11 2026)
-  window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV }; };
+  window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV, db: CNC.db, made: CNC.at }; };
   // the cheapest equip listed now, for build guides (owner's call, Dec 4 2026): exactly the card's Cheapest now
   // (shownBest: shop listings only, nothing seen gone or sold, no misread slices of typical, the clean copy on an equip
   // priced clean, fresh first), so the guide's pill and the card it opens always show the same number.
@@ -1085,12 +1088,15 @@
   window.fmQA = { statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
   // the server runs this same page and publishes the tidied spelling of every raw name it saw; seeded here, the
   // first build only has to tidy names that are new since
-  function seedNames() { if (NAMES_IN && NAMES_IN.v === CLEANV && DBN && !Object.keys(CNC.cl).length) { CNC = { cl: NAMES_IN.cl, out: NAMES_IN.out || {}, db: DBK.length, at: Date.now() }; NAMES_IN = null; } }
+  // only for the same item list: a name worked out before the list knew its item (a new patch's Snowman Cape) is worked
+  // out again. The pump's build keeps the time the list was worked out, so its hourly redo happens although it seeds
+  // every run; a visitor's page counts the hour from its own start, so no phone redoes the whole list on opening
+  function seedNames() { if (NAMES_IN && NAMES_IN.v === CLEANV && DBN && NAMES_IN.db === DBN && !Object.keys(CNC.cl).length) { CNC = { cl: NAMES_IN.cl, out: NAMES_IN.out || {}, db: DBN, at: PUMP_BUILD ? +NAMES_IN.made || 0 : Date.now() }; NAMES_IN = null; } }
   fetch(LIVE + "data/names.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.cl && Date.now() - (j.at || 0) < 2 * 864e5) { NAMES_IN = j; mark("namesIn"); seedNames(); } }).catch(function () {});
   function canonAll(raws) {
     var cl = {}, cnt = {}, spell = {}, known = {};
-    var fresh = CNC.db !== DBK.length || Date.now() - CNC.at > 36e5;
-    if (fresh) { CNC = { cl: {}, out: {}, db: DBK.length, at: Date.now() }; }
+    var fresh = CNC.db !== DBN || Date.now() - CNC.at > 36e5;
+    if (fresh) { CNC = { cl: {}, out: {}, db: DBN, at: Date.now() }; }
     KNOWN.forEach(function (k) { known[k.toLowerCase()] = k; });
     Object.keys(raws).forEach(function (r) {
       if (CNC.cl[r]) { var c0 = cl[r] = CNC.cl[r]; if (!c0.cut) { var k0 = c0.s.toLowerCase(); cnt[k0] = (cnt[k0] || 0) + raws[r]; var sp0 = spell[k0] || (spell[k0] = {}); sp0[c0.s] = (sp0[c0.s] || 0) + raws[r]; } return; }
@@ -8475,6 +8481,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
   // raw listings, or a world whose board can't be fetched, reloads the old way.
   var WBOARD = {}, WSWITCH = 0, WNEWS = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
+  if (/&picked=1(&|$)/.test(location.search)) { PICKED = WORLD; try { history.replaceState(history.state, "", location.pathname + location.search.replace(/&picked=1(?=&|$)/, "") + location.hash); } catch (e) {} }
   function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
@@ -8495,7 +8502,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
   }
   function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
-  function worldGo(w) { try { localStorage.setItem("fm-world", w); } catch (e) {} location.href = "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()); }
+  // Where the browser can't keep the pick, the address carries it over the reload; the page takes "picked" out at once,
+  // so a copied address is a plain link
+  function worldGo(w) {
+    try { localStorage.setItem("fm-world", w); } catch (e) {}
+    location.href = "/" + (savedWorld() !== w ? "?w=" + w.toLowerCase() + "&picked=1" : w === "Windia" ? "" : "?w=" + w.toLowerCase());
+  }
   function worldBoard(w) {
     if (WBOARD[w]) return Promise.resolve(WBOARD[w]);
     if (WBOARD["p" + w]) return WBOARD["p" + w];

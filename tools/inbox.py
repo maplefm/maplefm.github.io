@@ -32,6 +32,7 @@ KEEP_EACH = (8, 8)            # of every item, this many newest open and newest 
 # once a day that went over is past (older than yesterday), open listings in it are mostly gone from the game: it keeps
 # its sales and one open copy of each item. Dec 7 2026: without this the boards grew 18% (Windia) and 58% (Zenith)
 OLD_ROWS_DOC, OLD_EACH = 16000, (1, 4)
+KEEP_BOTH = 2000              # sold rows another scanner reported sold too, kept on top of a day's limit: at most this many
 MAX_ROWS_ID = 200000         # per scanner across the kept days; at 80,000 a full-time scanner lost its oldest days within 4 days
 # names for watchers whose config.json has none, keyed by the hashed id (hid), never the id itself
 NAMES = {"85eefd149a011f8f": "Yinisera"}
@@ -421,10 +422,39 @@ def payloads(rows, block, now):
     return out
 
 
-def trim_day(rows, cap=None, each=None, sales_first=False):
+def listing(r):
+    """The listing a row speaks of, whoever read it: seller, item, price, bundle size and world."""
+    return (str(r.get("s") or "").lower(), str(r.get("i") or "").lower(), r.get("p"), r.get("q") or 1, r.get("w") or "")
+
+
+def sold_elsewhere(ids):
+    """day -> {listing: the scanners who reported it sold}, from shop days that were never over the limit (so one busy
+    feed never makes another busy feed keep everything)."""
+    out = {}
+    for h, me in ids.items():
+        for key, doc in me["docs"].items():
+            day, src = key.split("|", 1)
+            if src != "watcher-shop" or key in (me.get("trim") or {}) or len(doc["rows"]) > MAX_ROWS_DOC: continue
+            for r in doc["rows"].values():
+                if r.get("so") and r.get("k") != "b": out.setdefault(day, {}).setdefault(listing(r), set()).add(h)
+    return out
+
+
+def near(both, h, key):
+    """The listings another scanner than h reported sold on a shop day's date, the day before or the day after."""
+    day, src = key.split("|", 1); got = set()
+    if src != "watcher-shop" or not both: return got
+    d = datetime.date.fromisoformat(day)
+    for n in (-1, 0, 1):
+        got |= {k for k, who in both.get((d + datetime.timedelta(days=n)).isoformat(), {}).items() if who - {h}}
+    return got
+
+
+def trim_day(rows, cap=None, each=None, sales_first=False, both=()):
     """A scanner's day, cut to cap rows: the newest few of every item (open and sold apart, each world apart), then
     whatever was seen last (sales_first: every sale before any more open listings). Until Dec 7 2026 the first 40,000 rows of the UTC day stayed and the rest were dropped: the
-    partner sends 200,000 to 280,000 a day, so nothing he found between about 9 PM and 7 PM Eastern was ever stored."""
+    partner sends 200,000 to 280,000 a day, so nothing he found between about 9 PM and 7 PM Eastern was ever stored.
+    both: listings another scanner reported sold; their sold rows stay as well, on top of cap (the newest KEEP_BOTH)."""
     cap = MAX_ROWS_DOC if cap is None else cap; each = KEEP_EACH if each is None else each
     if len(rows) <= cap: return rows
     seen, order = {}, []
@@ -432,7 +462,8 @@ def trim_day(rows, cap=None, each=None, sales_first=False):
         so = bool(r.get("so")); g = (r.get("i"), r.get("w") or "", so); n = seen[g] = seen.get(g, 0) + 1
         order.append((n if n <= each[so] else max(each) + (1 if so or not sales_first else 2), len(order), k))
     order.sort()
-    return {k: rows[k] for _, _, k in order[:cap]}
+    more = sorted((o[1], o[2]) for o in order[cap:] if both and rows[o[2]].get("so") and listing(rows[o[2]]) in both)[:KEEP_BOTH]
+    return {k: rows[k] for k in [o[2] for o in order[:cap]] + [k for _, k in more]}
 
 
 def merge(state, rows, block=()):
@@ -572,13 +603,19 @@ def merge(state, rows, block=()):
                     del doc["rows"][k]; n += 1
         if n: print("taken back:", n, "rows,", why)
     # each scanner's day cut to MAX_ROWS_DOC; "trim" keeps how many were sent, for scanner health
-    for me in ids.values():
+    both = sold_elsewhere(ids)
+    for h, me in ids.items():
         for key, doc in me["docs"].items():
             n = len(doc["rows"])
             # only a day that went over is cut again once it's past; an ordinary scanner's days stay whole
             old = key[:10] < closed and (n > MAX_ROWS_DOC or key in (me.get("trim") or {}))
-            if n <= (OLD_ROWS_DOC if old else MAX_ROWS_DOC): continue
-            doc["rows"] = trim_day(doc["rows"], OLD_ROWS_DOC, OLD_EACH, True) if old else trim_day(doc["rows"])
+            doc.pop("top", None)
+            size, each = (OLD_ROWS_DOC, OLD_EACH) if old else (MAX_ROWS_DOC, KEEP_EACH)
+            if n <= size: continue
+            doc["rows"] = trim_day(doc["rows"], size, each, old, near(both, h, key))
+            # how many stayed on top of the limit, by world ("" is Windia): publish doesn't count them against MAX_ROWS_ID
+            for x in list(doc["rows"].values())[size:]:
+                top = doc.setdefault("top", {}); top[x.get("w") or ""] = top.get(x.get("w") or "", 0) + 1
             was = (me.setdefault("trim", {}).get(key) or {}).get("sent", 0)
             me["trim"][key] = {"at": now, "sent": max(n, was)}
         for key in [k for k in me.get("trim", {}) if k not in me["docs"] or k[:10] < cutoff]: del me["trim"][key]
@@ -696,7 +733,7 @@ def publish(state, world=None):
                 r = dict(doc["rows"][k]); r.pop("_o", None)
                 rows.append(infer(r, sid) if src == "watcher-shop" else r)
             if not rows and (world or doc["rows"]): continue   # every row was another world's
-            total += len(rows)
+            total += max(0, len(rows) - (doc.get("top") or {}).get(world or "", 0))
             if total > MAX_ROWS_ID:
                 break
             o = {"at": doc["at"], "src": src, "rows": rows, "who": names[sid], "inbox": sid[:4], "day": day}
