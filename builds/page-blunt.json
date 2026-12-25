@@ -428,11 +428,10 @@
      ]
     },
     {
-     "map": "L Forest I",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
-      "Ribbon Pig",
-      "Pig",
-      "Shroom"
+      "Green Mushroom",
+      "Slime"
      ]
     }
    ],
@@ -474,18 +473,18 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "West Rocky Mountain III",
      "monsters": [
       "Green Mushroom",
-      "Slime"
+      "Dark Axe Stump",
+      "Red Snail"
      ]
     },
     {
-     "map": "The Blue Mushroom Forest",
+     "map": "Ant Tunnel II",
      "monsters": [
-      "Blue Mushroom",
-      "Slime",
-      "Blue Snail"
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     }
    ],
@@ -532,15 +531,14 @@
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "The Burnt Land III",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Fire Boar",
+      "Dark Axe Stump"
      ]
     },
     {
-     "map": "The Burnt Land III",
+     "map": "The Burnt Land II",
      "monsters": [
       "Fire Boar",
       "Dark Axe Stump"
@@ -560,18 +558,18 @@
      ]
     },
     {
+     "map": "Line 1 (Area 2)",
+     "monsters": [
+      "Jr. Wraith",
+      "Stirge"
+     ]
+    },
+    {
      "map": "The Land of Wild Boar II",
      "monsters": [
       "Wild Boar",
       "Axe Stump",
       "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 2)",
-     "monsters": [
-      "Jr. Wraith",
-      "Stirge"
      ]
     }
    ],
@@ -579,34 +577,6 @@
   },
   {
    "levels": "40 to 44",
-   "maps": [
-    {
-     "map": "Line 2 (Area 1)",
-     "monsters": [
-      "Jr. Wraith",
-      "Jr. Necki"
-     ]
-    },
-    {
-     "map": "The Burnt Land IV",
-     "monsters": [
-      "Fire Boar",
-      "Lupin",
-      "Dark Axe Stump"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 2)",
-     "monsters": [
-      "Jr. Wraith",
-      "Stirge"
-     ]
-    }
-   ],
-   "tip": ""
-  },
-  {
-   "levels": "45 to 49",
    "maps": [
     {
      "map": "Line 2 (Area 1)",
@@ -635,8 +605,15 @@
    "tip": ""
   },
   {
-   "levels": "50 to 54",
+   "levels": "45 to 49",
    "maps": [
+    {
+     "map": "Line 2 (Area 1)",
+     "monsters": [
+      "Jr. Wraith",
+      "Jr. Necki"
+     ]
+    },
     {
      "map": "Remains (Tomb) I",
      "monsters": [
@@ -650,13 +627,33 @@
       "Tortie",
       "Clang"
      ]
+    }
+   ],
+   "tip": ""
+  },
+  {
+   "levels": "50 to 54",
+   "maps": [
+    {
+     "map": "Remains (Tomb) I",
+     "monsters": [
+      "Skeledog",
+      "Mummydog"
+     ]
     },
     {
-     "map": "Clang and Lorang",
+     "map": "Line 2 (Area 2)",
      "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
+     ]
+    },
+    {
+     "map": "Hot Sand",
+     "monsters": [
+      "Tortie",
+      "Clang"
      ]
     }
    ],
@@ -673,17 +670,17 @@
      ]
     },
     {
-     "map": "The Forest of Evil I",
-     "monsters": [
-      "Malady",
-      "Zombie Lupin"
-     ]
-    },
-    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
+     ]
+    },
+    {
+     "map": "The Forest of Evil I",
+     "monsters": [
+      "Malady",
+      "Zombie Lupin"
      ]
     }
    ],
@@ -700,18 +697,16 @@
      ]
     },
     {
-     "map": "Remains (Tomb) III",
-     "monsters": [
-      "Mummydog",
-      "Skeledog",
-      "Skeleton Soldier"
-     ]
-    },
-    {
      "map": "The Forest of Evil II",
      "monsters": [
       "Malady",
       "Zombie Lupin"
+     ]
+    },
+    {
+     "map": "Line 2 (Area 3)",
+     "monsters": [
+      "Wraith"
      ]
     }
    ],
@@ -729,19 +724,17 @@
      ]
     },
     {
-     "map": "Dilapidated Tomb",
+     "map": "Camp 1",
      "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Fairy 2"
+      "Skeleton Soldier",
+      "Officer Skeleton"
      ]
     },
     {
-     "map": "Dangerous Valley II",
+     "map": "Camp 3",
      "monsters": [
-      "Red Drake",
-      "Fire Boar",
-      "Copper Drake"
+      "Officer Skeleton",
+      "Skeleton Soldier"
      ]
     }
    ],

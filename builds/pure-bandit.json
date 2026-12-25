@@ -427,14 +427,13 @@
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest II",
+     "map": "Dungeon, Southern Forest III",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -453,17 +452,17 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Transfer Area",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Stirge"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Dark Cave",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
      ]
     }
    ],
@@ -510,18 +509,18 @@
      ]
     },
     {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
-     ]
-    },
-    {
      "map": "Dark Cave",
      "monsters": [
       "Stirge",
       "Horny Mushroom",
       "Zombie Mushroom"
+     ]
+    },
+    {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
      ]
     }
    ],
@@ -546,10 +545,10 @@
      ]
     },
     {
-     "map": "The Burnt Land II",
+     "map": "Line 2 (Area 1)",
      "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -557,33 +556,6 @@
   },
   {
    "levels": "35 to 39",
-   "maps": [
-    {
-     "map": "Line 2 (Area 1)",
-     "monsters": [
-      "Jr. Wraith",
-      "Jr. Necki"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 2)",
-     "monsters": [
-      "Jr. Wraith",
-      "Stirge"
-     ]
-    },
-    {
-     "map": "The Burnt Land III",
-     "monsters": [
-      "Fire Boar",
-      "Dark Axe Stump"
-     ]
-    }
-   ],
-   "tip": ""
-  },
-  {
-   "levels": "40 to 44",
    "maps": [
     {
      "map": "Line 2 (Area 1)",
@@ -611,7 +583,7 @@
    "tip": ""
   },
   {
-   "levels": "45 to 49",
+   "levels": "40 to 44",
    "maps": [
     {
      "map": "Line 2 (Area 1)",
@@ -640,6 +612,34 @@
    "tip": ""
   },
   {
+   "levels": "45 to 49",
+   "maps": [
+    {
+     "map": "Line 2 (Area 1)",
+     "monsters": [
+      "Jr. Wraith",
+      "Jr. Necki"
+     ]
+    },
+    {
+     "map": "Remains (Tomb) I",
+     "monsters": [
+      "Skeledog",
+      "Mummydog"
+     ]
+    },
+    {
+     "map": "Line 2 (Area 2)",
+     "monsters": [
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
+     ]
+    }
+   ],
+   "tip": ""
+  },
+  {
    "levels": "50 to 54",
    "maps": [
     {
@@ -651,16 +651,17 @@
      ]
     },
     {
+     "map": "The Forest of Evil II",
+     "monsters": [
+      "Malady",
+      "Zombie Lupin"
+     ]
+    },
+    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
-     ]
-    },
-    {
-     "map": "Line 2 (Area 3)",
-     "monsters": [
-      "Wraith"
      ]
     }
    ],
@@ -704,17 +705,17 @@
      ]
     },
     {
+     "map": "Camp 3",
+     "monsters": [
+      "Officer Skeleton",
+      "Skeleton Soldier"
+     ]
+    },
+    {
      "map": "The Forest of Evil I",
      "monsters": [
       "Malady",
       "Zombie Lupin"
-     ]
-    },
-    {
-     "map": "Hot Sand",
-     "monsters": [
-      "Tortie",
-      "Clang"
      ]
     }
    ],

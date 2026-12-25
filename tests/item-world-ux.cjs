@@ -1,8 +1,7 @@
-// Item pages by world (Nov 29 2026; every number since Dec 22 2026, SA-57). A page is built from Windia's numbers and
+// Item pages by world (Nov 29 2026; every number since Dec 22 2026). A page is built from Windia's numbers and
 // item/live.js turns it into the visitor's world, the one saved on the board (fm-world) or in ?w=. With Zenith picked:
 // 1. no number of Windia's may be left on the page, whatever Zenith's price is like: sure, clean gear, unsure, asked
-//    only, missing, slow to load or not loading at all. 571 pages mixed the two worlds' prices and 368 showed only
-//    Windia's before this;
+//    only, missing, slow to load or not loading at all;
 // 2. Zenith's own numbers are there and named;
 // 3. a Windia visitor's page is as it was built, with Windia's live numbers.
 // Uses real built pages, so a new Windia number added to the template fails here too: the ones in this checkout, which
@@ -12,6 +11,12 @@
 // Run: ITEM_PAGES=<freshly built pages> NODE_PATH=$(npm root -g) node tests/item-world-ux.cjs [chromium|webkit]
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = path.join(__dirname, "..");
 const which = process.argv[2] || "chromium";
+// The pages read the small prices-<world>.json and, when it can't be had, the big summary. By default only the big one
+// answers here; with SMALL=1 only the small one does, holding just the fields tools/vault.py puts in it.
+const SMALL = process.env.SMALL === "1";
+const FIELDS = SMALL && /^PRICES = \(([^)]*)\)/m.exec(fs.readFileSync(path.join(R, "tools", "vault.py"), "utf8"))[1].match(/\w+/g).concat("flags");
+const cut = (j) => !SMALL ? j : Object.assign({}, j, { rows: j.rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => FIELDS.includes(k)))) });
+const priceFile = (url) => { const m = (SMALL ? /\/live\/data\/prices-(windia|zenith)\.json/ : /\/live\/data\/summary-(?:(zenith)-)?public\.json/).exec(url); return m ? m[1] || "windia" : ""; };
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + x)); if (!c) fails++; };
 
 // the pages: one item with every plain part (List at, the answer sentence, the days, prices of other items) and one
@@ -29,9 +34,9 @@ const row = (item, x) => Object.assign({ item, kind: "sale", typ: 7770777, lo: 6
 const Z = {
   "sure, with List at": [{ v2p: [7990799, 5550555] }, { big: "6.66M to 8.88M", note: "Watched", v2p: "List at 7.99M · Good buy under 5.55M", grid: "Sells for 7.77M|Sales seen 41|Listings seen 63" }],
   "sure, without List at": [{}, { big: "6.66M to 8.88M", note: "Watched", v2p: "", grid: "Typical 7.77M|Sales seen 41|Listings seen 63" }],
-  "clean gear": [{ equip: true, basis: "clean", v2p: [7990799, 5550555], best: 6110611 }, { big: "6.66M to 8.88MClean", note: "Watched", v2p: "", grid: "Typical, clean 7.77M|Sales seen 41|Listings seen 63|Cheapest now 6.11M" }],
+  "clean gear": [{ equip: true, basis: "clean", v2p: [7990799, 5550555], best: 6110611 }, { big: "6.66M to 8.88MClean", note: "Watched", v2p: "", grid: "Typical, clean 7.77M|Sales seen 41|Listings seen 63" + (SMALL ? "" : "|Cheapest now 6.11M") }],
   "a lead": [{ conf: "lead", v2p: [7990799, 5550555] }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 41|Listings seen 63" }],
-  "asked only": [{ kind: "ask", salesN: 0, basis: "ask", conf: "lead" }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 0|Listings seen 63" }],
+  "asked only": [{ kind: "ask", salesN: 0, basis: "ask", conf: "lead" }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is from asking prices", v2p: "", grid: "Typical not sure yet|Sales seen 0|Listings seen 63" }],
   "too few sales": [{ salesN: 2 }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 2|Listings seen 63" }],
   "flagged": [{ check: true }, { big: "6.66M to 8.88M", note: "No sure typical yet, the range is what was seen", v2p: "", grid: "Typical not sure yet|Sales seen 41|Listings seen 63" }],
   "no price": [null, { big: "No Zenith price yet", note: "It fills in as players scan Zenith.", v2p: "", grid: "" }],
@@ -57,9 +62,10 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
         if (!file.startsWith(R) || !fs.existsSync(file)) return r.fulfill({ status: 204, body: "" });
         return r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".html") ? "text/html" : "application/octet-stream", body: fs.readFileSync(file) });
       }
-      const f = /\/live\/data\/([^?]+)/.exec(r.request().url()), send = (j) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(j) });
-      if (f && f[1] === "summary-public.json") return send({ at: Date.now(), world: "Windia", rows: [row(page.name, { typ: 3330333, lo: 2220222, hi: 4440444, v2p: [3550355, 2110211] })] });
-      if (f && f[1] === "summary-zenith-public.json") {
+      const f = /\/live\/data\/([^?]+)/.exec(r.request().url()), send = (j) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(j.rows ? cut(j) : j) });
+      const wf = priceFile(r.request().url());
+      if (wf === "windia") return send({ at: Date.now(), world: "Windia", rows: [row(page.name, { typ: 3330333, lo: 2220222, hi: 4440444, v2p: [3550355, 2110211] })] });
+      if (wf === "zenith") {
         if (zen === "500") return r.fulfill({ status: 500, headers: { "access-control-allow-origin": "*" }, body: "" });
         if (zen === "hang") return;   // never answered
         return send({ at: Date.now(), world: "Zenith", rows: zen ? [row(page.name, zen)] : [] });
@@ -120,7 +126,7 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
     const c = await b.newContext({ viewport: { width: 1280, height: 900 } }), serve = (r) => {
       const u = new URL(r.request().url()); if (u.pathname === `/item/${PLAIN.slug}/`) return r.fulfill({ status: 200, contentType: "text/html", body: PLAIN.html });
       const f = path.join(R, u.pathname.endsWith("/") ? u.pathname + "index.html" : u.pathname);
-      if (/summary-/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ at: Date.now(), rows: [row(PLAIN.name, /zenith/.test(u.pathname) ? {} : { typ: 3330333, lo: 2220222, hi: 4440444 })] }) });
+      if (priceFile(u.href)) return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ at: Date.now(), rows: [row(PLAIN.name, /zenith/.test(u.pathname) ? {} : { typ: 3330333, lo: 2220222, hi: 4440444 })] }) });
       return u.hostname === "maplefm.gg" && fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(f) }) : r.fulfill({ status: 204, body: "" });
     };
     await c.route(/^https?:\/\//, serve);
@@ -147,7 +153,7 @@ const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
     await c.route(/^https?:\/\//, async (r) => {
       const u = new URL(r.request().url()), f = path.join(R, u.pathname);
       if (u.pathname === `/item/${pg.slug}/`) return r.fulfill({ status: 200, contentType: "text/html", body: html });
-      if (/summary-/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ at: Date.now(), rows: [row(pg.name, /zenith/.test(u.pathname) ? {} : { typ: 3330333, lo: 2220222, hi: 4440444 })] }) });
+      if (priceFile(u.href)) return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ at: Date.now(), rows: [row(pg.name, /zenith/.test(u.pathname) ? {} : { typ: 3330333, lo: 2220222, hi: 4440444 })] }) });
       if (u.pathname === "/item/live.js") { await new Promise((y) => setTimeout(y, 1500)); if (fail) return r.abort().catch(() => {}); }
       return u.hostname === "maplefm.gg" && fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "application/javascript" : "text/css", body: fs.readFileSync(f) }).catch(() => {}) : r.fulfill({ status: 204, body: "" });
     });

@@ -1,13 +1,12 @@
 <!doctype html><html lang="en"><head>
 <script src="/assets/api.js?v=4"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quest Log · MapleStory Classic · Club FM</title>
+<link rel="preload" href="/assets/fonts/inter-1.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="description" content="Every MapleStory Classic quest at your level: what to bring, crafted items broken down to base materials, where each item drops, and what it costs on the Free Market.">
 <link rel="canonical" href="https://maplefm.gg/quests.html">
 <meta property="og:title" content="Quest Log · MapleStory Classic · Club FM"><meta property="og:description" content="Every quest at your level, what it needs, where to get it, and what it costs on the Free Market."><meta property="og:image" content="https://maplefm.gg/og.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Club FM Quest Log","url":"https://maplefm.gg/quests.html","applicationCategory":"GameApplication","operatingSystem":"Any","description":"Your MapleStory Classic quest log: what is open at your level, what you started, what each quest needs.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script><style>
 /*look*/
 :root{--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
@@ -38,7 +37,7 @@ a{color:var(--accent)}
 main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 img.px{image-rendering:pixelated;object-fit:contain}
 /* header: name, one line, then your level and class, saved for Quests and Training */
-.hero{padding:2px 0 0;display:grid;grid-template-columns:auto 1fr;gap:10px 28px;align-items:center}
+.hero{padding:2px 0 0;display:grid;grid-template-columns:fit-content(45%) minmax(0,1fr);gap:10px 28px;align-items:center}
 .hero h1{font:800 1.625rem/1.1 Outfit,sans-serif;margin:0}
 .hero p{margin:4px 0 0;color:var(--muted);font-size:.90625rem}
 .qrow .rwd{grid-column:2/-1;margin-top:-4px;display:flex;align-items:center;gap:5px;font-size:.8125rem;color:var(--ink);flex-wrap:wrap;min-width:0}
@@ -64,7 +63,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 @media (max-width:760px){.hero{grid-template-columns:1fr}}
 @media (min-width:761px) and (max-width:1179px){.hero{grid-template-columns:minmax(0,1fr) auto;align-items:start}.me{max-width:24rem}}
 /* computers: level, class and name in one line, what they mean right beside them */
-@media (min-width:1180px){.me{grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:center}.me .lvrow{grid-column:1;grid-row:1/3}.me .bar{grid-column:1;grid-row:3}.me small{grid-column:2}}
+@media (min-width:1180px){.me{grid-template-columns:fit-content(66%) minmax(8em,1fr);gap:4px 16px;align-items:center}.me .lvrow{grid-column:1;grid-row:1/3}.me .bar{grid-column:1;grid-row:3}.me small{grid-column:2}}
 /* tabs and filters: one row each, nothing to scroll past */
 .tabs{display:flex;gap:6px;margin:12px 0 2px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;min-height:35px;box-sizing:border-box;flex:1 1 100%}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;font:700 .90625rem Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center;white-space:nowrap}
@@ -217,6 +216,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   <div>
     <div class="fill" id="fill" hidden></div>
     <div class="fill" id="addq" hidden><span>Started a quest that isn't listed?</span><input type="text" id="addn" maxlength="60" placeholder="Its name, as the game shows it" aria-label="Quest name"><button type="button" id="addb">Add it</button></div>
+    <p class="note" id="wn" hidden></p>
     <div id="qs"><p class="empty">Loading quests…</p></div>
   </div>
   <aside class="side">
@@ -226,7 +226,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 </div>
 <p class="foot">Quests and rewards: MapleStory Classic game data, pictures via maplestory.io. Givers, drops, crafting and shops: <a class="lk" href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a>, CC BY-NC-SA 4.0. Drop rates measured by players. Prices: typical Club FM sales. Not affiliated with Nexon. <a class="lk" href="/terms.html">Terms</a></p>
 </main>
-<script src="/assets/questreport.js?v=2"></script>
+<script src="/assets/questreport.js?v=4"></script>
+<script src="/assets/fmprice.js?v=5"></script>
 <script>
 (function () {
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/", ACCT = "https://api.maplefm.gg", IO = "https://maplestory.io/api/MCW/1/";
@@ -364,6 +365,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   $("addn").addEventListener("keydown", function (e) { if (e.key === "Enter") $("addb").click(); });
   function stateOf(n) { return LOG.done[n] ? "done" : LOG.doing[n] ? "doing" : ""; }
 
+  // the world the prices are from (assets/fmprice.js), said wherever this page shows one
+  var FM = window.fmWorld + " FM", FREEM = window.fmWorld + " Free Market", NOPRICE = false, HOME = window.fmWorld === "Windia";
   var Q = [], G = {}, IDS = {}, PRICE = {}, BYID = {}, MOBIMG = {}, NEXT = {}, TAB = "open", FOCUS = 0, SHOWN = 40, OPEN = {};
   try { TAB = localStorage.getItem("fm-qtab") || "open"; } catch (e) {}
 
@@ -391,8 +394,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (!n && g.t) out.appendChild(el("span", null, "Found during the quest"));
     return out.childNodes.length ? out : null;
   }
-  // a price that says what it is: about X each on the FM, Y for all N (or not seen on the FM yet)
-  function fpSpan(name, qty) { var f = el("span", "fp"); f.dataset.fmq = qty; if (window.fmPriceFill) fmPriceFill(f, PRICE[name]); return f; }
+  // a price that says what it is: about X each on the FM, Y for all N (or not seen on the FM yet), with the world
+  function fpSpan(name, qty) { var f = el("span", "fp"); f.dataset.fmq = qty; if (NOPRICE) { f.textContent = "price didn't load"; f.classList.add("fpn"); } else if (window.fmPriceFill) fmPriceFill(f, PRICE[name]); return f; }
   // name, how many, FM price: fixed columns, the same on every row and every step of a crafting tree
   function qline(cls, name, qty, extra) {
     var l = el("div", cls), nm = el("span", "nm"), im = cls === "tl" && itemImg(name); if (im) nm.appendChild(im);   // a list row has its own big icon
@@ -429,7 +432,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       var buy = PRICE[name] ? PRICE[name] * qty : 0, mc = matCost(acc);
       if (buy || mc.c) {
         var vs = el("div", "vs"), b1 = el("div", buy && (mc.miss || buy <= mc.c) ? "best" : ""), b2 = el("div", !buy || (!mc.miss && mc.c < buy) ? "best" : "");
-        b1.appendChild(document.createTextNode("Buy " + qty + " on the FM")); b1.appendChild(el("strong", null, buy ? meso(buy) : "not traded yet"));
+        b1.appendChild(document.createTextNode("Buy " + qty + " in " + window.fmWorld)); b1.appendChild(el("strong", null, buy ? meso(buy) : "not traded yet"));
         b2.appendChild(document.createTextNode("Craft from scratch")); b2.appendChild(el("strong", null, meso(mc.c) + (mc.miss ? "+" : ""))); if (mc.miss) b2.appendChild(document.createTextNode(mc.miss + " item" + (mc.miss > 1 ? "s" : "") + " not traded yet"));
         vs.appendChild(b1); vs.appendChild(b2); mid.appendChild(vs);
       }
@@ -554,7 +557,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
         if (ex.length) bx.appendChild(el("div", null, ex.join(" · ")));
         b.appendChild(bx);
       }
-      var c = costOf(q); if (c) { var cp = el("p", "cost"); cp.appendChild(document.createTextNode("Buy it all on the Free Market: ")); cp.appendChild(el("b", null, (priced(q) ? "about " : "at least ") + M(c))); if (!priced(q)) cp.appendChild(document.createTextNode(" (some items aren't traded yet)")); b.appendChild(cp); }
+      var c = costOf(q); if (c) { var cp = el("p", "cost"); cp.appendChild(document.createTextNode("Buy it all on the " + FREEM + ": ")); cp.appendChild(el("b", null, (priced(q) ? "about " : "at least ") + M(c))); if (!priced(q)) cp.appendChild(document.createTextNode(" (some items aren't traded yet)")); b.appendChild(cp); }
     }
     if (q.kill.length) {
       var s2 = el("div", "sec"); s2.appendChild(el("h4", null, "Hunt"));
@@ -639,7 +642,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var keys = Object.keys(need).sort(), tot = 0;
     if (!keys.length) P.appendChild(el("p", "note", "Start a quest and its items add up here with Free Market costs."));
     keys.forEach(function (n) { var r = el("div", "row"); r.appendChild(itemIcon(n)); var q = qline("ql", n, need[n]); r.appendChild(q); if (PRICE[n]) tot += PRICE[n] * need[n]; P.appendChild(r); });
-    if (keys.length) P.appendChild(el("p", "note", "FM prices change with the market; these are today's."));
+    if (keys.length) P.appendChild(el("p", "note", NOPRICE ? "Today's " + FM + " prices didn't load. Reload to try again." : FM + " prices change with the market; these are today's."));
     if (tot) P.appendChild(el("p", "tot", "About " + M(tot) + " to buy it all."));
   }
   // deep links: #q-1012 opens one quest (from item pages, quest pages and the board); #q=name or ?q=name searches
@@ -750,8 +753,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     STALE_NOTE.push("Couldn't reach the live quest list just now, so this is the copy this browser saved on " + when(c.at) + ". Reload to try again.");
     return c.g;
   });
-  var sumP = getJSON(LIVE + "data/summary-public.json?m=" + Math.floor(Date.now() / 3e5), 2).catch(function () {
-    STALE_NOTE.push("Couldn't load today's FM prices, so quest costs aren't shown. Reload to try again."); return {};
+  var sumP = (window.fmPrices ? window.fmPrices(getJSON) : Promise.reject()).catch(function () {
+    NOPRICE = true; STALE_NOTE.push("Couldn't load today's " + FM + " prices, so quest costs aren't shown. Reload to try again."); return {};
   });
   function staleBanner() {
     if (!STALE_NOTE.length) return;
@@ -785,7 +788,11 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var g = res[0]; G = g.items || {}; IDS = g.ids || {}; MOBIMG = g.mobimg || {}; Q = (g.quests || []).slice();
     Q.sort(function (a, b) { return a.lv - b.lv || a.n.localeCompare(b.n); });
     Q.forEach(function (q) { BYID[q.id] = q; q.pre.forEach(function (p) { (NEXT[p] = NEXT[p] || []).push(q); }); });
-    ((res[1] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if ((r.n || 0) >= 5) PAGE[r.item] = 1; } });
+    ((res[1] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if (HOME && (r.n || 0) >= 5) PAGE[r.item] = 1; } });
+    // item pages are built from Windia's list, so another world's can't say which exist; every game item with a drop,
+    // quest, recipe or shop has one (the same rule tools/itempages.py builds them by)
+    if (!HOME) Object.keys(G).forEach(function (n) { var x = G[n]; if (IDS[n] && (x.q || x.c || x.d || x.g || x.u)) PAGE[n] = 1; });
+    if (!NOPRICE) { $("wn").textContent = "Costs and reward values are " + FREEM + " prices."; $("wn").hidden = false; }
     if (res[2]) takeAcct(res[2]); else later();
     carryNames();
     addCustoms();
@@ -804,5 +811,4 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 </script>
 <script src="/assets/scrollback.js?v=1" defer></script>
 <script src="/assets/hit.js" defer></script>
-<script src="/assets/fmprice.js?v=2"></script>
 <!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia prices</a><a href="/zenith/">Zenith prices</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="/help/">Help</a><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>

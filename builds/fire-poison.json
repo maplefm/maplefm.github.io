@@ -432,10 +432,11 @@
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Northern Top of Construction Site",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Octopus",
+      "Orange Mushroom",
+      "Blue Mushroom"
      ]
     }
    ],
@@ -453,23 +454,20 @@
      ]
     },
     {
-     "map": "Northern Top of Construction Site",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Bubbling"
      ]
     },
     {
-     "map": "Caution Falling Down",
+     "map": "Transfer Area",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Stirge"
      ]
     }
    ],
-   "tip": ""
+   "tip": "",
+   "split": true
   },
   {
    "levels": "20 to 24",
@@ -483,17 +481,18 @@
      ]
     },
     {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
+     ]
+    },
+    {
      "map": "Excavation Site III",
      "monsters": [
       "Rocky Mask",
       "Wooden Mask"
-     ]
-    },
-    {
-     "map": "Ant Tunnel II",
-     "monsters": [
-      "Zombie Mushroom",
-      "Horny Mushroom"
      ]
     }
    ],
@@ -546,10 +545,10 @@
      ]
     },
     {
-     "map": "The Murky Swamp I",
+     "map": "The Cave of Evil Eye II",
      "monsters": [
-      "Ligator",
-      "Jr. Necki"
+      "Evil Eye",
+      "Jr. Boogie 2"
      ]
     }
    ],
@@ -567,18 +566,17 @@
      ]
     },
     {
-     "map": "The Cave of Evil Eye II",
+     "map": "Line 2 (Area 1)",
      "monsters": [
-      "Evil Eye",
-      "Jr. Boogie 2"
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     },
     {
-     "map": "Dark Cave",
+     "map": "Line 1 (Area 2)",
      "monsters": [
-      "Stirge",
-      "Horny Mushroom",
-      "Zombie Mushroom"
+      "Jr. Wraith",
+      "Stirge"
      ]
     }
    ],
@@ -602,11 +600,11 @@
      ]
     },
     {
-     "map": "Land of Wild Boar",
+     "map": "Forgotten Entrance III",
      "monsters": [
-      "Wild Boar",
-      "Dark Axe Stump",
-      "Jr. Boogie 1"
+      "Glowshroom",
+      "Raffle",
+      "Curse Eye"
      ]
     }
    ],
@@ -623,18 +621,18 @@
      ]
     },
     {
-     "map": "Forgotten Entrance III",
+     "map": "Hot Sand",
      "monsters": [
-      "Glowshroom",
-      "Raffle",
-      "Curse Eye"
+      "Tortie",
+      "Clang"
      ]
     },
     {
-     "map": "Lorang Lorang Lorang",
+     "map": "Line 2 (Area 2)",
      "monsters": [
-      "Lorang",
-      "Tortie"
+      "Wraith",
+      "Jr. Wraith",
+      "Jr. Necki"
      ]
     }
    ],
@@ -652,18 +650,18 @@
      ]
     },
     {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
      "map": "Hot Sand",
      "monsters": [
       "Tortie",
       "Clang"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 3)",
-     "monsters": [
-      "Wraith",
-      "Jr. Wraith",
-      "Stirge"
      ]
     }
    ],
@@ -673,21 +671,22 @@
    "levels": "55 to 59",
    "maps": [
     {
+     "map": "Clang and Lorang",
+     "monsters": [
+      "Clang",
+      "Lorang",
+      "Tortie"
+     ]
+    },
+    {
+     "map": "Hot Sand",
+     "monsters": [
+      "Tortie",
+      "Clang"
+     ]
+    },
+    {
      "map": "Line 2 (Area 3)",
-     "monsters": [
-      "Wraith"
-     ]
-    },
-    {
-     "map": "Dangerous Croko II",
-     "monsters": [
-      "Croco",
-      "Jr. Necki",
-      "Slime"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 4)",
      "monsters": [
       "Wraith"
      ]
@@ -699,27 +698,23 @@
    "levels": "60 to 64",
    "maps": [
     {
-     "map": "Remains (Tomb) III",
+     "map": "Line 2 (Area 3)",
      "monsters": [
-      "Mummydog",
-      "Skeledog",
+      "Wraith"
+     ]
+    },
+    {
+     "map": "Wild Kargo's Area",
+     "monsters": [
+      "Wild Kargo",
+      "Cold Eye"
+     ]
+    },
+    {
+     "map": "Camp 3",
+     "monsters": [
+      "Officer Skeleton",
       "Skeleton Soldier"
-     ]
-    },
-    {
-     "map": "Clang and Lorang",
-     "monsters": [
-      "Clang",
-      "Lorang",
-      "Tortie"
-     ]
-    },
-    {
-     "map": "Another Sanctuary",
-     "monsters": [
-      "Rotten Mushroom",
-      "Sporewood",
-      "Jr. Boogie 1"
      ]
     }
    ],
@@ -743,10 +738,10 @@
      ]
     },
     {
-     "map": "Camp 1",
+     "map": "Wild Kargo's Area",
      "monsters": [
-      "Skeleton Soldier",
-      "Officer Skeleton"
+      "Wild Kargo",
+      "Cold Eye"
      ]
     }
    ],

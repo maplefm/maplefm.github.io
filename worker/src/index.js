@@ -618,7 +618,9 @@ async function inboxPost(req, env) {
   if (!m || ![1, 2, 3].includes(m.v) || !/^[0-9a-f]{16}$/.test(String(m.id || "")) || typeof m.z !== "string") { await inboxReject(env, "bad post", { tool: TOOL(), id: m && /^[0-9a-f]{16}$/.test(String(m.id || "")) ? m.id : "", nm: m && (m.nm || m.ign) }); return json({ error: "bad post" }, 400); }
   const viaB = new URL(req.url).searchParams.get("via") === "browser";
   if (viaB) { m.via = "b"; msg = JSON.stringify(m); }   // the browser scanner: kept with the post for the admin feed (not signed, never trusted)
-  await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run();
+  // not stored: counted, and the scanner is told, so it sends the same listings again
+  try { await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run(); }
+  catch (e) { await inboxReject(env, "not stored", { tool: TOOL(), id: m.id, nm: m.nm || m.ign }); return json({ error: "not stored" }, 503, { "Retry-After": "120" }); }
   // new shop rows also go to the fast lane, so a deal reaches the board in seconds instead of at the next pump pass
   const blocked = await blockedIds(env);
   await fastPut(env, msg, blocked);

@@ -243,7 +243,8 @@
         else { P = b.str; Sec = b.dex; }
         var M = A.mult || (RANGED[w] ? RANGED[w] : WMULT[w] ? (A.stab ? WMULT[w][1] : 0.6 * WMULT[w][0] + 0.4 * WMULT[w][1]) : 1.0);
         var mf = A.mf != null ? A.mf : (masteryLv(b, w) / 10 + 0.1) * 0.7;
-        var ap = w === "Claw" && b.skills[4100000] ? lvOf(sk(4100000), "x", b.skills[4100000]) : 0;
+        // attack power beside the stats: Claw Mastery's, and a party buff such as Rage when the caller counts one (b.apBuff)
+        var ap = (w === "Claw" && b.skills[4100000] ? lvOf(sk(4100000), "x", b.skills[4100000]) : 0) + (b.apBuff || 0);
         var watk = (g.watk || 0) + (g.scroll || 0) + (RANGED[w] ? g.ammoAtk || 0 : 0);
         var S = (id === "basic" ? 100 : lvOf(s, "d", lv)) / 100;
         o.max = S * watk * (1.0 + (P * M + Sec) / 100 + ap / 50);

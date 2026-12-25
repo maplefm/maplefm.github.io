@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head>
 <script src="/assets/api.js?v=4"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>For Streamers · Club FM</title>
+<link rel="preload" href="/assets/fonts/inter-1.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="description" content="Add a free !price command to your MapleStory Classic chat in one minute. Real Free Market sale prices from maplefm.gg.">
 <link rel="canonical" href="https://maplefm.gg/streamers.html">
 <meta property="og:title" content="Club FM for streamers"><meta property="og:description" content="A free !price command for your MapleStory Classic chat, from real Free Market sales."><meta property="og:image" content="https://maplefm.gg/og.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script><style>
 /*look*/
 :root{--bg:#f6f3fc;--panel:#fff;--panel2:#f5f1fc;--line:#e8e1f4;--line2:#d7cbec;--ink:#1d1430;--muted:#6a6184;
@@ -32,85 +32,98 @@ html button:disabled:disabled{opacity:1;cursor:default;background:var(--soft);co
 /*endlook*/
 :root{--code:#1e1733}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 Inter,system-ui,sans-serif}
-main{max-width:720px;margin:0 auto;padding:14px 16px 48px}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}
+main{max-width:720px;margin:0 auto;padding:14px 16px 48px}a{color:var(--accent)}
 .brand{font:800 1.25rem Outfit,sans-serif;color:var(--ink);text-decoration:none;display:flex;gap:8px;align-items:center}.brand img{height:30px;image-rendering:pixelated}
-.go{font-weight:700;text-decoration:none;background:var(--fill);color:var(--on-fill);padding:8px 14px;border-radius:999px;font-size:.90625rem;white-space:nowrap}
-.hero{padding:2px 0 0}
-.hero h1{font:800 2rem/1.1 Outfit,sans-serif;margin:0}.hero p{margin:8px 0 0;font-size:1rem;color:var(--muted)}
-.step{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;display:grid;grid-template-columns:34px 1fr;gap:12px}
-.n{width:34px;height:34px;border-radius:50%;background:var(--fill);color:var(--on-fill);display:grid;place-items:center;font:800 1rem Outfit,sans-serif}
-.step>div{min-width:0}
-.step h2{font:700 1.25rem Outfit,sans-serif;margin:4px 0 6px}.step p{margin:0 0 8px;color:var(--muted)}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
-.tabs button{font:600 .8125rem Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
-.tabs button[aria-pressed="true"]{background:var(--fill);color:var(--on-fill);border-color:var(--fill)}
-.code{display:flex;gap:8px;align-items:stretch}
-.code code{flex:1;min-width:0;background:var(--code);color:#e9e2ff;border-radius:10px;padding:12px 14px;font:.8125rem/1.5 ui-monospace,Consolas,monospace;white-space:normal;word-break:break-all}
-.code button{font:700 .8125rem Inter,system-ui,sans-serif;border:0;background:var(--fill);color:var(--on-fill);border-radius:10px;padding:0 16px;cursor:pointer}
-.hint{font-size:.90625rem;color:var(--muted);margin-top:6px}
-.chat{background:#18181b;color:#efeff1;border-radius:10px;padding:12px 14px;font:.90625rem/1.6 Inter,sans-serif}
-.chat b{color:#a970ff}.chat .bot b{color:#00ad96}
-details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin-top:8px}
-summary{font-weight:700;cursor:pointer}details p{margin:8px 0 2px;color:var(--muted)}
-h2.s{font:800 1.25rem Outfit,sans-serif;margin:26px 0 4px}
-.foot{margin-top:24px;font-size:.90625rem;color:var(--muted);text-align:center}
-a{color:var(--accent)}
-.addbot{display:inline-block;background:#9146ff;color:#fff;font-weight:800;text-decoration:none;padding:12px 20px;border-radius:999px;font-size:1rem}.addbot:hover{background:var(--fill-hover)}details.alt{margin-top:12px}details.alt summary{cursor:pointer;font-weight:700}
-@media (pointer:coarse){.tabs button{min-height:44px}}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 26px}.st h1{margin:0;font:800 1.75rem/1.2 Outfit,Inter,sans-serif}.st .sub{margin:6px 0 0;color:var(--muted)}.st h2{margin:0;font:700 1.125rem/1.4 Outfit,Inter,sans-serif}
+.t-a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 48px;align-items:start;margin-top:18px}
+.t-pv{padding:18px;border:1px solid var(--line2);border-radius:18px;background:var(--panel2)}
+.t-ty label{display:block;font-weight:700;margin-bottom:6px}.t-ty span{display:flex;align-items:center;gap:8px}.t-ty i{font-style:normal;font-weight:700;color:var(--muted)}.t-ty input{flex:1;min-width:0;min-height:44px;padding:0 14px;border:1px solid var(--field);border-radius:12px;background:var(--panel);color:var(--ink);font:500 1rem Inter,system-ui,sans-serif}
+.t-ch{margin-top:12px;padding:14px 16px;border-radius:14px;background:#18181b;color:#efeff1;font-size:.9375rem;line-height:1.5;min-height:112px}
+/* room for an answer of the usual length from the start, so the button below doesn't move under a finger */
+@media (max-width:760px){.t-ch{min-height:196px}}@media (max-width:375px){.t-ch{min-height:216px}}@media (max-width:340px){.t-ch{min-height:239px}}
+.t-ch p{margin:0;overflow-wrap:anywhere}.t-ch p+p{margin-top:8px}.t-ch b{margin-right:4px}.t-ch .v{color:#bf94ff}.t-ch .c{color:#4fd8b0}
+.t-w{margin:10px 0 0;font-size:.875rem;color:var(--muted)}/* on phones the time takes a second line, sometimes a third: kept free */@media (max-width:760px){.t-w{min-height:3.15em}}@media (max-width:375px){.t-w{min-height:4.7em}}.t-w b{color:var(--ink)}.t-w.old{color:var(--warn);font-weight:600}
+.t-tb{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}.t-tb button{min-height:44px;padding:0 14px;border:1px solid var(--line2);border-radius:999px;background:var(--panel);color:var(--ink);font:700 .875rem Inter,system-ui,sans-serif;cursor:pointer}.t-tb button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);color:var(--accent)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--ink);font:700 .9375rem Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}.btn.go{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+.t-h{margin:10px 0 0;font-size:.9375rem;color:var(--muted);max-width:60ch}.t-h b{color:var(--ink)}
+.t-cd{display:flex;gap:10px;align-items:center;margin-top:10px}.t-cd code{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel2);color:var(--ink);font:500 .8125rem/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.t-fq{margin-top:26px;padding-top:18px;border-top:1px solid var(--line)}.t-fq details{border-bottom:1px solid var(--line)}.t-fq summary{padding:12px 0;font-weight:700;cursor:pointer}.t-fq details p{margin:0 0 14px;color:var(--muted);max-width:70ch}
+@media (max-width:760px){.st{padding:18px 16px}.st h1{font-size:1.5rem}.t-a{grid-template-columns:minmax(0,1fr);gap:22px;margin-top:14px}.t-pv{padding:14px}.t-add{width:100%}.t-cd{flex-wrap:wrap}.t-cd code{flex:1 0 100%}.t-cd .btn{width:100%}}
+@media (min-width:761px){.t-fq{display:grid;grid-template-columns:1fr 1fr;gap:0 48px}.t-fq h2,.t-fq>.t-h{grid-column:1/-1}}
+@media (min-width:1000px){main{max-width:1180px}main .crumbs{max-width:none!important;margin-left:0!important}}
 </style><link rel="stylesheet" href="/assets/nav.css?v=18"></head><body><main>
 <!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn" aria-current="page"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=3" defer></script><script src="/assets/navback.js?v=2" defer></script><nav class="crumbs" aria-label="You are here" style="max-width:720px;margin:0 auto 10px;box-sizing:border-box"><a href="/contribute.html">Earn by scanning</a> <i>›</i> <span aria-current="page">For streamers</span></nav><!--/nav-->
-<section class="hero"><h1>!price for your chat</h1><p>Free. One minute to set up. Real Free Market sale prices for MapleStory Classic.</p></section>
-
-<div class="step"><div class="n">1</div><div>
-<h2>Add the Club FM bot</h2>
-<p><a class="addbot" href="https://api.maplefm.gg/twitchbot/connect?as=channel">Add the Club FM bot to my chat</a></p>
-<p class="hint">Sign in with Twitch on your streaming account and click Authorize. <b>clubfmbot</b> joins your chat and answers <b>!price</b>, <b>!pc</b> and <b>!fm</b>. Follower-only or slow mode? Type <b>/mod clubfmbot</b>. Remove it anytime under Twitch Settings, Connections.</p>
-<details class="alt"><summary>Already use Nightbot, StreamElements or Fossabot? Add it there instead</summary>
-<h2 style="font-size:1rem;margin-top:10px">Pick your chat bot</h2>
-<div class="tabs" role="group" aria-label="Chat bot">
-<button type="button" data-b="nb" aria-pressed="true">Nightbot</button><button type="button" data-b="se" aria-pressed="false">StreamElements</button><button type="button" data-b="fb" aria-pressed="false">Fossabot</button>
-</div>
-<div class="code"><code id="cmd"></code><button type="button" id="copy">Copy</button></div>
-<p class="hint" id="how"></p>
-</details>
-</div></div>
-
-<div class="step"><div class="n">2</div><div>
-<h2>Try it in your chat</h2>
-<p>Type <b>!price work gloves</b>. Your bot answers like this:</p>
-<div class="chat"><div><b>viewer</b>: !price claw 60</div><div class="bot"><b>clubfmbot</b>: <span id="demo">Claw Attack Scroll 60%: typical 244K (240K to 250K) from 24 sales · cheapest now 190K · maplefm.gg/item/claw-attack-scroll-60</span></div></div>
-<p class="hint">Short names work too: wg, gfa 60, 10 int earring, 7 att wg.</p>
-</div></div>
-
-<div class="step"><div class="n">3</div><div>
-<h2>That's it</h2>
-<p>Optional: add maplefm.gg to a panel so chat can browse the full board.</p>
-</div></div>
-
-<h2 class="s">Questions</h2>
-<details><summary>Does it cost anything?</summary><p>No. Free, no ads, no sign up to look up prices.</p></details>
-<details><summary>Is it safe for my stream and my viewers?</summary><p>Yes. clubfmbot only answers !price, !pc and !fm with one line, a few seconds apart at most. It never posts on its own, keeps no chat logs, and links only go to maplefm.gg.</p></details>
-<details><summary>Where do the prices come from?</summary><p>Real sales seen in Free Market shops and trade chat by players who scan. Equips are priced by stats. <a class="lk" href="/how-it-works.html">Full details</a>.</p></details>
-<details><summary>Who runs Club FM?</summary><p>One player, not for profit, paid out of pocket. Donations keep it free. <a class="lk" href="/how-it-works.html#who">More</a>.</p></details>
-
-<p class="foot">Need help or a feature? Message Maya in the <a class="lk" href="https://discord.gg/cXnVBTUUPk">Club FM Discord</a>.</p>
+<div class="st" id="st"><h1>!price for your chat</h1><p class="sub">Your viewers type an item, the bot answers with its price. Free.</p>
+<div class="t-a"><section class="t-pv" aria-label="Try it">
+<form class="t-ty" id="tf"><label for="tq">Try it</label><span><i>!price</i><input id="tq" value="claw 60" maxlength="60" autocomplete="off" enterkeyhint="send"><button class="btn" type="submit">Ask</button></span></form>
+<div class="t-ch"><p><b class="v">viewer</b> !price <span id="cq">claw 60</span></p><p role="status"><b class="c" id="cn">clubfmbot</b> <span id="ca">…</span></p></div>
+<p class="t-w" id="tw"><b>Windia</b> prices</p>
+</section>
+<section><h2>Add it to your chat</h2>
+<div class="t-tb" role="group" aria-label="Which bot"><button type="button" data-b="cf" aria-pressed="true">Club FM bot</button><button type="button" data-b="nb" aria-pressed="false">Nightbot</button><button type="button" data-b="se" aria-pressed="false">StreamElements</button><button type="button" data-b="fb" aria-pressed="false">Fossabot</button></div>
+<div id="own"><a class="btn go t-add" href="https://api.maplefm.gg/twitchbot/connect?as=channel">Add the bot to my Twitch chat</a><p class="t-h">Sign in with your streaming account and press Authorize. <b>clubfmbot</b> joins your chat.</p><p class="t-h">Chat in follower-only or slow mode? Type <b>/mod clubfmbot</b>. To remove it: Twitch Settings, Connections.</p></div>
+<div id="other" hidden><p class="t-h" id="how"></p><div class="t-cd"><code id="cmd"></code><button type="button" class="btn go" id="copy">Copy</button></div><p class="t-h" id="cps" role="status"></p></div>
+</section></div>
+<section class="t-fq"><h2>Questions</h2>
+<details><summary>What does it cost?</summary><p>Nothing. No ads, and nobody needs an account to look up prices.</p></details>
+<details><summary>Is it safe for my chat?</summary><p>It only answers !price, !pc and !fm, with one line and at least three seconds between answers. It never posts on its own, and its links go to maplefm.gg only. It keeps no chat logs.</p></details>
+<details><summary>Where do the prices come from?</summary><p>From sales seen in Windia’s Free Market shops and trade chat. Equipment is priced by its stats. <a class="lk" href="/how-it-works.html">How prices work</a></p></details>
+<details><summary>Which names can viewers type?</summary><p>Short ones too: wg, gfa 60, 10 int earring, 7 att wg.</p></details>
+<details><summary>Can viewers look around by themselves?</summary><p>Yes. Put maplefm.gg in a panel under your stream.</p></details>
+<details><summary>Who runs Club FM?</summary><p>One player, not for profit. Donations keep it free. <a class="lk" href="/how-it-works.html#who">More</a></p></details>
+<p class="t-h">Need help? Ask Maya in the <a class="lk" href="https://discord.gg/cXnVBTUUPk">Club FM Discord</a>.</p></section></div>
 </main>
 <script>
-var API = "https://api.maplefm.gg";
-var CMDS = {
-  nb: ["!commands add !price $(urlfetch " + API + "/chat/price?q=$(querystring))", "Paste it in your chat. Nightbot needs to be a mod."],
-  se: ["!command add !price ${customapi." + API + "/chat/price?q=${queryescape ${1:}}}", "Paste it in your chat. StreamElements needs to be in your channel."],
-  fb: ["$(customapi " + API + "/chat/price?q=$(querystring))", "In Fossabot, make a !price command with this as the response."]
-};
-var cur = "nb";
-function show(k) { cur = k; document.getElementById("cmd").textContent = CMDS[k][0]; document.getElementById("how").textContent = CMDS[k][1];
-  document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.b === k ? "true" : "false"); }); }
-document.querySelectorAll(".tabs button").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.b); }); });
-show("nb");
-document.getElementById("copy").addEventListener("click", function () { var b = this, t = CMDS[cur][0];
-  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); }).catch(function () {}); });
-fetch(API + "/chat/price?q=claw%2060").then(function (r) { return r.text(); }).then(function (t) { if (t && t.length < 400 && /:/.test(t)) document.getElementById("demo").textContent = t; }).catch(function () {});
+(function () {
+  var API = "https://api.maplefm.gg", $ = function (id) { return document.getElementById(id); };
+  var BOTS = {
+    nb: ["Nightbot", "!commands add !price $(urlfetch " + API + "/chat/price?q=$(querystring))", "Paste this in your chat. Nightbot needs to be a mod."],
+    se: ["StreamElements", "!command add !price ${customapi." + API + "/chat/price?q=${queryescape ${1:}}}", "Paste this in your chat. StreamElements needs to be in your channel."],
+    fb: ["Fossabot", "$(customapi " + API + "/chat/price?q=$(querystring))", "In Fossabot, make a !price command with this as the answer."]
+  };
+  var bot = "cf", turn = 0, tabs = document.querySelectorAll(".t-tb button");
+  function show(k) {
+    bot = k; var b = BOTS[k]; tabs.forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.b === k ? "true" : "false"); });
+    $("own").hidden = !!b; $("other").hidden = !b; $("cn").textContent = b ? b[0] : "clubfmbot"; $("cps").textContent = "";
+    if (b) { $("cmd").textContent = b[1]; $("how").textContent = b[2]; }
+  }
+  tabs.forEach(function (x) { x.addEventListener("click", function () { show(x.dataset.b); }); });
+
+  // the same answer a chat gets. from=page marks a try on this page, so the server can count it apart from chats
+  function get(path) {
+    var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, 8000);
+    return fetch(path, c ? { signal: c.signal } : {}).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (x) { clearTimeout(t); return x; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function ask(q) {
+    var me = ++turn, box = $("ca").closest(".t-ch"); box.style.minHeight = box.offsetHeight + "px";   // while waiting nothing below moves
+    $("cq").textContent = q; $("ca").textContent = "…";
+    get(API + "/chat/price?from=page&q=" + encodeURIComponent(q)).then(function (x) { if (!x.trim()) throw 0; if (me === turn) $("ca").textContent = x.slice(0, 400); })
+      .catch(function () { if (me === turn) $("ca").textContent = "No answer just now. Try again in a moment."; });
+  }
+  $("tf").addEventListener("submit", function (e) { e.preventDefault(); var q = $("tq").value.trim(); if (!q) { $("tq").focus(); return; } ask(q); age(); });
+
+  // which world, and how old the prices are: until when shops were read (covnow.json, 30 minutes behind on purpose), else
+  // when the board was last worked out (a refused update doesn't count). Neither known: nothing is claimed
+  function said(words, at, on) {   // on: "at " before a time of today
+    var w = $("tw"), b = document.createElement("b"), d = new Date(at), old = at && Date.now() - at > 3 * 36e5, today = d.toDateString() === new Date().toDateString();
+    var t = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); if (!today) t = d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) + ", " + t;
+    w.textContent = ""; b.textContent = "Windia"; w.appendChild(b); w.appendChild(document.createTextNode(" prices" + (at ? words + (today && on || "") + t : "") + (old ? ". They may be out of date." : "")));
+    w.classList.toggle("old", !!old);
+  }
+  function age() {
+    get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/covnow.json").then(function (x) {
+      var j = JSON.parse(x), at = 1000 * Object.keys(j.last).reduce(function (a, k) { return Math.max(a, +j.last[k] || 0); }, 0);
+      if (j.world !== "Windia" || !at) throw 0; said(" from shops read up to ", at);
+    }).catch(function () {
+      return get(API + "/data/snap-status").then(function (x) { var j = JSON.parse(x); said(", worked out ", j.ok === true && +j.at || 0, "at "); });
+    }).catch(function () { said("", 0); });
+  }
+  $("copy").addEventListener("click", function () {
+    (navigator.clipboard ? navigator.clipboard.writeText(BOTS[bot][1]) : Promise.reject()).then(function () { $("cps").textContent = "Copied."; })
+      .catch(function () { getSelection().selectAllChildren($("cmd")); $("cps").textContent = "Your browser didn’t let us copy. The command is selected: copy it yourself."; });
+  });
+  ask("claw 60"); age();
+})();
 </script>
 <script src="/assets/hit.js" defer></script>
 <!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia prices</a><a href="/zenith/">Zenith prices</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="/help/">Help</a><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>

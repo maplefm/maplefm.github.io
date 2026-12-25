@@ -34,8 +34,10 @@ for (const [key, job, type, lo, hi, opt] of BUILDS) {
   for (let L = lo; L <= hi; L++) {
     const b = E.typical(job, L, type), r = E.rankMaps(b, W, opt);
     const atk = (E.attacks(b).sort((x, y) => y.avgHit * y.lines / y.ms - x.avgHit * x.lines / x.ms)[0] || {}).name || "";
-    per.levels[L] = { atk, swap: b.swap || null, top: r.fit.slice(0, 5).map((h) => [h.pg, Math.round(h.eph), Math.round(h.kph), E.why(h)]) };
-    if (PRINT && (L % 5 === 0 || L === lo)) console.log(key.padEnd(22), String(L).padStart(3), atk.padEnd(14), r.fit.slice(0, 3).map((h) => `${h.pg} ${Math.round(h.eph / 1000)}K`).join(" | ") || "NOTHING FITS");
+    // a map under 15 spawn points ranks well on paper but is crowded or empty in practice: last choice only (the build guides' rule, buildrank.cjs)
+    const fit = r.fit.filter((h) => (h.all || 0) >= 15), top = fit.length ? fit : r.fit;
+    per.levels[L] = { atk, swap: b.swap || null, top: top.slice(0, 5).map((h) => [h.pg, Math.round(h.eph), Math.round(h.kph), E.why(h)]) };
+    if (PRINT && (L % 5 === 0 || L === lo)) console.log(key.padEnd(22), String(L).padStart(3), atk.padEnd(14), top.slice(0, 3).map((h) => `${h.pg} ${Math.round(h.eph / 1000)}K`).join(" | ") || "NOTHING FITS");
   }
 }
 fs.writeFileSync(OUT, JSON.stringify(out));

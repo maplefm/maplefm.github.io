@@ -267,11 +267,10 @@
      ]
     },
     {
-     "map": "L Forest I",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
-      "Ribbon Pig",
-      "Pig",
-      "Shroom"
+      "Green Mushroom",
+      "Slime"
      ]
     }
    ],
@@ -288,14 +287,13 @@
      ]
     },
     {
-     "map": "Dungeon, Southern Forest III",
+     "map": "Line 1 (Area 1)",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Bubbling"
      ]
     },
     {
-     "map": "Dungeon, Southern Forest II",
+     "map": "Dungeon, Southern Forest III",
      "monsters": [
       "Green Mushroom",
       "Slime"
@@ -314,18 +312,18 @@
      ]
     },
     {
-     "map": "The Blue Mushroom Forest",
+     "map": "West Rocky Mountain III",
      "monsters": [
-      "Blue Mushroom",
-      "Slime",
-      "Blue Snail"
+      "Green Mushroom",
+      "Dark Axe Stump",
+      "Red Snail"
      ]
     },
     {
-     "map": "Tree Dungeon, Forest Up North IV",
+     "map": "Ant Tunnel II",
      "monsters": [
-      "Green Mushroom",
-      "Slime"
+      "Zombie Mushroom",
+      "Horny Mushroom"
      ]
     }
    ],

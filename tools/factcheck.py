@@ -8,13 +8,15 @@ Sources (the only two the site uses):
   2. The MapleStory Classic Wiki (mapleclassic.wiki, CC BY-NC-SA 4.0) through its Cargo tables: givers, repeatable
      quests, choice/random rewards, released maps, spawns and portals. The authority for maps.
 
-Writes OUT.json: {"at", "checked", "diff", "new", "unconfirmed", "partial", "failed"}.
+Writes OUT.json: {"at", "checked", "diff", "new", "unconfirmed", "partial", "failed", "parts"}.
   diff         our value differs from the source that is the authority for it, or the two sources disagree in a
                way nobody has looked at yet (once confirmed as a source disagreement, list it in factcheck_known.json)
   new          quests, maps and monsters the sources have (released, Classic World) and we don't
   unconfirmed  known source disagreements: in factcheck_known.json, or marked "unconfirmed" by the builder itself
-Exit 1 when diff or new is non-empty. A source that can't be reached is never a failure: what was fetched is
-checked, "partial" is set and the exit code is 0 (the watchdog notices if the job stops running at all).
+Exit 1 when diff or new is non-empty, also in a partial run (what could be checked was). A source that can't be
+reached is not a difference: what was fetched is checked and "partial" is set. It is not a pass either: "parts" says, for each source, whether it
+was checked and why not (tools/factstatus.py adds the skills and how long each part has gone unchecked, and the
+watchdog's "Weekly fact check" stays failing until every part has been checked again).
 Standard library only.
 """
 import sys, os, json, time, re, html, hashlib, argparse, urllib.request, urllib.parse, urllib.error, datetime
@@ -134,19 +136,33 @@ def main():
     world = json.load(open(a.world, encoding="utf-8"))
     try: known = json.load(open(a.known, encoding="utf-8"))
     except (OSError, ValueError): known = {}
-    KNOWN = {(str(k.get("kind")), str(k.get("id")), str(k.get("field"))) for k in known.get("disagree", [])}
+    KNOWN = {(str(k.get("kind")), str(k.get("id")), str(k.get("field"))): k for k in known.get("disagree", [])}
+    same = lambda a, b: json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
+    def is_known(kind, id_, field, ours, source):
+        """listed in factcheck_known.json with the same two values that were looked at. A changed value (a game patch,
+        an edit on either side) or an entry without pinned values is a difference again, with a note saying so."""
+        k = KNOWN.get((kind, str(id_), field))
+        if k is None: return True, None
+        if "ours" in k and "source" in k and same(k["ours"], ours) and same(k["source"], source): return False, None
+        return True, ("listed in tools/factcheck_known.json without the values it was checked at: once looked at, copy ours and source into the entry"
+                      if not ("ours" in k and "source" in k) else "listed in tools/factcheck_known.json, but a value changed since it was checked: look again, then update ours and source there")
     IGNORE_NEW = {(str(k.get("kind")), str(k.get("id"))) for k in known.get("ignore_new", [])}
     now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
     diff, new, unconf, checked = [], [], [], {}
 
     def D(kind, id_, field, ours, source, url, note=""):
-        diff.append({"kind": kind, "id": id_, "field": field, "ours": ours, "source": source, "url": url, **({"note": note} if note else {})})
+        row = {"kind": kind, "id": id_, "field": field, "ours": ours, "source": source, "url": url, **({"note": note} if note else {})}
+        # a difference someone has looked at and listed in factcheck_known.json (same values) is reported, not failed
+        fails, why = is_known(kind, id_, field, ours, source)
+        if not fails: unconf.append(row)
+        else: diff.append(dict(row, note=(note + "; " if note else "") + why) if why else row)
 
     def disagree(kind, id_, field, ours, source, url, carried=False):
         """the two sources disagree; ours follows the authority. Known ones are 'unconfirmed', new ones are a diff."""
         row = {"kind": kind, "id": id_, "field": field, "ours": ours, "source": source, "url": url}
-        if carried or (kind, str(id_), field) in KNOWN: unconf.append(row)
-        else: diff.append(dict(row, note="the game files and the wiki disagree; ours follows the authority. If that's confirmed, add it to tools/factcheck_known.json"))
+        fails, why = (False, None) if carried else is_known(kind, id_, field, ours, source)
+        if not fails: unconf.append(row)
+        else: diff.append(dict(row, note=why or "the game files and the wiki disagree; ours follows the authority. If that's confirmed, add it to tools/factcheck_known.json with ours and source"))
 
     # ------------------------------------------------------------------ wiki tables
     wq = cargo("quests", ["_pageName=page", "id", "name_en", "required_level", "repeatable", "exp_reward", "meso_reward", "fame_reward", "available_until", "game_version"])
@@ -387,8 +403,18 @@ def main():
     checked["maps"] = int(n_p)
 
     partial = bool(FAILED) or any(t is None for t in (wq, wqi, wqr, wqe, wmons, wmaps, wspawn, wport)) or glist is None
+    over = time.time() - START > BUDGET
+    def why(host):
+        n = sum(1 for u in FAILED if urllib.parse.urlsplit(u).netloc == host)
+        if over: return "the run reached its %d-minute limit before %s answered everything" % (BUDGET // 60, host)
+        return "%s could not be reached (%d request%s failed)" % (host, n, "" if n == 1 else "s")
+    io_host, wiki_host = urllib.parse.urlsplit(IO).netloc, urllib.parse.urlsplit(WIKI).netloc   # (a wiki table is all or nothing)
+    io_bad = glist is None or any(urllib.parse.urlsplit(u).netloc == io_host for u in FAILED)
+    wiki_bad = any(t is None for t in (wq, wqi, wqr, wqe, wmons, wmaps, wspawn, wport))
+    parts = {"game": {"name": "Quests, monsters and maps against the game files", "checked": not io_bad, "why": why(io_host) if io_bad else ""},
+             "wiki": {"name": "Givers, repeatable quests, released maps, spawns and portals against the wiki", "checked": not wiki_bad, "why": why(wiki_host) if wiki_bad else ""}}
     out = {"at": int(time.time()), "checked": checked, "diff": diff, "new": new, "unconfirmed": unconf, "partial": partial,
-           "failed": FAILED[:50], "seconds": int(time.time() - START),
+           "failed": FAILED[:50], "seconds": int(time.time() - START), "parts": parts,
            "sources": ["maplestory.io MCW game data", "MapleStory Classic Wiki (mapleclassic.wiki, CC BY-NC-SA 4.0)"]}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -396,8 +422,10 @@ def main():
     for x in diff[:40]: print("DIFF", x["kind"], x["id"], x["field"], "ours:", json.dumps(x["ours"], ensure_ascii=False)[:120], "source:", json.dumps(x["source"], ensure_ascii=False)[:160])
     for x in new[:40]: print("NEW", x["kind"], x["id"], x["name"])
     if partial:
-        print(f"PARTIAL: {len(FAILED)} source requests failed or ran past the time budget; not treating this run as a failure")
-        return 0
+        print(f"PARTIAL: {len(FAILED)} source requests failed or ran past the time budget. Not a difference, and not checked:")
+        for p in parts.values():
+            if not p["checked"]: print("  NOT CHECKED:", p["name"] + ":", p["why"])
+    # what was checked counts in a partial run too: a difference found there is a difference
     return 1 if diff or new else 0
 
 

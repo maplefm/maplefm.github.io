@@ -76,7 +76,8 @@
    "wdm",
    "win",
    "wonly",
-   "worldback"
+   "worldback",
+   "worldnotex"
   ],
   "links": [
    "/",
@@ -141,7 +142,6 @@
    "Add /price to Discord",
    "Add trade",
    "All item prices",
-   "Back to Windia",
    "Best deals",
    "Board",
    "Bought",
@@ -195,6 +195,7 @@
    "fm-world"
   ],
   "place links": [
+   "item=",
    "l=",
    "mine",
    "new",
@@ -209,7 +210,6 @@
    "#l=",
    "#new",
    "/",
-   "/#item=",
    "/#positions",
    "/bot/",
    "/cancel",
@@ -558,7 +558,6 @@
    "\"/data/trainruns.json",
    "\"https://classicrank.com/api/v1/characters/",
    "LIVE + \"data/itemguide.json",
-   "LIVE + \"data/summary-public.json",
    "LIVE + \"data/world.json"
   ],
   "controls": [
@@ -823,11 +822,9 @@
   "saved": [
    "fm-night"
   ],
-  "reads and sends": [
-   "API + \"/chat/price"
-  ],
   "controls": [
-   "copy"
+   "copy",
+   "tq"
   ],
   "links": [
    "/",
@@ -862,9 +859,12 @@
   ],
   "listens for": [
    "click",
-   "scroll"
+   "scroll",
+   "submit"
   ],
   "button words": [
+   "Ask",
+   "Club FM bot",
    "Copy",
    "Fossabot",
    "Nightbot",
@@ -1315,6 +1315,7 @@
    "fm-maint",
    "fm-map-me",
    "fm-me",
+   "fm-note-shut",
    "fm-nudge",
    "fm-qguide",
    "fm-sell-src",
@@ -1355,8 +1356,7 @@
    "item=",
    "mega",
    "positions",
-   "sell",
-   "side"
+   "sell"
   ],
   "reads and sends": [
    "\"/data/mobs.json",
@@ -1562,6 +1562,44 @@
    "Staff"
   ]
  },
+ "assets/craft.js": {
+  "saved": [
+   "fm-world"
+  ],
+  "reads and sends": [
+   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/covnow.json"
+  ],
+  "controls": [
+   "cf",
+   "cn",
+   "cp",
+   "cq",
+   "cs",
+   "cv",
+   "cw"
+  ],
+  "links": [
+   "/item/"
+  ],
+  "menu choices": [
+   "\" + x[1] + \"",
+   "All professions",
+   "Costs least",
+   "Lowest level",
+   "Sells for most",
+   "Zenith"
+  ],
+  "listens for": [
+   "change",
+   "click",
+   "input"
+  ],
+  "button words": [
+   "Clear",
+   "Clear the search",
+   "Filter"
+  ]
+ },
  "assets/equip-b1.js": {
   "keys": [
    " ",
@@ -1654,8 +1692,15 @@
   ]
  },
  "assets/fmprice.js": {
-  "reads and sends": [
-   "\"https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-public.json"
+  "saved": [
+   "fm-world"
+  ],
+  "keys": [
+   "fm-world"
+  ],
+  "listens for": [
+   "pageshow",
+   "storage"
   ]
  },
  "assets/hit.js": {
@@ -1704,7 +1749,6 @@
   ],
   "button words": [
    "End",
-   "Go to",
    "Open as a mini window"
   ]
  },
@@ -1829,7 +1873,41 @@
  },
  "assets/trail.js": {
   "saved": [
-   "fm-trail"
+   "fm-trail",
+   "fm-world"
+  ]
+ },
+ "assets/train.js": {
+  "place links": [
+   "tl"
+  ],
+  "reads and sends": [
+   "\"/training/data/"
+  ],
+  "controls": [
+   "tl"
+  ],
+  "links": [
+   "/builds/",
+   "/item/",
+   "/map.html#route=|",
+   "/map.html#train",
+   "/map/",
+   "/training/"
+  ],
+  "menu choices": [
+   "\" + i + \"",
+   "DEX",
+   "Level",
+   "Zenith"
+  ],
+  "listens for": [
+   "change",
+   "click"
+  ],
+  "button words": [
+   "Change",
+   "Try again"
   ]
  }
 }

@@ -72,6 +72,8 @@ def foot_html():
 
 # your light or dark choice on the front page holds on every page, before the first paint
 THEME_JS = '<script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script>'
+# the text letters are asked for with the page itself, so they come early (the two letter types and what stands in for them are in nav.css)
+LETTERS = '<link rel="preload" href="/assets/fonts/inter-1.woff2" as="font" type="font/woff2" crossorigin>'
 NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=18">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
@@ -81,7 +83,7 @@ CRUMBS = {"how-it-works.html": ([("Prices", "/"), ("How prices work", "")], 720)
           "shortcuts.html": ([("Prices", "/"), ("Shortcuts", "")], 892), "terms.html": ([("Club FM", "/"), ("Terms of use", "")], 792),
           "bot/index.html": ([("Prices", "/"), ("Add /price to Discord", "")], 792), "report.html": ([("Prices", "/"), ("Market Close", "")], 1120),
           "404.html": ([("Club FM", "/"), ("Page not found", "")], 720),
-          "help/index.html": ([("Club FM", "/"), ("Help", "")], 1080)}
+         "help/index.html": ([("Club FM", "/"), ("Help", "")], 1080)}
 
 
 def crumbs_html(cr, width):
@@ -101,11 +103,14 @@ if __name__ == "__main__":
         else: s = s.replace("</body>", foot_html() + "</body>", 1)
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
         if f not in ("index.html", "report.html") and THEME_JS not in s: s = s.replace("<style>", THEME_JS + "<style>", 1)
+        if LETTERS not in s: s = s.replace("</title>", "</title>\n" + LETTERS, 1)
         s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=18", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)
     # the build guides (builds/tools/gwpage.py) keep their own pages; only the menu and the footer come from here
     import glob
     for p in sorted(glob.glob(os.path.join(root, "builds", "**", "index.html"), recursive=True)):
         s = open(p, encoding="utf-8").read(); n = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html("guides", sub_row="playbar" in m.group(0)), s, flags=re.S)
+        if LETTERS not in n: n = n.replace("</title>", "</title>" + LETTERS, 1)
+        n = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=18", n)
         n = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), n, flags=re.S)
         if n != s: open(p, "w", encoding="utf-8").write(n); print("nav", os.path.relpath(p, root))

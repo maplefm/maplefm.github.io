@@ -11,7 +11,7 @@ scanned 16 minutes ago and never posted. The last two must be public.
 The Worker's rule (worker/src/hold.js) is asked about the same listings with the summary the build saved, so the two
 can't drift apart. Run: python3 tests/held-public.py [repo root] [out dir]
 Planted faults: tests/held-public-faults.py."""
-import json, os, subprocess, sys, tempfile, time
+import json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 root = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__))); outd = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp()
 ITEM, EQ, ROLL, HEAD = "Steel Plate", "Emerald Earrings", "Work Gloves", "Skull Shield"
@@ -90,7 +90,7 @@ def ok(n, c, d=""):
     global P, F
     if c: P += 1; print("ok  ", n)
     else: F += 1; print("FAIL", n, "|", str(d)[:700])
-PUBLIC = ["snap.json", "summary-public.json", "cheap-windia.json", "hoverwanted.json", "names.json"]
+PUBLIC = ["snap.json", "summary-public.json", "prices-windia.json", "cheap-windia.json", "hoverwanted.json", "names.json"]
 NOWS, LOGS = {}, {}
 def scrub(o, t0, path=""):
     """Two runs are built seconds apart, so clock readings are made comparable and nothing else is touched: a time is
@@ -203,11 +203,13 @@ at = lambda s, i, p: round((NOWS[R] / 1000 - (hr.get(key(s, i, p)) or [0])[0]) /
 ok("when each protection began is carried to the next build unchanged, and a new one is written down", (at(HELD_S, ITEM, HELD_P), at(EQ_S, EQ, EQ_P), at(ROLL_S, ROLL, ROLL_P)) == (16, 14, 1), hr)
 ok("no public file carries the protections", not any(('"%s"' % k) in open(os.path.join(x, f)).read() for x in (B, R, S, ZS) for f in PUBLIC + ["summary-zenith-public.json", "cheap-zenith.json"] for k in ("held", "heldNames", "heldOld", "t0") if os.path.isfile(os.path.join(x, f))), None)
 # the owner's list, one situation at a time and then all together
-for w, d, d0, files in (("Windia", S, S0, PUBLIC), ("Zenith", ZS, ZS0, ["snap.json", "summary-zenith-public.json", "cheap-zenith.json", "names.json"])):
+for w, d, d0, files in (("Windia", S, S0, PUBLIC), ("Zenith", ZS, ZS0, ["snap.json", "summary-zenith-public.json", "prices-zenith.json", "cheap-zenith.json", "names.json"])):
     texts = {f: open(os.path.join(d, f)).read() for f in files if os.path.isfile(os.path.join(d, f))}
     snap = texts["snap.json"]
     for c in CASES:
-        where = [f for f, x in texts.items() if c["s"] in x or any(str(v) in x for v in ([c["p"]] if c["p"] > 10000 else []))]
+        # (the price as a number of its own: the same digits inside a longer one are not a price. A board built at the very
+        # millisecond 1797999092522 "had" the price 92522 in its build time, Dec 23)
+        where = [f for f, x in texts.items() if c["s"] in x or (c["p"] > 10000 and re.search(r"(?<![\d.])%d(?!\d)" % c["p"], x))]
         ok(f"{w}: {c['why']}: " + ("public" if c["show"] else "in no public file"), (c["s"] in snap) if c["show"] else not where, where)
     for f in texts:
         df = diffs(load(d0, f), load(d, f)); ok(f"{w}, {f}: no count, cheapest price, typical or flag tells that the protected ones exist", not df, df[:6])
@@ -217,7 +219,7 @@ ok("nine minutes after the post, the public prices file is the same as if they h
 spc = json.load(open(os.path.join(C, "summary-public.json"))); spa = json.load(open(os.path.join(A, "summary-public.json")))
 ok("eleven minutes after the post, the public prices count it like any other listing", [r["n"] for r in spc["rows"] if r["item"] == ITEM] > [r["n"] for r in spa["rows"] if r["item"] == ITEM], ([r["n"] for r in spc["rows"]], [r["n"] for r in spa["rows"]]))
 # Zenith's board has its own scans, posts and public files
-for f in ("snap.json", "summary-zenith-public.json", "cheap-zenith.json"):
+for f in ("snap.json", "summary-zenith-public.json", "prices-zenith.json", "cheap-zenith.json"):
     d = diffs(load(ZA, f), load(ZB, f)); marks = exact(json.load(open(os.path.join(ZB, f))))
     ok(f"Zenith, {f}: nine minutes after the post, the file is the same as if the deals had never been seen", not d and not marks, (marks[:4], d[:4]))
 xz = exact(json.load(open(os.path.join(ZC, "snap.json")))); qz = quoted(ZB)

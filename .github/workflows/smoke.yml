@@ -89,14 +89,24 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      - name: "Report only: where a price is from, the same words in the page and by its script"
+        continue-on-error: true
+        run: node tests/price-source-words.cjs /tmp/ip /tmp/summary-public.json
       # Dec 20 2026 (quest page incident): when the live data host fails, quest pages keep the built prices labelled
       # with their date (never "today's"), the quest log shows the copy saved in the browser with a dated warning, and a
       # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
       - name: Quest pages and quest log fall back to dated information
         run: |
-          QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
+          # and each world's prices only, by name (Dec 22 2026)
+          python3 tests/together.py "QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs" "QUEST_PAGES=/tmp/wp ITEM_PAGES=/tmp/ip node tests/world-names-ux.cjs" \
+            "node tests/world-blocks-ux.cjs /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json chromium"
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
+      # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
+      - name: Weekly fact check counts an offline source as not checked
+        run: python3 tests/factcheck-offline.py
+      - name: Build guides and the training guide use one calculation
+        run: python3 tests/buildrank.py && python3 tests/buildrank.py faults
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
@@ -122,6 +132,8 @@ jobs:
           node tests/maple-island-faults.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
+      - name: Build guides state Rage as the game data gives it, with no unconfirmed percentage
+        run: python3 tests/guide-rage-claims.py && python3 tests/guide-rage-claims.py faults
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -155,7 +167,7 @@ jobs:
       - run: node tools/smoke.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
-        run: node tests/quickcard-ux.cjs
+        run: python3 tests/together.py "node tests/quickcard-ux.cjs" "node tests/quickcard-world.cjs"   # and in the right world (Dec 22 2026)
       # Dec 22 2026 (SA-76): in older Safari any tap on the first screen of 499 pages opened the last row's link
       - name: A tap on a list row opens that row's page, also in older Safari
         run: node tests/row-taps.cjs
@@ -259,6 +271,8 @@ jobs:
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
         run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
+      - name: "Every scan upload is kept with its real times, or counted with the reason it was not"
+        run: python3 tests/scan-stages.py && node --experimental-sqlite tests/scan-upload.mjs
       - name: "Scan vault sightings (nightly since Cycle 7): every row as sent, encrypted, completeness check"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
@@ -345,12 +359,10 @@ jobs:
         run: python3 tests/partner-name.py
       - name: Windia and Zenith switch in the page, no reload
         run: |
-          node tests/worlds-switch.cjs chromium desktop
-          node tests/worlds-switch.cjs chromium phone
-          node tests/world-prefetch.cjs
-          node tests/market-worlds-ux.cjs chromium
-          node tests/market-private-ux.cjs chromium
-          ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium
+          # side by side: they share nothing and use no port
+          python3 tests/together.py -j 3 "node tests/world-prefetch.cjs" "ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium" \
+            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium"
+          SMALL=1 node tests/item-world-ux.cjs chromium
       - name: "The Shops page and the player market compare a price only with one that is known and alike"
         run: |
           node tests/shop-copy-page.cjs chromium
@@ -462,6 +474,10 @@ jobs:
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
           node tests/patch-items.cjs
+      - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
+        env:
+          FIXTURE: market-a
+        run: node tests/phone-taps.cjs phone,side,desk
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
@@ -469,6 +485,8 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+          node tests/world-note-ux.cjs chromium desktop
+          node tests/world-note-ux.cjs chromium phone
           node tests/protected-links-page.cjs desktop
           node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
@@ -512,6 +530,13 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # Dec 22 2026: the link button gave a link without a world, so a friend saw their own world's price
+      - name: "A copied item link shows the friend the sender's world (phone and desktop)"
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-link-world.cjs phone
+          node tests/item-link-world.cjs desktop
       # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
       # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
       - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
@@ -580,6 +605,29 @@ jobs:
       - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
         continue-on-error: true
         run: python3 tests/watchdog-visitors.py
+  item-worlds:
+    # Daily (and by hand): every priced item page as a Zenith player, against a second build with all of Windia's
+    # numbers changed: nothing on the page may change with them (Dec 22 2026). About 5 minutes. A failure fails the
+    # run, so the watchdog says so. The few pages tested in depth are in the smoke job, on every change.
+    if: github.event.schedule == '13 8 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Browser
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+      - name: Every item page shows a Zenith player only Zenith's prices
+        run: |
+          L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          node tests/item-world-all.cjs /tmp/summary-public.json /tmp/itemguide.json /tmp/world.json /tmp/summary-zenith-public.json
   backup-rehearsal:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
     # owner's recovery page and the recovery command. Needs no key and no Cloudflare access. A failure fails the run, so
@@ -707,6 +755,39 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/board-layers.cjs
+      # crafting pages, Dec 2026: every cost worked out a second time from the raw prices, both worlds. Uses /tmp/*.json from
+      # "Page builders compile and run". New, so report only
+      - name: "Report only: crafting costs, amounts and prices are right for the world they name"
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/cp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/cp /tmp/summary-zenith-public.json
+          node tests/crafting.cjs /tmp/cp /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
+      # the training page, Dec 2026: every level of every guide against the calculation, then used like a player does. Uses the
+      # pages built above. New, so report only
+      - name: "Report only: the training page gives the build guides' own answer at every level, on a phone and a computer"
+        continue-on-error: true
+        run: |
+          python3 tools/buildchars.py /tmp/chars.json && node tools/buildrank.cjs /tmp/chars.json /tmp/world.json assets/classic-skills.json /tmp/rank.json
+          node tests/training.cjs /tmp/cp /tmp/rank.json
+      # the site's own two letter types on every kind of page, Dec 2026. Uses the pages built above. New, so report only
+      - name: "Report only: our own letters load, nothing moves, and every page still fits when they are blocked or the text is twice as large"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/letters.cjs /tmp/cp:/tmp/ip
+      # the page for streamers, Dec 2026. New, so report only
+      - name: "Report only: the page for streamers answers first, names the world and the age, and never pretends"
+        continue-on-error: true
+        run: node tests/streamers.cjs
+      # speed work, Dec 22 2026: each compares the quicker way with the plain one. New, so report only (owner's H10/M14 rule)
+      - name: "Report only: the board unpacked in parts is the board that was sent (recorded pack)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/board-unpack.cjs
+      - name: "Report only: names on one line come out the same, without freezing a phone; the small price file says what the big one says"
+        continue-on-error: true
+        run: node tests/fitline-same.cjs && node tests/prices-file.cjs
       - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
         # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
         env:

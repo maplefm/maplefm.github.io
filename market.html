@@ -1,14 +1,13 @@
 <!doctype html><html lang="en"><head>
 <script src="/assets/api.js?v=4"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Player Market · MapleStory Classic · Club FM</title>
+<link rel="preload" href="/assets/fonts/inter-1.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="description" content="Buy and sell MapleStory Classic items with other players for mesos. List an item with your Discord sign-in, take Buy it now or offers, and get a Discord DM when someone wants it.">
 <link rel="canonical" href="https://maplefm.gg/market.html">
 <meta property="og:title" content="Player Market · MapleStory Classic · Club FM"><meta property="og:description" content="Items Club FM members are selling for mesos. Buy it now or make an offer; the seller gets a Discord DM.">
 <meta property="og:url" content="https://maplefm.gg/market.html"><meta property="og:image" content="https://maplefm.gg/og.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://api.maplefm.gg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <script>try{var n=JSON.parse(localStorage.getItem("fm-night"));if(n!=null)document.documentElement.setAttribute("data-theme",n?"dark":"light")}catch(e){}</script><style>
 :root{--bg:#f4effc;--card:#fff;--ink:#22183d;--muted:#6c6188;--line:#e6ddf6;--accent:#6d3fd1;--fill:#6d3fd1;--fill-hover:#5a30b5;--on-fill:#fff;--soft:#efe8ff;--gold:#e0a91c;--gold-soft:#fff3d1;--ok:#0f7a54;--ok-soft:#dcf5ea;--warn:#b0570a;--bad:#c0392b;--bad-soft:#fde7e4;--shadow:0 2px 0 rgba(60,30,120,.06),0 8px 24px rgba(60,30,120,.08)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--fill:#7447d6;--fill-hover:#7d52df;--on-fill:#fff;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#f0a35a;--bad:#ff8a7a;--bad-soft:#3a1d1d;--shadow:0 2px 0 rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35)}}
@@ -470,7 +469,7 @@ body{padding-bottom:70px}
         p.appendChild(tw);
       }
       if (l.note) { p.appendChild(el("h3", null, "Seller's note")); p.appendChild(el("div", "note", l.note)); }
-      var bl = el("p", "hint"); var ba = el("a", null, "See " + shown(l.item) + " on the price board →"); ba.href = "/#item=" + encodeURIComponent(l.item); bl.appendChild(ba); p.appendChild(bl);
+      var bl = el("p", "hint"); var ba = el("a", null, "See " + shown(l.item) + " on the price board →"); ba.href = "/?w=" + String(l.world || WORLD).toLowerCase() + "#item=" + encodeURIComponent(l.item); bl.appendChild(ba); p.appendChild(bl);
       if (l.ign) { var sh = el("p", "hint"), sa = el("a", null, "See " + l.ign + "'s shop as our scanners saw it →"); sa.href = "/shop.html#" + encodeURIComponent(l.ign); sh.appendChild(sa); p.appendChild(sh); }
       if (l.mine) ownerTools(p, l); else buyerTools(p, l);
       shareTools(p, l);
@@ -588,7 +587,7 @@ body{padding-bottom:70px}
         e.preventDefault(); sv.disabled = true;
         // the price is shown short (1.23M), so it's only sent when it was changed
         var body = { qty: qt.value === "" ? 1 : Number(qt.value), stats: st.value, ign: ig.value.trim(), note: nt.value }; if (pr.value !== was.price) body.price = pr.value;
-        send("/market/" + l.id + "/edit", body, "/market/" + l.id, function (z) { return !z.mine ? null : z.qty === body.qty && kept(z.stats) === kept(body.stats) && kept(z.note) === kept(body.note) && (!body.ign || z.ign === body.ign) && (body.price === undefined || z.price !== l.price); }).then(function (j) {
+        send("/market/" + l.id + "/edit", body, "/market/" + l.id, function (z) { return !z.mine ? null : z.qty === body.qty && kept(z.stats) === kept(body.stats) && kept(z.note) === kept(body.note) && (!body.ign || z.ign === body.ign) && (body.price === undefined || z.price === amount(body.price)); }).then(function (j) {
           sv.disabled = false; if (!j.ok) return msg(p, j.error || "That didn't save.");
           draft(dk, null);
           refresh().then(function () { detail(l.id); setTimeout(function () { var dp = document.querySelector(".dt"); if (dp) msg(dp, j.found ? "Saved." : j.unchanged ? "Nothing changed." : "Saved. The #selling post is updated too.", true); }, 400); });

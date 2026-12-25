@@ -21,7 +21,7 @@ async function open(st, url) {
   p.setDefaultTimeout(6000); await p.clock.install();
   await c.route(/.*/, (r) => r.abort());
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });
-  await c.route(/live\/data\/summary-public\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ rows: [{ item: "Work Gloves", typ: 1e6, kind: "sale" }] }) }));
+  await c.route(/live\/data\/(summary-public|prices-windia)\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ rows: [{ item: "Work Gloves", typ: 1e6, kind: "sale" }] }) }));
   await c.route(/live\/data\/world\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(WORLD) }));
   await c.route(/^https:\/\/api\.maplefm\.gg\//, async (route) => {
     const q = route.request(), u = new URL(q.url()), post = q.method() === "POST", say = (s, o) => route.fulfill({ status: s, headers: HEAD, body: typeof o === "string" ? o : JSON.stringify(o) }).catch(() => {});
