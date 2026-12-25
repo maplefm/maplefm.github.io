@@ -423,7 +423,7 @@ jobs:
       - name: Game file monitor (read only, no network)
         run: python3 tests/gamefiles.py
       - name: Item list pilot (one build per daily slot, a late second start stops, clock changes)
-        run: python3 tests/slot.py
+        run: python3 tests/slot.py && python3 tests/jobstart.py
       - name: Public status records (outcomes and counts only, nothing private)
         run: python3 tests/jobstatus.py
       - name: Outcome checks (a fresh time on stale or empty content is caught; shadow only)
