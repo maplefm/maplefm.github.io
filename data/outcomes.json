@@ -1,9 +1,8 @@
 {
- "checked": "2026-12-25T16:44:48Z",
+ "checked": "2026-12-25T19:30:38Z",
  "shadow": true,
  "counts": {
-  "ok": 6,
-  "late": 1,
+  "ok": 7,
   "degraded": 4,
   "unverifiable": 2
  },
@@ -15,11 +14,11 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-25T16:42:28Z",
+   "result_at": "2026-12-25T19:28:10Z",
    "age_h": 0.04,
    "evidence": {
-    "rows": 1953,
-    "newest_scan_h": 0.4
+    "rows": 1951,
+    "newest_scan_h": 0.1
    },
    "intervention": false
   },
@@ -29,9 +28,9 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "late",
-   "result_at": "2026-12-25T15:35:15Z",
-   "age_h": 1.16,
+   "verdict": "ok",
+   "result_at": "2026-12-25T18:34:15Z",
+   "age_h": 0.94,
    "evidence": {
     "scanners": 1096
    },
@@ -44,16 +43,15 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-25T16:19:59Z",
-   "age_h": 0.41,
+   "result_at": "2026-12-25T18:26:04Z",
+   "age_h": 1.08,
    "evidence": {
     "checks": 39,
     "failing": [
-     "Scheduled jobs",
      "Weekly fact check"
     ]
    },
-   "degraded": "the watchdog ran and reports: Scheduled jobs, Weekly fact check",
+   "degraded": "the watchdog ran and reports: Weekly fact check",
    "degraded_since": null,
    "degraded_days": null,
    "intervention": false
@@ -66,7 +64,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-25T11:54:01Z",
-   "age_h": 4.85,
+   "age_h": 7.61,
    "evidence": {
     "day": "2026-12-24",
     "sales": 16273,
@@ -81,8 +79,8 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-24T17:30:50Z",
-   "age_h": 23.23,
+   "result_at": "2026-12-25T17:27:47Z",
+   "age_h": 2.05,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -101,15 +99,15 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-24T16:54:09Z",
-   "age_h": 23.84,
+   "result_at": "2026-12-25T16:53:00Z",
+   "age_h": 2.63,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
     "items": 1446,
     "quests": 430,
     "reason": "HTTP 522",
-    "builds_missed": 15
+    "builds_missed": 16
    },
    "degraded": "a source is down (HTTP 522): the 2026-11-29 guide is kept",
    "degraded_since": "2026-11-30",
@@ -123,11 +121,11 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-24T23:59:59Z",
-   "age_h": 16.75,
+   "result_at": "2026-12-25T19:30:38Z",
+   "age_h": 0.0,
    "evidence": {
-    "urls": 2631,
-    "newest": "2026-12-24"
+    "urls": 2637,
+    "newest": "2026-12-25"
    },
    "intervention": false
   },
@@ -138,7 +136,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-25T16:44:47Z",
+   "result_at": "2026-12-25T19:30:38Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -155,7 +153,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-25T09:24:24Z",
-   "age_h": 7.34,
+   "age_h": 10.1,
    "evidence": {
     "items": 8463,
     "started_by": "pump",
@@ -171,13 +169,13 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "degraded",
-   "result_at": "2026-12-25T02:30:30Z",
-   "age_h": 14.24,
+   "result_at": "2026-12-25T19:15:24Z",
+   "age_h": 0.25,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-24",
     "last_delivered_day": "2026-12-24",
-    "waiting": 0,
+    "waiting": 2,
     "held": 40
    },
    "degraded": "40 changes are held for the owner and will not post by themselves",
@@ -193,7 +191,7 @@
    "stale_after_h": 240,
    "verdict": "ok",
    "result_at": "2026-12-22T22:37:56Z",
-   "age_h": 66.11,
+   "age_h": 68.88,
    "evidence": {
     "files": 3
    },
@@ -2262,6 +2260,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "ok"
    }
+  },
+  {
+   "at": "2026-12-25T19:30:38Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "ok"
+   }
   }
  ],
  "changes": [
@@ -2762,6 +2776,12 @@
    "check": "pump:ranks.json",
    "from": "ok",
    "to": "late"
+  },
+  {
+   "at": "2026-12-25T19:30:38Z",
+   "check": "pump:ranks.json",
+   "from": "late",
+   "to": "ok"
   }
  ]
 }
