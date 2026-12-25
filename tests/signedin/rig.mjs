@@ -21,8 +21,11 @@
 import { DatabaseSync } from "node:sqlite";
 
 export const SECRET = "synthetic-session-secret-not-real";
-export const IDS = { member: "900000000000000001", club: "900000000000000002", admin: "900000000000000003", locked: "900000000000000004", kofi: "900000000000000005" };
-export const CLUB_ROLE = "900000000000000099";
+export const IDS = { member: "900000000000000001", club: "900000000000000002", admin: "900000000000000003", locked: "900000000000000004", kofi: "900000000000000005",
+  tiger: "900000000000000006", both: "900000000000000007", tierOnly: "900000000000000008", small: "900000000000000009" };
+export const CLUB_ROLE = "900000000000000099", MEGA_ROLE = "900000000000000098", TIGER_ROLE = "900000000000000097", SMALL_ROLE = "900000000000000096";
+// the server's roles as Discord lists them: the Worker finds the ones that open the deals by name
+const ROLES = [["Club", CLUB_ROLE], ["Mega Deals", MEGA_ROLE], ["Tiger", TIGER_ROLE], ["curryishott", SMALL_ROLE]].map(([name, id]) => ({ name, id }));
 const ARCH = /^https:\/\/raw\.githubusercontent\.com\/maplefm\/clubfm-archive\/([^/]+)\/(.+)$/;
 const LIVE = /^https:\/\/raw\.githubusercontent\.com\/maplefm\/maplefm\.github\.io\/live\/(.+)$/;
 const REAL_NOW = Date.now.bind(Date);
@@ -62,6 +65,7 @@ export async function makeRig(o = {}) {
     if (/^https:\/\/api\.github\.com\/repos\/maplefm\/clubfm-archive\/commits\/live/.test(url)) return new Response(SHA, { status: 200 });
     let m = ARCH.exec(url); if (m) { if (files.has(m[2])) return new Response(files.get(m[2]), { status: 200, headers: { "Content-Type": "application/json" } }); missing.push("archive:" + m[2]); return new Response("", { status: 404 }); }
     m = LIVE.exec(url); if (m) { if (live.has(m[1])) return new Response(live.get(m[1]), { status: 200, headers: { "Content-Type": "application/json" } }); missing.push("live:" + m[1]); return new Response("", { status: 404 }); }
+    if (o.env && o.env.DISCORD_BOT_TOKEN && /^https:\/\/discord\.com\/api\/v10\/guilds\/\d+\/roles$/.test(url)) return new Response(JSON.stringify(ROLES), { status: 200 });
     outside.push(url); return new Response("", { status: 404 });
   };
   const cache = new Map();
@@ -72,8 +76,12 @@ export async function makeRig(o = {}) {
   await acct(IDS.club, { roles: [CLUB_ROLE] });
   await acct(IDS.admin, {});
   await acct(IDS.locked, { roles: [CLUB_ROLE], locked: true });
-  await acct(IDS.kofi, { kofiTotal: 1e6 });
-  await KV.put("clubroles2", JSON.stringify([CLUB_ROLE]));
+  await acct(IDS.kofi, { kofiTotal: 1e6 });                               // $100 or more in total, and no role
+  await acct(IDS.tiger, { roles: [TIGER_ROLE, MEGA_ROLE] });              // an active Ko-fi Tiger: Discord holds both roles
+  await acct(IDS.both, { roles: [CLUB_ROLE, TIGER_ROLE, MEGA_ROLE] });    // access from two sides
+  await acct(IDS.tierOnly, { roles: [TIGER_ROLE] });                      // the tier role came, Mega Deals didn't
+  await acct(IDS.small, { roles: [SMALL_ROLE] });                         // a Ko-fi tier without Mega Deals
+  if (!(o.env && o.env.DISCORD_BOT_TOKEN)) await KV.put("clubroles2", JSON.stringify([CLUB_ROLE]));
   const env = Object.assign({ SITE: "https://maplefm.gg", ACCOUNTS: KV, FM: KV, KV, INBOX_DB: DB, MARKET_DB: DB, DB, SESSION_SECRET: SECRET, ADMIN_IDS: IDS.admin, ARCHIVE_READ: "synthetic-read-only-not-real" }, o.env || {});
   const W = (await import("../../worker/src/index.js")).default;
   const ctx = { waitUntil: () => {}, passThroughOnException: () => {} };

@@ -1,5 +1,5 @@
 // the item card popup on every page (assets/quickcard.js): loaded once, by whichever of the site-wide scripts runs first
-(function () { if (window.FM_QCL || /[?&]card=1(&|$)/.test(location.search)) return; window.FM_QCL = 1; var s = document.createElement("script"); s.src = "/assets/quickcard.js?v=2"; s.async = true; document.head.appendChild(s); })();
+(function () { if (window.FM_QCL || /[?&]card=1(&|$)/.test(location.search)) return; window.FM_QCL = 1; var s = document.createElement("script"); s.src = "/assets/quickcard.js?v=4"; s.async = true; document.head.appendChild(s); })();
 // Search the site: monsters, items and drops, quests and maps, from the button at the end of the menu on every page.
 // The big purple box on the board stays the price search; this one is green and opens over the page. It reads one
 // small index (data/sitesearch.json, built with the pages by tools/sitesearch.py) the first time it opens. Picking a
@@ -27,7 +27,7 @@
       if (!j) throw new Error("no index");
       var I = { m: {}, i: {}, q: {}, p: {}, all: [] };
       (j.m || []).forEach(function (x) { var r = { t: "m", n: x[0], s: x[1], lv: x[2], hp: x[3], exp: x[4], weak: x[5], where: x[6], drops: x[7] || [], sid: x[8] }; I.m[r.n] = r; I.all.push(r); });
-      (j.i || []).forEach(function (x) { var r = { t: "i", n: x[0], s: x[1], id: x[2], kind: x[3], by: x[4] || [], need: x[5] || [], typ: x[6], sales: x[7] }; I.i[r.n] = r; I.all.push(r); });
+      (j.i || []).forEach(function (x) { var r = { t: "i", n: x[0], s: x[1], id: x[2], kind: x[3], by: x[4] || [], need: x[5] || [], typ: x[6], sales: x[7], ztyp: x[8] || 0, zsales: x[9] || 0 }; I.i[r.n] = r; I.all.push(r); });
       (j.q || []).forEach(function (x) { var r = { t: "q", n: x[0], s: x[1], lv: x[2], area: x[3], giver: x[4], needs: x[5], exp: x[6], meso: x[7] }; I.q[r.n] = r; I.all.push(r); });
       (j.p || []).forEach(function (x) { var r = { t: "p", n: x[0], s: x[1], region: x[2], lo: x[3], hi: x[4], mobs: x[5] || [] }; I.p[r.n] = r; I.all.push(r); });
       I.all.forEach(function (r) { r.k = norm(r.n); r.x = r.t === "i" ? norm(r.by.join(" ")) : r.t === "q" ? norm(r.needs) : r.t === "p" ? norm(r.mobs.map(function (m) { return m[0]; }).join(" ")) : ""; });
@@ -36,6 +36,10 @@
     LOADING.catch(function () { LOADING = null; });
     return LOADING;
   }
+  // the world the page is set to, by its own mark, its address or the player's pick. The worlds trade apart: a price is
+  // that world's own, and an item without a sure price there shows none, never the other world's
+  function zenith() { try { var pw = document.querySelector('meta[name="fm-world"]'), m = /[?&]w=([a-z]+)/i.exec(location.search); return ((pw ? pw.content : m ? m[1] : localStorage.getItem("fm-world")) || "").toLowerCase() === "zenith"; } catch (e) { return false; } }
+  function sure(i) { return zenith() ? [i.ztyp, i.zsales] : [i.typ, i.sales]; }
   // a name match beats a match in what it drops, needs or holds; whole words beat parts of words
   function score(r, q, words) {
     var k = r.k;
@@ -52,7 +56,7 @@
   function href(r) { return r.t === "m" ? "/monster/" + r.s + "/" : r.t === "i" ? "/item/" + r.s + "/" : r.t === "q" ? "/quest/" + r.s + "/" : "/map/" + r.s + "/"; }
   function sub(r) {
     if (r.t === "m") return "Lv " + r.lv + (r.where ? " · " + r.where : "") + (r.drops.length ? " · drops " + r.drops.slice(0, 3).join(", ") : "");
-    if (r.t === "i") return [r.kind, r.by.length ? "dropped by " + r.by.slice(0, 2).join(", ") : "", r.typ ? "about " + short(r.typ) + " mesos" : ""].filter(Boolean).join(" · ");
+    if (r.t === "i") return [r.kind, r.by.length ? "dropped by " + r.by.slice(0, 2).join(", ") : "", sure(r)[0] ? "about " + short(sure(r)[0]) + " mesos" : ""].filter(Boolean).join(" · ");
     if (r.t === "q") return "Lv " + r.lv + "+" + (r.area ? " · " + r.area : "") + (r.needs ? " · " + r.needs : "");
     return [r.region, r.lo ? "Lv " + r.lo + (r.hi && r.hi !== r.lo ? " to " + r.hi : "") : "", r.mobs.slice(0, 2).map(function (m) { return m[0]; }).join(", ")].filter(Boolean).join(" · ");
   }
@@ -103,7 +107,7 @@
     var d = el("div", "ss-pl"), a = link ? el("a", null, name) : el("span", null, name); if (link) a.href = link; d.appendChild(a);
     var v = el("span"); if (val) v.appendChild(el("b", null, val)); if (note) v.appendChild(el("small", null, " " + note)); d.appendChild(v); return d;
   }
-  function priceOf(n) { var i = IDX.i[n]; return i && i.typ ? [short(i.typ), i.sales + " sales"] : ["", "no sure price yet"]; }
+  function priceOf(n) { var i = IDX.i[n], s = i ? sure(i) : [0]; return s[0] ? [short(s[0]), s[1] + " sales"] : ["", "no sure price yet"]; }
   function btn(txt, link, main) { var a = el("a", "ss-btn" + (main ? " main" : ""), txt); a.href = link; return a; }
   function preview(r) {
     pv.textContent = ""; pv.hidden = !r; if (!r) return;
@@ -121,7 +125,7 @@
       var home = (r.where || "").split(", ")[0]; if (IDX.p[home]) acts.appendChild(btn("Map: " + home, href(IDX.p[home])));
     } else if (r.t === "i") {
       t.appendChild(el("small", null, r.kind || "Item"));
-      pv.appendChild(r.typ ? line("Typical price", short(r.typ), r.sales + " sales") : line("Typical price", "", "no sure price yet"));
+      var pr = priceOf(r.n); pv.appendChild(line("Typical price", pr[0], pr[1]));
       if (r.by.length) { pv.appendChild(el("div", "ss-h", "Dropped by")); r.by.forEach(function (m) { var x = IDX.m[m]; pv.appendChild(line(m, x ? "Lv " + x.lv : "", "", x ? href(x) : null)); }); }
       if (r.need.length) { pv.appendChild(el("div", "ss-h", "Needed for")); r.need.forEach(function (q) { var x = IDX.q[q]; pv.appendChild(line(q, x ? "Lv " + x.lv + "+" : "", "", x ? href(x) : null)); }); }
       acts.appendChild(btn("Price and listings", href(r), true));

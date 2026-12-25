@@ -38,7 +38,11 @@
     "@keyframes qcin{from{opacity:0;transform:scale(.985)}}@keyframes qcup{from{transform:translateY(40%)}}" +
     "html.qclock,html.qclock body{overflow:hidden!important}";
 
-  function world() { try { var pw = document.querySelector('meta[name="fm-world"]'); if (pw) return pw.content === "zenith" ? "zenith" : ""; var m = /[?&]w=([a-z]+)/i.exec(location.search); var w = ((m ? m[1] : localStorage.getItem("fm-world")) || "").toLowerCase(); return w === "zenith" ? "zenith" : ""; } catch (e) { return ""; } }
+  // the world named by the link that was pressed (?w=zenith on a Zenith listing's link): it wins over the page's and the
+  // saved one for as long as the card is open
+  var asked = "";
+  function wof(v) { v = String(v || "").toLowerCase(); return v === "zenith" || v === "windia" ? v : ""; }
+  function world() { if (asked) return asked === "zenith" ? "zenith" : ""; try { var pw = document.querySelector('meta[name="fm-world"]'); if (pw) return pw.content === "zenith" ? "zenith" : ""; var m = /[?&]w=([a-z]+)/i.exec(location.search); var w = ((m ? m[1] : localStorage.getItem("fm-world")) || "").toLowerCase(); return w === "zenith" ? "zenith" : ""; } catch (e) { return ""; } }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
 
   function build() {
@@ -72,23 +76,38 @@
     PRE[u] = { at: Date.now(), p: fetch(u).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }) };
   }
   window.FM_QC_GET = function (u) { var c = PRE[u]; return c && Date.now() - c.at < 25e3 ? c.p : null; };
+  // the world this page itself is set to, by its address or its own mark. The card must be told it, Windia too: with none
+  // named it opens the saved world, so a Windia link opened Zenith's card for a player who picked Zenith
+  function named() { if (asked) return true; try { return !!document.querySelector('meta[name="fm-world"]') || /[?&]w=(windia|zenith)\b/i.test(location.search); } catch (e) { return false; } }
   function src(name, page) {
-    var w = world();
+    var w = world() || (named() ? "windia" : "");
     return "/?card=1" + (w ? "&w=" + w : "") + (page ? "&page=" + page : "") + "#item=" + encodeURIComponent(name);
   }
+  // Two of these addresses often differ only after the #, and then the browser keeps the old card and loads nothing: the
+  // second item opened from Market Close never came (Dec 22 2026). So the new address has n=1 when the card in
+  // the frame hasn't, and the other way round. Each one is a real load, from two cached copies of the page at most.
+  var turn = false;
+  function turned() { return /[?&]n=1(&|$)/.test(frame.contentWindow.location.search); }
+  function go(u) {
+    readyU = ""; frame.setAttribute("data-u", u);
+    try { turn = !turned(); } catch (e) { turn = !turn; }
+    var a = turn ? u.replace("card=1", "card=1&n=1") : u;
+    try { frame.contentWindow.location.replace(a); } catch (e) { frame.src = a; }
+  }
+  // is the card in the frame the one last asked for? The card before it can still say "ready" while it is being replaced
+  function current() { try { return turned() === turn; } catch (e) { return true; } }
   function load(name, page) {
-    cur = { name: name, page: page }; prefetch(name);
+    cur = { name: name, page: page, w: world() }; prefetch(name);
     dlg.classList.remove("on", "fail");
     dlg.querySelector(".qcwait b").textContent = name;
     var f = dlg.querySelector(".qcfail"); f.textContent = "";
     f.appendChild(el("span", null, "Live prices for " + name + " didn't load."));
-    var a = el("a", null, page ? "Open its page" : "Open on the price board"); a.href = page ? "/item/" + page + "/" : "/#item=" + encodeURIComponent(name); a.setAttribute("data-nocard", ""); f.appendChild(a);
+    var a = el("a", null, page ? "Open its page" : "Open on the price board"); a.href = (page ? "/item/" + page + "/" : "/") + "?w=" + (world() || "windia") + (page ? "" : "#item=" + encodeURIComponent(name)); a.setAttribute("data-nocard", ""); f.appendChild(a);
     clearTimeout(failT); failT = setTimeout(function () { if (!dlg.classList.contains("on")) dlg.classList.add("fail"); }, 12000);
     var u = src(name, page);
     clearTimeout(dropT);
     if (pre && pre.name === name && frame.getAttribute("data-u") === u) { if (readyU === u) { clearTimeout(failT); dlg.classList.add("on"); } return; }   // already loading from the hover
-    readyU = ""; frame.setAttribute("data-u", u);
-    try { frame.contentWindow.location.replace(u); } catch (e) { frame.src = u; }
+    go(u);
   }
 
   function open(name, page, from, quiet) {
@@ -99,20 +118,20 @@
       try { dlg.showModal(); } catch (e) { dlg.setAttribute("open", ""); }
       try { dlg.focus(); } catch (e) {}
     }
-    if (!cur || cur.name !== name) load(name, page);
+    if (!cur || cur.name !== name || cur.w !== world()) load(name, page);
     // the address names the open item, and Back closes it
     try {
-      var u = new URL(location.href); u.searchParams.set("open", name);
-      if (quiet) history.replaceState({ fmqc: name, page: page || "" }, "", u);
-      else if (history.state && history.state.fmqc) history.replaceState({ fmqc: name, page: page || "" }, "", u);
-      else history.pushState({ fmqc: name, page: page || "" }, "", u);
+      var u = new URL(location.href); u.searchParams.set("open", name); u.searchParams.set("openw", world() || "windia"); var st = { fmqc: name, page: page || "", w: asked };
+      if (quiet) history.replaceState(st, "", u);
+      else if (history.state && history.state.fmqc) history.replaceState(st, "", u);
+      else history.pushState(st, "", u);
     } catch (e) {}
   }
   function hide() {
     if (!dlg || !dlg.open) return;
     clearTimeout(failT);
     try { dlg.close(); } catch (e) { dlg.removeAttribute("open"); }
-    dlg.classList.remove("on", "fail"); cur = null; pre = null;
+    dlg.classList.remove("on", "fail"); cur = null; pre = null; asked = "";
     unload();
     document.documentElement.classList.remove("qclock");
     if (Math.abs(window.scrollY - keepY) > 1) window.scrollTo(0, keepY);
@@ -125,17 +144,18 @@
     if (!dlg || !dlg.open) return;
     if (history.state && history.state.fmqc) { history.back(); return; }   // popstate hides it
     hide();
-    try { var u = new URL(location.href); u.searchParams.delete("open"); history.replaceState(history.state, "", u); } catch (e) {}
+    try { var u = new URL(location.href); u.searchParams.delete("open"); u.searchParams.delete("openw"); history.replaceState(history.state, "", u); } catch (e) {}
   }
   window.addEventListener("popstate", function (e) {
     var s = e.state;
-    if (s && s.fmqc) open(s.fmqc, s.page || "", null, true); else hide();
+    if (s && s.fmqc) { asked = wof(s.w); open(s.fmqc, s.page || "", null, true); } else hide();
   });
 
   // messages from the card in the frame
   window.addEventListener("message", function (e) {
     if (e.origin !== location.origin || !e.data || !e.data.fmcard || !frame || e.source !== frame.contentWindow) return;
     var m = e.data;
+    if ((m.ready || m.failed) && !current()) return;
     if (m.ready) { readyU = frame.getAttribute("data-u") || ""; if (dlg.open) { clearTimeout(failT); dlg.classList.add("on"); } }
     else if (m.failed) dlg.classList.add("fail");
     else if (m.close) close();
@@ -158,10 +178,10 @@
     var h = a.getAttribute("href"); if (!h) return null;
     var u; try { u = new URL(h, location.href); } catch (e) { return null; }
     if (u.origin !== location.origin) return null;
-    var m = /item=([^&]+)/.exec(u.hash);
-    if (m && (u.pathname === "/" || u.pathname === "/index.html")) { try { return { name: decodeURIComponent(m[1]) }; } catch (e) { return null; } }
+    var m = /item=([^&]+)/.exec(u.hash), w = wof(u.searchParams.get("w"));
+    if (m && (u.pathname === "/" || u.pathname === "/index.html")) { try { return { name: decodeURIComponent(m[1]), w: w }; } catch (e) { return null; } }
     var s = /^\/(?:item|c)\/([a-z0-9-]+)\/?$/.exec(u.pathname);
-    if (s && !u.hash) return { slug: s[1] };
+    if (s && !u.hash) return { slug: s[1], w: w };
     return null;
   }
   document.addEventListener("click", function (e) {
@@ -170,23 +190,23 @@
     if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
     var t = target(a); if (!t) return;
     e.preventDefault();
-    if (t.name) { open(t.name, "", a); return; }
+    if (t.name) { asked = t.w || ""; open(t.name, "", a); return; }
     // on the item's own page, its live card
-    nameOf(t.slug).then(function (n) { if (n) open(n, t.slug, a); else location.href = a.href; });
+    nameOf(t.slug).then(function (n) { if (n) { asked = t.w || ""; open(n, t.slug, a); } else location.href = a.href; });
   });
   // a pointer resting on an item starts the card loading, so it's there by the click
   document.addEventListener("pointerover", function (e) {
     if (e.pointerType !== "mouse" || (dlg && dlg.open)) return;
     var a = e.target && e.target.closest ? e.target.closest("a[href], [data-card]") : null; if (!a) return;
     var t = target(a); if (!t) return;
-    var go = function (n) { if (!n || (dlg && dlg.open)) return; build(); prefetch(n); var u = src(n, t.slug || ""); if (frame.getAttribute("data-u") === u) return; pre = { name: n }; readyU = ""; frame.setAttribute("data-u", u); try { frame.contentWindow.location.replace(u); } catch (er) { frame.src = u; } clearTimeout(dropT); dropT = setTimeout(function () { if (!dlg.open) unload(); }, 30000); };
-    clearTimeout(a._qcT); a._qcT = setTimeout(function () { if (t.name) go(t.name); else nameOf(t.slug).then(go); }, 120);
+    var rest = function (n) { if (!n || (dlg && dlg.open)) return; asked = t.w || ""; build(); prefetch(n); var u = src(n, t.slug || ""); if (frame.getAttribute("data-u") === u) return; pre = { name: n }; go(u); clearTimeout(dropT); dropT = setTimeout(function () { if (!dlg.open) unload(); }, 30000); };
+    clearTimeout(a._qcT); a._qcT = setTimeout(function () { if (t.name) rest(t.name); else nameOf(t.slug).then(rest); }, 120);
   });
   document.addEventListener("pointerout", function (e) { var a = e.target && e.target.closest ? e.target.closest("a[href], [data-card]") : null; if (a) clearTimeout(a._qcT); });
   // a shared link (?open=Name) opens the popup over the page
   (function () {
-    var n = new URLSearchParams(location.search).get("open"); if (!n) return;
-    var go = function () { try { history.replaceState(null, "", (function () { var u = new URL(location.href); u.searchParams.delete("open"); return u; })()); } catch (e) {} open(n, ""); };
+    var q = new URLSearchParams(location.search), n = q.get("open"), w = wof(q.get("openw")); if (!n) return;
+    var go = function () { try { history.replaceState(null, "", (function () { var u = new URL(location.href); u.searchParams.delete("open"); u.searchParams.delete("openw"); return u; })()); } catch (e) {} asked = w; open(n, ""); };
     if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
   })();
 })();

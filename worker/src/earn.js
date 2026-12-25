@@ -6,6 +6,7 @@
 // over in game by the owner, who marks it paid from /admin/payouts. No dollar figure leaves the server.
 
 import { CREW_DEFAULTS, crewShares, unlockDepth, levelsBelow, lineOf } from "./crew.js";
+import { dmSend } from "./dm.js";
 
 export const MESO = {
   from: "2026-11-30",          // the first week paid in mesos (Monday, Eastern)
@@ -532,6 +533,8 @@ export async function earnCron(env, H) {
   if (!env.INBOX_DB) return;
   await snapRates(env, H).catch(() => {});
   const et = etNow();
+  // before payday, so a payday that fails can't keep the reminder or a player's message from going out
+  for (const job of [oweRemind, sentNotes]) await job(env).catch((e) => env.ACCOUNTS.put("earn:owed:err", String(e && e.stack || e).slice(0, 500)));
   if (et.wd === "Fri" && (et.h > 8 || (et.h === 8 && et.m >= 30))) await payday(env);
   if (et.m < 5 || et.m >= 30 && et.m < 35) { await sweep(env); await crewSweep(env).catch(() => {}); }   // twice an hour is plenty
   if (et.h === 23 && et.m >= 50) await scannerDaily(env, H).catch((e) => env.ACCOUNTS.put("earn:daily:err", String(e && e.stack || e).slice(0, 500)));
@@ -546,10 +549,118 @@ async function claim(env, acctId, week, via) {
   await plog(env, acctId, "claimed", acctId, { week, via, mesos: c.mesos });
   return { ok: true, c: Object.assign(c, { status: "claimed" }) };
 }
+// ---------------------------------------------------------------- claims waiting on the owner (Dec 24 2026)
+// Once a day from OWE.hour Eastern the admins get one message with every claim that is claimed and not yet sent, a Paid
+// button for each. It stops on its own once nothing is waiting, however the claim was marked. Only a press records a
+// payment: the button and the admin page share markPaid, and nothing on a timer calls it.
+export const OWE = { hour: 10, max: 9, noteAfter: 600 };   // 9 claims fit in one message (Discord's limit: 40 parts)
+const adminList = (env) => String(env.ADMIN_IDS || "").split(",").map((x) => x.trim()).filter((x) => /^\d{15,}$/.test(x));
+const changed = (r) => !!(r && r.meta && r.meta.changes === 1);
+const claimRow = (env, week, acct) => env.INBOX_DB.prepare("SELECT * FROM claims WHERE week = ? AND acct = ?").bind(week, acct).first();
+// Marks a claim paid, once: of two presses at the same moment only one changes the row, and only that one is logged.
+// later: the player's "Sent" message waits OWE.noteAfter seconds (sentNotes), so a wrong press can be taken back first.
+async function markPaid(env, who, c, later) {
+  const r = await env.INBOX_DB.prepare("UPDATE claims SET status = 'paid', t_paid = ?, dm = COALESCE(dm, '') || ? WHERE week = ? AND acct = ? AND " + (later ? "status = 'claimed'" : "status != 'paid'")).bind(nowS(), later ? ",tosend" : "", c.week, c.acct).run();
+  if (!changed(r)) return false;
+  await plog(env, who, "paid", c.acct, { week: c.week, mesos: c.mesos, ign: c.ign, world: c.world });
+  return true;
+}
+// Takes a wrong press back: the claim waits again, and tomorrow's reminder has it. Says whether the player was already told.
+async function unmarkPaid(env, who, c) {
+  const r = await env.INBOX_DB.prepare("UPDATE claims SET status = 'claimed', t_paid = NULL WHERE week = ? AND acct = ? AND status = 'paid'").bind(c.week, c.acct).run();
+  if (!changed(r)) return { ok: false };
+  const now = await claimRow(env, c.week, c.acct), told = !/,(tosend|untold)/.test((now && now.dm) || "");
+  await env.INBOX_DB.prepare("UPDATE claims SET dm = REPLACE(REPLACE(REPLACE(COALESCE(dm, ''), ',tosend', ''), ',told', ''), ',untold', '') WHERE week = ? AND acct = ? AND status = 'claimed'").bind(c.week, c.acct).run();
+  await plog(env, who, "unpaid", c.acct, { week: c.week, mesos: c.mesos, ign: c.ign, world: c.world, told });
+  return { ok: true, told };
+}
+const etDate = (t) => new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+const daysSince = (t) => Math.round((Date.parse(etDay(Date.now())) - Date.parse(etDay(t * 1000))) / 864e5);
+// a claim in the owner's message: who, how much, and what matters next. Its own button sits beside it.
+function oweLine(c) {
+  const who = `**${c.ign || "No character name"}** \u00b7 ${c.world}`, amt = `**${Number(c.mesos).toLocaleString("en-US")}** mesos`;
+  if (c.status === "paid") {
+    const dm = String(c.dm || "");
+    return `\u2705 ${who}\n${amt}\n` + (/,tosend/.test(dm) ? `Paid. They're told at <t:${c.t_paid + OWE.noteAfter}:t> unless you press Undo.` : /,untold/.test(dm) ? "Paid. Discord wouldn't take the message telling them." : /,told/.test(dm) ? "Paid, and they've been told." : "Paid.");
+  }
+  if (c.status !== "claimed") return `${who}\n${amt}\nNot waiting on you`;
+  const usual = String(c.usual || "").split(",").map((v) => (USUAL.find((u) => u[0] === v) || [])[1]).filter(Boolean).join(", ").toLowerCase(), late = lateBy(c);
+  return `${who}\n${amt}${late > 0 ? ` \u00b7 **${days(late)} late**` : `\nClaimed ${etDate(c.t_claim || c.t_open)}`}${usual ? `\nPlays ${usual}` : ""}\n[Open their Discord](https://discord.com/users/${c.acct})`;
+}
+const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
+const lateBy = (c) => (c.t_claim ? daysSince(c.t_claim) - MESO.sendDays : 0);
+// the whole message from the claims it is about; more: claims waiting that didn't fit. Discord's newer message layout
+// (flag 1 << 15), where a button can sit beside its own line; such a message has no content and no embeds.
+export function oweMessage(rows, more, note) {
+  const left = rows.filter((c) => c.status === "claimed"), sum = left.reduce((t, c) => t + c.mesos, 0), late = Math.max(0, ...left.map(lateBy));
+  const text = (content) => ({ type: 10, content }), body = [];
+  body.push(text(left.length ? `### ${left.length} Earn claim${left.length === 1 ? "" : "s"} to pay\n**${sum.toLocaleString("en-US")}** mesos${late > 0 && left.length > 1 ? `, the oldest ${days(late)} late` : ""}` : "### All paid\nNo more reminders until someone claims again."));
+  if (note) body.push(text(note));
+  for (const c of rows) {
+    body.push({ type: 14 });
+    const paid = c.status === "paid", id = c.week + ":" + c.acct;
+    body.push(paid || c.status === "claimed" ? { type: 9, components: [text(oweLine(c))], accessory: { type: 2, style: paid ? 2 : 3, label: paid ? "Undo" : "Paid", custom_id: (paid ? "fmunpaid:" : "fmpaid:") + id } } : text(oweLine(c)));
+  }
+  if (left.length) body.push(text(`-# Trade the mesos in game, then press Paid. I'll ask again every day at ${OWE.hour} AM Eastern until you do.` + (more ? `\n-# ${more} more on the [admin page](https://maplefm.gg/admin/).` : "")));
+  return { flags: 32768, components: [{ type: 17, accent_color: left.length ? 0x9b6bff : 0x2ecc71, components: body }], allowed_mentions: { parse: [] } };
+}
+// every part of a message, however deep it sits
+const oweParts = (list) => (list || []).flatMap((x) => [x].concat(oweParts(x.components), x.accessory ? [x.accessory] : []));
+const oweDress = async (env, m) => { for (const x of oweParts(m.components)) if (x.type === 10) x.content = await withMeso(env, x.content); return m; };
+// One reminder a day for each admin. Only Discord's own yes counts as sent; anything else is tried again, 5 minutes
+// later at first and then further apart, up to an hour. No answer at all gets one more try: twice beats never here.
+async function oweRemind(env) {
+  if (!env.DISCORD_BOT_TOKEN || etNow().h < OWE.hour) return;
+  const day = etDay(Date.now()), t = nowS(); let rows = null;
+  for (const id of adminList(env)) {
+    const key = "earn:owed:" + id, was = (await env.ACCOUNTS.get(key, "json")) || {}, st = was.day === day ? was : { day, n: 0 };
+    if (st.status === "sent" || (st.status === "unclear" && st.n > 1) || (st.next || 0) > t) continue;
+    if (!rows) {
+      await tables(env);
+      rows = (await env.INBOX_DB.prepare("SELECT * FROM claims WHERE status = 'claimed' ORDER BY t_claim, week, acct").all()).results || [];
+    }
+    if (!rows.length) return;
+    st.n++; st.next = t + Math.min(3600, 300 * 2 ** (st.n - 1)) - 30; st.status = "unclear";   // written first: a run cut short is an unclear one
+    await env.ACCOUNTS.put(key, JSON.stringify(st));
+    const r = await dmSend(env, id, await oweDress(env, oweMessage(rows.slice(0, OWE.max), Math.max(0, rows.length - OWE.max))), { key: "owed|" + id + "|" + day });
+    await env.ACCOUNTS.put(key, JSON.stringify(Object.assign(st, { status: r.status, code: r.code, at: t })));
+  }
+}
+// The player's "Sent" message for a claim marked paid by the button, once the time to undo it has passed
+async function sentNotes(env) {
+  await tables(env);
+  const t = nowS(), r = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE status = 'paid' AND t_paid < ? AND dm LIKE '%,tosend%'").bind(t - OWE.noteAfter).all();
+  const mark = (c, a, b) => env.INBOX_DB.prepare("UPDATE claims SET dm = REPLACE(dm, ?, ?) WHERE week = ? AND acct = ? AND status = 'paid' AND dm LIKE ?").bind(a, b, c.week, c.acct, "%" + a + "%").run();
+  for (const c of r.results || []) {
+    if (!(await env.ACCOUNTS.get("earn:dm_ok")) || t - c.t_paid > DAY) { await mark(c, ",tosend", ",untold"); continue; }
+    if (!changed(await mark(c, ",tosend", ",told"))) continue;   // undone, or another run has it
+    const s = await dmSend(env, c.acct, { content: await withMeso(env, CLAIM_TEXT.sent({ mesos: c.mesos, ign: c.ign })), allowed_mentions: { parse: [] } }, { key: "sent|" + c.week + "|" + c.acct + "|" + c.t_paid });
+    if (s.status === "later") await mark(c, ",told", ",tosend"); else if (s.status !== "sent" && s.status !== "unclear") await mark(c, ",told", ",untold");
+  }
+}
+// a press on Paid or Undo: the presser is checked against ADMIN_IDS, and the message is redrawn from what is saved now
+async function owePress(env, uid, kind, week, acct, message) {
+  const say = (content) => ({ type: 4, data: { content, flags: 64 } });
+  if (!adminList(env).includes(uid)) return say("Only the owner can mark pay as sent.");
+  try {
+    await tables(env);
+    const c = await claimRow(env, week, acct);
+    if (!c) return say("That claim isn't there any more. Nothing was changed.");
+    let note = "";
+    if (kind === "fmpaid") await markPaid(env, uid, c, true);
+    else { const u = await unmarkPaid(env, uid, c); if (u.ok) note = `Undone. **${c.ign || "That claim"}** is waiting again.` + (u.told ? " They were already told it was sent, so let them know." : ""); }
+    const ids = [], add = (w, a) => { if (w && a && !ids.some((x) => x[0] === w && x[1] === a)) ids.push([w, a]); };
+    for (const b of oweParts(message && message.components)) { const [k, w, a] = String(b.custom_id || "").split(":"); if (k === "fmpaid" || k === "fmunpaid") add(w, a); }
+    add(week, acct);
+    const rows = (await Promise.all(ids.slice(0, OWE.max).map(([w, a]) => claimRow(env, w, a)))).filter(Boolean);
+    return { type: 7, data: await oweDress(env, oweMessage(rows, 0, note)) };
+  } catch (e) { return say("I couldn't confirm that was saved. Press it again: it never counts twice."); }
+}
 // the Discord button: only the account the pay belongs to can claim it (the button's user is checked, not the message)
 export async function earnInteraction(env, it) {
   const uid = String((it.member && it.member.user && it.member.user.id) || (it.user && it.user.id) || "");
-  const [kind, week] = String(it.data.custom_id).split(":");
+  const [kind, week, acct] = String(it.data.custom_id).split(":");
+  if (kind === "fmpaid" || kind === "fmunpaid") return owePress(env, uid, kind, week, acct, it.message);
   if (kind === "fmclaim") {
     const r = await claim(env, uid, week, "discord");
     if (r.error) return { type: 4, data: { content: r.error, flags: 64 } };
@@ -910,6 +1021,7 @@ function logLine(r, names) {
     rollover: () => `${who}: leftover $${d.usd} from before the meso switch added as ${m(d.mesos)}`,
     claimed: () => `${who} claimed ${m(d.mesos)}${d.ign ? " for " + d.ign : ""}`,
     paid: () => `You marked ${m(d.mesos)} to ${d.ign || who} as sent`,
+    unpaid: () => `You took back "sent" for ${m(d.mesos)} to ${d.ign || who}: it's waiting again`,
     expired: () => `${who}'s claim for the week of ${d.week || ""} ran out unclaimed`,
     assigned: () => `You gave a held week (${d.week}) to ${who}`,
     "char-admin": () => `You confirmed ${d.ign} on ${d.world} for ${who} by hand`,
@@ -999,8 +1111,7 @@ async function admin(req, env, url, me, H) {
     const c = await env.INBOX_DB.prepare("SELECT * FROM claims WHERE week = ? AND acct = ?").bind(String(b.week || ""), String(b.acct || "")).first();
     if (!c) return J({ error: "no such claim" }, 404);
     if (c.status === "paid") return J({ ok: true, already: true });
-    await env.INBOX_DB.prepare("UPDATE claims SET status = 'paid', t_paid = ? WHERE week = ? AND acct = ? AND status != 'paid'").bind(nowS(), c.week, c.acct).run();
-    await plog(env, me.id, "paid", c.acct, { week: c.week, mesos: c.mesos, ign: c.ign, world: c.world });
+    if (!(await markPaid(env, me.id, c))) return J({ ok: true, already: true });
     if (!c.acct.startsWith("p:")) await dm(env, c.acct, CLAIM_TEXT.sent({ mesos: c.mesos, ign: c.ign }));
     return J({ ok: true });
   }
@@ -1015,17 +1126,35 @@ async function admin(req, env, url, me, H) {
     return J({ ok: true });
   }
   if (p === "/admin/payouts/confirm" && req.method === "POST") {
-    // the owner confirms a character by hand (he saw them in game), with a note
+    // the owner confirms a character by hand (he saw them in game), with a note. With payto the character also becomes
+    // the one pay goes to; with drop, a character set up by mistake (a name the scanner misread) leaves the account and
+    // is freed for whoever really plays it, and the misread is never offered to the player again. Claims not paid yet
+    // follow the pay-to character, so a claim that opened before the correction never goes out under the old name.
     const a = await env.ACCOUNTS.get("acct:" + String(b.to || ""), "json"), ign = String(b.ign || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13), world = WORLDS.includes(b.world) ? b.world : "";
     if (!a || !ign || !world) return J({ error: "account, name and world needed" }, 400);
+    const same = (c, x) => c && x && String(c.ign || "").toLowerCase() === String(x.ign || "").toLowerCase() && c.world === x.world;
+    const drop = b.drop ? { ign: String(b.drop.ign || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13), world: WORLDS.includes(b.drop.world) ? b.drop.world : "" } : null;
+    // pressed again after a save whose claim update failed: the wrong one is already gone, so carry on without it
+    const again = drop && drop.ign && drop.world && !(a.chars || []).some((c) => same(c, drop)) && same(a.payTo, { ign, world }) && (a.chars || []).some((c) => same(c, { ign, world }));
+    if (drop && !again && (!drop.ign || !drop.world || !(a.chars || []).some((c) => same(c, drop)))) return J({ error: "the character to remove isn't on this account" }, 400);
+    if (drop && same(drop, { ign, world })) return J({ error: "that's the same character" }, 400);
     const key = "char:" + world + ":" + ign.toLowerCase(), owner = await env.ACCOUNTS.get(key);
     if (owner && owner !== a.id) return J({ error: "that character is on another account" }, 409);
     await env.ACCOUNTS.put(key, a.id);
-    a.chars = (a.chars || []).filter((c) => !(c.ign.toLowerCase() === ign.toLowerCase() && c.world === world)).concat([{ ign, world, at: nowS(), how: "admin", note: String(b.note || "").slice(0, 120) }]);
-    if (!a.payTo) a.payTo = { ign, world }; a.ign = a.payTo.ign;
+    a.chars = (a.chars || []).filter((c) => !same(c, { ign, world })).concat([{ ign, world, at: nowS(), how: "admin", note: String(b.note || "").slice(0, 120) }]);
+    if (drop && !again) {
+      a.chars = a.chars.filter((c) => !same(c, drop));
+      const dk = "char:" + drop.world + ":" + drop.ign.toLowerCase();
+      if ((await env.ACCOUNTS.get(dk)) === a.id) await env.ACCOUNTS.delete(dk);
+      a.notMine = Array.from(new Set((a.notMine || []).concat(drop.ign.toLowerCase()))).slice(-20);
+    }
+    if (!a.payTo || b.payto === true || (drop && !again && same(a.payTo, drop))) a.payTo = { ign, world };
+    a.ign = a.payTo.ign;
     await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
-    await plog(env, me.id, "char-admin", a.id, { ign, world, note: b.note });
-    return J({ ok: true });
+    const r = await env.INBOX_DB.prepare("UPDATE claims SET world = ?, ign = ? WHERE acct = ? AND status IN ('setup', 'open', 'claimed') AND (ign != ? OR world != ?)").bind(a.payTo.world, a.payTo.ign, a.id, a.payTo.ign, a.payTo.world).run();
+    const moved = Number((r && r.meta && r.meta.changes) || 0);
+    await plog(env, me.id, "char-admin", a.id, { ign, world, note: b.note, payTo: a.payTo, drop: drop && !again ? drop : undefined, claims: moved });
+    return J({ ok: true, payTo: a.payTo, claims: moved });
   }
   if (p === "/admin/payouts/crew" && req.method === "POST") {
     // move someone to another crew, or out of one (code null): the only way a locked crew changes
