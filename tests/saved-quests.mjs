@@ -1,7 +1,7 @@
 // The quest log and the training build are still there afterwards (Dec 22 2026, saved-data audit). Real pages, real Worker
 // code, made-up accounts, storage and quests (tests/signedin/rig.mjs).
 //
-//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=<checkout> its pages, ONLY=<case,case>; WORKER_ROOT=<checkout> pairs the pages with that Worker; ENGINE=firefox|webkit; SIGN=token|cookie
+//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=<checkout> its pages, ONLY=<case,case>; WORKER_ROOT=<checkout> pairs the pages with that Worker; ENGINE=firefox|webkit; SIGN=token|cookie; PART=marks|builds one half of the cases, for two runs side by side
 import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import fs from "fs"; import path from "path";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE = process.env.ROOT || HERE;
 const rq = createRequire(import.meta.url), pw = rq("playwright"), fx = rq("./fixture.cjs");
@@ -593,6 +593,8 @@ const CASES = {
   },
 };
 // contexts first: the rig moves this process's clock
-const run = Object.keys(CASES).filter((k) => !ONLY.length || ONLY.includes(k)), sets = {}; for (const k of run) sets[k] = [await ctx(), await ctx()];
+const PART = process.env.PART || "", half = { "": () => true, builds: (k) => /build/.test(k), marks: (k) => !/build/.test(k) }[PART];   // every case is in one of the two, also a new one
+const run = half ? Object.keys(CASES).filter((k) => half(k) && (!ONLY.length || ONLY.includes(k))) : [], sets = {}; if (!run.length) { console.log("FAIL no case to run: PART=" + PART + " ONLY=" + ONLY); process.exit(1); }
+for (const k of run) sets[k] = [await ctx(), await ctx()];
 for (const k of run) { try { await CASES[k](sets[k]); } catch (e) { ok(k, "could not run", false, String(e.message || e).slice(0, 300)); } for (const c of sets[k]) await c.close().catch(() => {}); }
 await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " ok"); process.exit(bad ? 1 : 0);
