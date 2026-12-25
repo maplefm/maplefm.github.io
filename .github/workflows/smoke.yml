@@ -439,6 +439,12 @@ jobs:
           print("pages missing a canonical link:", bad or "none")
           sys.exit(1 if bad else 0)
           PY
+      - name: Pictures of an inventory, shop or popup are read on the device, never guessed (Dec 22 2026)
+        run: |
+          node tests/inv-read.cjs
+          node tests/inv-merge.cjs
+          python3 tools/invicons.py --check
+          python3 tests/inv-icons.py
   market:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
@@ -699,6 +705,8 @@ jobs:
         run: python3 tests/xsurface/xsurface-faults.py
       - name: Price and equipment integrity checks, price-label calibration, planted faults
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
+      - name: Inventory picture reader, planted faults
+        run: node tests/inv-read.cjs --selftest
   # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
   saves-engines:   # once a day and by hand, not on every change: two more jobs per change made the queue longer for everyone
     if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13 8 * * *'
