@@ -274,6 +274,25 @@ def write(out, path, text):
     open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(itempages.noicon(text))
 
 
+def giver_maps(where, giver, town, M):
+    """The maps a quest giver stands on, best first. Two NPCs can share a name (Sam in Henesys Weapon Store and on
+    Maple Island; a Community Board in Henesys and in Kerning City): when the giver's bracket names one of the maps,
+    or its region, only those maps are kept, since the others are the namesake. Otherwise every map is kept, the
+    quest's start town first."""
+    if len(where) < 2: return list(where)
+    hint = re.search(r"\(([^)]*)\)\s*$", giver or ""); hint = hint.group(1) if hint else None
+    rank = lambda p: 0 if hint and (p == hint or (M.get(p) or {}).get("region") == hint) else 1 if p == town else 2
+    if min(map(rank, where)) == 0: return [p for p in where if rank(p) == 0]
+    return sorted(where, key=rank)
+
+
+def respawn_list(m, lo=0, hi=None, esc=html.escape):
+    """A map's respawn timers from lo up to (not including) hi seconds, longest first. A boss every 3600 s is a slow
+    respawn; an obstacle every 1 s is not, so the page words the two apart (60 s is the line)."""
+    rs = {n: s for n, s in (m.get("respawn") or {}).items() if s >= lo and (hi is None or s < hi)}
+    return ", ".join(f"{esc(n)} every {s} s" for n, s in sorted(rs.items(), key=lambda x: -x[1]))
+
+
 def build(world, guide, summary, notes, out, zenith=None):
     M, MOB, POTS = world["maps"], world["mobs"], world.get("pots", {})
     QS = guide.get("quests") or []; ITEMS = guide.get("items") or {}; IDS = guide.get("ids") or {}
@@ -455,10 +474,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         if not tot or not hp: return None
         return {"n": tot, "ne": ne, "eph": e / hp * 100, "lv": lv / tot, "maxlv": maxlv, "worst": worst}
 
-    def timers(m, lo=0, hi=None):
-        # a boss every 3600 s is a slow respawn; an obstacle every 1 s is not, so the two are worded apart
-        rs = {n: s for n, s in (m.get("respawn") or {}).items() if s >= lo and (hi is None or s < hi)}
-        return ", ".join(f"{E(n)} every {s} s" for n, s in sorted(rs.items(), key=lambda x: -x[1]))
+    def timers(m, lo=0, hi=None): return respawn_list(m, lo, hi, E)
 
     # ---------------------------------------------------------- a static minimap with portals, NPCs and spawns
     def minimap(m, spawns=True, hl=None):
@@ -731,13 +747,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         where_g = npc_at.get(q["g"], []) or npc_at.get(re.sub(r"\s*\([^)]*\)\s*$", "", q["g"]), [])
         # two NPCs can share a name (Sam in Henesys Weapon Store and on Maple Island; a Community Board in Henesys and
         # in Kerning City): the map the giver's bracket names wins, then the quest's own start town
-        if len(where_g) > 1:
-            _hint = re.search(r"\(([^)]*)\)\s*$", q["g"]); _hint = _hint.group(1) if _hint else None
-            _rank = lambda p: 0 if _hint and (p == _hint or M[p].get("region") == _hint) else 1 if p == q.get("town") else 2
-            # when the bracket names one of the maps, the namesake's maps are left out: they are another NPC. An NPC that
-            # really stands on several maps keeps them all, its start town first
-            _best = min(map(_rank, where_g))
-            where_g = [p for p in where_g if _rank(p) == 0] if _best == 0 else sorted(where_g, key=_rank)
+        where_g = giver_maps(where_g, q["g"], q.get("town"), M)
         desc = ((f"{q['arc']}: " if q.get("arc") else "") + f"{q['n']}, a level {q['lv']} MapleStory Classic quest from {q['g']}" + (f" in {where_g[0]}" if where_g else "") + ": " +
                 # every item it needs, so a search for any one of them finds the quest
                 (", ".join(f"{c} {i}" for i, c in q.get("need", [])) or ", ".join(f"hunt {c} {k}" for k, c, *_ in q.get("kill", [])[:2]) or "what to do") +
