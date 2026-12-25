@@ -39,9 +39,11 @@ const snapKeys = (p, w) => p.evaluate(async (w) => {
   const k = new Set(); d.list.forEach((i) => (i.buy || []).forEach((x) => { if (x.s && x.u > 0) k.add(i.item + "|" + String(x.s).toLowerCase() + "|" + Math.round(x.u)); }));
   window.__snapKeys = k; return k.size;
 }, w);
+// Dec 24 2026: never a sale whose seller the board shows as "name not read", as for listings above: the check looks for
+// the seller's name in the row, so such a sale failed "it's first" although it was first and highlighted (Mini-Mini Slime)
 const pickSale = (p) => p.evaluate(() => {
   const D = window.fmD();
-  for (const i of D.list) { const s = (i.sales || []).filter((x) => x.s && x.p > 0); if (s.length >= 4) return { n: i.item, s: s[3].s, p: s[3].p }; }
+  for (const i of D.list) { const s = (i.sales || []).filter((x) => x.s && x.p > 0 && !((x.stream && x.ns) || x.nu)); if (s.length >= 4) return { n: i.item, s: s[3].s, p: s[3].p }; }
   return null;
 });
 const link = (x, extra) => "https://maplefm.gg/?q=" + encodeURIComponent(x.n) + "&s=" + encodeURIComponent(x.s) + "&p=" + Math.round(x.p) + (extra || "");
