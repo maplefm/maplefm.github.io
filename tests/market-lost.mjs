@@ -27,7 +27,7 @@ async function open(who, hash) {
     const q = r.request(), u = new URL(q.url()), f = path.join(PAGE, decodeURIComponent(u.pathname)), h = { "content-type": "application/json", "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type" }, post = q.method() === "POST";
     if (u.host === "api.maplefm.gg") {
       if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: h }); if (!/^\/market/.test(u.pathname)) return r.fulfill({ status: 200, headers: h, body: "{}" });
-      if (post) { st.sent++; if (st.mode === "req") return r.abort(); } else if (st.dark) return r.abort();
+      if (post) { st.sent++; if (st.meanwhile) { const f = st.meanwhile; st.meanwhile = null; await f(); } if (st.mode === "req") return r.abort(); } else if (st.dark) return r.abort();
       const x = await ask(st.who, u.pathname + u.search, q.method(), q.postData());
       if (post && st.mode) { if (st.mode === "blind") st.dark = true; return st.mode === "err" ? r.fulfill({ status: 500, headers: h, body: "error code: 1101" }) : r.abort(); }
       return r.fulfill({ status: x.s, headers: h, body: x.t });
@@ -68,8 +68,8 @@ const CASES = {
     { clear(); const { p, st, c } = await open("other", "#new"); await p.waitForSelector("[name=item]"); await F(p, "1,234,567"); await p.fill("[name=note]", "me <3  12345678901234567890 or @night"); st.mode = "ans"; await btn(p, "Post listing").click(); ok("an odd note and an exact price: found all the same", await until(() => p.evaluate(() => /^#l=/.test(location.hash))) && mine().length === 1 && mine()[0].price === 1234567, [await err(p), mine()]); await c.close(); }
   },
   async buy() {
-    // the first tap reads the listing again, the second one buys: what goes wrong, goes wrong between the two
-    const BUY = /Buy (it now|all)/, go = async (p, st, mode, meanwhile) => { st.mode = ""; await btn(p, BUY).click(); await btn(p, /Tap again/).waitFor(); await until(async () => !(await btn(p, /Tap again/).getAttribute("aria-disabled"))); if (meanwhile) await meanwhile(); st.mode = mode; await btn(p, /Tap again/).click(); };
+    // both taps read the listing again and the second one buys: what goes wrong here, goes wrong while the purchase is on its way
+    const BUY = /Buy (it now|all)/, go = async (p, st, mode, meanwhile) => { st.mode = ""; await btn(p, BUY).click(); await btn(p, /Tap again/).waitFor(); await until(async () => !(await btn(p, /Tap again/).getAttribute("aria-disabled"))); st.meanwhile = meanwhile; st.mode = mode; await btn(p, /Tap again/).click(); };
     for (const mode of ["ans", "err"]) { const L = await list(2), { p, st, c } = await open("buyer", "#l=" + L); await btn(p, BUY).waitFor(); await go(p, st, mode); await until(async () => /buyer on this one/.test(await text(p)));
       ok(mode + ": the purchase arrived and its answer got lost: the page says you're the buyer", /You're the buyer on this one/.test(await text(p)) && !ANY.test(await text(p)) && row(L).buyer_id === "802" && st.sent === 1, (await text(p)).slice(0, 300)); await c.close(); }
     { const L = await list(2), { p, st, c } = await open("buyer", "#l=" + L); await btn(p, BUY).waitFor(); await go(p, st, "req"); const s = await until(() => err(p)); ok("the purchase never arrived: it says so, nothing is held", NOT.test(s) && row(L).status === "active" && await btn(p, BUY).isEnabled(), s); await go(p, st, ""); await until(() => row(L).status === "pending"); ok("tapped again it is held, once", row(L).buyer_id === "802", row(L).status); await c.close(); }

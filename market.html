@@ -560,37 +560,43 @@ body{padding-bottom:70px}
     if (l.qty > 1 && l.status === "active") p.appendChild(rich(el("p", "hint"), "Buying takes all " + l.qty + ". For fewer, make an offer."));
     // somebody else got it while this one's request was lost: trying again can't work, so it says that, in the server's words
     var HELD = "Someone else is buying this right now. You can still make an offer in case it falls through.", over = function (z) { return z._s === 404 || z.status !== "active" && z.status !== "pending" ? "This listing isn't for sale anymore." : ""; }, taken = function (z) { return over(z) || (z.status === "pending" ? HELD : ""); };
-    // First tap: load the listing again, so the total asked about is the one it sells at now. The second tap only counts after
+    // Both taps load the listing again, so the total asked about is the one it sells at now. The second tap only counts after
     // a moment (a double tap is one tap), and only for 15 seconds. While a buy is on its way the button is off: one tap, one buy.
     // Off by aria-disabled, never `disabled`: that drops the keyboard's focus, and a second Enter then does nothing.
     var busy = false;
     function hold(on) { busy = on; if (on) buy.setAttribute("aria-disabled", "true"); else buy.removeAttribute("aria-disabled"); }
     function rest() { clearTimeout(buy.t); buy.dataset.arm = ""; hold(false); rich(buy, buyLabel(l)); }
+    // the listing as it is now, before each of the two taps counts: a price the seller changed in between is never bought by surprise
+    function check(then) {
+      api("/market/" + l.id).then(function (n) {
+        if (n._s === 200 && n.status === "active" && n.price === l.price && n.qty === l.qty && n.item === l.item && n.stats === l.stats) return then();
+        if (!buy.isConnected) return;
+        if (n._s === 200) return detail(l.id, "", n.status === "active" ? "The seller just changed this listing. Check it again before you buy." : "This listing just changed. Nothing was bought.");
+        if (n._s === 404) return detail(l.id);
+        rest(); msg(p, "Couldn't check the listing. Try again.");
+      });
+    }
     buy.addEventListener("keydown", function (e) { if (e.repeat) e.preventDefault(); });   // Enter held down is one press
     buy.addEventListener("click", function () {
       if (busy) return;
       if (buy.dataset.arm !== "1") {
         hold(true);
-        api("/market/" + l.id).then(function (n) {
+        check(function () {
           if (!buy.isConnected) return;   // the buyer has gone on to something else
-          if (n._s === 200 && (n.status !== "active" || n.price !== l.price || n.qty !== l.qty || n.item !== l.item || n.stats !== l.stats))
-            return detail(l.id, "", n.status === "active" ? "The seller just changed this listing. Check it again before you buy." : "This listing just changed. Nothing was bought.");
-          if (n._s === 404) return detail(l.id);
-          if (n._s !== 200) { rest(); return msg(p, "Couldn't check the listing. Try again."); }
           buy.dataset.arm = "1"; rich(buy, buyAgain(l));
           setTimeout(function () { hold(false); }, 450); buy.t = setTimeout(rest, 15000);
         });
         return;
       }
       clearTimeout(buy.t); hold(true);
-      send("/market/" + l.id + "/buy", { ign: ig.value.trim(), saw: { price: l.price, qty: l.qty, item: l.item, stats: l.stats } }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.iAmBuyer === undefined ? null : z.iAmBuyer; }, taken).then(function (j) {
+      check(function () { send("/market/" + l.id + "/buy", { ign: ig.value.trim(), saw: { price: l.price, qty: l.qty, item: l.item, stats: l.stats } }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.iAmBuyer === undefined ? null : z.iAmBuyer; }, taken).then(function (j) {
         if (j.found) { draft(dk, null); return refresh().then(function () { detail(l.id); }); }
         if (j.gone) { rest(); hold(true); if (j.gone === HELD) buy.textContent = "Someone's buying this"; return msg(p, j.error); }
         if (!j.ok && j._s === 409) return detail(l.id, "", j.error);
         if (!j.ok) { rest(); return msg(p, j.error || "That didn't go through."); }
         msg(p, j.dm ? "Done. " + (l.seller.name || "The seller") + " got a Discord DM with your name. Message them to set up the trade." : "Done, it's held for you. The seller has Discord DMs closed, so message them on Discord or catch " + (l.ign || "them") + " in game.", true);
         draft(dk, null); buy.textContent = "Held for you"; refresh();
-      });
+      }); });
     });
     // an offer for several says its total before it's sent
     function offTotal() { var n = typed(of.value), k = qi ? Number(qi.value) : 1; rich(off, n && k > 1 && k <= l.qty && k === Math.floor(k) ? "Send offer: " + k + " for " + whole(n * k) : "Send offer"); }

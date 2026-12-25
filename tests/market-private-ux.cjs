@@ -35,7 +35,8 @@ const CASES = [
       const pics = await p.$$eval("#view .seller img", (a) => a.map((i) => i.complete && i.naturalWidth > 0));
       ok(T + (face ? "the list shows no broken picture" : "the list shows the seller's picture"), face ? !pics.length : pics.length === 1 && pics[0], pics);
     }
-    await p.goto("https://maplefm.gg/market.html#l=" + ID); await p.reload(); await p.waitForFunction(() => /Madesell/.test(document.getElementById("view").innerText) && /price board/.test(document.getElementById("view").innerText), null, { timeout: 15000 }); await p.waitForTimeout(300);
+    await p.goto("https://maplefm.gg/market.html#l=" + ID); await p.waitForLoadState("networkidle"); await p.reload();   // a listing of the other world is loaded twice, and cutting that off is an error in Safari's engine
+    await p.waitForFunction(() => /Madesell/.test(document.getElementById("view").innerText) && /price board/.test(document.getElementById("view").innerText), null, { timeout: 15000 }); await p.waitForTimeout(300);
     const links = await p.$$eval("#view a", (a) => a.map((x) => [x.textContent, x.href])), msg = links.filter((x) => x[0] === "Message seller on Discord");
     ok(T + (dm ? "can message the seller" : "no message button"), dm ? msg.length === 1 && msg[0][1] === "https://discord.com/users/" + SELLER : !msg.length, msg);
     const bl = links.filter((x) => /price board/.test(x[0])); ok(T + "the link to the price board names the listing's world", bl.length > 0 && bl.every((x) => x[1] === "https://maplefm.gg/?w=" + l.world.toLowerCase() + "#item=Cromi"), bl);
