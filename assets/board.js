@@ -833,16 +833,31 @@
   }
   // each world has its own finished board on the server (Zenith's since Nov 28 2026); a world without one builds here
   function snapUrl(w) { if (CARD) return (window.FM_CARD_API || "https://api.maplefm.gg") + "/data/card?item=" + encodeURIComponent(CARD) + (w === "Zenith" ? "&w=zenith" : ""); return "https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""); }
+  // First prices first (Dec 25 2026). The small public price file draws the list while the finished board is still
+  // coming; the page's head asks for it before this file is even here (index.html). On a slow line the board, the
+  // item guide and the spellings then wait for it, four seconds at most, instead of sharing the line with it. How
+  // long this file itself took to come in says whether the line is slow; a fast line asks for everything at once.
+  // The price job, which makes these files with this same page, never waits and never starts from another world's file.
+  var SUM_P = null, FIRST_P = null;
+  if (!ENGINE && !CARD && !(PUMP_BUILD && ALTW)) {
+    SUM_P = window.__sumP || askSum();
+    window.__sumP = null;
+    if (!PUMP_BUILD && slowStart()) FIRST_P = Promise.race([SUM_P, new Promise(function (ok) { setTimeout(ok, 4000); })]);
+  }
+  function askSum() { return fetch(LIVE + "data/summary-" + (ALTW ? WORLD.toLowerCase() + "-" : "") + "public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  function slowStart() { try { var e = performance.getEntriesByName(MYSRC)[0]; return !!e && e.responseEnd - e.responseStart > 300; } catch (x) { return false; } }
+  function afterFirst(f) { return FIRST_P ? FIRST_P.then(f) : f(); }
   var SNAP_P = null;
   if (ENGINE) SNAP_P = Promise.resolve(null);
   else try {
     // a dropped connection used to end it: one failed download left the visitor on the preview for the whole visit
     // whenever the raw listings failed too (Dec 8 2026), so it tries twice more, a second or two apart
-    SNAP_P = (function ask(n) {
+    var askSnap = function ask(n) {
       return snapFetch(snapUrl(WORLD)).then(function (j) {
         return j || n >= 2 ? j : new Promise(function (ok) { setTimeout(ok, 800 * (n + 1)); }).then(function () { return ask(n + 1); });
       });
-    })(0);
+    };
+    SNAP_P = afterFirst(function () { return askSnap(0); });
   } catch (e) { SNAP_P = Promise.resolve(null); }
   function mark(k) { if (!T0[k]) T0[k] = Math.round(performance.now()); }
   // items the game data names alike but the shop window tells apart by colour: name -> {item id: colour}
@@ -1107,7 +1122,7 @@
   // out again. The pump's build keeps the time the list was worked out, so its hourly redo happens although it seeds
   // every run; a visitor's page counts the hour from its own start, so no phone redoes the whole list on opening
   function seedNames() { if (NAMES_IN && NAMES_IN.v === CLEANV && DBN && NAMES_IN.db === DBN && !Object.keys(CNC.cl).length) { CNC = { cl: NAMES_IN.cl, out: NAMES_IN.out || {}, db: DBN, at: PUMP_BUILD ? +NAMES_IN.made || 0 : Date.now() }; NAMES_IN = null; } }
-  fetch(LIVE + "data/names.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.cl && Date.now() - (j.at || 0) < 2 * 864e5) { NAMES_IN = j; mark("namesIn"); seedNames(); } }).catch(function () {});
+  afterFirst(function () { return fetch(LIVE + "data/names.json"); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.cl && Date.now() - (j.at || 0) < 2 * 864e5) { NAMES_IN = j; mark("namesIn"); seedNames(); } }).catch(function () {});
   function canonAll(raws) {
     var cl = {}, cnt = {}, spell = {}, known = {};
     var fresh = CNC.db !== DBN || Date.now() - CNC.at > 36e5;
@@ -5704,7 +5719,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var GUIDE = null, guideAsked = false;
   function loadGuide() {
     if (guideAsked) return; guideAsked = true;
-    fetch(LIVE + "data/itemguide.json?h=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    afterFirst(function () { return fetch(LIVE + "data/itemguide.json?h=" + Math.floor(Date.now() / 36e5)); }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
       .then(function (j) { if (j && j.items) { GUIDE = j; GUIDE.low = {}; Object.keys(j.items).forEach(function (k) { GUIDE.low[k.toLowerCase()] = j.items[k]; }); if (state.sel) renderItem(); } });
   }
   function guideFor(name) {
@@ -7494,7 +7509,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // a saved board, from this browser's last visit or from the copy the server rebuilds every few minutes,
   // becomes the page at once; the raw scans then load behind it and take over
   function previewFrom(sm) {
-    if (!sm || !sm.rows || Date.now() - sm.at > 3 * 864e5) return null;
+    if (!sm || !sm.rows || !(Date.now() - sm.at <= 3 * 864e5)) return null;   // too old, or nobody knows how old
     var byName = {};
     sm.rows.forEach(function (i) { i.mv = i.mv || [null, null, null]; i.daily = i.daily || []; i.flags = i.flags || []; if (i.bestS) i.bestL = { s: i.bestS, t: sm.at }; if (i.cbU) i._cb = { u: i.cbU, s: i.cbS, t: sm.at }; else if (i.cbN) i._cb = null; i.asks = []; i.sales = []; i.bids = []; i.all = []; i.rolls = []; byName[i.item] = i; });
     var who = (sm.who || []).map(function (w) { w.sales = w.sales || 0; w.week = w.week || 0; return w; });
@@ -7502,14 +7517,15 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function loadPreview() { return ALTW ? null : previewFrom(loadLS("fm-summary", null)); }   // the saved copy is Windia's
   var PREV_ASKED = false;   // the same file says which items have a page of their own ("Full price history" in the item window)
-  function remotePreview() {
-    if (ALTW) return Promise.resolve();                   // Windia's prices: never shown as another world's
-    PREV_ASKED = true;
-    var local = loadLS("fm-summary", null), lat = local && local.at || 0;
-    return fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (sm) {
-      if (sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
-      mark("sumIn"); if (!sm || !sm.rows || sm.at <= lat) return;
-      saveLS("fm-summary", sm); SUMUB = null;
+  function remotePreview(again) {
+    if (!ALTW) PREV_ASKED = true;
+    var asked = SUM_P || (again || CARD && !ALTW ? askSum() : Promise.resolve(null)), w0 = WORLD; SUM_P = null;
+    var local = ALTW ? null : loadLS("fm-summary", null), lat = local && local.at || 0;   // only Windia's is kept in the browser
+    return asked.then(function (sm) {
+      if (sm && (sm.world || "Windia") !== w0 || WORLD !== w0) return;   // one world's prices are never shown as another's
+      if (!ALTW && sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
+      mark("sumIn"); if (!sm || !sm.rows || !(sm.at > lat)) return;   // also a file that doesn't say when it was made
+      if (!ALTW) { saveLS("fm-summary", sm); SUMUB = null; }
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
       var pv = previewFrom(sm); if (!pv) return;
       D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; render(); mark("pv");
@@ -9147,7 +9163,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       FRESH_T = Date.now(); clearTimeout(WNEWS); WNEWS = setTimeout(function () {
         snapRefresh(); FRESH_T = 0; freshPoll();
         // opened in another world, now in Windia: the item window gets its "Full price history" button here too
-        if (!ALTW && !PREV_ASKED) remotePreview().then(function () { if (cardOpen() && state.sel && !ALTW) renderItem(); });
+        if (!ALTW && !PREV_ASKED) remotePreview(true).then(function () { if (cardOpen() && state.sel && !ALTW) renderItem(); });
       }, 1000);
     };
     if (WBOARD[w]) { apply(WBOARD[w]); return; }
