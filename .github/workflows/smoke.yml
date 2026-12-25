@@ -76,6 +76,8 @@ jobs:
         run: python3 tests/report-movers.py
       - name: Market report never replaces a saved day with fewer sales
         run: python3 tests/report-days.py
+      - name: Full-day sales comparison stays private and counts each sale once
+        run: python3 tests/fullday-private.py && python3 tests/fullday-private.py faults
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |

@@ -35,6 +35,9 @@ jobs:
           # price of the day keeps its state here, with the other posts: the public branch copy never stuck, so the
           # same item went out on every run
           POSTS_LOUD=1 MAIN_DIR=/tmp/main python3 /tmp/main/tools/discord.py potd "$GITHUB_WORKSPACE/data/summary-public.json" data/discord_potd.json || echo "price of the day" >> "$RUNNER_TEMP/posts-failed"
+          # two-week private full-day sales comparison: its results stay in this private repository and the public log
+          # gets one fixed line (tools/fullday.py stops writing by itself after its last day)
+          python3 /tmp/main/tools/fullday.py data/ledger /tmp/main/data/itemdb.json data/report-store.json data/fullday 2>/dev/null | grep -xE 'full-day comparison: [A-Za-z ,()]+' || echo "full-day comparison: not written"
           git add -A data
           if ! git diff --cached --quiet; then git commit -q -m "Market close report"; for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done; fi
           # red at the end (the report still goes out) when a saved day lost sales or disappeared
