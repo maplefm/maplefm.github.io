@@ -71,11 +71,13 @@ jobs:
           node tests/key-copy.mjs && python3 tests/key-copy-real.py
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
-        run: python3 tests/report-copies.py
+        run: python3 tests/report-copies.py && python3 tests/report-unread.py
       - name: Top gainers and losers leave weapons and armor out
         run: python3 tests/report-movers.py
       - name: Market report never replaces a saved day with fewer sales
         run: python3 tests/report-days.py
+      - name: Market report page names the world, offers only closed days and says what the sales figures are
+        run: node tests/report-page.cjs
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |

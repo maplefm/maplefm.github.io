@@ -36,6 +36,18 @@ def firm(name):
     return bool(it) and it.get("kind") == "sale" and bool(it.get("typ")) and not it.get("check") and it.get("conf") != "lead" \
         and not any(str(f).startswith("Rough price") for f in (it.get("flags") or [])) and (it.get("salesN") or 0) >= 3
 
+# Sales whose count wasn't read: a stackable item sold with a count of 1 that nobody confirmed (a stack's price can then
+# count as one item's). Off: the report adds up whole prices as before. On: each sale keeps a mark, "Most traded" and the
+# day's volume say how many sales had no count, the page says "at least", and the biggest sale says when it was a stack.
+# The marks live in their own store key ("volu"), so going back to code without them reads the store as before.
+UNREAD_COUNTS = os.environ.get("REPORT_UNREAD_COUNTS", "0") == "1"
+
+def stacks(name):
+    """Items that sell in stacks: not equipment, not setup items (chairs, furniture), which hold one per slot, and not
+    throwing stars and other thrown items, whose price is always for the whole set (a set counts as one sale)."""
+    r = db.get(name.lower())
+    return bool(r) and r[1] >= 2000000 and not (3000000 <= r[1] < 4000000) and category(name) != "Stars"
+
 def category(name):
     r = db.get(name.lower())
     if not r:
@@ -93,19 +105,21 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
             seen.add(key)
             q = 1 if cat == "Stars" else max(1, r.get("q") or 1)
             day = datetime.datetime.fromtimestamp(t, ET).date().isoformat()
-            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], r.get("s") or "", t))
+            qn = max(1, r.get("q") or 1)
+            unread = s.get("who") == "Partner" and qn == 1 and stacks(name)
+            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], r.get("s") or "", t, qn, unread))
 
 # ---- each item's price per day, junk and spot-holder prices left out
 daily, sales = {}, {}
 for name, rows in obs.items():
     med = statistics.median(u for _, u, *_ in rows)
     by = {}
-    for day, u, so, p, s, t in rows:
+    for day, u, so, p, s, t, qn, unread in rows:
         if med and (u > med * 5 or u < med / 5):
             continue
         by.setdefault(day, []).append(u)
         if so:
-            sales.setdefault(day, []).append((name, u, p, s, t))
+            sales.setdefault(day, []).append((name, u, p, s, t, qn, unread))
     daily[name] = {d: (statistics.median(v), len(v)) for d, v in by.items() if len(v) >= 2}
 
 days = sorted({d for v in daily.values() for d in v})
@@ -176,6 +190,24 @@ for d in sorted({d for s in series.values() for d in s}):
     hist[d] = {k: s[d] for k, s in series.items() if d in s}
 
 # ---- one report per day with data; the newest is the headline (the job runs just before midnight Eastern)
+def traded(name, v):
+    """A "Most traded" row: sales seen and their mesos; with the switch on, how many of those sales had no count."""
+    x = {"item": name, "sales": v[0], "volume": v[1], "cat": category(name)}
+    if UNREAD_COUNTS and len(v) > 2 and v[2]:
+        x["unread"] = v[2]
+    if UNREAD_COUNTS and len(v) > 3 and v[3]:
+        x["unread_days_missing"] = v[3]        # the count above is then only a floor
+    return x
+
+def biggest(b):
+    x = {"item": b[0], "price": b[2], "seller": b[3]}
+    if UNREAD_COUNTS:
+        if b[5] > 1:                           # a stack (or a set of stars), its count read: the price is for all of them
+            x["qty"] = b[5]
+            if category(b[0]) == "Stars": x["set"] = True
+        elif b[6]: x["unread"] = True         # count not read: most likely one, not confirmed
+    return x
+
 def make(today):
     def card(key):
         s = series[key]; ds = [d for d in sorted(s) if d <= today]
@@ -190,19 +222,20 @@ def make(today):
     fmt = lambda x: {"item": x[0], "chg": round(x[1], 4), "price": round(x[2]), "was": round(x[3]), "seen": x[4], "cat": category(x[0])}
     day_sales = sales.get(today, [])
     vol = {}
-    for name, u, p, sl, t in day_sales:
-        v = vol.setdefault(name, [0, 0]); v[0] += 1; v[1] += p
+    for name, u, p, sl, t, qn, unread in day_sales:
+        v = vol.setdefault(name, [0, 0, 0]); v[0] += 1; v[1] += p; v[2] += unread
     return {
         "day": today,
         "market": card("Market"),
         "categories": [card(c) for c in CATS],
         "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0],
         "losers": [fmt(x) for x in movers[:8] if x[1] < 0],
-        "most_traded": [{"item": k, "sales": v[0], "volume": v[1], "cat": category(k)} for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
-        "biggest_sale": (lambda b: {"item": b[0], "price": b[2], "seller": b[3]} if b else None)(max((x for x in day_sales if firm(x[0])), key=lambda x: x[2], default=None)),
-        "stats": {"sales": len(day_sales), "volume": sum(x[2] for x in day_sales),
-                  "listings": sum(1 for v in obs.values() for r in v if r[0] == today),
-                  "items": sum(1 for v in daily.values() if today in v)},
+        "most_traded": [traded(k, v) for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
+        "biggest_sale": (lambda b: biggest(b) if b else None)(max((x for x in day_sales if firm(x[0])), key=lambda x: x[2], default=None)),
+        "stats": dict({"sales": len(day_sales), "volume": sum(x[2] for x in day_sales),
+                       "listings": sum(1 for v in obs.values() for r in v if r[0] == today),
+                       "items": sum(1 for v in daily.values() if today in v)},
+                      **({"unread": sum(1 for x in day_sales if x[6])} if UNREAD_COUNTS else {})),
     }
 
 # the day being closed: today in Eastern time, or yesterday when the run lands after midnight. GitHub often starts
@@ -217,6 +250,7 @@ try:
 except Exception:
     store = {}
 px = store.setdefault("px", {}); dv = store.setdefault("vol", {}); tot = store.setdefault("tot", {}); big = store.setdefault("big", {})
+volu = store.setdefault("volu", {}) if UNREAD_COUNTS else store.get("volu", {})
 
 past = old.get("days", {})
 # A saved day is replaced only by a run that counts at least as many sales. The raw data a later run reads can hold fewer
@@ -255,9 +289,11 @@ for d in days:
     if d in keep:
         continue
     vol = {}
-    for name, u, p, sl, t in sales.get(d, []):
-        x = vol.setdefault(name, [0, 0]); x[0] += 1; x[1] += p
-    dv[d] = vol
+    for name, u, p, sl, t, qn, unread in sales.get(d, []):
+        x = vol.setdefault(name, [0, 0, 0]); x[0] += 1; x[1] += p; x[2] += unread
+    dv[d] = {k: v[:2] for k, v in vol.items()}
+    if UNREAD_COUNTS:
+        volu[d] = {k: v[2] for k, v in vol.items() if v[2]}
     tot[d] = past[d]["stats"]
     saved_at[d] = int(now.timestamp())
     big[d] = past[d]["biggest_sale"]
@@ -309,17 +345,24 @@ def make_range(key, label, n):
     for d in dv:
         if start < d <= end or (start == first and d == start):
             for name, (c, m) in dv[d].items():
-                x = vol.setdefault(name, [0, 0]); x[0] += c; x[1] += m
+                x = vol.setdefault(name, [0, 0, 0, 0]); x[0] += c; x[1] += m
+                # a day stored without the marks can't say how many of a stackable item's sales had no count
+                if d in volu: x[2] += volu[d].get(name, 0)
+                elif UNREAD_COUNTS and stacks(name): x[3] += 1
     tdays = [d for d in tot if start < d <= end or (start == first and d == start)]
     bigs = [big[d] for d in tdays if big.get(d)]
     return {"key": key, "label": label, "start": start, "end": end,
             "market": card("Market"), "categories": [card(c) for c in CATS],
             "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0], "losers": [fmt(x) for x in movers[:8] if x[1] < 0],
-            "most_traded": [{"item": k, "sales": v[0], "volume": v[1], "cat": category(k)} for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
+            "most_traded": [traded(k, v) for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
             "biggest_sale": max(bigs, key=lambda b: b["price"]) if bigs else None,
-            "stats": {"sales": sum(tot[d]["sales"] for d in tdays), "volume": sum(tot[d]["volume"] for d in tdays),
+            "stats": dict({"sales": sum(tot[d]["sales"] for d in tdays), "volume": sum(tot[d]["volume"] for d in tdays),
                       "listings": sum(tot[d]["listings"] for d in tdays),
-                      "items": sum(1 for v in px.values() if any(start <= d <= end for d in v)), "days": len(tdays)}}
+                      "items": sum(1 for v in px.values() if any(start <= d <= end for d in v)), "days": len(tdays)},
+                      # days stored before the switch have no count of unread sales: "at least" is then still true,
+                      # but the number of unread sales is only a floor, so the page says "some" instead of a number
+                      **({"unread": sum(tot[d].get("unread") or 0 for d in tdays),
+                          "unread_days_missing": sum(1 for d in tdays if "unread" not in tot[d])} if UNREAD_COUNTS else {}))}
 
 report = dict(past[latest])
 report["generated"] = datetime.datetime.now(ET).isoformat(timespec="seconds")
@@ -333,6 +376,7 @@ for d, pg in past.items():
 report["days"] = {d: past[d] for d in sorted(past)[-45:]}
 report["ranges"] = {k: make_range(k, lb, n) for k, lb, n in RANGES}
 report["first"] = first
+if UNREAD_COUNTS: report["unread_counts"] = True   # the page and posts show the marks only while the switch is on
 # names read off the screen in the last 3 days that the item list does not know: new Nexon items the list has not
 # caught up with, or misreads that keep coming back. Shown on the report so the owner notices either.
 unk = {}
