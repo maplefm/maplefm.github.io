@@ -39,6 +39,21 @@ def get(url, timeout=25):
         return 0, str(e)[:120], int((time.time() - t) * 1000)
 
 
+def ask(get, url, good, wait=time.sleep):
+    """A data file of ours on GitHub's file host, for a verdict about the file and not about the host: that host refuses
+    one read now and then and answers the next one (seen three times on Dec 24 and 25 2026). Asked up to three times over
+    40 seconds, each time past the host's memory. good(body): what the caller needs, or an exception.
+    Returns (what good gave or None, status of the last answer, ms, tries)."""
+    total = 0
+    for n, pause in enumerate((0, 10, 30), 1):
+        if pause: wait(pause)
+        st, body, ms = get(url + ("&n=%d" % n if n > 1 else "")); total += ms or 0
+        if st == 200:
+            try: return good(body), st, total, n
+            except Exception: pass
+    return None, st, total, n
+
+
 def gh(path, method="GET", body=None):
     req = urllib.request.Request("https://api.github.com/repos/" + REPO + path, method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
@@ -149,9 +164,7 @@ def factcheck_parts(get, base="https://raw.githubusercontent.com/maplefm/maplefm
     before parts were recorded (unknown, never a pass or a failure). A part its source kept it from checking fails
     until a run checks it again; the detail names each such part and since when, and stays the same through an outage,
     so it is one alert when the outage starts, not one a week."""
-    st, body, ms = get(base + "factcheck.json?t=" + str(int(time.time())))
-    try: parts = json.loads(body).get("parts") if st == 200 else None
-    except Exception: parts = None
+    parts, st, ms, _ = ask(get, base + "factcheck.json?t=" + str(int(time.time())), lambda b: json.loads(b).get("parts"))
     if not isinstance(parts, dict) or not parts: return None
     day = lambda t: time.strftime("%b %d", time.gmtime(int(t))).replace(" 0", " ") if t else "never on record"
     bad = [p for p in parts.values() if isinstance(p, dict) and not p.get("checked")]
@@ -159,18 +172,18 @@ def factcheck_parts(get, base="https://raw.githubusercontent.com/maplefm/maplefm
     return False, "not checked: " + "; ".join("%s since %s (%s)" % (str(p.get("name") or "a part").lower(), day(p.get("since")), p.get("why") or "no reason given") for p in bad)[:400], ms
 
 
-def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"):
+def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/", wait=time.sleep):
     """Each world's public price file: readable, 100 items or more, and not left behind by the other world's. Both are
     rebuilt every pass (longest gap Dec 21 to 22: 28 minutes). pumping: scans are being taken in ("Fresh prices" is green).
     Both old while pumping: the board isn't being built, and only this can see it. Both old and not pumping: "Fresh prices"
-    is the alarm, so it isn't told twice. Returns (ok, detail, ms)."""
+    is the alarm, so it isn't told twice. A file counts as unreadable after three tries (ask). Returns (ok, detail, ms)."""
     bad, said, ages, total = [], [], {}, 0
     for world, name in (("Windia", "summary-public.json"), ("Zenith", "summary-zenith-public.json")):
-        st, body, ms = get(base + name + "?t=" + str(int(now))); total += ms or 0
-        try: d = json.loads(body); n, ages[world] = len(d["rows"]), (now - d["at"] / 1000) / 60
-        except Exception: bad.append("%s prices can't be read (status %s)" % (world, st)); continue
+        got, st, ms, tries = ask(get, base + name + "?t=" + str(int(now)), lambda b: (lambda d: (len(d["rows"]), d["at"] / 1000))(json.loads(b)), wait); total += ms
+        if not got: bad.append("%s prices can't be read (status %s, %d tries)" % (world, st, tries)); continue
+        n, ages[world] = got[0], (now - got[1]) / 60
         if n < 100: bad.append("%s has only %d items" % (world, n))
-        said.append("%s %d items, %.0f min old" % (world, n, ages[world]))
+        said.append("%s %d items, %.0f min old" % (world, n, ages[world]) + (" (read on try %d)" % tries if tries > 1 else ""))
     if pumping or (ages and min(ages.values()) < 45): bad += ["%s prices are %.0f min old" % (w, a) for w, a in ages.items() if a > 60]
     return not bad, "; ".join(bad or said), total
 
@@ -391,12 +404,8 @@ if PW:
         check("Board in a browser", False, "browser check didn't run: " + str(e)[:100])
 
 # 3. Fresh prices: the live pump signs the data every few minutes
-st, body, ms = get("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/live.sig?t=" + str(int(NOW)))
-age = None
-try:
-    age = (NOW * 1000 - json.loads(body)["at"]) / 60000
-except Exception:
-    pass
+signed, st, ms, _ = ask(get, "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/live.sig?t=" + str(int(NOW)), lambda b: json.loads(b)["at"] + 0)
+age = (NOW * 1000 - signed) / 60000 if signed is not None else None
 fresh = age is not None and age < 45
 check("Fresh prices", fresh, f"updated {age:.0f} min ago" if age is not None else f"no signature (status {st})", ms, None if fresh else "pump")
 
