@@ -82,6 +82,7 @@ OVERLAP, FULL_EVERY, LATE_MAX = 3600, 3 * 3600, 20
 PULL_IDS = []      # the id of each post fetch_worker_rows gave back, in the same order
 LATE = []          # payloads(): which of its rows belong to uploads still missing a part
 STG = scanstages.Notes()   # what became of every upload this pass read, by tool and world (tools/scanstages.py)
+STG.skip = hid(scanstages.TEST_ID)     # what happens to posts under the made-up scanner is nobody's lost upload
 
 
 def pull_after(state, now):
@@ -347,7 +348,7 @@ def payloads(rows, block, now):
         if not isinstance(m, dict) or m.get("v") not in (1, 2, 3):
             continue
         sid, seq, k, n, z = m.get("id"), m.get("seq"), m.get("k"), m.get("n"), m.get("z")
-        if not (isinstance(sid, str) and re.fullmatch(r"[0-9a-f]{16}", sid)) or hid(sid) in block or sid in block:
+        if not (isinstance(sid, str) and re.fullmatch(r"[0-9a-f]{16}", sid)) or (hid(sid) in block or sid in block) and sid != scanstages.TEST_ID:
             continue
         try: arr = int(datetime.datetime.fromisoformat(str(row[0]).replace("Z", "+00:00")).timestamp())   # when the server received it
         except Exception: arr = 0
@@ -357,7 +358,8 @@ def payloads(rows, block, now):
         reg = m.get("reg") if m.get("v") == 3 else None
         if m.get("v") == 3:
             if not (isinstance(reg, str) and re.fullmatch(r"[0-9a-f]{64}", reg)) or not sig_ok(reg, m):
-                drop("bad signature"); STG.bad(up, hid(sid), arr, tool, "signature"); continue   # a v3 post that doesn't verify against its own key is junk
+                if sid != scanstages.TEST_ID: drop("bad signature")
+                STG.bad(up, hid(sid), arr, tool, "signature"); continue   # a v3 post that doesn't verify against its own key is junk
         g = groups.setdefault((sid, seq), {"reg": reg, "n": {}})
         if g["reg"] != reg:
             STG.bad(up, hid(sid), arr, tool, "key"); continue
@@ -384,7 +386,7 @@ def payloads(rows, block, now):
         for n, ks in g["n"].items():
             if len(ks) != n:
                 LATE.extend(meta["i"] for texts in ks.values() for meta in texts.values())
-                drop("incomplete upload")
+                if sid != scanstages.TEST_ID: drop("incomplete upload")
                 p = min((meta for texts in ks.values() for meta in texts.values()), key=lambda meta: meta["i"])
                 STG.bad(scanstages.upload_id(sid, seq), hid(sid), p["arr"], p["tool"], "incomplete"); continue
             cands = [list(ks[k].items()) for k in range(n)]
@@ -416,6 +418,10 @@ def payloads(rows, block, now):
         # the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
         uid = seq << 32 | zlib.crc32(blob)
         up = scanstages.upload_id(sid, seq); STG.up[(sid, uid)] = (up, p["tool"])
+        # a test scan (tools/scantest.py) goes through all of the above like a player's, and stops here: no price, count,
+        # name or list ever holds it, nor what somebody else posts under the made-up scanner
+        if sid == scanstages.TEST_ID:
+            STG.test(docs, p, lambda r: clean_row(r, now)); continue
         if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
         if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
         out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, uid))
@@ -542,6 +548,8 @@ def merge(state, rows, block=()):
                 t = datetime.datetime.fromisoformat(at)
             except Exception:
                 continue
+            if at[:10] < cutoff and arr and at[:10] >= (datetime.date.fromtimestamp(arr) - datetime.timedelta(days=KEEP_DAYS)).isoformat():
+                cut = True; continue                    # in date when it came, past its days now: aged out, not a failed upload
             if at[:10] < cutoff or t.timestamp() > now + 86400:
                 STG.bad(sup, hid(sid), arr, tool, "clock" if arr and abs(sent / 1000 - arr) > 86400 else "date", docs); continue
             key = at[:10] + "|" + d["src"]
@@ -772,6 +780,9 @@ def main():
     if statep and statefile.exists(statep):
         state = statefile.load(statep)
     now = int(time.time())
+    if statep:                                              # the test scans really sent (tools/scantest.py); no other counts
+        try: STG.sent = {str(x["n"]) for x in json.load(open(os.path.join(os.path.dirname(statep), "scan-test.json"), encoding="utf-8"))}
+        except Exception: STG.sent = set()
     start = pull_after(state, now)
     rows = fetch_rows(start, state.get("late") or []) if start else fetch_rows()
     if PULL.get("full"): state.pop("need_full", None)

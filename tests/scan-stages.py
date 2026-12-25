@@ -1,6 +1,6 @@
 """Every scan upload is kept with its real times, or counted with the reason it wasn't (tools/inbox.py, tools/scanstages.py).
 Made-up scanners and names only, no network."""
-import base64, datetime, hmac, json, os, re, sys, time, zlib
+import collections, base64, datetime, hmac, json, os, re, sys, time, zlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); sys.path.insert(0, os.path.join(ROOT, "tools"))
 import inbox, scanstages
 fails = []
@@ -48,6 +48,17 @@ st = inbox.merge(st, two); ok("and no longer once it arrives", why(st) == [] and
 st = inbox.merge(fresh(), post(bad_sig=True)); st = inbox.merge(st, post(bad_sig=True))
 ok("the same post read twice counts once", len(st["stages"]["lost"]) == 1)
 ok("no scanner, name or seller in what is written", not re.search("marigold|" + SID + "|" + inbox.hid(SID)[:4], json.dumps(inbox.merge(fresh(), post() + post(bad_sig=True, seq=5000))["stages"]).lower()))
+
+# ---- the server keeps uploads a day longer than their rows are kept here: one that was in date when it came and is read again
+# after that has only aged out. It is no failed upload, and doesn't fill the list of them
+OLD = NOW - 14 * DAY - 20 * 3600
+st = inbox.merge(fresh(), post(arr=OLD)); ok("an upload that was in date when it came and is past its days now: not kept, and no failed upload", not rows(st) and not why(st), st["stages"])
+st = inbox.merge(fresh(), post(arr=NOW - 9 * DAY, t=NOW - 16 * DAY)); ok("nor one that brought the last week again", not rows(st) and not why(st), st["stages"])
+st = inbox.merge(fresh(), post(arr=NOW - 9 * DAY, t=NOW - 25 * DAY)); ok("one that was too old when it came still counts", why(st) in (["date"], ["clock"]), st["stages"])
+OTHER = {"sid": "ab" * 8, "key": "ef" * 32}
+aged = [x for i in range(2100) for x in post(seq=OLD * 1000 + i, arr=OLD, **OTHER)]
+st = inbox.merge(fresh(), post(**OTHER)); st = inbox.merge(st, aged + post(t=NOW - 20 * DAY))
+ok("2,100 aged uploads of a scanner we know don't push a first-time player's failed one off the list", why(st) == ["date"], (len(st["stages"]["lost"]), collections.Counter(why(st))))
 
 # ---- a PC whose clock runs ahead: kept, at the real time
 real = NOW - 90
