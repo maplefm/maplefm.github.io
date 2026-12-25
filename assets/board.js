@@ -985,6 +985,8 @@
     var n = String(raw || "").replace(/Â/g, "").replace(/â€\S?/g, "").replace(/[‘’]/g, "'").replace(/[“”—–]/g, "").replace(/¥/g, "V");
     var cut = /\(name cut off\)\s*$|\.{2,}[\s.,;]*$|…[\s.,;]*$/.test(n), tl = /\(tier cut off\)\s*$/.test(n);
     n = n.replace(/\((name|tier) cut off\)\s*$/, "").replace(/(\.{2,}|…)[\s.,;]*$/, "");
+    // a real item's own name is no misreading: "White Seal Pillow" is not a Scroll, "Rusty Screw" not one either
+    if (!cut && !tl && DB[n.replace(/\s+/g, " ").trim().toLowerCase()]) return { s: n.replace(/\s+/g, " ").trim(), cut: false, tl: false };
     n = n.replace(/(^|[\s-])(?:[VY][VvWwYy]+|v[VvWwYy]+|W[WwVv]+)(?=[a-z])/g, "$1W");
     n = n.replace(/\bS[ce][xcr]?[oa][l1|][l1|]?(?=[:\s]|$)/g, "Scroll");                 // "Sexoll", "Scoll"
     n = n.replace(/\s+(?:to|t0|TO|T0)\s+S\w{0,3}\s*$/, "");                               // "Garnet TO SELL" from chat
@@ -1066,9 +1068,10 @@
   // hour, so a name's place can still change as more spellings of it come in.
   var CNC = { cl: {}, out: {}, db: -1, at: 0 }, NAMES_IN = null;
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
-  var CLEANV = 7;   // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
+  var CLEANV = 8;   // 8: real item names kept as they are; names worked out again when the item list grows (Dec 24 2026)
+                    // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
                     // 7: names settled while the list held id 0 stand-ins for Zelya’s statues are worked out again (Dec 11 2026)
-  window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV }; };
+  window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV, db: CNC.db, made: CNC.at }; };
   // the cheapest equip listed now, for build guides (owner's call, Dec 4 2026): exactly the card's Cheapest now
   // (shownBest: shop listings only, nothing seen gone or sold, no misread slices of typical, the clean copy on an equip
   // priced clean, fresh first), so the guide's pill and the card it opens always show the same number.
@@ -1085,12 +1088,15 @@
   window.fmQA = { statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
   // the server runs this same page and publishes the tidied spelling of every raw name it saw; seeded here, the
   // first build only has to tidy names that are new since
-  function seedNames() { if (NAMES_IN && NAMES_IN.v === CLEANV && DBN && !Object.keys(CNC.cl).length) { CNC = { cl: NAMES_IN.cl, out: NAMES_IN.out || {}, db: DBK.length, at: Date.now() }; NAMES_IN = null; } }
+  // only for the same item list: a name worked out before the list knew its item (a new patch's Snowman Cape) is worked
+  // out again. The pump's build keeps the time the list was worked out, so its hourly redo happens although it seeds
+  // every run; a visitor's page counts the hour from its own start, so no phone redoes the whole list on opening
+  function seedNames() { if (NAMES_IN && NAMES_IN.v === CLEANV && DBN && NAMES_IN.db === DBN && !Object.keys(CNC.cl).length) { CNC = { cl: NAMES_IN.cl, out: NAMES_IN.out || {}, db: DBN, at: PUMP_BUILD ? +NAMES_IN.made || 0 : Date.now() }; NAMES_IN = null; } }
   fetch(LIVE + "data/names.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.cl && Date.now() - (j.at || 0) < 2 * 864e5) { NAMES_IN = j; mark("namesIn"); seedNames(); } }).catch(function () {});
   function canonAll(raws) {
     var cl = {}, cnt = {}, spell = {}, known = {};
-    var fresh = CNC.db !== DBK.length || Date.now() - CNC.at > 36e5;
-    if (fresh) { CNC = { cl: {}, out: {}, db: DBK.length, at: Date.now() }; }
+    var fresh = CNC.db !== DBN || Date.now() - CNC.at > 36e5;
+    if (fresh) { CNC = { cl: {}, out: {}, db: DBN, at: Date.now() }; }
     KNOWN.forEach(function (k) { known[k.toLowerCase()] = k; });
     Object.keys(raws).forEach(function (r) {
       if (CNC.cl[r]) { var c0 = cl[r] = CNC.cl[r]; if (!c0.cut) { var k0 = c0.s.toLowerCase(); cnt[k0] = (cnt[k0] || 0) + raws[r]; var sp0 = spell[k0] || (spell[k0] = {}); sp0[c0.s] = (sp0[c0.s] || 0) + raws[r]; } return; }
@@ -2842,6 +2848,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function lvRange() { var a = $("lv-min").value, b = $("lv-max").value; return [a === "" ? null : +a, b === "" ? null : +b]; }
   function visible() {
     var q = boardQ().trim().toLowerCase(), low = $("f-low").checked, onlySold = $("f-sold").checked, onlyBids = $("f-bids").checked, cash = $("f-cash").checked, cls = +$("cls").value || 0, lr = lvRange();
+    // the server's list is made over 7 days without the spot holders: neither choice changes it, so the 7 days are said and neither is offered.
+    // They come back when this page builds the list itself from the listings.
+    var own = !(D.snap || D.preview) || !!D.engine || hasRaw(); $("win").hidden = $("fspot").hidden = !own; $("fwin7").hidden = own; if (!own) { $("win").value = "7"; $("f-spot").checked = false; }
     var fon = low || !cash || $("f-spot").checked || onlySold || onlyBids || lr[0] != null || lr[1] != null || $("win").value !== "7";
     $("fon").hidden = !fon;
     $("spotn").textContent = "Junk put up at silly prices to hold a shop spot" + (D.spotN ? " · " + fmt(D.spotN) + ($("f-spot").checked ? " shown" : " left out") : "");
@@ -3287,12 +3296,15 @@ function holdNote(seen, post, bits, t, open, rec) {
     return { quick: nice(quick), fair: nice(fair), patient: nice(patient), low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, why: why.join("; ") };
   }
   // removed game items remember when they were removed; hovering the item in game again brings it back
-  var GAME = [], HIDE = loadLS("fm-sell-hide", {});
+  var GAME = [], HOVER = false, HIDE = loadLS("fm-sell-hide", {});
   Object.keys(HIDE).forEach(function (k) { if (HIDE[k] === 1) HIDE[k] = Math.floor(Date.now() / 1000); });
   function gameKey(g) { return g.i + "|" + JSON.stringify(g.x || {}); }
   function loadGame() {
     var src = ""; try { src = localStorage.getItem("fm-sell-src") || ""; } catch (e) {}
     $("sell-src").value = src;
+    // the hovered items come only with the raw listings: without them there is nothing to load, so it isn't offered
+    HOVER = Array.prototype.some.call($("sell-src").options, function (o) { return o.value && ((BUNDLE && BUNDLE[o.value]) || ENG_SELL[o.value]); });
+    $("sell-hover").hidden = $("sell-refresh").hidden = !HOVER;
     if (!src) { GAME = []; return Promise.resolve(); }
     var x = (BUNDLE && BUNDLE[src]) || ENG_SELL[src]; GAME = Array.isArray(x) ? x : []; return Promise.resolve();
   }
@@ -3352,7 +3364,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     rich($("count"), rows.length && !D.preview ? rows.length + " items, about " + M(total) + " at sell fast prices" : "");
     $("sell-clear").disabled = !rows.length;
     if (SELL_NEW) { SELL_NEW = null; var ja = tb.querySelector("tr.justadded"); if (ja && ja.getBoundingClientRect().top < 0) ja.scrollIntoView({ block: "center", behavior: "smooth" }); }
-    $("sell-help").textContent = noRoom() ? NOROOM_SAY : "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
+    $("sell-help").textContent = noRoom() ? NOROOM_SAY : !HOVER ? "" : "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
   }
   var SELL_NEW = null;
   function addSell(name, q) {
@@ -5466,9 +5478,12 @@ function holdNote(seen, post, bits, t, open, rec) {
       for (var e = ip; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) keep.push([e, e.scrollTop]);
       [":scope > .lbuy", ".salesw .list"].forEach(function (q) { var x = ip.querySelector(q); if (x && x.scrollTop > 0) keep.push([q, x.scrollTop]); });
     }
-    var was = ip && ip.dataset.item;
+    var was = ip && ip.dataset.item, same = ip && was && was === state.sel;
+    // new prices draw the card again: a wrong-price report being written stays open, with its words and the cursor
+    var rep = same && ip.querySelector(".wrongf"), at = rep && rep.contains(document.activeElement) ? document.activeElement : null, cut = at && at.selectionStart;
     try { renderItem1(); } finally { RIW = 0; }
-    if (ip && was && was === state.sel) keep.forEach(function (k) { var x = typeof k[0] === "string" ? ip.querySelector(k[0]) : k[0]; if (x) x.scrollTop = k[1]; });
+    if (rep) { var rb = ip.querySelector(".wrongl"), rf = rb && rb.closest(".ifoot"); if (rf) { rf.parentNode.insertBefore(rep, rf); if (at) { at.focus({ preventScroll: true }); if (cut != null) at.setSelectionRange(cut, cut); } } }
+    if (same) keep.forEach(function (k) { var x = typeof k[0] === "string" ? ip.querySelector(k[0]) : k[0]; if (x) x.scrollTop = k[1]; });
     if (ip) ip.dataset.item = state.sel || "";
   }
   function renderItem1() {
@@ -5760,17 +5775,22 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // the same sorts as the column headings, as a menu people can see: "Sort by  Last seen"
   var SORTMENU = [["seen", "Last seen"], ["price", "Lowest price"], ["-price", "Highest price"], ["stock", "Most in stock"], ["where", "Channel and room"], ["shop", "Shop name"]];
-  function sortMenu() {
+  // Stock says something only when a row shows more than 1 there: shops of one each, and sets (a set shows 1, its size stands
+  // under the price), get no column of 1s to sort by
+  function stocked(rows) { return rows.some(function (x) { return !(x.n > 1) && x.q > 1; }); }
+  function sortKey(key, stk, home) { return !stk && key.replace(/^-/, "") === "stock" ? home : key; }
+  function sortMenu(stk) {
     var lab = el("label", "lsortm"); lab.appendChild(el("span", null, "Sort by"));
     var sel = el("select"); sel.setAttribute("aria-label", "Sort Where to buy");
-    SORTMENU.forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; if (BUYSORT === o[0]) op.selected = true; sel.appendChild(op); });
+    SORTMENU.forEach(function (o) { if (o[0] === "stock" && !stk) return; var op = el("option", null, o[1]); op.value = o[0]; if (BUYSORT === o[0]) op.selected = true; sel.appendChild(op); });
     if (!SORTMENU.some(function (o) { return o[0] === BUYSORT; })) { var cur = el("option", null, "Custom (" + (SORTS[BUYSORT.replace(/^-/, "")] || ["column"])[0].toLowerCase() + ")"); cur.value = BUYSORT; cur.selected = true; sel.appendChild(cur); }
     sel.addEventListener("change", function () { BUYSORT = sel.value; renderItem(); });
     lab.appendChild(sel); return lab;
   }
-  function listHead(mode) {
-    var cur = mode === "buy" ? BUYSORT : SALESORT, h = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales"));
+  function listHead(mode, stk) {
+    var cur = mode === "buy" ? BUYSORT : SALESORT, h = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales") + (stk ? "" : " nostk"));
     ["price", "stock", "shop", "where", "seen"].forEach(function (k) {
+      if (k === "stock" && !stk) return;
       var on = cur.replace(/^-/, "") === k, desc = cur.charAt(0) === "-", nat = SORTS[k][1];
       var b = el("button", "lsort" + (on ? " on" : ""), mode === "sales" && k === "seen" ? "Sold" : mode === "sales" && k === "shop" ? "Seller" : SORTS[k][0]); b.type = "button";
       if (on) { var up = (nat > 0) !== desc; b.appendChild(el("span", "lsarr", up ? "▲" : "▼")); b.setAttribute("aria-sort", up ? "ascending" : "descending"); }
@@ -5959,7 +5979,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (/^Equip/.test(DBK[nr[5]] || "") && !nr[4]) { var nbt = baseText(nr[0]); if (nbt) { var nbl = el("p", "baseln"); nbl.appendChild(el("b", null, "Base ")); nbl.appendChild(document.createTextNode(nbt.t)); nt.appendChild(nbl); } }
       var nv = vendor(nr[0]); if (nv) { var nvl = el("p", "vend"); nvl.appendChild(document.createTextNode("Vendor price ")); nvl.appendChild(money(nv)); nvl.appendChild(document.createTextNode(" each")); nt.appendChild(nvl); }
       nh.appendChild(nt); ip.appendChild(nh);
-      ip.appendChild(el("p", "note nosale", "No sales yet. Try Last 30 days in Filters, or open a shop that sells it with FM Watcher running."));
+      ip.appendChild(el("p", "note nosale", "No sales seen yet. To scan a listing, open the shop with FM Watcher running."));
       return;
     }
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
@@ -6054,11 +6074,12 @@ function holdNote(seen, post, bits, t, open, rec) {
       tabs.appendChild(b);
     });
     wt.appendChild(tabs);
-    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu());
+    var stk = stocked(buyRows); BUYSORT = sortKey(BUYSORT, stk, "seen");
+    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu(stk));
     ip.appendChild(wt);
     buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
-    ip.appendChild(listHead("buy"));
-    var ls = el("div", "list lbuy");
+    ip.appendChild(listHead("buy", stk));
+    var ls = el("div", "list lbuy" + (stk ? "" : " nostk"));
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
     var cheapest = buyRows.filter(function (x) { return !x.chat && x.st !== "sold"; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     // the highlighted row is the one the headline shows, when it is in the list (Stage 5); an equip priced clean keeps its own
@@ -6078,7 +6099,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // Recent sales, in the same place as Where to buy when its tab is picked
     var sw = { box: el("section", "salesw ltab-sales"), open: soldView }; sw.body = sw.box; if (!soldView) sw.box.hidden = true;
     if (sw.open) {
-      if (sales.length) { sw.body.appendChild(listHead("sales")); var sl = el("div", "list lsales"); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
+      if (sales.length) { var stk2 = stocked(sales); SALESORT = sortKey(SALESORT, stk2, "seen"); sw.body.appendChild(listHead("sales", stk2)); var sl = el("div", "list lsales" + (stk2 ? "" : " nostk")); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
       else sw.body.appendChild(el("p", "note", "No sales seen yet."));
     }
     ip.appendChild(sw.box);
@@ -6278,7 +6299,9 @@ function holdNote(seen, post, bits, t, open, rec) {
           box.textContent = ""; box.appendChild(el("b", null, "Thanks, sent. We check every report."));
         }).catch(function () { go.disabled = false; msg.textContent = "Couldn't send. Try again in a minute."; });
       });
-      var foot = ip.querySelector(".ifoot"); ip.insertBefore(box, foot); ta.focus();
+      // the button can sit inside the More stats fold: the box opens right above the row the button is in
+      var foot = a.closest(".ifoot"); if (foot && foot.parentNode) foot.parentNode.insertBefore(box, foot); else ip.appendChild(box);
+      ta.focus();
     });
     return a;
   }
@@ -6314,7 +6337,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       });
       if (mine.length > 5) { var m = el("a", "mkr mkmore", "All " + mine.length + " listings →"); m.href = "/market.html#q=" + encodeURIComponent(showName(n)); box.appendChild(m); }
       if (ip.querySelector(":scope > .salesw")) { ip.insertBefore(box, ip.querySelector(":scope > .salesw")); return; }   // listings-first card: right under Where to buy
-      if (late) ip.insertBefore(box, ip.querySelector(".ifoot")); else ip.insertBefore(box, ip.children[1] || null);   // the card may have redrawn since: its own foot
+      if (late) ip.insertBefore(box, ip.querySelector(":scope > .ifoot")); else ip.insertBefore(box, ip.children[1] || null);   // the card may have redrawn since: its own foot
     };
     // already loaded: drawn with the card in the same frame; still on its way: added at the card's foot when it lands
     if (MKT.L) { addMkt(MKT.L); if (Date.now() - MKT.at > 60000) mktLoad(); } else mktLoad().then(addMkt);
@@ -7780,6 +7803,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }).catch(function () { $("fb-msg").textContent = "Couldn't send. Check your connection and try again."; }).then(function () { b.disabled = false; });
     });
   })();
+  $("m-items").addEventListener("click", function () { closeMenus(); location.href = "/items/"; });
   $("m-contrib").addEventListener("click", function () { closeMenus(); location.href = "contribute.html"; });
   $("m-short").addEventListener("click", function () { closeMenus(); location.href = "shortcuts.html"; });
   $("m-bot").addEventListener("click", function () { closeMenus(); location.href = "bot/"; });
@@ -7957,11 +7981,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     var m = /[#&]plog=([bs]),(\d+),(\d+),([^&]+)/.exec(location.hash); if (!m) return;
     var item = ""; try { item = decodeURIComponent(m[4]); } catch (e) { return; }
     setTimeout(function () {
-      try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); } catch (e) {}
+      try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); if (+m[2]) $("pos-paid").value = (+m[2]).toLocaleString("en-US"); } catch (e) {}
       try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
     }, 900);
   })();
-  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) state.sel = decodeURIComponent(m[1]); })();
+  (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) { try { state.sel = decodeURIComponent(m[1]); } catch (e) { /* a damaged link opens the board without an item */ } } })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
   var first = true;
   var HASHT = 0;
@@ -7976,9 +8000,14 @@ function holdNote(seen, post, bits, t, open, rec) {
       var now = /item=([^&]+)/.exec(location.hash), nn = ""; try { nn = now ? decodeURIComponent(now[1]) : ""; } catch (e) {}
       if (nn !== name) { first = false; return clearInterval(t); }
       if (!D || !D.list || !D.list.length) return;
-      clearInterval(t);
-      var hit = null;
+      var hit = null, lk = name.toLowerCase();
       for (var i = 0; i < D.list.length; i++) if (D.list[i].item === name) { hit = name; break; }
+      if (!hit && !DBN && tries < 40) return;   // the list of every known item usually follows the prices within seconds
+      clearInterval(t);
+      // Dec 22 2026: a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave
+      // Glowing Mushroom Spore and its prices). It opens itself; only a name no list knows goes to the nearest match.
+      if (!hit) for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === lk) { hit = D.list[i].item; break; }
+      if (!hit && DB[lk]) hit = DB[lk][0];
       if (!hit) { var h = searchItems(name, 1); if (h.length) hit = h[0].n; }
       if (hit && (hit !== state.sel || !cardOpen())) { try { pick(hit, first ? "load" : true); jumpToCard(); } catch (e) {} }
       else if (hit) { try { jumpToCard(); } catch (e) {} }
@@ -8439,6 +8468,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // and kept, the other one quietly after the first is up, so a tap is a redraw (speed plan, Nov 28 2026). A page on the
   // raw listings, or a world whose board can't be fetched, reloads the old way.
   var WBOARD = {}, WSWITCH = 0, WNEWS = 0, PICKED = "", NOTESHUT = "";   // the world picked, and the note closed, also where the browser keeps nothing
+  if (/&picked=1(&|$)/.test(location.search)) { PICKED = WORLD; try { history.replaceState(history.state, "", location.pathname + location.search.replace(/&picked=1(?=&|$)/, "") + location.hash); } catch (e) {} }
   function worldUi() {
     var sw = $("worldsw");
     if (sw) [].forEach.call(sw.querySelectorAll("button[data-world]"), function (b) {
@@ -8459,7 +8489,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
   }
   function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
-  function worldGo(w) { try { localStorage.setItem("fm-world", w); } catch (e) {} location.href = "/" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()); }
+  // Where the browser can't keep the pick, the address carries it over the reload; the page takes "picked" out at once,
+  // so a copied address is a plain link
+  function worldGo(w) {
+    try { localStorage.setItem("fm-world", w); } catch (e) {}
+    location.href = "/" + (savedWorld() !== w ? "?w=" + w.toLowerCase() + "&picked=1" : w === "Windia" ? "" : "?w=" + w.toLowerCase());
+  }
   function worldBoard(w) {
     if (WBOARD[w]) return Promise.resolve(WBOARD[w]);
     if (WBOARD["p" + w]) return WBOARD["p" + w];
@@ -8660,7 +8695,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (meta && !meta.querySelector(".cgo")) {
         var mk = function (t, href) { var a = el("a", "cgo", t); a.href = href; a.setAttribute("data-go", ""); return a; };
         var pg = /[?&]page=([a-z0-9-]+)/.exec(location.search);   // the page around the card knows when the item has its own page
-        if (pg || ITEMPAGES[CARD]) meta.insertBefore(mk("Full page", "/item/" + (pg ? pg[1] : itemSlug(CARD)) + "/"), meta.firstChild);
+        if (pg || ITEMPAGES[CARD]) meta.insertBefore(mk("Full page", "/item/" + (pg ? pg[1] : itemSlug(CARD)) + "/" + (WORLD !== "Windia" ? "?w=" + WORLD.toLowerCase() : "")), meta.firstChild);   // in the card's world
         meta.insertBefore(mk("Price board", "/" + (WORLD !== "Windia" ? "?w=" + WORLD.toLowerCase() : "") + "#item=" + encodeURIComponent(CARD)), meta.firstChild);
       }
       cardSay({ ready: 1, at: d.snapAt || 0 }); return;

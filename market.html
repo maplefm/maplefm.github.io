@@ -115,7 +115,7 @@ body{padding-bottom:70px}
 </style>
 <link rel="stylesheet" href="/assets/nav.css?v=13"></head><body>
 <main>
-<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html" aria-current="page"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
+<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html" aria-current="page"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 <section class="hero">
   <div><h1>Player market</h1><p><b>Buy now</b> or <b>make an offer</b>. Sellers get a Discord DM.</p></div>
   <div class="who" id="who"></div>
@@ -381,7 +381,7 @@ body{padding-bottom:70px}
     // a screenshot of the item's tooltip fills in the item and its stats. Only the tooltip itself, cut out of the screenshot,
     // goes on the listing and its #selling post, with every stat it shows; the rest of the screen never leaves the browser
     var shot = el("div", "shot wide"), sbtn = el("button", "btn", "📷 Read it from a screenshot"), sfile = el("input"), sst = el("p", "hint");
-    var shotPic = "", shotFull = "", prev = el("div", "shotprev"); prev.hidden = true;
+    var shotPic = "", shotFull = "", shotStats = "", prev = el("div", "shotprev"); prev.hidden = true;
     sbtn.type = "button"; sfile.type = "file"; sfile.accept = "image/*"; sfile.hidden = true;
     shot.appendChild(sbtn); shot.appendChild(el("span", "hint", "Screenshot the item's tooltip and drop, paste or pick it here. We fill in the item and stats.")); shot.appendChild(sfile); shot.appendChild(sst); shot.appendChild(prev);
     f.insertBefore(shot, it.parentNode);
@@ -391,7 +391,7 @@ body{padding-bottom:70px}
       var side = el("div");
       if (shotFull) side.appendChild(el("p", "full", shotFull));
       side.appendChild(el("p", "hint", shotPic ? "This picture and these stats go on your listing and its #selling post." : "These stats go on your listing. No tooltip box found, so no picture is attached."));
-      var rm = el("button", "btn sm", "Remove picture and stats"); rm.type = "button"; rm.addEventListener("click", function () { shotPic = ""; shotFull = ""; showPrev(); keep(); }); side.appendChild(rm);
+      var rm = el("button", "btn sm", "Remove picture and stats"); rm.type = "button"; rm.addEventListener("click", function () { if (shotStats && st.value === shotStats) st.value = ""; shotPic = ""; shotFull = ""; shotStats = ""; showPrev(); keep(); }); side.appendChild(rm);
       prev.appendChild(side);
     }
     sbtn.addEventListener("click", function () { sfile.click(); });
@@ -409,7 +409,7 @@ body{padding-bottom:70px}
           sbtn.disabled = false;
           if (!r.name && !r.statsText) { sst.className = "msg err"; sst.textContent = "No item tooltip found. Hover the item so its stats show and screenshot again, or fill it in below."; return; }
           if (r.name) { it.value = shown(r.name); sync(); }
-          if (r.statsText && !st.parentNode.hidden) st.value = r.statsText;
+          if (r.statsText && !st.parentNode.hidden) { st.value = r.statsText; shotStats = st.value; }
           shotPic = r.pic || ""; shotFull = r.statsFull || ""; showPrev(); keep();
           sst.className = "msg ok";
           sst.textContent = (r.name ? "Read " + shown(r.name) : "Couldn't make out the name, so pick it below") + (r.statsText ? " · " + r.statsText : "") + ". Check it, then add your price.";
@@ -434,12 +434,12 @@ body{padding-bottom:70px}
     if (pre) { it.value = shown(pre); }
     // what was typed here before a reload, unless this is about another item
     if (old && (!pre || old.item === it.value)) {
-      it.value = old.item; pr.value = old.price; qt.value = old.qty; st.value = old.stats; ig.value = old.ign; nt.value = old.note; shotPic = old.shot || ""; shotFull = old.full || ""; showPrev();
+      it.value = old.item; pr.value = old.price; qt.value = old.qty; st.value = old.stats; ig.value = old.ign; nt.value = old.note; shotPic = old.shot || ""; shotFull = old.full || ""; shotStats = old.read || ""; showPrev();
       [].forEach.call(wf.querySelectorAll("input"), function (x) { x.checked = x.value === old.world; });
     } else old = null;
     function keep(sent) {
       var w = f.querySelector("input[name=world]:checked"); if (sent) old = { sent: sent };
-      draft("new", { item: it.value, price: pr.value, qty: qt.value, stats: st.value, ign: ig.value, note: nt.value, world: w ? w.value : "", shot: shotPic, full: shotFull, sent: old && old.sent || null });
+      draft("new", { item: it.value, price: pr.value, qty: qt.value, stats: st.value, ign: ig.value, note: nt.value, world: w ? w.value : "", shot: shotPic, full: shotFull, read: shotStats, sent: old && old.sent || null });
     }
     f.addEventListener("input", function () { keep(); }); f.addEventListener("change", function (e) { if (e.target !== sfile) keep(); });
     var go = el("button", "btn go", "Post listing"); go.type = "submit";

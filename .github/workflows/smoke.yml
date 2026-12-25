@@ -63,6 +63,12 @@ jobs:
         # worker-backup/ with made-up accounts: what a copy holds, that it opens only with the recovery key, every failure
         # said, nothing lost to thinning, and a restore that gives back every record (Dec 22 2026)
         run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py
+      - name: Sealed spare copy of the scan backups' key
+        # tools/keycopy/ with made-up keys: only the right key is sealed, only the recovery key opens it, nothing of the
+        # key reaches a log or the file, and copies made by the backup jobs' own code open with it (Dec 22 2026)
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          node tests/key-copy.mjs && python3 tests/key-copy-real.py
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
@@ -127,6 +133,12 @@ jobs:
           node tests/maple-island-faults.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
+      # Dec 22 2026: Back between maps, shared routes, quest links under the top bar, and the
+      # item window's Full page in Zenith. Uses /tmp/world.json from the step above.
+      - name: Back, shared links and the top bar keep the visitor's place (maps, routes, quest links, Zenith item window)
+        env:
+          FIXTURE: market-a
+        run: node tests/nav-place.cjs /tmp/world.json
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -159,6 +171,13 @@ jobs:
         run: node tests/pages-ux.cjs /tmp/ip
       - name: Every weekly recap has the site's search box
         run: python3 tests/recap-search.py
+      - name: Controls that change nothing are not offered
+        run: node tests/dead-controls.cjs
+      # Nov 28 to Dec 22 2026: the button opened nothing on ordinary items, and no test pressed it
+      - name: Report a wrong price opens, keeps the note when sending fails and sends once
+        run: node tests/wrong-price-report.cjs
+      - name: Buttons that used to do nothing do what they say
+        run: node tests/quiet-buttons.cjs
       - run: node tools/smoke.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
@@ -196,6 +215,7 @@ jobs:
           # no Playwright Chromium for this Ubuntu yet: tools/snapshot.py uses the runner's own Google Chrome first
           which google-chrome || python3 -m playwright install chromium
           python3 tests/cutnames.py --board
+          python3 tests/names-refresh.py
           python3 tests/unread-backing.py
       # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
@@ -262,7 +282,7 @@ jobs:
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
-        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
+        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-both.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
       - name: "Every scan upload is kept with its real times, or counted with the reason it was not"
         run: python3 tests/scan-stages.py && node --experimental-sqlite tests/scan-upload.mjs
       - name: "Scan vault sightings (nightly since Cycle 7): every row as sent, encrypted, completeness check"
@@ -309,7 +329,7 @@ jobs:
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
-        run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/owed-claims.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
+        run: python3 tests/meso-credits.py && python3 tests/earn-bar-all.py && python3 tests/earn-unlock-kept.py && python3 tests/earn-unlock-edge.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/owed-claims.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
       # Dec 22: one rule for what counts as a deal and when it goes public, on the Worker's routes and in the pump's files
       - name: "Members' head start: no public route or file shows a deal before its time (both worlds, planted faults)"
         run: node tests/hold-core.mjs && python3 tests/public-counts.py && node --experimental-sqlite tests/hold-shared.mjs && node --experimental-sqlite tests/hold-newest.mjs && python3 tests/deal-delivery.py && ONLY="no longer looks like one" python3 tests/held-public-faults.py
@@ -467,6 +487,8 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/phone-taps.cjs phone,side,desk
+      - name: The tabs on a phone page don't push the cards down when they arrive
+        run: node tests/phone-tabs-still.cjs
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
@@ -510,6 +532,8 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/settings-size.mjs && node --experimental-sqlite tests/saved-size.mjs
+      - name: The item prices index hides what search, categories and Show all leave out (computer and phone)
+        run: node tests/items-index-filter.cjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:
@@ -638,6 +662,8 @@ jobs:
         run: node worker-backup/tools/rehearse.mjs 300
       - name: The recovery page and the recovery command
         run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
+      - name: The page that checks a found key and tests the sealed one
+        run: node tests/key-copy-page.mjs
       - name: The written recovery steps, into empty stores
         run: node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
       - name: The recovery test cleans up after itself
@@ -773,6 +799,10 @@ jobs:
           PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert survive
       - name: "Every other button that saves something says so when it did not (Earn, training build, player market, quest reports)"
         run: PHONE=1 node tests/save-everywhere.mjs && node --experimental-sqlite tests/market-lost.mjs
+      - name: Small faults stay fixed (crew link, scan page market link, Market Close load failure, quest route on phones, damaged item links, share picture)
+        env:
+          FIXTURE: market-a
+        run: node tests/small-fixes.cjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
