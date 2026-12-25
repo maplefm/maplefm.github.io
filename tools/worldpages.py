@@ -274,6 +274,25 @@ def write(out, path, text):
     open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(itempages.noicon(text))
 
 
+def giver_maps(where, giver, town, M):
+    """The maps a quest giver stands on, best first. Two NPCs can share a name (Sam in Henesys Weapon Store and on
+    Maple Island; a Community Board in Henesys and in Kerning City): when the giver's bracket names one of the maps,
+    or its region, only those maps are kept, since the others are the namesake. Otherwise every map is kept, the
+    quest's start town first."""
+    if len(where) < 2: return list(where)
+    hint = re.search(r"\(([^)]*)\)\s*$", giver or ""); hint = hint.group(1) if hint else None
+    rank = lambda p: 0 if hint and (p == hint or (M.get(p) or {}).get("region") == hint) else 1 if p == town else 2
+    if min(map(rank, where)) == 0: return [p for p in where if rank(p) == 0]
+    return sorted(where, key=rank)
+
+
+def respawn_list(m, lo=0, hi=None, esc=html.escape):
+    """A map's respawn timers from lo up to (not including) hi seconds, longest first. A boss every 3600 s is a slow
+    respawn; an obstacle every 1 s is not, so the page words the two apart (60 s is the line)."""
+    rs = {n: s for n, s in (m.get("respawn") or {}).items() if s >= lo and (hi is None or s < hi)}
+    return ", ".join(f"{esc(n)} every {s} s" for n, s in sorted(rs.items(), key=lambda x: -x[1]))
+
+
 def build(world, guide, summary, notes, out, zenith=None):
     M, MOB, POTS = world["maps"], world["mobs"], world.get("pots", {})
     QS = guide.get("quests") or []; ITEMS = guide.get("items") or {}; IDS = guide.get("ids") or {}
@@ -455,9 +474,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         if not tot or not hp: return None
         return {"n": tot, "ne": ne, "eph": e / hp * 100, "lv": lv / tot, "maxlv": maxlv, "worst": worst}
 
-    def timers(m):
-        rs = m.get("respawn") or {}
-        return ", ".join(f"{E(n)} every {s} s" for n, s in sorted(rs.items(), key=lambda x: -x[1]))
+    def timers(m, lo=0, hi=None): return respawn_list(m, lo, hi, E)
 
     # ---------------------------------------------------------- a static minimap with portals, NPCs and spawns
     def minimap(m, spawns=True, hl=None):
@@ -566,9 +583,12 @@ def build(world, guide, summary, notes, out, zenith=None):
         intro = []
         if m.get("near") and m["near"] != p: intro.append(f"Nearest town: {mlink(m['near'])}.")
         if m.get("ret") and m["ret"] != p and m["ret"] != m.get("near"): intro.append(f"Return Scroll goes to {mlink(m['ret'])}.")
-        if st: intro.append(f"{m['points'][1] if m.get('points') else st['n']} monster spawn points, average level {st['lv']:.0f}, {st['eph']:.1f} EXP per 100 HP." +
+        # jump quest and subway maps spawn level 200 obstacles that give no EXP: say that, not "average level 200, 0.0 EXP"
+        if st: intro.append((f"{m['points'][1] if m.get('points') else st['n']} monster spawn points, average level {st['lv']:.0f}, {st['eph']:.1f} EXP per 100 HP." if st["eph"] > 0 else
+                             f"{m['points'][1] if m.get('points') else st['n']} monster spawn points. These monsters give no EXP, so this is not a map to train on.") +
                             (f" Monster rate setting in the game files: {m['rate']:g}." if m.get("rate") is not None and not m.get("rate_was") and not m.get("rate_fixed") else ""))
-        if timers(m): intro.append(f"Slow respawns: {timers(m)}.")
+        if timers(m, 60): intro.append(f"Slow respawns: {timers(m, 60)}.")
+        if timers(m, 0, 60): intro.append(f"Respawn timer in the game files: {timers(m, 0, 60)}.")
         if m.get("rate_was"): intro.append(cut_txt(m))
         if m.get("mobs_was"): intro.append(mobs_txt(m))
         if m.get("rate_fixed"): intro.append(fix_txt(m))
@@ -725,6 +745,9 @@ def build(world, guide, summary, notes, out, zenith=None):
         s = QSLUG[q["id"]]
         # an event NPC is named for the event ("Malady (Halloween)") but stands on the maps under her plain name
         where_g = npc_at.get(q["g"], []) or npc_at.get(re.sub(r"\s*\([^)]*\)\s*$", "", q["g"]), [])
+        # two NPCs can share a name (Sam in Henesys Weapon Store and on Maple Island; a Community Board in Henesys and
+        # in Kerning City): the map the giver's bracket names wins, then the quest's own start town
+        where_g = giver_maps(where_g, q["g"], q.get("town"), M)
         desc = ((f"{q['arc']}: " if q.get("arc") else "") + f"{q['n']}, a level {q['lv']} MapleStory Classic quest from {q['g']}" + (f" in {where_g[0]}" if where_g else "") + ": " +
                 # every item it needs, so a search for any one of them finds the quest
                 (", ".join(f"{c} {i}" for i, c in q.get("need", [])) or ", ".join(f"hunt {c} {k}" for k, c, *_ in q.get("kill", [])[:2]) or "what to do") +
@@ -870,7 +893,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         if m.get("mobs_was"): why = (why + " " if why else "") + mobs_txt(m)
         if m.get("rate_fixed"): why = (why + " " if why else "") + fix_txt(m)
         mobs = "".join(mobcard(n, f" ×{c}") for n, c in sorted(m["mobs"], key=lambda x: -x[1]) if n in MOB and not MOB[n].get("boss"))
-        return (f'<div class="pick"><h3>{mlink(p)}{navbtn(p)}</h3><p class="note">{E(m.get("region") or "")}{" · nearest town " + mlink(m["near"]) if m.get("near") else ""} · {st["n"]} spawn points{(" · slow respawns: " + timers(m)) if timers(m) else ""}</p>'
+        return (f'<div class="pick"><h3>{mlink(p)}{navbtn(p)}</h3><p class="note">{E(m.get("region") or "")}{" · nearest town " + mlink(m["near"]) if m.get("near") else ""} · {st["n"]} spawn points{(" · slow respawns: " + timers(m, 60)) if timers(m, 60) else ""}</p>'
                 + (f"<p>{E(why)}</p>" if why else "") + f'<div class="mobs">{mobs}</div>'
                 f'<p class="note">Touch from {blink(st["worst"])}: about {fmt(dmg)} damage at level {L} in typical gear, hits {round(hit * 100)}% of the time, about {worlds(lambda w, P, _: f"{mzf(cost * (HP if w == 'Windia' else HPZ)[1])} of {E((HP if w == 'Windia' else HPZ)[0])}", "span")} each.</p></div>')
     BAR = '<p class="note"><b>Typical gear estimates.</b> Clean shop weapon for the level, usual stats and skill order. Every map shown lets that build land 80% of its attacks or more and kill each common monster in 8 s or less. <a href="/map.html#train">Enter your own build</a> for your numbers.</p>'

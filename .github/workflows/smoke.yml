@@ -90,6 +90,13 @@ jobs:
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
           ! grep -rqE 'Drops [0-9]{4,} to' /tmp/wp/monster
+          # a town board's quests start in its town (the 36 Kerning City board quests said Henesys until Dec 2026; which
+          # maps a giver stands on is tested in tests/giver-maps.py), and
+          # jump quest and subway maps say their monsters give no EXP, not "average level 200, 0.0 EXP"
+          ! grep -rq 'Community Board (Kerning City) in Henesys' /tmp/wp/quest
+          ! grep -rq ', 0.0 EXP per 100 HP' /tmp/wp/map
+          # only timers of 60 s or more are called slow (an obstacle every 6 s is not a slow respawn)
+          ! grep -rqiE 'slow respawns: [^<]*every ([0-9]|[1-5][0-9]) s[,.<]' /tmp/wp
           # the item pages too (they build the quest and map pages as well): a broken item page build left new quests,
           # like the Halloween event, off the site for hours on Oct 31
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
@@ -217,7 +224,9 @@ jobs:
           python3 tests/cutnames.py --board
           python3 tests/names-refresh.py
           python3 tests/unread-backing.py
-      # after the step above installs Pillow and numpy, which the watcher imports
+      - name: A 10% scroll is a Greater or a Chaos scroll, never a Chaos one filed as Greater
+        run: python3 tests/scroll-chaos-tier.py
+      # after the steps above install Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
       - name: The scanner's first minute (world read off the game, the hold, hovers still wanted, the scan page's ticks)
@@ -297,10 +306,10 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/archsplit.py && python3 tests/archsplit-faults.py
-      - name: "Resale prediction monitor (Cycle 8 owner section 7, off until approved): sealing, scoring, flags, planted faults"
+      - name: "Resale prediction monitor (Cycle 8, on since Dec 22): sealing, scoring, flags, planted faults, evaluation window untouched"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
-          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py
+          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py && python3 tests/resale-frozen.py
       - name: "Exact-stat engine (offline, not public): unit tests and the shared Python/JS evidence vectors (findings B-F, J, O)"
         run: |
           python3 -m unittest tools/equipprice/tests/test_engine.py tools/equipprice/tests/test_contract.py tools/equipprice/tests/test_vectors.py tools/equipprice/tests/test_finding_j.py tools/equipprice/tests/test_manipulation.py
@@ -313,7 +322,7 @@ jobs:
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
-        run: python3 tests/questseen.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
+        run: python3 tests/questseen.py && python3 tests/giver-maps.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
       - name: Cloudflare R2 copy
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log
