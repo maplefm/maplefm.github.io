@@ -1,5 +1,5 @@
 {
- "at": 1798120166,
+ "at": 1798213273,
  "review": [
   {
    "id": 10103,
@@ -246,42 +246,6 @@
    "why": "fewer lines than the guide"
   },
   {
-   "id": 10403,
-   "n": "Reawakening the Gladius",
-   "guide": {
-    "need": [
-     [
-      "Ancient Scroll",
-      1
-     ],
-     [
-      "Flaming Feather",
-      1
-     ],
-     [
-      "Piece of Ice",
-      1
-     ],
-     [
-      "Star Rock",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "stream": {
-    "need": [
-     [
-      "Star Rock",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
-   "why": "fewer lines than the guide"
-  },
-  {
    "id": 10405,
    "n": "Searching for Fossils",
    "guide": {
@@ -375,6 +339,30 @@
    },
    "channels": 2,
    "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10707,
+   "n": "One Teacher, Two Stalls",
+   "guide": {
+    "need": [
+     [
+      "Chef's Letter",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Chef's Letter",
+      41
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "looks like a misread slash"
   },
   {
    "id": 80004,
