@@ -49,7 +49,9 @@ ok("the change is in the pay log: who, the old and new character, how many claim
 const st = await status(env, a);
 ok("Earn shows setup done with pay to the right character", st.ready !== undefined && st.payTo.ign === "Rightname" && st.steps.character, st.payTo);
 r = await call("/admin/payouts/confirm", FIX);
-ok("pressed twice: refused, nothing changes (the wrong name is already gone)", r.s === 400 && A("301").payTo.ign === "Rightname" && claims("301").filter((x) => x.ign === "Rightname").length === 3, r);
+ok("pressed twice: accepted, nothing more changes (the wrong name is already gone, no claim moves again)", r.s === 200 && r.j.claims === 0 && A("301").payTo.ign === "Rightname" && A("301").chars.length === 1 && claims("301").filter((x) => x.ign === "Rightname").length === 3, r);
+r = await call("/admin/payouts/confirm", Object.assign({}, FIX, { ign: "Fourthone" }));
+ok("but removing a name that's already gone while setting a NEW character is refused", r.s === 400 && A("301").payTo.ign === "Rightname", r);
 r = await call("/admin/payouts/confirm", Object.assign({}, FIX, { drop: undefined }));
 ok("confirmed again without removing anything: same result, no claim touched twice", r.s === 200 && r.j.claims === 0 && A("301").chars.length === 1, r);
 const ov = (await call("/admin/overview")).j, row = (ov.scanners || []).find((x) => x.acct === "301");
@@ -59,6 +61,28 @@ ok("the admin page's Scanners row shows the right character", row && row.ign ===
 kv.set("acct:303", JSON.stringify({ id: "303", name: "realtiwe", inGuild: true, watchers: [{ hid: "cccc111122223333", at: 1 }], chars: [] }));
 r = await call("/admin/payouts/confirm", { to: "303", ign: "Tiwe", world: "Zenith" });
 ok("the freed name can go to the person who really plays it", r.s === 200 && kv.get("char:Zenith:tiwe") === "303" && A("303").payTo.ign === "Tiwe", r);
+
+// the wrong name's key belongs to someone else: it stays theirs
+await fresh(); kv.set("char:Zenith:tiwe", "302");
+r = await call("/admin/payouts/confirm", FIX);
+ok("the removed name's key stays with the account that really holds it", r.s === 200 && kv.get("char:Zenith:tiwe") === "302" && !A("301").chars.some((c) => c.ign === "Tiwe"), r);
+// an expired claim keeps its name; names match whatever the case
+await fresh(); sq.prepare("INSERT INTO claims (week, acct, world, ign, credits, mesos, rate, status, t_open) VALUES ('2026-11-30', '301', 'Zenith', 'Tiwe', 1, 1, 1, 'expired', 1)").run();
+r = await call("/admin/payouts/confirm", Object.assign({}, FIX, { drop: { ign: "tIWE", world: "Zenith" } }));
+ok("the name to remove matches whatever its case", r.s === 200 && !A("301").chars.some((c) => c.ign === "Tiwe") && !kv.has("char:Zenith:tiwe"), r);
+ok("an expired claim keeps the name it had", claims("301").find((x) => x.status === "expired").ign === "Tiwe" && r.j.claims === 3, claims("301"));
+// the claim update fails after the account was saved: pressing again finishes the job
+await fresh();
+{ const real = env.INBOX_DB.prepare; env.INBOX_DB.prepare = (sql) => { const st = real(sql); if (/^UPDATE claims/.test(sql)) st.run = async () => { throw new Error("db down"); }; return st; };
+  let threw = false; try { await call("/admin/payouts/confirm", FIX); } catch (e) { threw = true; } env.INBOX_DB.prepare = real;
+  ok("the database fails on the claims: the account is already fixed, the claims still old", threw && A("301").payTo.ign === "Rightname" && claims("301").some((x) => x.ign === "Tiwe" && x.status === "open")); }
+r = await call("/admin/payouts/confirm", FIX);
+ok("pressing again with the same boxes ticked finishes it: the claims move", r.s === 200 && r.j.claims === 3 && claims("301").filter((x) => x.status !== "paid").every((x) => x.ign === "Rightname"), r);
+
+// a name that isn't on the account, beside a character that is but isn't the pay-to: refused, not taken as a retry
+await fresh(); { const x = A("301"); x.chars.push({ ign: "Secondone", world: "Windia", at: 1, how: "screen" }); kv.set("acct:301", JSON.stringify(x)); kv.set("char:Windia:secondone", "301"); }
+r = await call("/admin/payouts/confirm", { to: "301", ign: "Secondone", world: "Windia", payto: true, drop: { ign: "Nothere", world: "Zenith" } });
+ok("removing a name that was never there is refused even when the new character is already on the account", r.s === 400 && A("301").payTo.ign === "Tiwe" && claims("301").every((x) => x.ign === "Tiwe"), r);
 
 // refusals change nothing at all
 for (const [name, body, code] of [

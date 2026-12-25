@@ -266,7 +266,7 @@ details.more>summary::-webkit-details-marker{display:none}
   function confirmForm(btn, r) {
     var tr0 = btn.closest("tr"), tr = el("tr"), td = el("td"), f = el("span", "confirm"), n = el("input"), w = el("select"), ok = el("button", "btn sm pri", "Confirm"), no = el("button", "btn sm", "Cancel");
     var fix = !!r.character, pay = el("label", "sub"), payBox = el("input"), drop = el("label", "sub"), dropBox = el("input");
-    payBox.type = dropBox.type = "checkbox"; payBox.checked = dropBox.checked = true;
+    payBox.type = dropBox.type = "checkbox"; payBox.checked = true; dropBox.checked = false;   // ticked only when the old one is wrong
     pay.appendChild(payBox); pay.appendChild(document.createTextNode(" Pay goes to this character"));
     drop.appendChild(dropBox); drop.appendChild(document.createTextNode(" Remove " + r.ign + " · " + r.world + " from " + r.who + " (it's free for whoever really plays it)"));
     n.type = "text"; n.placeholder = "Character name"; n.value = fix ? "" : r.offered[0] || r.typed || ""; n.maxLength = 13; n.setAttribute("aria-label", "Character name"); w.setAttribute("aria-label", "World");

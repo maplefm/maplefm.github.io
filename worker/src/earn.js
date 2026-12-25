@@ -1134,24 +1134,26 @@ async function admin(req, env, url, me, H) {
     if (!a || !ign || !world) return J({ error: "account, name and world needed" }, 400);
     const same = (c, x) => c && x && String(c.ign || "").toLowerCase() === String(x.ign || "").toLowerCase() && c.world === x.world;
     const drop = b.drop ? { ign: String(b.drop.ign || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 13), world: WORLDS.includes(b.drop.world) ? b.drop.world : "" } : null;
-    if (drop && (!drop.ign || !drop.world || !(a.chars || []).some((c) => same(c, drop)))) return J({ error: "the character to remove isn't on this account" }, 400);
+    // pressed again after a save whose claim update failed: the wrong one is already gone, so carry on without it
+    const again = drop && drop.ign && drop.world && !(a.chars || []).some((c) => same(c, drop)) && same(a.payTo, { ign, world }) && (a.chars || []).some((c) => same(c, { ign, world }));
+    if (drop && !again && (!drop.ign || !drop.world || !(a.chars || []).some((c) => same(c, drop)))) return J({ error: "the character to remove isn't on this account" }, 400);
     if (drop && same(drop, { ign, world })) return J({ error: "that's the same character" }, 400);
     const key = "char:" + world + ":" + ign.toLowerCase(), owner = await env.ACCOUNTS.get(key);
     if (owner && owner !== a.id) return J({ error: "that character is on another account" }, 409);
     await env.ACCOUNTS.put(key, a.id);
     a.chars = (a.chars || []).filter((c) => !same(c, { ign, world })).concat([{ ign, world, at: nowS(), how: "admin", note: String(b.note || "").slice(0, 120) }]);
-    if (drop) {
+    if (drop && !again) {
       a.chars = a.chars.filter((c) => !same(c, drop));
       const dk = "char:" + drop.world + ":" + drop.ign.toLowerCase();
       if ((await env.ACCOUNTS.get(dk)) === a.id) await env.ACCOUNTS.delete(dk);
       a.notMine = Array.from(new Set((a.notMine || []).concat(drop.ign.toLowerCase()))).slice(-20);
     }
-    if (!a.payTo || b.payto === true || (drop && same(a.payTo, drop))) a.payTo = { ign, world };
+    if (!a.payTo || b.payto === true || (drop && !again && same(a.payTo, drop))) a.payTo = { ign, world };
     a.ign = a.payTo.ign;
     await env.ACCOUNTS.put("acct:" + a.id, JSON.stringify(a));
     const r = await env.INBOX_DB.prepare("UPDATE claims SET world = ?, ign = ? WHERE acct = ? AND status IN ('setup', 'open', 'claimed') AND (ign != ? OR world != ?)").bind(a.payTo.world, a.payTo.ign, a.id, a.payTo.ign, a.payTo.world).run();
     const moved = Number((r && r.meta && r.meta.changes) || 0);
-    await plog(env, me.id, "char-admin", a.id, { ign, world, note: b.note, payTo: a.payTo, drop: drop || undefined, claims: moved });
+    await plog(env, me.id, "char-admin", a.id, { ign, world, note: b.note, payTo: a.payTo, drop: drop && !again ? drop : undefined, claims: moved });
     return J({ ok: true, payTo: a.payTo, claims: moved });
   }
   if (p === "/admin/payouts/crew" && req.method === "POST") {
