@@ -54,6 +54,7 @@ main{max-width:1600px;margin:0 auto;padding:14px 16px 40px}
 .mob b{font-size:.86rem}.mob small{display:block;color:var(--muted)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
 .stat{background:var(--bg);border-radius:12px;padding:8px 10px}.stat.hi{outline:2px solid var(--accent,#6d3fd1)}
+#routes{scroll-margin-top:72px}
 .seg{scroll-margin-top:150px;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.seg button{border:1.5px solid var(--line,#ddd3f7);background:var(--card,#fff);color:inherit;border-radius:999px;padding:7px 14px;font:700 .9rem inherit;cursor:pointer}.seg button.on{background:#6d3fd1;border-color:#6d3fd1;color:#fff}
 .stat b{display:block;font:800 1.1rem Outfit,sans-serif}.stat small{color:var(--muted);font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .why{margin:6px 0 0;font-size:.9rem}
@@ -219,7 +220,7 @@ table.tw{border-collapse:collapse;width:100%}
 body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar,0px))}
 @media (max-width:700px){.savebar{align-items:flex-end;justify-content:flex-start;font-size:.92rem}.savebar.ok{align-items:center}.savebar p{flex:1 1 180px;min-width:0}.savebar b{display:block;padding-bottom:2px}}
 </style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><div class="savebar" id="savebar" role="region" aria-label="Saving" hidden></div><p class="srsay" id="savesay" role="alert"></p><main>
-<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html" aria-current="page"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Training and maps"><a href="/map.html" aria-current="page">Where to train</a><a href="/training/">Training guides</a><a href="/maps/">Maps</a><a href="/monsters/">Monsters</a></nav><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
+<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html" aria-current="page"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Training and maps"><a href="/map.html" aria-current="page">Where to train</a><a href="/training/">Training guides</a><a href="/maps/">Maps</a><a href="/monsters/">Monsters</a></nav><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 
 <section class="hero">
   <div><h1>Training and maps</h1><p><b>Where to train</b> at your level, <b>what it costs</b> in potions, and <b>how to get there</b>.</p></div>
@@ -407,15 +408,15 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     saveBar(k, tried);
   }
   // the strip at the foot of the window, where it's seen wherever the page is scrolled to
-  var FROM = 0, SAID = 0, SAVED = 0;
+  var WAITING = 0 /* since when a build waits; FROM is the map a route starts at */, SAID = 0, SAVED = 0;
   function saveLine(k) {
-    if (k === "gone") return "Your last change is lost if you close this page."; if (k === "ok") return ""; var d = new Date(FROM);
-    return "Your training build is " + (k === "out" ? "only in this browser." : "kept in this browser. We keep trying.") + (Date.now() - FROM < 6e5 ? "" : " Waiting since " + d.toLocaleString([], d.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) + ".");
+    if (k === "gone") return "Your last change is lost if you close this page."; if (k === "ok") return ""; var d = new Date(WAITING);
+    return "Your training build is " + (k === "out" ? "only in this browser." : "kept in this browser. We keep trying.") + (Date.now() - WAITING < 6e5 ? "" : " Waiting since " + d.toLocaleString([], d.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) + ".");
   }
   function tall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
   function saveBar(k, tried) {
     var b = $("savebar"), was = b.dataset.k || "", old = +marked("fm-bwait-at");
-    if (k) { FROM = Math.min(old || FROM || Date.now(), Date.now()); if (!old) mark("fm-bwait-at", FROM); } else if (ACCT.synced) { FROM = 0; mark("fm-bwait-at", ""); }
+    if (k) { WAITING = Math.min(old || WAITING || Date.now(), Date.now()); if (!old) mark("fm-bwait-at", WAITING); } else if (ACCT.synced) { WAITING = 0; mark("fm-bwait-at", ""); }
     if (k === was && k && !tried) { var x = b.querySelector("span"), l = saveLine(k); if (x && x.textContent !== l) { x.textContent = l; tall(); } return; }
     if (!k && (!was || was === "ok" || !ACCT.synced)) return;   // a new try on its way: what the strip says is still true
     if (!k) k = "ok";   // it was not saved, and now the account has confirmed it
@@ -466,7 +467,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (BUILD && (marked("fm-build-wait") || marked("fm-build-out")) && !aside(whose)) return false;
     try { back = JSON.parse(localStorage.getItem("fm-build-of-" + id) || "null"); localStorage.removeItem("fm-build-of-" + id); K.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     if (back) K.forEach(function (k) { mark(k, back[k] || ""); });
-    try { BUILD = JSON.parse(marked("fm-build") || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); EDITED = false; FROM = 0; mark("fm-build-acct", id);
+    try { BUILD = JSON.parse(marked("fm-build") || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); EDITED = false; WAITING = 0; mark("fm-build-acct", id);
     if (TAB === "train") renderTrain(); return true;
   }
   // fm-build-out: the build here was changed while the page didn't know who was signed in. The change that waited before it
@@ -743,7 +744,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
         var te = el("td", "tw-num e" + (SORT === "exp" ? " on" : "")); te.appendChild(el("b", null, short(c.eph))); te.appendChild(bar(c.eph, mx.e, "e")); tr.appendChild(te);
         tr.appendChild(el("td", "tw-pot" + (SORT === "safe" ? " on" : ""), c.potHr < 0.5 ? "under 1" : fmt(c.potHr)));
         var gt = el("td", "tw-go"), gb = el("button", "btn", "Directions"); gb.type = "button";
-        gb.addEventListener("click", function (e) { e.stopPropagation(); TO = c.pg; showTab("route"); $("to").value = c.pg; if (FROM) findRoute(); else $("from").focus(); });
+        gb.addEventListener("click", function (e) { e.stopPropagation(); directions(c.pg); });
         gt.appendChild(gb); tr.appendChild(gt);
         function tog() { OPEN = OPEN === c.pg ? "-" : c.pg; rows(); }
         tr.addEventListener("click", tog); tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } });
@@ -752,7 +753,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
           var xr = el("tr", "tw-x"), xd = el("td"); xd.colSpan = 7;
           // the way there first, on phones too (the row's own Directions button is a desktop column)
           var xb = el("div", "tw-xb"), d1 = el("button", "btn pri", "Directions"); d1.type = "button";
-          d1.addEventListener("click", function () { TO = c.pg; showTab("route"); $("to").value = c.pg; if (FROM) findRoute(); else $("from").focus(); });
+          d1.addEventListener("click", function () { directions(c.pg); });
           var d2 = el("a", "btn", "Map page"); d2.href = "/map/" + String(c.pg).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + "/";
           xb.appendChild(d1); xb.appendChild(d2); xd.appendChild(xb);
           xd.appendChild(trainCard(c, i, L, hpPot, b)); xr.appendChild(xd); body.appendChild(xr);
@@ -889,8 +890,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     nl.appendChild(el("li", null, "Formulas: Classic models from the game files and the MapleStory Classic Wiki, not yet checked against in-game numbers. Area attacks counted on one monster."));
     det.appendChild(nl);
     var bb = el("div", "row"); bb.style.marginTop = "6px";
-    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { TO = c.pg; showTab("route"); $("to").value = c.pg; if (FROM) findRoute(); else $("from").focus(); });
-    var o = el("button", "btn", "Open map"); o.type = "button"; o.addEventListener("click", function () { showMap(c.pg); });
+    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { directions(c.pg); });
+    var o = el("button", "btn", "Open map"); o.type = "button"; o.addEventListener("click", function () { showMap(c.pg, true); });
     bb.appendChild(r1); bb.appendChild(o); det.appendChild(bb);
     det.addEventListener("toggle", function () { if (det.open && !det.dataset.mm) { det.dataset.mm = 1; det.appendChild(minimap(m, { size: 260, maxh: 280 })); } });
     left.appendChild(det);
@@ -941,12 +942,23 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   window.fmMapQA = { route: function (a, b, mode) { return route(a, b, mode); }, maps: function () { return MAPS; }, setLevel: function (l) { ME.lv = l; } };
   var ROUTES = null, RMODE = "fast";
-  function findRoute() {
+  // where the page stands in the browser's history. step: the visitor chose this, so Back can return from it, to the
+  // same place in the list. Anything the page does by itself only corrects the address.
+  function setPlace(want, step) {
+    try {
+      if (!step || location.hash === want) return history.replaceState(history.state, "", want);
+      history.replaceState(Object.assign({}, history.state, { y: Math.round(scrollY) }), ""); history.pushState({}, "", want);
+    } catch (e) {}
+  }
+  function directions(pg) {
+    TO = pg; setPlace(FROM ? "#route=" + encodeURIComponent(FROM) + "|" + encodeURIComponent(pg) : "#route", true); showTab("route"); $("to").value = pg; if (FROM) findRoute(); else $("from").focus();
+  }
+  function findRoute(step) {
     var a = resolve($("from").value), b = resolve($("to").value), box = $("routes"); box.textContent = "";
     if (!a || !b) { box.appendChild(el("div", "card note", !a ? "Pick where you are from the list." : "Pick where you're going from the list.")); return; }
     $("from").value = a; $("to").value = b; FROM = a; TO = b; try { localStorage.setItem("fm-map-from", a); } catch (e) {}
     if (WM) drawWM();
-    try { history.replaceState(null, "", "#route=" + encodeURIComponent(a) + "|" + encodeURIComponent(b)); } catch (e) {}
+    setPlace("#route=" + encodeURIComponent(a) + "|" + encodeURIComponent(b), step === true);
     if (a === b) { box.appendChild(el("div", "card note", "You're already there.")); return; }
     ROUTES = { fast: route(a, b, "fast"), value: route(a, b, "value"), free: route(a, b, "free") };
     // a map entered through an NPC, a quest or a jump quest: the way to the map it starts from, and say so
@@ -1017,14 +1029,15 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     try { k.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
     [].slice.call(document.querySelectorAll("#mapview li")).forEach(function (li) { if (li.textContent.indexOf(door || name) === 0) li.classList.add("npchl"); });
   }
-  function showMap(pg) { showTab("maps"); $("mapq").value = pg; renderMap(pg); }
-  function renderMap(pg) {
+  function showMap(pg, step) { if (step) setPlace("#map=" + encodeURIComponent(pg), true); showTab("maps"); $("mapq").value = pg; renderMap(pg); }
+  // Dec 22 2026: Back from a second map left the maps page. Opening from the address, or coming back, changes no history.
+  function renderMap(pg, step) {
     var v = $("mapview"); v.textContent = ""; var m = MAPS[pg]; if (!m) return;
-    try { history.replaceState(null, "", "#map=" + encodeURIComponent(pg)); } catch (e) {}
+    setPlace("#map=" + encodeURIComponent(pg), step);
     var c = el("div", "card"), g = el("div", "grid2"), left = el("div"), right = el("div");
     var h = el("div", "row"); h.appendChild(el("h2", null, pg)); if (m.type) h.appendChild(el("span", "chip", m.type)); if (m.region) h.appendChild(el("span", "chip", m.region)); if (m.lv[0]) h.appendChild(el("span", "chip gold", "Level " + m.lv[0] + (m.lv[1] ? "–" + m.lv[1] : "+")));
     left.appendChild(h);
-    left.appendChild(minimap(m, { size: 640, maxh: 520, onPortal: function (to) { $("mapq").value = to; renderMap(to); } }));
+    left.appendChild(minimap(m, { size: 640, maxh: 520, onPortal: function (to) { $("mapq").value = to; renderMap(to, true); } }));
     left.appendChild(legend());
     left.appendChild(el("p", "note", "Click a portal on the minimap to jump to that map."));
     var st = mapStats(m);
@@ -1034,12 +1047,12 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       left.appendChild(el("h3", null, "Monsters")); left.appendChild(ms);
     }
     var pl = el("ul", "list");
-    m.portals.forEach(function (p) { var li = el("li"); var a = el("a", null, p[0]); a.href = "#map=" + encodeURIComponent(p[0]); a.addEventListener("click", function (e) { e.preventDefault(); if (MAPS[p[0]]) { $("mapq").value = p[0]; renderMap(p[0]); } }); li.appendChild(a); var tg = el("span", "chip" + (p[1] === "hidden" ? " hid" : ""), p[1] === "hidden" ? "Hidden portal" : p[1] === "door" ? "Door" : "Portal"); if (p[5]) tg.textContent += " · Lv " + p[5] + "+"; li.appendChild(tg); pl.appendChild(li); });
+    m.portals.forEach(function (p) { var li = el("li"); var a = el("a", null, p[0]); a.href = "#map=" + encodeURIComponent(p[0]); a.addEventListener("click", function (e) { e.preventDefault(); if (MAPS[p[0]]) { $("mapq").value = p[0]; renderMap(p[0], true); } }); li.appendChild(a); var tg = el("span", "chip" + (p[1] === "hidden" ? " hid" : ""), p[1] === "hidden" ? "Hidden portal" : p[1] === "door" ? "Door" : "Portal"); if (p[5]) tg.textContent += " · Lv " + p[5] + "+"; li.appendChild(tg); pl.appendChild(li); });
     right.appendChild(el("h3", null, "Exits")); right.appendChild(pl);
     if (m.npcs.length) { right.appendChild(el("h3", null, "NPCs")); right.lastChild.style.marginTop = "10px"; var nl = el("ul", "list"); m.npcs.forEach(function (n) { nl.appendChild(el("li", null, n[0] + (n[3] ? " · " + n[3] : ""))); }); right.appendChild(nl); }
     if (m.shops.length) right.appendChild(el("p", "note", "Shops: " + m.shops.join(", ")));
     var b = el("div", "row"); b.style.marginTop = "10px";
-    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { showTab("route"); $("to").value = pg; if (FROM) findRoute(); else $("from").focus(); });
+    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { directions(pg); });
     var r2 = el("button", "btn", "I'm here"); r2.type = "button"; r2.addEventListener("click", function () { FROM = pg; try { localStorage.setItem("fm-map-from", pg); } catch (e) {} $("from").value = pg; r2.textContent = "Saved as your spot"; });
     b.appendChild(r1); b.appendChild(r2); right.appendChild(b);
     if (m.since) right.appendChild(el("p", "note", "In our map data since " + m.since + "."));
@@ -1103,7 +1116,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (WMODE === "from") { $("from").value = pg; FROM = pg; try { localStorage.setItem("fm-map-from", pg); } catch (e) {} setMode("to"); }
     else $("to").value = pg;
     WOPEN = -1; drawWM();
-    if ($("from").value && $("to").value) findRoute();
+    if ($("from").value && $("to").value) findRoute(true);
   }
   function drawWM() {
     if (!WM) return;
@@ -1145,11 +1158,10 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function showTab(t) {
     TAB = t; if (t === "route") setTimeout(centerWM, 0); [].forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.setAttribute("aria-pressed", b.dataset.t === t); });
     $("v-train").hidden = t !== "train"; $("v-route").hidden = t !== "route"; $("v-maps").hidden = t !== "maps";
-    if (t === "train") try { history.replaceState(null, "", "#train"); } catch (e) {}
   }
-  [].forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.addEventListener("click", function () { showTab(b.dataset.t); }); });
-  $("swap").addEventListener("click", function () { var a = $("from").value; $("from").value = $("to").value; $("to").value = a; findRoute(); });
-  $("go").addEventListener("click", findRoute);
+  [].forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.addEventListener("click", function () { if (b.dataset.t !== TAB) setPlace("#" + b.dataset.t, true); showTab(b.dataset.t); }); });
+  $("swap").addEventListener("click", function () { var a = $("from").value; $("from").value = $("to").value; $("to").value = a; findRoute(true); });
+  $("go").addEventListener("click", function () { findRoute(true); });
 
   var meIgn = fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && m.signedIn && m.account ? m.account.ign || "" : ""; }).catch(function () { return ""; });
   Promise.all([
@@ -1174,16 +1186,27 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     $("newmaps").textContent = PAGES.length + " maps" + (recent.length ? " · new lately: " + recent.slice(0, 6).join(", ") : "") + ". Updated " + W.built + ".";
     var dn = Object.keys(W.mobs).filter(function (k) { return W.mobs[k].defnew && !W.mobs[k].base && !W.mobs[k].region; }).sort();
     if (dn.length) { var dd = defDay(W.mobs[dn[0]].defnew); $("defnote").textContent = "The " + dd + " update changed defense on " + dn.length + " monsters (" + dn.join(", ") + ") without publishing the new numbers. Hits and kill times on their maps use the old defense until the new game data is out."; $("defnote").hidden = false; }
-    suggest($("from"), function (p) { if (p) { FROM = p; if ($("to").value) findRoute(); else $("to").focus(); } });
-    suggest($("to"), function (p) { if (p && $("from").value) findRoute(); });
-    suggest($("mapq"), function (p) { if (p) renderMap(p); });
+    suggest($("from"), function (p) { if (p) { FROM = p; if ($("to").value) findRoute(true); else $("to").focus(); } });
+    suggest($("to"), function (p) { if (p && $("from").value) findRoute(true); });
+    suggest($("mapq"), function (p) { if (p) renderMap(p, true); });
     worldMap();
     if (FROM) $("from").value = FROM;
     if (ME.lv) $("lv").value = ME.lv; if (ME.cls) $("cls").value = ME.cls;
     renderTrain();
     var h = location.hash, mr = /^#route=([^|]*)\|(.+)$/.exec(h), mm = /^#map=([^&]+)((?:&[a-z]+=[^&]*)*)$/.exec(h);
-    if (mr) { showTab("route"); $("from").value = decodeURIComponent(mr[1]) || FROM; $("to").value = decodeURIComponent(mr[2]); findRoute(); }
+    if (mr) { showTab("route"); $("from").value = decodeURIComponent(mr[1]) || FROM; $("to").value = decodeURIComponent(mr[2]); findRoute();
+      // a shared route opens at its directions, not at the empty form above them
+      setTimeout(function () { var r = $("routes"); if (r && r.firstChild) try { r.scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }
     else if (mm) { showMap(decodeURIComponent(mm[1])); var q = {}; (mm[2] || "").split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }); if (q.npc || q.door) flashNpc(q.npc, q.door); }
+    else if (h === "#route" || h === "#maps") showTab(h.slice(1));
+    window.addEventListener("popstate", function (e) {
+      var h = location.hash, m2 = /^#map=([^&]+)/.exec(h), r2 = /^#route=([^|]*)\|(.+)$/.exec(h), y = e.state && e.state.y, un = function (x) { try { return decodeURIComponent(x); } catch (e) { return ""; } };
+      if (m2 && MAPS[un(m2[1])]) showMap(un(m2[1]));
+      else if (r2) { showTab("route"); $("from").value = un(r2[1]); $("to").value = un(r2[2]); findRoute(); }
+      else if (h === "#route" || h === "#maps") showTab(h.slice(1));
+      else if (h === "#train" || !h) showTab("train");
+      if (y >= 0) requestAnimationFrame(function () { scrollTo(0, y); });
+    });
     loadAccountBuild();
     meIgn.then(function (ign) { var saved = ""; try { saved = localStorage.getItem("fm-me") || ""; } catch (e) {} if (ign || saved) { $("ign").value = ign || saved; pullLevel(ign || saved); } });
   }).catch(function (e) { $("v-train").appendChild(el("div", "card note", "Couldn't load the map data. Try again in a minute.")); console.error(e); });
