@@ -332,6 +332,25 @@ def balances(all_rows, ledger, window_start, pool, life, payouts):
             for p in per:
                 if w in per[p]: per[p][w] *= f
     paid_map = {str(k).lower(): v for k, v in (payouts or {}).items()}
+    # pay stays unlocked once the bar first reaches the unlock line (owner Dec 24 2026): a recount that lowers the bar
+    # never locks it again. Kept in this private ledger as "unlocked": {person: {"at": first day, "w": install tags}},
+    # added the first time the bar is at the line, never removed here. A person whose installs include every install of
+    # a kept person (a re-link: two keys became one) keeps that unlock; a key split off with only some of them does
+    # not; the copy names the keys it came from ("from"). The owner's undo: "unlock_revoked": [person] in the same
+    # ledger, an old key or the new one; the 500 bar then applies to them again.
+    # Only the unlock is kept: credits, the bar, earned and owed are always the recount's.
+    kept = {str(q): e for q, e in (ledger.get("unlocked") or {}).items() if isinstance(e, dict)}
+    revoked = {str(x).lower() for x in (ledger.get("unlock_revoked") or [])}
+    today = datetime.datetime.now(ET).date().isoformat()
+    def tags_of(p): return {str(t).lower() for n, t in TAGS.items() if t and person(n) == p}
+    def undone(q, e): return q.lower() in revoked or any(str(f).lower() in revoked for f in (e.get("from") or []))
+    def kept_for(p, tags):
+        if p.lower() in revoked: return None
+        if p in kept: return None if undone(p, kept[p]) else kept[p]
+        for q, e in sorted(kept.items()):
+            w = set(e.get("w") or [])
+            if w and w <= tags and not undone(q, e): return dict(e, **{"from": sorted({q} | set(e.get("from") or []))})
+        return None
     out = []
     # everyone with a credit, not only those with a dollar week: the all-time bar (and so the unlock for meso weeks)
     # must count for a scanner who started after pay moved to mesos too; with no dollar week, earned stays 0
@@ -343,15 +362,24 @@ def balances(all_rows, ledger, window_start, pool, life, payouts):
         owed = round(max(0.0, earned - paid), 2)
         # the bar is every credit earned, all time: it keeps counting past the unlock as a lifetime record, and payouts never lower it
         bar = round(sum(days[p].values()), 1); unlocked = bar >= unlock
+        tags = tags_of(p); k = kept_for(p, tags) if unlock > 0 else None
+        if unlock > 0 and p.lower() not in revoked and (unlocked or k):
+            e = kept.get(p) or {"at": (k or {}).get("at") or today, "from": (k or {}).get("from")}
+            kept[p] = {"at": e.get("at") or today, "w": sorted(set(e.get("w") or []) | tags)}
+            if e.get("from"): kept[p]["from"] = e["from"]      # the keys it came from: undoing any of them undoes this one
+        held = bool(k) and not unlocked          # unlocked only because it was reached before
+        unlocked = unlocked or bool(k)
         # paid by hand outside PayPal (pay.json direct_pay): still counted and owed, never in the PayPal batch
         direct = p.lower() in DIRECT or str(r.get("name", "")).lower() in DIRECT
         out.append({"name": r.get("name", p), "person": p, "tag": r.get("tag"), "owner": bool(r.get("owner")), "earned": earned, "paid": paid, "owed": owed,
                     "bar": bar, "unlocked": unlocked, "payable": (not r.get("owner")) and unlocked and owed >= minp and not direct, "direct": direct,
-                    "last_paid": max((x.get("date") for x in hist), default=None)})
+                    "last_paid": max((x.get("date") for x in hist), default=None), "unlock_kept": (k or {}).get("at") if held else None})
+    if unlock > 0: ledger["unlocked"] = kept
     out.sort(key=lambda x: (-x["owed"], x["name"].lower()))
     return out
 
 MESO = {}                     # pay.json "meso": weeks from "from" are paid in mesos (Nov 30 2026): their own rate and cap
+KEPT_UNLOCK = {}              # person -> first day at the unlock line, for people unlocked only by a kept unlock (balances())
 EARNERS = None                # tags of set-up scanners (Worker /public/earners); from meso "earners_from" only they earn
 def meso_week(start): return bool(MESO.get("from")) and str(start) >= str(MESO["from"])
 
@@ -377,7 +405,9 @@ def payout(rows, pool, start=None):
         except (TypeError, ValueError): follow = 0.0
         if follow > budget: budget = round(follow, 2)
     unlock = int(pool.get("unlock_verified") or 0)
-    for r in rows: r["unlocked"] = r.get("bar", r["lifetime_verified"]) >= unlock
+    for r in rows:
+        r["unlocked"] = r.get("bar", r["lifetime_verified"]) >= unlock or r.get("person") in KEPT_UNLOCK
+        if r["unlocked"] and r.get("bar", r["lifetime_verified"]) < unlock: r["unlock_kept"] = KEPT_UNLOCK.get(r.get("person"))
     def paid(r): return not r["owner"] and r["unlocked"] and r.get("setup", True)
     def earn(r, rt):
         days = [min(v / 100 * rt, dcap) if dcap else v / 100 * rt for v in r["days"].values()]
@@ -455,6 +485,7 @@ if __name__ == "__main__":
     payouts = load(sys.argv[8] if len(sys.argv) > 8 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "payouts.json"), {})
     bal = balances(tally(kept_all, obs, 0, end_all, life), ledger, window_start, pool, life, payouts)
     life = collections.Counter({b["person"]: b["bar"] for b in bal})   # weekly rows show the same all-time credit bar
+    KEPT_UNLOCK.update({b["person"]: b["unlock_kept"] for b in bal if b.get("unlock_kept")})
     if ledger_path:
         ledger["updated"] = now.isoformat()
         json.dump(ledger, open(ledger_path, "w", encoding="utf-8"), separators=(",", ":"), sort_keys=True)
@@ -470,3 +501,4 @@ if __name__ == "__main__":
     w = weeks[0]
     print("week of %s: %d contributors, %d credits" % (w["start"], len(w["rows"]), w["math"]["total_credits"]))
     print("  %d contributors flagged for a look" % sum(1 for r in w["rows"] if r.get("flags")))   # counts only: job logs are public
+    print("  %d kept pay unlocks, %d of them under the bar now" % (len((ledger.get("unlocked") or {})), sum(1 for b in bal if b.get("unlock_kept"))))   # counts only
