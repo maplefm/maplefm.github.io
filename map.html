@@ -385,10 +385,18 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     return ENG.typical(job, L, buildType(job), SWAP || null);
   }
   function saveBuild(b) {
-    BUILD = b; EDITED = true; if (ACCT.signedIn ? marked("fm-build-out") && !aside("?" + Date.now()) : !unnamed()) { BHERE = false; return sendBuild(); }
+    if (turned()) { ACCT.signedIn = false; ACCT.out = true; NEWB = false; }   // made after someone signed in or out: asked about
+    if (ACCT.signedIn && !ours()) { BUILD = b; EDITED = NEWER = true; BHERE = false; return someoneElse(); }
+    // the sign-in in this browser is still the one this page opened with, and it is this build's player: nothing to doubt, also
+    // while the account can't be reached
+    var sure = !ACCT.out && !!holder() && holder() === (ACCT.signedIn ? BID : marked("fm-build-out") ? "" : marked("fm-build-acct"));
+    BUILD = b; EDITED = NEWER = true; if (ACCT.signedIn ? marked("fm-build-out") && !aside("?" + Date.now()) : !sure && !unnamed()) { BHERE = false; return sendBuild(); }
     if (ACCT.signedIn) mark("fm-build-out", "");   // another tab changed it signed out: that one is kept for the question
-    try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; } catch (e) { BHERE = false; } mark("fm-build-mode", MODE); mark("fm-build-wait", Date.now());
-    sendBuild();
+    if (sure) { MEM = ""; mark("fm-build-dbt", ""); }
+    else if (ACCT.signedIn && BID) { var d = doubt(); MEM = JSON.stringify({ was: d ? d.was : snap(), t: Date.now() }); mark("fm-build-dbt", MEM); if (marked("fm-build-dbt") === MEM) MEM = ""; }
+    try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; } catch (e) { BHERE = false; } mark("fm-build-mode", MODE); var now = Date.now(); mark("fm-build-wait", now);
+    MADE = TOK && !turned() ? { b: JSON.stringify(b), t: now, at: marked("fm-build-acct") === holder() ? marked("fm-build-at") : "", first: !BID } : null;
+    if (!turn()) sendBuild();
   }
   // Which build is newer, this device's or the account's? fm-build-at: when the account last had this very build.
   // fm-build-wait: when it was changed here since, until the account says yes. fm-build-acct: whose account that is.
@@ -430,7 +438,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   var PRESSED = false;   // "Try again" was pressed, so a failure is told as one
   function again() {
-    clearTimeout(BTIMER); if (!BHERE && BUILD && (ACCT.signedIn || unnamed())) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; } catch (e) {}
+    clearTimeout(BTIMER); if (!BHERE && BUILD && (ACCT.signedIn ? ours() : unnamed())) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; } catch (e) {}
     if (ACCT.signedIn) sendBuild(); else loadAccountBuild();
   }
   function failed() {
@@ -443,16 +451,114 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var stop = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (stop) stop.abort(); }, 30000); if (stop) o.signal = stop.signal;
     var end = function (x) { clearTimeout(t); return x; }; return fetch(window.FM_API + "/me/build", Object.assign({ credentials: "include" }, o)).then(end, function (e) { end(); throw e; });
   }
-  // one save at a time, so an older one can't arrive last
+  // Every sign-in leaves its own token in this browser (assets/api.js), with the account in it, and signing out takes it away.
+  // TOK: the one this page opened with. Another one now: someone has signed in or out since, also when that was the same player
+  function tok() { try { return localStorage.getItem("fm-tok") || ""; } catch (e) { return ""; } }
+  var TOK = tok();
+  function turned() { return tok() !== TOK; }
+  // the page opens again for whoever it is now. All it holds is in the browser; without room for that, or without a connection to open
+  // it with, it stays and counts as signed out
+  var LATER = false;
+  function turn() {
+    if (!turned()) return false; var off = navigator.onLine === false; if (BHERE && !off) { location.reload(); return true; }
+    LATER = off; TOK = tok(); ACCT.signedIn = false; ACCT.out = true; ACCT.synced = false; NEWB = false; buildSaid(); return true;
+  }
+  window.addEventListener("online", function () { if (LATER && BHERE) location.reload(); });
+  window.addEventListener("storage", function (e) { if (e.key === "fm-tok" || e.key === null) turn(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) turn(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) turn(); });
+  // A save is sent with this page's own token and without the cookie, which can be someone else's by now: it can only reach the account this page met.
+  // null: the token here is damaged or another account's, so nothing is sent. A browser whose sign-in left no token has the cookie only
+  function holder() { try { return atob(TOK.split(".")[0]).split("|")[0]; } catch (e) { return ""; } }
+  function as(id, o) {
+    if (!TOK) return o; var t = holder(); if (!t || id && t !== String(id)) return null;
+    o.credentials = "omit"; o.headers.Authorization = "Bearer " + TOK; return o;
+  }
+  // A save goes to whoever is signed in by now, and that can have changed in another tab: the page asks first. BID: the
+  // account this page met. NEWER: changed on this page since the account last said that it is still this player.
+  // fm-build-dbt: the same in the browser, for every tab: what was kept here before such changes, and when the last one was
+  var BID = "", NEWER = false, MEM = "";   // MEM: the same here, when the browser had no room for it
+  function snap() { var o = {}; BK.forEach(function (k) { o[k] = marked(k); }); return o; }
+  function doubt() { try { var d = JSON.parse(marked("fm-build-dbt") || "null"); return d && d.was ? d : null; } catch (e) { return null; } }
+  function ours() { var w = marked("fm-build-acct"); return !BID || !w || w === BID; }   // false: another tab has met someone else, and what is kept here is theirs
+  function mine(again) {
+    if (!BID) return Promise.resolve(true); var t = Date.now();
+    return Promise.race([fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }), new Promise(function (y, n) { setTimeout(n, 15000); })]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (m) { return !m.signedIn ? null : String(m.account && m.account.id) === BID; }).then(function (yes) { return yes && !again && Date.now() - t > 2000 ? mine(true) : yes; });   // a yes that took this long is an old one: asked once more
+  }
+  // a build nobody can tell the maker of is kept without a name, once, and asked about. false: no room
+  function keep(b) {
+    if (!b || keptBuilds().some(function (x) { return x.o["fm-build"] === b; })) return true;
+    try { localStorage.setItem("fm-build-of-?" + Date.now(), JSON.stringify({ "fm-build": b, "fm-build-mode": "mine" })); return true; } catch (e) { return false; }
+  }
+  // Someone else is signed in. A change made since the last answer may be theirs or the first player's: it is kept without a
+  // name, and what was here before it is the first player's again. false: no room, so everything stays as it is
+  function unsure(o) {
+    var d = null; try { d = JSON.parse(o["fm-build-dbt"] || "null"); } catch (e) {} if (!d || !d.was) return o;
+    return o["fm-build"] === d.was["fm-build"] || keep(o["fm-build"]) ? d.was : null;
+  }
+  // The page then opens again as the new player's. No room: nothing is sent, and the page says so
+  function someoneElse() {
+    var s = snap(); if (NEWER && MEM && !s["fm-build-dbt"]) s["fm-build-dbt"] = MEM;
+    var o = ours() ? unsure(s) : NEWER && !keep(JSON.stringify(BUILD)) ? null : 1;
+    if (!o || NEWER && !BHERE && !keep(JSON.stringify(BUILD))) { BHERE = false; ACCT.synced = false; return buildSaid(); }
+    if (o !== 1) BK.forEach(function (k) { mark(k, o[k]); });
+    location.reload();
+  }
+  // closed without a connection: nobody could be asked, and a change made here stays with the player this page knew
+  var TRIED = 0, AGAIN = 0;
+  function sure(t) { var d = doubt(); if (d && d.t <= t) mark("fm-build-dbt", ""); }
+  window.addEventListener("pagehide", function () { if (TRIED && !turned() && ours()) sure(TRIED); });
+  // MADE: the last change made on this page. Two tabs that open at the same moment can each write their own view of the browser's
+  // build, and one of them hasn't seen the other's change yet: the page that made it puts it back, unless a later change was
+  // made or saved elsewhere, or it is kept for the question. first: made before this page's account answered. Another tab can have
+  // kept that one for the question already, but this page's sign-in says whose it is, unless the player has answered "Not mine".
+  // at: fm-build-at when the change was made. It goes back too, so that a build saved since on another device is still seen as
+  // the later one. fm-build-last: when the last change that is on the account was made
+  var MADE = null;
+  function putBack(id) {
+    if (!MADE || !BHERE) return; var m = MADE, s = marked("fm-build"), w = +marked("fm-build-wait"), same = s === m.b, first = m.first; m.first = false;
+    if (!TOK || turned() || holder() !== String(id) || w > m.t || +marked("fm-build-last") >= m.t || !same && keptBuilds().some(function (x) { return x.o["fm-build"] === m.b && (!first || marked("fm-build-nope").split(" ").indexOf(x.k + "|" + id) >= 0); })) { MADE = null; return; }
+    if (same && w === m.t) return;
+    BUILD = JSON.parse(m.b); MODE = "mine"; EDITED = NEWER = true; mark("fm-build", m.b); mark("fm-build-mode", MODE); mark("fm-build-wait", m.t); mark("fm-build-at", m.at);
+    if (TAB === "train") renderTrain();
+  }
+  // goes on from what the browser has now, not from what it had when this page opened
+  function latest() {
+    var s = marked("fm-build"); if (!BHERE || s === (BUILD ? JSON.stringify(BUILD) : "")) return;
+    try { BUILD = JSON.parse(s || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); NEWER = false; if (TAB === "train") renderTrain();
+  }
+  // one save at a time, so an older one can't arrive last. It sends the build as it was when the page asked who is signed in
   function sendBuild() {
-    var w = marked("fm-build-wait"); ACCT.synced = false; buildSaid();
-    if (!ACCT.signedIn || SENDB) return; SENDB = true;
-    ask({ method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(BUILD) })
+    ACCT.synced = false; buildSaid();
+    if (!ACCT.signedIn || SENDB) return; if (ours()) putBack(BID); var s = marked("fm-build");   // another tab may have changed it later
+    if (s && ours()) latest();
+    if (BHERE && s && !marked("fm-build-wait")) return loadAccountBuild();   // nothing waits: another tab has put the account's build here since. That one is never sent, the account is read again
+    SENDB = true; var at = Date.now(), b = JSON.stringify(BUILD), w = marked("fm-build-wait"), here = marked("fm-build");
+    mine().then(function (yes) {
+      TRIED = 0; if (turned()) { SENDB = false; return turn(); }
+      if (yes && ours()) {
+        sure(at); if (BHERE && (marked("fm-build") !== here || marked("fm-build-wait") !== w) && AGAIN++ < 3) { SENDB = false; return sendBuild(); }   // changed or saved in another tab while this one asked: the older one isn't sent after it
+        AGAIN = 0;
+        if (JSON.stringify(BUILD) === b) NEWER = false;
+        return postBuild(b, w);
+      }
+      SENDB = false; if (yes !== null) return someoneElse(); ACCT.signedIn = false; ACCT.out = true; failed();
+    }, function () { TRIED = at; SENDB = false; failed(); });
+  }
+  function postBuild(b, w) {
+    var o = as(BID, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: b }); if (!o) { SENDB = false; ACCT.signedIn = false; ACCT.out = true; return failed(); }
+    var rest = function () { return unanswered().filter(function (x) { return x !== b; }); }; mark("fm-build-sent", JSON.stringify(rest().concat(b).slice(-5))); mark("fm-build-yes", "");
+    ask(o)
       .then(function (r) { if (r.status === 401) { ACCT.signedIn = false; ACCT.out = true; } return r.ok ? r.json() : null; }).then(function (j) {
         SENDB = false; if (!j) return failed();
         BFAIL = false; BTRY = 0; clearTimeout(BTIMER);
-        if (j.build) mark("fm-build-at", j.build.updated);
-        if (marked("fm-build-wait") !== w) return sendBuild();   // changed again meanwhile
+        var asked = TOK ? keptBuilds().filter(function (x) { return x.o["fm-build"] === b; }) : []; asked.forEach(function (x) { mark(x.k, ""); }); if (asked.length && TAB === "train") renderTrain();   // another tab set this very change aside meanwhile: it is on its account now, nothing to ask
+        if (!ours()) return;   // what is kept here is someone else's by now
+        if (+w > +marked("fm-build-last")) mark("fm-build-last", w);
+        if (j.build && (!BHERE || marked("fm-build-wait") || marked("fm-build") === b)) mark("fm-build-at", j.build.updated);   // not for an older build another tab put here
+        // an older build than the one here stays noted: it can have reached the account after the newer one from another tab
+        if (!BHERE || marked("fm-build") === b) { var a = rest(); mark("fm-build-sent", a.length ? JSON.stringify(a) : ""); mark("fm-build-yes", a.length ? b : ""); }
+        if (marked("fm-build-wait") !== w) return sendBuild();   // changed again meanwhile, or the account's older build was put here
         mark("fm-build-wait", ""); ACCT.synced = true; buildSaid();
       }).catch(function () { SENDB = false; failed(); });
   }
@@ -460,11 +566,18 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // Someone else signed in on this browser (a shared computer): the last person's build never goes to this account. One that
   // hasn't reached its own account yet is set aside here until they sign in again, and this person's comes back the same way.
   // false: there is no room to set it aside, so everything stays as it was and nothing is sent.
-  var BK = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at", "fm-build-out"];
+  var BK = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at", "fm-build-out", "fm-build-dbt", "fm-build-sent", "fm-build-yes", "fm-build-last"];
+  // fm-build-sent: what this browser sent and got no answer for. Such a save can still have reached the account, or reach it
+  // later than one sent after it: the build found there is then no other device's. fm-build-yes: the one sent after it, once the
+  // account has said yes to that one. A build here that only came from the account is neither
+  function unanswered() { try { var a = JSON.parse(marked("fm-build-sent") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function within(a, b) { a = a || {}; b = b || {}; return Object.keys(a).every(function (k) { return k === "updated" || (a[k] && typeof a[k] === "object" ? within(a[k], b[k]) : !b[k] && (!a[k] || a[k] <= 6) || String(a[k]) === String(b[k])); }); }   // an empty field has the lowest number there
+  function alike(there, b) { try { b = typeof b === "string" ? JSON.parse(b) : b; } catch (e) { return false; } return !!b && within(there, b) && within(b.skills, there.skills); }   // the account keeps fewer fields than the page
   function aside(whose) { try { var o = {}; BK.forEach(function (k) { o[k] = marked(k); }); localStorage.setItem("fm-build-of-" + whose, JSON.stringify(o)); return true; } catch (e) { return false; } }
   function mineNow(id) {
     var whose = marked("fm-build-acct"), K = BK, back = null; if (!id || !whose || whose === id) return true;
-    if (BUILD && (marked("fm-build-wait") || marked("fm-build-out")) && !aside(whose)) return false;
+    var was = unsure(snap()); if (!was) return false; K.forEach(function (k) { mark(k, was[k]); });
+    if (was["fm-build"] && (was["fm-build-wait"] || was["fm-build-out"]) && !aside(whose)) return false;
     try { back = JSON.parse(localStorage.getItem("fm-build-of-" + id) || "null"); localStorage.removeItem("fm-build-of-" + id); K.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
     if (back) K.forEach(function (k) { mark(k, back[k] || ""); });
     try { BUILD = JSON.parse(marked("fm-build") || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); EDITED = false; WAITING = 0; mark("fm-build-acct", id);
@@ -475,7 +588,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function unnamed() {
     var w = marked("fm-build-acct"), out = marked("fm-build-out"), first = !ACCT.out && !NEWB; if (out && !first) return true;
     if ((BOLD || w) && marked("fm-build") && (marked("fm-build-wait") || !known()) && !aside(out || !w ? "?" + Date.now() : w)) return false;
-    NEWB = NEWB || first; mark("fm-build-out", "1"); return true;
+    NEWB = NEWB || first; mark("fm-build-out", "1"); mark("fm-build-dbt", ""); return true;
   }
   // Whose build is it? One changed on this very page moments ago is this player's. One that names no account, or was changed
   // while nobody could say who was signed in, goes to no account by itself, on a browser of one's own too: it is set aside
@@ -484,8 +597,16 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var w = marked("fm-build-acct"), id = j.id || "!"; if (!BUILD || !marked("fm-build")) return;
     if (marked("fm-build-out")) {
       if (!NEWB) return mark("fm-build-acct", "?" + Date.now());
-      mark("fm-build-of-" + id, ""); mark("fm-build-out", ""); if (w !== id) mark("fm-build-at", ""); mark("fm-build-acct", id);
+      mark("fm-build-of-" + id, ""); mark("fm-build-out", ""); if (w !== id) { mark("fm-build-at", ""); mark("fm-build-sent", ""); mark("fm-build-yes", ""); mark("fm-build-last", ""); } mark("fm-build-acct", id);
     } else if (!w && BOLD) { if (!known() && !marked("fm-build-wait")) mark("fm-build-wait", BUILD.updated > 1e12 ? BUILD.updated : Date.now()); mark("fm-build-acct", "?" + Date.now()); }
+  }
+  // builds set aside with a change in them that no answer had confirmed, and now it is someone else: that change isn't kept under the first player's name
+  function left(id) {
+    var a = []; try { a = Object.keys(localStorage).filter(function (k) { return k.indexOf("fm-build-of-") === 0 && k.indexOf("fm-build-of-?") < 0 && k !== "fm-build-of-" + id; }); } catch (e) {}
+    a.forEach(function (k) {
+      var o = null, u = null; try { o = JSON.parse(marked(k)); } catch (e) {} u = o && unsure(o);
+      if (u && u !== o) try { if (u["fm-build"] && u["fm-build-wait"]) localStorage.setItem(k, JSON.stringify(u)); else localStorage.removeItem(k); } catch (e) {}
+    });
   }
   function keptBuilds() {
     var a = []; try { a = Object.keys(localStorage).filter(function (k) { return k.indexOf("fm-build-of-?") === 0; }).sort().map(function (k) { var o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) {} return { k: k, o: o }; }); } catch (e) {}
@@ -493,7 +614,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   // nobody can tell whose it is, so the player is asked. Nothing is sent before they say so
   function whose() {
-    var no = marked("fm-build-nope").split(" "), id = marked("fm-build-acct"), x = ACCT.signedIn && (LEFT || keptBuilds().filter(function (y) { return no.indexOf(y.k + "|" + id) < 0; })[0]), b = null; if (!x) return null;
+    var no = marked("fm-build-nope").split(" "), id = marked("fm-build-acct"), x = ACCT.signedIn && (LEFT || keptBuilds().filter(function (y) { return no.indexOf(y.k + "|" + id) < 0 && !(marked("fm-build-wait") && y.o["fm-build"] === marked("fm-build")); })[0]), b = null; if (!x) return null;
     try { b = JSON.parse(x.o["fm-build"]); } catch (e) {} if (!b) return null;
     var c = el("div", "whose"), r = el("div", "wh-b"); c.setAttribute("role", "region"); c.setAttribute("aria-label", "A build kept in this browser");
     if (LEFT) {
@@ -514,16 +635,19 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       return Promise.race([fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }), new Promise(function (y, n) { setTimeout(n, 15000); })]).then(function (r) { return r.json(); }).then(function (m) { if (m.signedIn && m.account) j.id = String(m.account.id); return j; }).catch(function (e) { if (marked("fm-build-acct")) throw e; return j; });
     }).then(function (j) {
       if (!j.signedIn) { ACCT.out = true; NEWB = false; buildSaid(); return; }
-      whoseBuild(j); if (!mineNow(j.id || "!")) return;
+      latest(); left(j.id || "!"); whoseBuild(j); if (!mineNow(j.id || "!")) return;
       mark("fm-build-out", ""); BOLD = NEWB = false; if (!j.id) mark("fm-build-acct", "");
-      ACCT.signedIn = true; ACCT.out = false; BFAIL = false;
+      ACCT.signedIn = true; ACCT.out = false; BFAIL = false; BID = String(j.id || ""); NEWER = false; mark("fm-build-dbt", ""); putBack(BID);
       var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct");
       var edited = BUILD && BUILD.updated > 1e12 ? BUILD.updated / 1000 : 0, stale = !whose && !w && edited && t > edited;   // a build from before these marks were kept: its own time decides
       if (w && j.now) w += j.now - Date.now() / 1000;   // by the server's clock: this device's may be wrong
       if (j.id) mark("fm-build-acct", j.id);
+      // the account's is an earlier save of this browser, and the build here was made after it
+      if (BUILD && there && whose && t >= at && (w || t - at < 600 && marked("fm-build-yes") === marked("fm-build")) && !alike(there, BUILD) && unanswered().some(function (x) { return alike(there, x); })) { at = t; mark("fm-build-at", t); if (!w) { w = Date.now() / 1000; mark("fm-build-wait", Date.now()); } }
       if (BUILD && !there) saveBuild(BUILD);
       else if (BUILD && there && (whose || EDITED) && w && (t <= at || w >= t)) sendBuild();   // changed here and not there yet; if both changed, the later one stays
-      else if (there && (!BUILD || stale || (whose && t > at))) { mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} ACCT.synced = true; if (TAB === "train") renderTrain(); }
+      else if (there && BUILD && w && whose && t > at && !alike(there, BUILD) && !keep(marked("fm-build"))) return buildSaid();   // a change that waited here isn't dropped for the account's: it is asked about
+      else if (there && (!BUILD || stale || (whose && t > at))) { MADE = null; mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} ACCT.synced = true; if (TAB === "train") renderTrain(); }
       else if (BUILD && there && !w && at && t === at) ACCT.synced = true;   // the account has this very build
       if (TAB === "train" && keptBuilds().length) renderTrain();
       buildSaid();

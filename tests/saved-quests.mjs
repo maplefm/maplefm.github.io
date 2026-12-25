@@ -336,6 +336,64 @@ const CASES = {
     ok("buildoffline", "and it reaches the account the next time", (await strThere(rig)) === 66 && (await str(q)) === 66, { account: await strThere(rig), browser: await str(q) });
     await q.close(); a.who = "club"; await a.landed; const s = await build(c[0]); await wait(800); ok("buildoffline", "someone else signs in on the same browser: their account doesn't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
   },
+  // The account's newer build can be this browser's own earlier save, whose answer never came or that got there late: the
+  // change made after it counts. A change that waited here while another device saved is asked about, not dropped
+  async buildanswer() {
+    for (const how of ["the page is opened again", "someone else signs in in between", "it gets there after the last one"]) {
+      const other = how.startsWith("someone"), [x, rig] = await sameClock(), st = { who: "member", sign: other && process.env.SIGN === "cookie" ? "both" : "" };   // without the token nobody can tell who made the last change: asked, see opentabbuild
+      await link(x, rig, st); let p = await build(x); await level(p, 44); await wait(1300);
+      st.arrive = how.startsWith("it") ? 9000 : 2600; await level(p, 51); await wait(500); st.arrive = 0; await level(p, 54); await wait(100); let mid = 54;
+      if (other) { st.who = "club"; await st.landed; await wait(3000); await p.close(); st.who = "member"; await st.landed; } else { await p.close(); if (how.startsWith("the")) await wait(3000); else { p = await build(x); await wait(1000); mid = await strThere(rig); await p.close(); await wait(7500); } }
+      const had = await strThere(rig); p = await build(x); await wait(2000);
+      ok("buildanswer", "two changes, the first one arrives late, and " + how + ": the last one is on the account and nothing is asked", mid === 54 && had === 51 && (await strThere(rig)) === 54 && (await str(p)) === 54 && !(await asks(p, ".whose")), [mid, had, await strThere(rig), await str(p), await asks(p, ".whose")]); await x.close();
+    }
+    // two tabs: one's change is on its way when the other sets it aside for the question and shows the account's build. That one isn't sent
+    { const [x, rig] = await sameClock(), st = { who: "member" }, got = []; await link(x, rig, st); let p = await build(x); await level(p, 44); await wait(2500); await p.reload(); await wait(1500);
+      const KEYS = () => Object.fromEntries(Object.keys(localStorage).filter((k) => /^fm-build/.test(k)).map((k) => [k, localStorage.getItem(k)])), old = await p.evaluate(KEYS), o = await x.newPage(); await o.goto(LAND);
+      st.sees = (w) => { if (w === "POST /me/build") got.push(1); }; st.arrive = 1500; await level(p, 61); await wait(700); st.arrive = 0;
+      await o.evaluate((k) => { localStorage.setItem("fm-build-of-?1", JSON.stringify({ "fm-build": localStorage.getItem("fm-build"), "fm-build-mode": "mine" })); Object.keys(localStorage).filter((n) => /^fm-build(?!-of)/.test(n)).forEach((n) => localStorage.removeItem(n)); Object.keys(k).forEach((n) => localStorage.setItem(n, k[n])); }, old);
+      await wait(3500); ok("buildanswer", "the other tab shows the account's build while a change is on its way: the change stays on the account, and is shown", (await strThere(rig)) === 61 && got.length === 1 && (await str(p)) === 61, [await strThere(rig), got.length, await str(p)]); await x.close(); }
+    // two tabs of one player, each with a change: the later change stays, whichever save gets there last
+    for (const how of ["the first tab still asks who is signed in", "the first save arrives last", "the first save arrives last, in the same second, and its tab is closed"]) {
+      const [x, rig] = await sameClock(), st = { who: "member" }, got = []; await link(x, rig, st); st.sees = (w) => { if (w === "POST /me/build") got.push(1); }; const p = await build(x); await level(p, 44); await wait(1500); const o = await build(x), shut = how.endsWith("closed"); got.length = 0;
+      if (how.includes("asks")) { st.late = true; await level(p, 62); await wait(200); st.late = false; await level(o, 63); await wait(800); (st.held || []).splice(0).forEach((f) => f()); }
+      else { if (shut) await wait(1000 - (Date.now() % 1000)); st.arrive = shut ? 650 : 2500; await level(p, 62); await wait(shut ? 150 : 400); st.arrive = 0; await level(o, 63); if (shut) { await wait(100); await p.close(); } }
+      await wait(shut ? 1500 : 5000); const mid = await strThere(rig); if (shut) { await o.close(); await (await build(x)).waitForTimeout(1500); } const q = x.pages()[0];
+      ok("buildanswer", "two tabs, a change in each, and " + how + ": the later change stays", (await strThere(rig)) === 63 && (await str(q)) === 63 && !(await asks(q, ".whose")) && (!shut || mid === 62) && (!how.includes("asks") || got.length === 1), [mid, await strThere(rig), await str(q), got.length, await asks(q, ".whose")]); await x.close();
+    }
+    // changed on a page that has just opened again, before its account answered, and the other tab was first to keep that for the question
+    for (const no of process.env.SIGN !== "cookie" ? [false, true] : []) { const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); const p = await build(x); await level(p, 44); await wait(1500); const o = await x.newPage(); await o.goto(LAND);
+      const old = await o.evaluate(() => localStorage.getItem("fm-build")), id = await o.evaluate(() => localStorage.getItem("fm-build-acct")); await o.evaluate(() => { localStorage.setItem("fm-build-acct", "someone"); }); st.late = true; await p.reload(); await level(p, 61); await wait(300);
+      const out = await o.evaluate(([b, i, no]) => { if (no) localStorage.setItem("fm-build-nope", "fm-build-of-?1|" + i); const w = localStorage.getItem("fm-build-out"); localStorage.setItem("fm-build-of-?1", JSON.stringify({ "fm-build": localStorage.getItem("fm-build"), "fm-build-mode": "mine" })); localStorage.setItem("fm-build", b); localStorage.setItem("fm-build-acct", i); ["wait", "out", "dbt"].forEach((k) => localStorage.removeItem("fm-build-" + k)); return w; }, [old, id, no]);
+      st.late = false; (st.held || []).splice(0).forEach((f) => f()); await wait(3000); const now = [out, await strThere(rig), await str(p), await asks(p, ".whose")];
+      if (no) ok("buildanswer", "the same, and the player has answered Not mine: it isn't sent", same(now, ["1", 44, 44, ""]), now); else ok("buildanswer", "changed right after signing in, with a second tab open: the change is saved and nobody is asked", same(now, ["1", 61, 61, ""]), now); await x.close(); }
+    // two tabs, and another device: a change on a page, a later one from another device, then another tab. The later one stays, the other is asked about if it wasn't on the account
+    for (const first of [true, false]) {
+      const [x, rig] = await sameClock(), st = { who: "member" }, own = []; await link(x, rig, st); let hold = first; const p0 = await build(x); await level(p0, 44); await wait(1500); await p0.close();
+      const p = await x.newPage(); await p.route(/api\.maplefm\.gg\/me\/build$/, async (r) => { if (r.request().method() === "GET" && hold) await new Promise((z) => own.push(z)); await r.fallback(); }); await p.goto("https://maplefm.gg/map.html#train", { waitUntil: "load" }); if (!first) await wait(1500);
+      await level(p, 61); await wait(1500); await rig.call("/me/build", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", lv: 0, str: 70 }) });
+      const o = await build(x); await wait(1500); const q = await asks(o, ".whose"); hold = false; own.forEach((z) => z()); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(3500); const now = await strThere(rig), q1 = await asks(p, ".whose");
+      ok("buildanswer", "another device saves after a change made " + (first ? "before the page's account answered" : "and saved here") + ": the later one stays" + (first ? ", and the change here is asked about" : ""), now === 70 && (!first || own.length > 0 && /STR 61/.test(q) && /STR 61/.test(q1)), [now, q, q1, own.length]); await x.close();
+    }
+    // another tab writes over a change it had not seen yet, before that change was sent; or it kept it for the question, and that stands
+    for (const how of ["puts the account's build back", "takes the note away that a change waits"]) {
+      const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); const p = await build(x); await level(p, 44); await wait(1500); const o = await x.newPage(); await o.goto(LAND); const b44 = await o.evaluate(() => localStorage.getItem("fm-build"));
+      st.late = true; await level(p, 61); await wait(200); await o.evaluate(([b, all]) => { if (all) localStorage.setItem("fm-build", b); localStorage.removeItem("fm-build-wait"); }, [b44, how.startsWith("puts")]); st.late = false; (st.held || []).splice(0).forEach((f) => f());
+      if (process.env.SIGN !== "cookie") { await wait(2500); ok("buildanswer", "another tab " + how + " while a change is about to be sent: the change is saved all the same", (await strThere(rig)) === 61 && (await str(p)) === 61 && !(await asks(p, ".whose")), [await strThere(rig), await str(p), await asks(p, ".whose")]); } await x.close();
+    }
+    { const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); const p = await build(x); await level(p, 44); await wait(1500); st.mode = "off"; await level(p, 66); await wait(500); st.mode = "";
+      await wait(1100); await rig.call("/me/build", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", str: 55 }) }); const o = await build(x); await wait(1000); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2000);
+      ok("buildanswer", "another device saved later and another tab asks about the change that waited: the tab that made it doesn't send it again", (await strThere(rig)) === 55 && (await str(p)) === 55 && /STR 66/.test(await asks(o, ".whose")), [await strThere(rig), await str(p), await asks(o, ".whose")]); await x.close(); }
+    // two tabs: one sends a change, the other puts the account's older build back in the browser before the answer. The older one isn't a later change
+    { const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await build(x); await level(p, 44); await wait(2500); await p.reload(); await wait(1500);
+      const KEYS = () => Object.fromEntries(Object.keys(localStorage).filter((k) => /^fm-build/.test(k)).map((k) => [k, localStorage.getItem(k)])), old = await p.evaluate(KEYS); st.arrive = 1500; await level(p, 61); await wait(700); const sent = await p.evaluate(() => localStorage.getItem("fm-build-sent")); await p.close(); await wait(2500); st.arrive = 0;
+      p = await x.newPage(); await p.goto(LAND); await p.evaluate(([o, s]) => { Object.keys(localStorage).filter((k) => /^fm-build/.test(k)).forEach((k) => localStorage.removeItem(k)); Object.keys(o).forEach((k) => localStorage.setItem(k, o[k])); if (s) localStorage.setItem("fm-build-sent", s); }, [old, sent]); await p.close();
+      const had = await strThere(rig); p = await build(x); await wait(2000); ok("buildanswer", "the account has the later change, the browser an older copy of the account's: the later one stays", had === 61 && (await strThere(rig)) === 61 && (await str(p)) === 61, [had, await strThere(rig), await str(p)]); await x.close(); }
+    const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await build(x); await level(p, 44); await wait(1300); st.mode = "off"; await level(p, 66); await wait(400); st.mode = ""; await p.close(); await wait(1500);
+    await rig.call("/me/build", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", str: 55 }) }); p = await build(x); await wait(1500);
+    ok("buildanswer", "another device saved after a change that waited here: the account's is in use, and the one from here is asked about", (await strThere(rig)) === 55 && (await str(p)) === 55 && /STR 66/.test(await asks(p, ".whose")), [await strThere(rig), await str(p), await asks(p, ".whose")]);
+    await p.reload(); await wait(1500); await p.click(".whose .yes"); await wait(1500); ok("buildanswer", "Use this build: it reaches the account", (await strThere(rig)) === 66 && (await str(p)) === 66 && !(await asks(p, ".whose")), [await strThere(rig), await str(p)]); await x.close();
+  },
   // a tab left open on a shared browser, and someone else signs in from another page meanwhile
   async opentab(c) {
     const rig = await makeRig({}), a = { who: "member", mode: "500" }; await link(c[0], rig, a); a.mode = ""; let p = await quests(c[0]);
@@ -402,6 +460,16 @@ const CASES = {
     for (const z of held) z(); held.push = (z) => z(); await wait(1500); await p.close(); await n.close(); a.who = "member"; await a.landed; n = await quests(c[0]); await wait(1500);
     ok("raceopen", "the first player signs in again: it isn't theirs by itself", same(await there(rig), [Q[0]]) && (await asks(n)).includes(Q[1]), { account: await there(rig), asks: await asks(n) });
   },
+  async raceopenbuild(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }; await link(c[0], rig, a); const p = await build(c[0]); await level(p, 44); await wait(1500);
+    let held = []; await p.route(/api\.maplefm\.gg\/me$/, async (r) => { await new Promise((z) => held.push(z)); await r.fallback(); }); a.who = "club"; await a.landed; await level(p, 77); await wait(400); let n = await build(c[0]); await wait(1200); const q = await asks(n, "#v-train .whose");
+    ok("raceopenbuild", "the same for a build: asked there, nothing sent", held.length > 0 && /STR 77/.test(q) && (await strThere(rig, "club")) === undefined, { held: held.length, asks: q, account: await strThere(rig, "club") });
+    for (const z of held) z(); held.push = (z) => z(); await wait(1500); await p.close(); await n.close(); a.who = "member"; await a.landed; n = await build(c[0]); await wait(1500);
+    ok("raceopenbuild", "the first player signs in again: their own build, and the other one is asked about once", (await strThere(rig)) === 44 && (await str(n)) === 44 && /STR 77/.test(await asks(n, "#v-train .whose")) && (await n.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("fm-build-of-?")).length)) === 1, { account: await strThere(rig), here: await str(n), asks: await asks(n, "#v-train .whose") });
+    await n.close(); a.who = "club"; await a.landed; const slow = await c[0].newPage(); held = []; await slow.route(/api\.maplefm\.gg\/me\/build$/, async (r) => { if (r.request().method() === "GET") await new Promise((z) => held.push(z)); await r.fallback(); }); await slow.goto("https://maplefm.gg/map.html#train", { waitUntil: "load" }).catch(() => {}); await wait(800);
+    n = await build(c[0]); await wait(1200); for (const z of held) z(); held.push = (z) => z(); await wait(2000);
+    ok("raceopenbuild", "two tabs open as the second player at once: the first player's build goes to neither", held.length > 0 && (await strThere(rig, "club")) === undefined, { held: held.length, account: await strThere(rig, "club") });
+  },
   // kept marks of two players in one place: the one that isn't asked about, because this player has it too, isn't thrown away
   async mixedkept(c) {
     const rig = await makeRig({}), a = { who: "club" }; await link(c[0], rig, a); await setMarks(rig, { [Q[0]]: "done" }, "club");
@@ -433,6 +501,24 @@ const CASES = {
     await setMarks(rig, { [Q[3]]: "done" }, "club"); await p.close(); down = true; p = await quests(c[0]); await wait(1000); a.who = "club"; await a.landed; down = false; await wait(9000); a.who = "member"; await a.landed; await p.close(); p = await quests(c[0]); await wait(1200);
     ok("opentabdown", "the other player's marks never end up under the first player's name", same(await there(rig), [Q[0]]) && same(await here(p), [Q[0]]), { account: await there(rig), here: await here(p) });
   },
+  async opentabbuild(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }; await link(c[0], rig, a); let p = await build(c[0]); await level(p, 44); await wait(1200);
+    a.mode = "500"; await level(p, 66); await wait(800); a.who = "club"; await a.landed; a.mode = ""; await wait(17000);
+    ok("opentabbuild", "a build that didn't save, someone else signs in, the open tab tries again: they don't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+    a.who = "member"; await a.landed; await p.close(); p = await build(c[0]); await wait(1200); ok("opentabbuild", "the first player signs in again: it reaches their own account", (await strThere(rig)) === 66 && (await str(p)) === 66, { account: await strThere(rig), here: await str(p) });
+    a.who = "club"; await a.landed; await level(p, 77); await wait(4000);
+    ok("opentabbuild", "someone else signs in and changes the build in the first player's open tab: asked, and nothing sent to either", (await strThere(rig, "club")) === undefined && (await strThere(rig)) === 66 && /your training build/.test(await asks(p, "#v-train .whose")), { theirs: await strThere(rig, "club"), first: await strThere(rig), asks: await asks(p, "#v-train .whose") });
+    await p.click("#v-train .whose .yes"); await wait(1200); ok("opentabbuild", "Use this build: it is on their account", (await strThere(rig, "club")) === 77 && (await strThere(rig)) === 66, { theirs: await strThere(rig, "club"), first: await strThere(rig) });
+    a.who = "member"; await a.landed; await p.reload(); await wait(3500); ok("opentabbuild", "the first player signs in once more: their own build is still there", (await strThere(rig)) === 66 && (await str(p)) === 66, { account: await strThere(rig), here: await str(p) });
+  },
+  async opentabtwo(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }; await link(c[0], rig, a); const p = await build(c[0]); await level(p, 44); await wait(1200);
+    a.who = "club"; await a.landed; const q = await build(c[0]); await level(q, 55); await wait(1200); await level(p, 66); await wait(4000);
+    ok("opentabtwo", "a build changed in the first player's tab after someone else opened the page in another: neither account changes, and it is asked about", (await strThere(rig, "club")) === 55 && (await strThere(rig)) === 44 && /your training build/.test(await asks(p, "#v-train .whose")), { theirs: await strThere(rig, "club"), first: await strThere(rig), asks: await asks(p, "#v-train .whose") });
+    await q.reload(); await wait(3000); ok("opentabtwo", "the other player's own build is still the one here", (await str(q)) === 55 && (await strThere(rig, "club")) === 55, { here: await str(q), account: await strThere(rig, "club") });
+    const r = await build(c[0]); await level(r, 57); await wait(1200); a.who = "member"; await a.landed; const m = await build(c[0]); await level(m, 45); await wait(1200); a.mode = "off"; await level(r, 58); await wait(500); await r.close(); a.mode = ""; await m.reload(); await wait(3500);
+    ok("opentabtwo", "changed in an open tab without a connection: the build of the player signed in now is not written over", (await str(m)) === 45 && (await strThere(rig)) === 45 && (await strThere(rig, "club")) === 57, { here: await str(m), first: await strThere(rig), theirs: await strThere(rig, "club") });
+  },
   // Someone else signs in, or the same player again: a tab that was open opens again by itself, and what was changed in it before
   // that is asked about if nobody can say whose it is. With cookies, and in a browser that sends none
   async otherquests() {
@@ -460,6 +546,29 @@ const CASES = {
       a.mode = "off"; await p.evaluate(() => { Object.defineProperty(navigator, "onLine", { get: () => false, configurable: true }); window.stayed = 1; }); await o.evaluate((v) => localStorage.setItem("fm-tok", v), t); a.cookie = t; await wait(800); const stayed = await p.evaluate(() => window.stayed === 1); await done(p, Q[1]); await wait(500);
       a.mode = ""; await p.evaluate(() => { delete navigator.onLine; Object.defineProperty(navigator, "onLine", { get: () => true, configurable: true }); window.dispatchEvent(new Event("online")); }); await wait(3500);
       ok("otherquests", "no connection when the tab notices: it stays, and opens again when there is one. What was marked is asked about", stayed && !(await there(rig)).length && !(await there(rig, "club")).length && (await asks(p)).includes(Q[1]), { stayed, first: await there(rig), theirs: await there(rig, "club"), asks: await asks(p) }); await x.close(); }
+  },
+  async otherbuild() {
+    const two = async (rig) => { for (const [w, n] of [["member", 44], ["club", 55]]) await rig.call("/me/build", w, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", lv: 0, str: n }) }); }, ask = (p) => asks(p, "#v-train .whose");
+    for (const sign of ["both", "token"]) { const how = sign === "token" ? ", no cookies" : "";
+      { const [x, rig] = await sameClock(), a = { sign, who: "member" }; await two(rig); await link(x, rig, a); const p = await build(x); a.mode = "500"; await level(p, 46); await wait(600); a.mode = "";
+        a.who = "club"; await a.landed; await wait(2500); const shown = await str(p); await level(p, 57); await wait(1500);
+        ok("otherbuild", "the open tab shows the other player's build by itself, and their change goes to them only" + how, shown === 55 && (await strThere(rig, "club")) === 57 && (await strThere(rig)) === 44 && !(await ask(p)), { shown, theirs: await strThere(rig, "club"), first: await strThere(rig), asks: await ask(p) });
+        a.who = "member"; await a.landed; await wait(3000); ok("otherbuild", "the first player again, in the same tab: their unsaved change reaches their account" + how, (await strThere(rig)) === 46 && (await str(p)) === 46 && (await strThere(rig, "club")) === 57, { first: await strThere(rig), here: await str(p), theirs: await strThere(rig, "club") }); await x.close(); }
+      { const [x, rig] = await sameClock(), a = { sign, who: "member" }; await two(rig); await link(x, rig, a); const p = await build(x);
+        a.mode = "off"; a.who = "club"; await a.landed; await wait(1200); await level(p, 57); await wait(500); a.who = "member"; await a.landed; a.mode = ""; await p.reload(); await wait(3500);
+        ok("otherbuild", "the account can't be reached, someone else signs in, changes the build in the open tab, and the first player signs in again: asked, not saved" + how, (await strThere(rig)) === 44 && (await strThere(rig, "club")) === 55 && (await str(p)) === 44 && /STR 57/.test(await ask(p)), { first: await strThere(rig), theirs: await strThere(rig, "club"), here: await str(p), asks: await ask(p) }); await x.close(); }
+    }
+    { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }; await two(rig); await link(x, rig, a); const p = await build(x); a.mode = "off"; await level(p, 46); await p.reload(); await wait(1500); await level(p, 47); await wait(400);
+      a.mode = ""; a.who = "club"; await a.landed; await wait(2500); const q = await ask(p), shown = await str(p); a.who = "member"; await a.landed; await wait(3000);
+      ok("otherbuild", "changed while the account can't be reached, in a page opened then: the first player's, without a question, and the last change counts", !q && shown === 55 && !(await ask(p)) && (await strThere(rig)) === 47 && (await str(p)) === 47 && (await strThere(rig, "club")) === 55, { asked: q, shown, first: await strThere(rig), here: await str(p), theirs: await strThere(rig, "club") }); await x.close(); }
+    for (const sign of ["both", "token"]) { const [x, rig] = await sameClock(), a = { sign, who: "member" }, got = []; await two(rig); await link(x, rig, a); const p = await build(x); a.who = "visitor"; await a.landed; await wait(1500); a.sees = (w, who) => { if (w.startsWith("POST")) got.push(who); }; await level(p, 46); await wait(1500);
+      ok("otherbuild", "signed out in another tab: the open tab saves nothing with the sign-in it had, and says so" + (sign === "token" ? ", no cookies" : ""), !got.length && (await strThere(rig)) === 44 && /signed out/.test(await p.textContent("#savebar")), { got, first: await strThere(rig), bar: await p.textContent("#savebar") }); await x.close(); }
+    for (const [how, made] of [["damaged", () => "zz"], ["another account's", () => token(IDS.kofi)], ["run out", () => token(IDS.member, undefined, 5)]]) { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }, got = []; await two(rig); await link(x, rig, a); const o = await x.newPage(); await o.goto(LAND); const t = await made(); await o.evaluate((v) => localStorage.setItem("fm-tok", v), t); await o.close();
+      const p = await build(x); a.sees = (w, who) => { if (w.startsWith("POST")) got.push(who); }; await level(p, 46); await wait(1500); const bar = await p.textContent("#savebar");
+      ok("otherbuild", "the token here is " + how + ": nothing is saved by the cookie instead, the change stays, and the page says so", (await strThere(rig)) === 44 && (await strThere(rig, "kofi")) === undefined && got.every((w) => w === (how === "run out" ? "member" : "visitor")) && (await str(p)) === 46 && /signed out/.test(bar), { first: await strThere(rig), got, here: await str(p), bar }); await x.close(); }
+    { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }, got = []; await two(rig); await link(x, rig, a); const p = await build(x), other = await token(IDS.club);
+      a.sees = (w, who) => { if (w === "GET /me") a.cookie = other; else if (w.startsWith("POST")) got.push(who); }; await level(p, 46); await wait(1500);
+      ok("otherbuild", "someone else signs in between the page's question and its save: it reaches the account it was made for", (await strThere(rig)) === 46 && (await strThere(rig, "club")) === 55 && got[0] === "member", { first: await strThere(rig), theirs: await strThere(rig, "club"), got }); await x.close(); }
   },
   // an old change that was kept isn't offered over what the player did later
   async lateroverold() {
