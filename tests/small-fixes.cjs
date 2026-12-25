@@ -2,6 +2,8 @@
 // Offline on the recorded pack market-a, this checkout served as https://maplefm.gg.
 //   maplefm.gg/earn#crew (the Discord bot's crew link) lost "#crew" on its way to the Earn page.
 //   "the market" on the scan page's phone card went to /#market, which means nothing.
+//   Market Close said "No report yet" when its file simply didn't load, and its tabs then threw errors.
+//   The quest route was wider than a phone: long "Also bring" lines pushed the page sideways.
 //   An item link cut inside a % code stopped the whole board (an unguarded decodeURIComponent).
 //   The quest route's share picture named a file that doesn't exist.
 //   A link to a known item nobody is selling opened the nearest listed name and its prices (Glowing Mushroom
@@ -34,6 +36,47 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok("the scan page has no /#market link", !/href="\/#market"/.test(html), "still there");
       const m = /<a[^>]*href="([^"]+)"[^>]*>the market<\/a>/.exec(html);
       ok("\"the market\" opens the Player Market", m && m[1] === "/market.html", m && m[1]);
+    }
+    // Market Close when its report can't be reached, and when there really is none
+    for (const [name, how, want] of [["can't be reached", "abort", /didn't load/], ["doesn't exist yet (404)", 404, /No report yet/]]) {
+      const c = await context("phone");
+      await c.route(/\/data\/report\.json/, (r) => how === "abort" ? r.abort() : r.fulfill({ status: 404, contentType: "text/plain", body: "" }));
+      const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/report.html", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => !/Loading/.test(document.getElementById("sub").textContent), null, { timeout: 15000 }).catch(() => {});
+      const r = await p.evaluate(() => ({ sub: document.getElementById("sub").textContent, tabs: document.getElementById("tabs").hidden,
+        again: !!document.querySelector("#sub button"), prev: document.getElementById("prev").hidden }));
+      ok("report " + name + ": says " + want, want.test(r.sub), r.sub);
+      ok("report " + name + ": the range tabs and day arrows are put away", r.tabs && r.prev, JSON.stringify(r));
+      if (how === "abort") ok("report can't be reached: a Try again button is offered", r.again, JSON.stringify(r));
+      // the tabs were the crash: press every one even though they are put away
+      await p.evaluate(() => document.querySelectorAll("#tabs button, #prev, #next").forEach((b) => b.click()));
+      await p.waitForTimeout(200);
+      ok("report " + name + ": no script errors, even when its tabs are pressed", !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    {   // Try again asks again: first the file can't be reached, then it answers (here: none made yet)
+      const c = await context("phone"); let fail = true, asked = 0;
+      await c.route(/\/data\/report\.json/, (r) => { asked++; return fail ? r.abort() : r.fulfill({ status: 404, contentType: "text/plain", body: "" }); });
+      const p = await c.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto("https://maplefm.gg/report.html", { waitUntil: "domcontentloaded" });
+      await p.waitForSelector("#sub button", { timeout: 15000 }).catch(() => {});
+      const before = asked; fail = false; await p.click("#sub button").catch(() => {});
+      await p.waitForFunction(() => /No report yet/.test(document.getElementById("sub").textContent), null, { timeout: 15000 }).catch(() => {});
+      const r = await p.evaluate(() => document.getElementById("sub").textContent);
+      ok("Try again asks for the report again and shows the new answer", asked > before && before > 0 && /No report yet/.test(r), JSON.stringify([before, asked, r]));
+      ok("Try again: no script errors", !errs.length, errs.join(" | "));
+      await c.close();
+    }
+    // the quest route fits a phone, at 390 and 320 wide
+    for (const view of ["phone", "narrow"]) {
+      const c = await context(view), p = await c.newPage();
+      await p.goto("https://maplefm.gg/quests/route/", { waitUntil: "domcontentloaded" });
+      await p.waitForFunction(() => document.querySelectorAll(".acts .bring").length > 5, null, { timeout: 30000 }).catch(() => {});
+      const r = await p.evaluate(() => ({ n: document.querySelectorAll(".acts .bring").length, W: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth }));
+      ok("quest route drew its \"Also bring\" lines (or this proves nothing), " + view, r.n > 5, JSON.stringify(r));
+      ok("quest route is no wider than the screen, " + view, r.sw <= r.W, JSON.stringify(r));
+      await c.close();
     }
     // a damaged item link still opens the board
     for (const view of ["desktop", "phone"]) {
@@ -108,7 +151,7 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
     // the same links opened FRESH (a shared link, a new tab): the item list may arrive before or after the
     // prices, so a page that stays open, as above, can't see this. Each name twice on a computer and once on a phone.
     for (const [dev, times] of [["desktop", 2], ["phone", 1]]) {
-      const c = await context(dev), wrong = [], errs = [];
+      const c = await context(dev), wrong = [], errs = [], says = [];
       const names = ["Glowing Mushroom"].concat(JSON.parse(read("data/itemdb.json")).items.map((r) => r[0]).filter((n) => /^Gold Brist$|^A Gift for JM$/.test(n)));
       for (let t = 0; t < times; t++) for (const n of names) {
         const p = await c.newPage(); p.on("pageerror", (e) => errs.push(e.message));
@@ -117,9 +160,13 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
         await p.waitForTimeout(1500);   // and it stays that item once the prices are in
         const got = await p.evaluate(() => (document.getElementById("ip") || {}).dataset.item);
         if (!got || got.toLowerCase() !== n.toLowerCase()) wrong.push(n + " -> " + got);
+        if (n === "Glowing Mushroom") await p.waitForSelector(".nosale", { timeout: 20000 }).catch(() => {});
+        if (n === "Glowing Mushroom") says.push(await p.evaluate(() => (document.querySelector(".nosale") || { textContent: "" }).textContent));
         await p.close();
       }
       ok(dev + ": a fresh link to an unlisted item opens that item, every time (" + names.length * times + " loads)", names.length >= 2 && !wrong.length, wrong.join(" | ") || names.join(", "));
+      // it used to send players to a "Last 30 days" choice that changed nothing
+      ok(dev + ": an item without sales says how to scan one", says.length === times && says.every((x) => x === "No sales seen yet. To scan a listing, open the shop with FM Watcher running."), says.join(" | "));
       ok(dev + ": no page errors on fresh links", !errs.length, errs.slice(0, 3).join(" | "));
       await c.close();
     }

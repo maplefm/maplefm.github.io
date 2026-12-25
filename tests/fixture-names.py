@@ -24,7 +24,7 @@ LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/ra
 # public crew names (assets/board.js CREW, the owner's own), "Guest" (every unlinked scanner's placeholder) and
 # ladder names that are ordinary words in test code. No install tag is allowed (Dec 19 2026: the partner's left the
 # site's code, so it left this list too)
-ALLOW = {"maya", "partner", "jack", "matt", "jimmy", "guest", "click", "placements"}
+ALLOW = {"maya", "partner", "jack", "matt", "jimmy", "guest", "click", "placements", "give"}
 TAG = re.compile(r"^[0-9a-f]{4}$")
 fails = 0
 

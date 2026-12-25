@@ -94,8 +94,8 @@ PUBLIC = ["snap.json", "summary-public.json", "prices-windia.json", "cheap-windi
 NOWS, LOGS = {}, {}
 def scrub(o, t0, path=""):
     """Two runs are built seconds apart, so clock readings are made comparable and nothing else is touched: a time is
-    kept as its distance from that run's own start, and the three fields that are the build's own stopwatch are dropped."""
-    if isinstance(o, dict): return {k: scrub(v, t0, path + "/" + k) for k, v in o.items() if k not in ("at", "bestAt")}
+    kept as its distance from that run's own start, and the fields that are the build's own stopwatch (at, bestAt, and names.json's made, the time the names were worked out) are dropped."""
+    if isinstance(o, dict): return {k: scrub(v, t0, path + "/" + k) for k, v in o.items() if k not in ("at", "bestAt", "made")}
     if isinstance(o, list): return [scrub(v, t0, path) for v in o]
     # (a time on an exact hour is a calendar day's own label, the same in every run, and is left as it is)
     if isinstance(o, (int, float)) and not isinstance(o, bool) and t0 - 40 * 86400e3 < o < t0 + 86400e3 and o % 3600000: return round((o - t0) / 1000)
