@@ -26,6 +26,9 @@ ok("unchecked with no 'since' time: starts nothing (no guessing)", J.retry_plan(
 ok("no earlier run at all, part unchecked: start", J.retry_plan(down, True, [], NOW)[0] == "start")
 ok("a wrong fact (checked, verified False because of a difference) is not retried", J.retry_plan({"verified": False, "parts": {"wiki": {"checked": True}}, "diff": [1]}, True, [], NOW)[0] == "wait")
 
+two = {"verified": False, "parts": {"wiki": {"checked": False, "since": T("2026-12-14T00:00:00Z")}, "game": {"checked": False, "since": T("2026-12-24T00:00:00Z")}}}
+ok("two parts unchecked: the 7 days count from the first miss, so an 11-day-old miss ends the retries", J.retry_plan(two, True, [], NOW)[0] == "wait")
+ok("no 'verified' field at all is not taken as a failed check", J.retry_plan({"parts": down["parts"]}, True, [], NOW)[0] == "wait")
 ok("a part whose state is not written down is not taken as unchecked", J.retry_plan({"verified": False, "parts": {"wiki": {"since": T("2026-12-24T00:00:00Z")}}}, True, [], NOW)[0] == "wait")
 
 # the pump's call reaches the retry: main() with a made-up GitHub, dry
