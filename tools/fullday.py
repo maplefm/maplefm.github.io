@@ -10,7 +10,8 @@ OUT_DIR       a folder in the private archive; writes fullday-<newest day>.json 
 
 Privacy: the job log of the workflow that runs this is public. This tool prints one fixed line and nothing else, never
 a count, a name or a price, also when it fails (then only the error's kind). Everything it finds goes to OUT_DIR.
-The run stops by itself after UNTIL, so the trial can't outlive its approval.
+The trial runs for TRIAL_DAYS Eastern days from the first day a run writes (kept in OUT_DIR/start.json), so the two
+approved weeks start when it goes live, not on a date fixed beforehand; a trial not started by LAST_START never starts.
 
 Per world and Eastern day (the day of a sale's first sold sighting):
   sales       sale events derived from the ledger's sightings (its own rule: a sold sighting starts a sale when it is
@@ -36,7 +37,8 @@ import argparse, collections, datetime, json, os, re, sys, time, contextlib, io
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "salesledger"))
 
-UNTIL = "2027-01-08"           # last Eastern day a run may write (two weeks from the start, with a few days' slack)
+TRIAL_DAYS = 14                # Eastern days a run may write, the first day included (the approval: two weeks)
+LAST_START = "2027-01-31"      # no first run after this: the fixed Eastern offset below holds in winter only
 MERGE_SECONDS = 30 * 60
 MIN_HOURS, MAX_GAP_H = 22, 2
 ET = datetime.timezone(datetime.timedelta(hours=-5))   # Eastern standard time: the trial runs in winter only
@@ -151,18 +153,33 @@ def gap(hset):
     return max(g, 23 - hs[-1])
 
 
+def trial_start(out):
+    """The trial's first Eastern day: start.json, else the day after the oldest comparison already written (a lost
+    start.json never starts the two weeks again), else None (not started)."""
+    try: return json.load(open(os.path.join(out, "start.json"), encoding="utf-8"))["start"]
+    except (OSError, ValueError, KeyError, TypeError): pass
+    try: days = sorted(m.group(1) for m in (re.fullmatch(r"fullday-(\d{4}-\d\d-\d\d)\.json", n) for n in os.listdir(out)) if m)
+    except OSError: days = []
+    return (datetime.date.fromisoformat(days[0]) + datetime.timedelta(days=1)).isoformat() if days else None
+
+
 def run(a):
     import ledger as L
     now = a.now or time.time()
     today = eday(now)
-    if today > UNTIL: return {"skipped": "the trial ended " + UNTIL}
+    start = trial_start(a.out)
+    if start is None:
+        if today > LAST_START: return {"skipped": "the trial was not started by " + LAST_START}
+        start = today
+    end = (datetime.date.fromisoformat(start) + datetime.timedelta(days=TRIAL_DAYS - 1)).isoformat()
+    if today > end: return {"skipped": "the trial ended " + end}
     last = (datetime.date.fromisoformat(today) - datetime.timedelta(days=1)).isoformat()   # the newest closed day
     first = (datetime.date.fromisoformat(last) - datetime.timedelta(days=a.days - 1)).isoformat()
     items = load_items(a.itemdb)
     try: store = json.load(open(a.store, encoding="utf-8"))
     except (OSError, ValueError): store = {}
     tot = store.get("tot") or {}
-    out = {"made": int(now), "window": [first, last], "rules": {"merge_minutes": MERGE_SECONDS // 60, "min_hours": MIN_HOURS, "max_gap_hours": MAX_GAP_H, "eastern_offset": -5}, "worlds": {}}
+    out = {"made": int(now), "trial": [start, end], "window": [first, last], "rules": {"merge_minutes": MERGE_SECONDS // 60, "min_hours": MIN_HOURS, "max_gap_hours": MAX_GAP_H, "eastern_offset": -5}, "worlds": {}}
     for world in sorted(os.listdir(a.ledger)):
         wdir = os.path.join(a.ledger, world)
         if not os.path.isfile(os.path.join(wdir, "index.json")): continue          # a world's store, not a work folder
@@ -218,6 +235,8 @@ def main(argv=None):
             os.makedirs(a.out, exist_ok=True)
             if "skipped" not in res:
                 json.dump(res, open(os.path.join(a.out, "fullday-%s.json" % res["window"][1]), "w"), separators=(",", ":"))
+                if not os.path.exists(os.path.join(a.out, "start.json")):
+                    json.dump({"start": res["trial"][0]}, open(os.path.join(a.out, "start.json"), "w"))
             json.dump({"at": int(time.time()), "ok": True, **({"skipped": res["skipped"]} if "skipped" in res else {})}, open(status, "w"))
         print("full-day comparison: " + ("trial over, nothing written" if "skipped" in res else "written privately"))
         return 0

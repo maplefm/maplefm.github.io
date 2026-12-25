@@ -120,12 +120,34 @@ def checks(tool):
         ok(NAMES[0].lower() not in log.lower() and "no-such" not in log, "a failure's detail stays out of the log")
         st = json.load(open(os.path.join(out, "status.json")))
         ok(st.get("ok") is False and st.get("error") == "FileNotFoundError", "a failure is written to the private status file")
-        # after the trial's end date nothing more is written
-        later = str(int(datetime.datetime(2027, 1, 9, 12, tzinfo=ET).timestamp()))
+        # the trial runs 14 Eastern days from its first written day (Dec 15 here), then writes nothing more
+        at = lambda d: str(int(datetime.datetime(2026, 12, 15, 12, tzinfo=ET).timestamp() + d * 86400))
+        def start_of(d):
+            try: return json.load(open(os.path.join(d, "start.json"))).get("start")
+            except (OSError, ValueError): return None
+        ok(start_of(out) == "2026-12-15", "the first written day is kept as the trial's start")
+        code, so, se = run(tool, [led, items, store, out, "--now", at(13)])
+        ok(so.strip() == "full-day comparison: written privately" and os.path.exists(os.path.join(out, "fullday-2026-12-27.json")), "day 14 of the trial still writes")
+        ok(start_of(out) == "2026-12-15", "a later run keeps the start")
+        n_before = sorted(os.listdir(out))
+        code, so, se = run(tool, [led, items, store, out, "--now", at(14)])
+        ok(so.strip() == "full-day comparison: trial over, nothing written" and not [n for n in os.listdir(out) if n.startswith("fullday-") and n not in n_before],
+           "day 15 writes no comparison")
+        # a trial that goes live later starts on its own first day, whatever the date
         out2 = os.path.join(base, "out2")
-        code, so, se = run(tool, [led, items, store, out2, "--now", later])
-        ok(so.strip() == "full-day comparison: trial over, nothing written" and not [n for n in os.listdir(out2) if n.startswith("fullday-")],
-           "after the trial's last day a run writes no comparison")
+        code, so, se = run(tool, [led, items, store, out2, "--now", at(30)])
+        ok(so.strip() == "full-day comparison: written privately" and start_of(out2) == "2027-01-14",
+           "a trial first run on Jan 14 starts on Jan 14")
+        # a lost start.json does not start the two weeks again: the oldest comparison written says when it began
+        if os.path.exists(os.path.join(out, "start.json")): os.remove(os.path.join(out, "start.json"))
+        code, so, se = run(tool, [led, items, store, out, "--now", at(20)])
+        ok(so.strip() == "full-day comparison: trial over, nothing written" and not os.path.exists(os.path.join(out, "start.json")),
+           "with start.json lost, the oldest comparison still ends the trial")
+        # never started by Jan 31 (the Eastern offset holds in winter only): it never starts
+        out3 = os.path.join(base, "out3")
+        code, so, se = run(tool, [led, items, store, out3, "--now", str(int(datetime.datetime(2027, 2, 1, 12, tzinfo=ET).timestamp()))])
+        ok(so.strip() == "full-day comparison: trial over, nothing written" and not [n for n in os.listdir(out3) if n.startswith("fullday-")],
+           "a trial not started by Jan 31 never starts")
         # the workflow step: output filtered to the fixed line, errors dropped, the result committed to the private archive
         wf = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(tool))), ".github", "workflows", "report.yml")).read()
         line = [l for l in wf.splitlines() if "fullday.py" in l and not l.strip().startswith("#")]
@@ -147,7 +169,11 @@ FAULTS = [
     ("no merging", "if twin is not None:", "if False:"),
     ("lookalikes merged", 'twin = next((x for x in near if x["i"] != e["i"]), None)', 'twin = next((x for x in near if x["i"] != e["i"] or not (x["src"] & e["src"])), None)'),
     ("lookalikes not marked", 'e["repeat"] = any(', 'e["repeat"] = False and any('),
-    ("trial never ends", 'if today > UNTIL:', 'if False:'),
+    ("trial never ends", 'if today > end:', 'if False:'),
+    ("trial one day long too many", 'timedelta(days=TRIAL_DAYS - 1)', 'timedelta(days=TRIAL_DAYS)'),
+    ("start never kept", 'if not os.path.exists(os.path.join(a.out, "start.json")):', 'if False:'),
+    ("lost start restarts", 'return (datetime.date.fromisoformat(days[0]) + datetime.timedelta(days=1)).isoformat() if days else None', 'return None'),
+    ("starts any time", 'if today > LAST_START:', 'if False:'),
     ("sets counted as unknown", 'if i // 10000 in (207, 233): return "set"', 'pass'),
     ("days by UTC", 'return datetime.datetime.fromtimestamp(t, ET).date().isoformat()', 'return datetime.datetime.utcfromtimestamp(t).date().isoformat()'),
     ("retractions ignored", 'if e in gone: continue', 'pass'),
