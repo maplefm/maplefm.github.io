@@ -7,6 +7,9 @@ before; the hour's spot sets are the union over passes. Hours and days are Easte
 Sets are kept for the last two days so later passes can add to them, then folded into counts.
 Private: lives in the archive only. Never copy it to the public branch (it has scanner and seller names).
 It also writes covhours.json next to it: the public 7-day coverage by hour, spots and counts only, no names.
+And covnow.json: when each Free Market room and channel was last read (Windia), for "Where to scan now" on Earn, so that
+page needn't download the whole price board. Spot and time only. Times are held back HOLD_BACK seconds (the members'
+deal head start can last up to 25 minutes) and rounded down to 10 minutes, so it never shows a fresher read than that.
 """
 import sys, os, re, json, datetime
 from zoneinfo import ZoneInfo
@@ -168,6 +171,19 @@ def seed(repo, days, outp):
     print("seeded", sorted(p["days"]))
 
 
+HOLD_BACK = 30 * 60
+
+
+def covnow(data_dir, now, texts=None, sw=None):
+    """{"room|channel": last read, unix seconds} over the rows on hand (the inbox keeps two weeks), never newer than
+    now - HOLD_BACK, rounded down to 10 minutes. Spots only: no names, sellers or counts."""
+    cut, last = now - HOLD_BACK, {}
+    for t, spot, who, seller, stream in rows(data_dir, texts, sw):
+        if spot.startswith("?") or t > cut: continue
+        if t > last.get(spot, 0): last[spot] = t
+    return {"v": 1, "world": "Windia", "asof": int(cut) // 600 * 600, "last": {k: int(v) // 600 * 600 for k, v in sorted(last.items())}}
+
+
 def covhours(p, now):
     """The public 7-day coverage file: for each room and channel spot, how many of the last 7 full days had no read
     in each Eastern hour, and how many shops a read usually finds there then. No names in it."""
@@ -228,6 +244,16 @@ def main():
         except Exception: pass
         if not old or old.get("days") != c["days"] or old.get("spots") != c["spots"]:   # changes once a day
             json.dump(c, open(cp, "w", encoding="utf-8"), separators=(",", ":"))
+    try:
+        cn = covnow(data_dir, now)
+        np_ = os.path.join(os.path.dirname(os.path.abspath(outp)), "covnow.json")
+        old = None
+        try: old = json.load(open(np_, encoding="utf-8"))
+        except Exception: pass
+        if cn["last"] and (not old or old.get("last") != cn["last"]):
+            json.dump(cn, open(np_, "w", encoding="utf-8"), separators=(",", ":"))
+    except Exception as e:
+        print("covnow skipped:", type(e).__name__)
     d = p["days"].get(datetime.datetime.fromtimestamp(now, ET).date().isoformat()) or {}
     print("pulse:", len(d.get("hours", {})), "hours today,", d.get("shops", 0), "shops,", len(d.get("who", [])), "watchers")
 
