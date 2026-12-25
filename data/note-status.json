@@ -1,11 +1,11 @@
 {
- "checked": "2026-12-25T22:59:39Z",
+ "checked": "2026-12-25T23:02:42Z",
  "runs_on_record": 40,
  "collect": {
-  "finished": "2026-12-25T22:59:35Z",
+  "finished": "2026-12-25T23:02:40Z",
   "status": "collected",
   "day": "2026-12-25",
-  "attempt": 2,
+  "attempt": 1,
   "needs_a_person": false
  },
  "note": {
