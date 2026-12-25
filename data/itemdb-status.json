@@ -1,6 +1,6 @@
 {
  "job": "itemdb",
- "updated": "2026-12-25T09:24:24Z",
+ "updated": "2026-12-25T16:42:12Z",
  "runs": [
   {
    "run": "49472355676.1",
@@ -301,6 +301,14 @@
    "commit": "899772fb02",
    "items": 8463,
    "changed": false
+  },
+  {
+   "run": "51815804290.1",
+   "slot": "itemdb:2026-12-25",
+   "trigger": "github-schedule",
+   "finished": "2026-12-25T16:42:12Z",
+   "result": "skipped-duplicate",
+   "commit": "899772fb02"
   }
  ],
  "slots": {
@@ -377,7 +385,7 @@
    "run": "51762054990.1"
   }
  },
- "duplicates_stopped": 10,
+ "duplicates_stopped": 11,
  "last_good": {
   "run": "51762054990.1",
   "slot": "itemdb:2026-12-25",
