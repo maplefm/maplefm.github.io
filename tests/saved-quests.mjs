@@ -1,18 +1,18 @@
 // The quest log and the training build are still there afterwards (Dec 22 2026, saved-data audit). Real pages, real Worker
 // code, made-up accounts, storage and quests (tests/signedin/rig.mjs).
 //
-//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=<checkout> its pages, ONLY=<case,case>; WORKER_ROOT=<checkout> pairs the pages with that Worker; ENGINE=firefox|webkit
+//   FIXTURE=market-a NODE_PATH=$(npm root -g) node --experimental-sqlite tests/saved-quests.mjs     ROOT=<checkout> its pages, ONLY=<case,case>; WORKER_ROOT=<checkout> pairs the pages with that Worker; ENGINE=firefox|webkit; SIGN=token|cookie
 import { createRequire } from "module"; import { fileURLToPath, pathToFileURL } from "url"; import fs from "fs"; import path from "path";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE = process.env.ROOT || HERE;
 const rq = createRequire(import.meta.url), pw = rq("playwright"), fx = rq("./fixture.cjs");
-const { makeRig } = await import(pathToFileURL(path.join(process.env.WORKER_ROOT || SITE, "tests/signedin/rig.mjs")).href);
+const { makeRig, token, IDS } = await import(pathToFileURL(path.join(process.env.WORKER_ROOT || SITE, "tests/signedin/rig.mjs")).href);
 if (fx.mode !== "replay") { console.log("FAIL saved-quests needs FIXTURE=<pack>"); process.exit(1); }
 const ONLY = (process.env.ONLY || "").split(",").filter(Boolean); let n = 0, bad = 0;
 const ok = (id, t, c, x) => { n++; if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + id + " " + t + (c ? "" : " | " + JSON.stringify(x))); };
 // A check that only the server with versions (worker/src/settings.js) can pass. While the page is here without it, such a
 // check says "later" and why. Once that file is in worker/src it counts like any other.
 const VERSIONS = fs.existsSync(path.join(process.env.WORKER_ROOT || SITE, "worker/src/settings.js")), later = (id, t, c, x) => { if (c || VERSIONS) return ok(id, t, c, x); console.log("later " + id + " " + t + " (needs the server part)"); };
-const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" }, CORS = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type" };
+const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" }, CORS = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type, authorization, x-cred" };
 const AT = fx.now(), NOW = Date.now;   // a page's clock starts at the pack's moment when its browser is made
 // a browser and a server whose clocks agree
 const sameClock = async () => { Date.now = NOW; const off = AT - NOW(), x = await ctx(), r = await makeRig({}); r.clock.off = off; return [x, r]; };
@@ -30,7 +30,30 @@ async function ctx() {
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });
   return c;
 }
+// Signing in the way it happens: the account's cookie changes first, then a page of the site opens with the sign-in's own
+// token in its address, which assets/api.js keeps in the browser. Signing out takes both away. Each sign-in has a new token.
+// SIGN=token: a browser that sends no cookies to the server (iPhones, Safari); SIGN=cookie: one without the token.
+// st.sign: the same for one case, for what a page has to do when nothing tells it that someone else signed in.
+// st.who = "club" signs in; st.landed is done once that page has opened and the tabs that were open have noticed.
+const LAND = "https://maplefm.gg/signed-in-test.html"; let times = 0;
+async function signs(c, st) {
+  if (st.landed) return; const SIGN = st.sign || process.env.SIGN || "both"; let who = null, first = st.who; st.landed = Promise.resolve(); st.cookie = "";
+  await c.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => { if (typeof u === "string" && /^https:\/\/api\.maplefm\.gg\/me/.test(u)) { o = Object.assign({}, o); const h = new Headers(o.headers || {}); h.set("X-Cred", o.credentials || "same-origin"); o.headers = h; } return f(u, o); }; });
+  await c.route(/signed-in-test\.html/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: '<script src="/assets/api.js"></script>' }));
+  await c.route(/api\.maplefm\.gg\/logout/, (r) => r.fulfill({ status: 204, headers: CORS, body: "" }));
+  const go = (w) => {
+    who = w; const id = IDS[w]; st.landed = st.landed.then(async () => {
+      const t = id ? await token(id, undefined, Math.floor(Date.now() / 1000) + 86400 + ++times) : ""; st.cookie = SIGN === "token" ? "" : t; if (SIGN === "cookie") return;
+      const p = await c.newPage(); await p.goto(LAND + (t ? "#signed-in&fmt=" + encodeURIComponent(t) : "")); if (!t) await p.evaluate(() => fetch(window.FM_API + "/logout", { credentials: "include" }).then(() => 1, () => 0)); await p.close();
+      if (!st.quick) { await wait(250); for (const x of c.pages()) await x.waitForLoadState("load").catch(() => {}); if (c.pages().length) await wait(600); }
+    }).catch(() => {});
+  };
+  Object.defineProperty(st, "who", { get: () => who, set: go }); if (IDS[first]) go(first); else who = first; await st.landed;
+}
+// the server's own rule (sessTok): the cookie, or else the token sent with the call
+const sent = (q, st) => { const h = q.headers(), t = (h["x-cred"] === "include" && st.cookie) || /^Bearer (.+)$/.exec(h.authorization || "")?.[1] || ""; return { t, who: Object.keys(IDS).find((k) => { try { return atob(t.split(".")[0]).split("|")[0] === IDS[k]; } catch (e) { return false; } }) || "visitor" }; };
 async function link(c, rig, st) {
+  await signs(c, st);
   await c.route(/^https:\/\/api\.maplefm\.gg\/me/, async (route) => {
     const q = route.request(), u = new URL(q.url()); if (q.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
     if (st.mode === "off") return route.abort();
@@ -38,8 +61,9 @@ async function link(c, rig, st) {
     if (st.nome && u.pathname === "/me") return route.fulfill({ status: 500, headers: CORS, body: "error code: 1101" });
     if (st.mode === "500" && q.method() === "POST") return route.fulfill({ status: 500, headers: CORS, body: "error code: 1101" });
     if (st.late && q.method() === "GET") await new Promise((r) => (st.held = st.held || []).push(r));   // the answer comes when the case lets it
-    const res = await rig.call(u.pathname + u.search, st.who, { method: q.method(), headers: { "Content-Type": "application/json" }, body: q.method() === "POST" ? q.postData() || "" : undefined });
-    await route.fulfill({ status: res.status, headers: Object.assign({ "content-type": "application/json" }, CORS), body: await res.text() });
+    if (st.arrive && q.method() === "POST") await wait(st.arrive);   // a save that takes its time to get there
+    const me = sent(q, st), res = await rig.call(u.pathname + u.search, "visitor", { method: q.method(), headers: Object.assign({ "Content-Type": "application/json" }, me.t ? { Authorization: "Bearer " + me.t } : {}), body: q.method() === "POST" ? q.postData() || "" : undefined });
+    if (st.sees) st.sees(q.method() + " " + u.pathname, me.who); await route.fulfill({ status: res.status, headers: Object.assign({ "content-type": "application/json" }, CORS), body: await res.text() }).catch(() => {});
   });
 }
 const quests = async (c) => { const p = await c.newPage(); await p.goto("https://maplefm.gg/quests.html", { waitUntil: "load" }); await p.waitForFunction(() => document.getElementById("acct").textContent.length > 5 && document.querySelector('[id^="q-100"],[id^="w-100"]'), null, { timeout: 30000 }); await wait(400); return p; };
@@ -115,12 +139,12 @@ const CASES = {
   async renamedasks() {
     const g = JSON.parse(GUIDE); g.quests[1].n = "Quest New"; g.quests[1].was = [Q[1]]; const rename = (x) => x.route(/live\/data\/itemguide\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(g) }));
     { const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await done(p, Q[1]); await wait(1200); await p.close();
-      await rename(x); st.who = "visitor"; p = await quests(x); await wait(600); const out = await here(p); await p.close(); st.who = "member"; p = await quests(x); await wait(1500);
+      await rename(x); st.who = "visitor"; await st.landed; p = await quests(x); await wait(600); const out = await here(p); await p.close(); st.who = "member"; await st.landed; p = await quests(x); await wait(1500);
       ok("renamedasks", "opened signed out: the new name shows, and nobody is asked about it", same(out, [Q[0], "Quest New"]) && !(await asks(p)) && same(await there(rig), [Q[0], "Quest New"]) && same(await here(p), [Q[0], "Quest New"]) && !(await p.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fm-qlog-")))), [out, await asks(p), await there(rig), await here(p)]); await x.close(); }
     { const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[1]); await wait(1200); await p.reload(); await wait(1200); await age(p); await p.close();
       await rename(x); p = await quests(x); await wait(1500); ok("renamedasks", "a log without a name, everything in it on the account under the earlier name: nothing to ask about", !(await asks(p)) && same(await there(rig), ["Quest New"]) && same(await here(p), ["Quest New"]), [await asks(p), await there(rig), await here(p)]); await x.close(); }
     { const [x, rig] = await sameClock(), st = { who: "member", mode: "500" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[1]); await wait(800); await age(p); await p.close();
-      st.who = "club"; st.mode = ""; p = await quests(x); await wait(1200); const q0 = await asks(p); await p.close(); await rename(x); p = await quests(x); await wait(1500); const q = await asks(p), t = await there(rig, "club"); ok("renamedasks", "somebody else's, set aside before the quest got its new name: asked under the new one, and nothing is sent", /Quest B/.test(q0) && /^Did you make this quest mark\?.*Quest New/.test(q) && !/Quest B|taken off/.test(q) && !t.length, [q0, q, t]);
+      st.who = "club"; await st.landed; st.mode = ""; p = await quests(x); await wait(1200); const q0 = await asks(p); await p.close(); await rename(x); p = await quests(x); await wait(1500); const q = await asks(p), t = await there(rig, "club"); ok("renamedasks", "somebody else's, set aside before the quest got its new name: asked under the new one, and nothing is sent", /Quest B/.test(q0) && /^Did you make this quest mark\?.*Quest New/.test(q) && !/Quest B|taken off/.test(q) && !t.length, [q0, q, t]);
       await p.click("#whose button.yes"); await wait(1500); ok("renamedasks", "added when the player says so, once", same(await there(rig, "club"), ["Quest New"]) && same(await here(p), ["Quest New"]) && !(await asks(p)), [await there(rig, "club"), await here(p)]); await x.close(); }
   },
   async offline(c) {
@@ -133,26 +157,26 @@ const CASES = {
     ok("tabs", "a quest marked in each of two tabs, signed out: both kept", same(await here(p), [Q[0], Q[1]]), await here(p));
   },
   async signin(c) {
-    const rig = await makeRig({}), st = { who: "visitor" }; await link(c[0], rig, st); const p = await quests(c[0]); await done(p, Q[0]); await p.close(); st.who = "member"; const q = await quests(c[0]); await wait(1200);
+    const rig = await makeRig({}), st = { who: "visitor" }; await link(c[0], rig, st); const p = await quests(c[0]); await done(p, Q[0]); await p.close(); st.who = "member"; await st.landed; const q = await quests(c[0]); await wait(1200);
     ok("signin", "a quest marked before signing in: asked, and nothing sent yet", /Quest A/.test(await asks(q)) && !(await there(rig)).length, [await asks(q), await there(rig)]);
     await q.click("#whose .yes"); await wait(1200); ok("signin", "Add to my account: it is there", same(await there(rig), [Q[0]]) && !(await asks(q)), [await there(rig), await asks(q)]);
-    st.who = "club"; await q.close(); const s = await quests(c[0]); await wait(1200);
+    st.who = "club"; await st.landed; await q.close(); const s = await quests(c[0]); await wait(1200);
     ok("signin", "someone else signs in on the same browser: their account doesn't get it", !(await there(rig, "club")).length && !(await here(s)).length, { account: await there(rig, "club"), browser: await here(s) });
-    await s.close(); st.who = "member"; const t = await quests(c[0]); ok("signin", "and the first person still has theirs", same(await here(t), [Q[0]]), await here(t));
+    await s.close(); st.who = "member"; await st.landed; const t = await quests(c[0]); ok("signin", "and the first person still has theirs", same(await here(t), [Q[0]]), await here(t));
   },
   // signing out can't drop a mark or a build that isn't in the account yet: it waits in this browser
   async signout(c) {
-    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await quests(c[0]); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; st.who = "visitor"; await p.reload(); await wait(1800);
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await quests(c[0]); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; st.who = "visitor"; await st.landed; await p.reload(); await wait(1800);
     ok("signout", "signed out with a mark unsent: it is still in this browser, and the account hasn't got it", same(await here(p), [Q[0], Q[1]]) && same(await there(rig), [Q[0]]), [await here(p), await there(rig)]);
-    await p.close(); st.who = "member"; p = await quests(c[0]); await wait(1200); ok("signout", "signed in again: it reaches the account", same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]), [await there(rig), await here(p)]);
-    st.mode = "off"; await done(p, Q[2]); await wait(400); st.mode = ""; await p.close(); st.who = "club"; p = await quests(c[0]); await wait(1200); ok("signout", "someone else signs in here instead: they don't get it", !(await there(rig, "club")).length, await there(rig, "club"));
-    await p.close(); st.who = "member"; p = await quests(c[0]); await wait(1200); ok("signout", "and the first player's mark still reaches their own account", same(await there(rig), Q.slice(0, 3)), await there(rig)); await p.close();
+    await p.close(); st.who = "member"; await st.landed; p = await quests(c[0]); await wait(1200); ok("signout", "signed in again: it reaches the account", same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]), [await there(rig), await here(p)]);
+    st.mode = "off"; await done(p, Q[2]); await wait(400); st.mode = ""; await p.close(); st.who = "club"; await st.landed; p = await quests(c[0]); await wait(1200); ok("signout", "someone else signs in here instead: they don't get it", !(await there(rig, "club")).length, await there(rig, "club"));
+    await p.close(); st.who = "member"; await st.landed; p = await quests(c[0]); await wait(1200); ok("signout", "and the first player's mark still reaches their own account", same(await there(rig), Q.slice(0, 3)), await there(rig)); await p.close();
   },
   async fullswitch(c) {
     const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); const p = await quests(c[0]); await done(p, Q[0]); await wait(1200); a.mode = "off"; await done(p, Q[1]); await wait(400);
     await fill(p);
-    a.mode = ""; a.who = "kofi"; await p.reload(); await wait(2000); await done(p, Q[2]); await wait(1200); const other = await there(rig, "kofi");
-    a.who = "member"; await p.reload(); await wait(2500);
+    a.mode = ""; a.who = "kofi"; await a.landed; await p.reload(); await wait(2000); await done(p, Q[2]); await wait(1200); const other = await there(rig, "kofi");
+    a.who = "member"; await a.landed; await p.reload(); await wait(2500);
     ok("fullswitch", "a full browser, someone else signs in and marks a quest: it goes to their account only", same(other, [Q[2]]), other);
     ok("fullswitch", "the first person signs in again: the mark that was never saved reaches their account", same(await there(rig), [Q[0], Q[1]]) && same(await there(rig, "kofi"), [Q[2]]), { first: await there(rig), other: await there(rig, "kofi") });
   },
@@ -163,10 +187,10 @@ const CASES = {
       const [x, rig] = await sameClock(), t = [plain ? "marks at the account's own times" : "marks at this device's times", nome && "the server can't say who this is", theirs && "they have a log of their own"].filter(Boolean).map((y) => ", " + y).join(""), st = { who: "member" }; await link(x, rig, st);
       let p = await quests(x); await done(p, Q[0]); await wait(1200); if (plain) { await p.reload(); await wait(1500); } st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; await age(p); await p.close();
       const own = theirs ? [Q[3]] : []; if (theirs) { await wait(1100); await setMarks(rig, { [Q[3]]: "done" }, "kofi"); }
-      st.who = "kofi"; st.nome = nome; p = await quests(x); await wait(2000); ok("oldlog", "someone else signs in" + t + ": nothing of the first player's goes to them or shows as theirs", same(await there(rig, "kofi"), own) && same(await here(p), own), [await there(rig, "kofi"), await here(p)]);
+      st.who = "kofi"; await st.landed; st.nome = nome; p = await quests(x); await wait(2000); ok("oldlog", "someone else signs in" + t + ": nothing of the first player's goes to them or shows as theirs", same(await there(rig, "kofi"), own) && same(await here(p), own), [await there(rig, "kofi"), await here(p)]);
       const q = await asks(p); ok("oldlog", "they are asked" + t, q.includes("Quest B") && !q.includes("Quest D"), q);
       await done(p, Q[2]); await wait(1200); await p.click("#whose button:not(.yes)"); await wait(200); const gone = await asks(p); await p.reload(); await wait(2000); ok("oldlog", "Not mine" + t + ": not added, and they aren't asked again", /^Not added/.test(gone) && (nome || !(await asks(p))) && same(await there(rig, "kofi"), [...own, Q[2]]), [gone, await asks(p), await there(rig, "kofi")]); await p.close();
-      st.who = "member"; st.nome = 0; p = await quests(x); await wait(2000);
+      st.who = "member"; await st.landed; st.nome = 0; p = await quests(x); await wait(2000);
       { const w = await asks(p); ok("oldlog", "the first player again" + t + ": asked, and nothing sent yet", w.includes("Quest B") && same(await there(rig), [Q[0]]), [w, await there(rig)]); while (await asks(p)) { if ((await asks(p)).includes("Quest B")) await p.click("#whose .yes"); else break; await wait(1200); } }
       ok("oldlog", "the first player again" + t + ", after Add to my account: the mark that was waiting reaches their account", (await there(rig)).includes(Q[1]) && (await here(p)).includes(Q[1]) && !(await there(rig)).includes(Q[3]), [await there(rig), await here(p)]);
       ok("oldlog", "and the second player's account is as they left it" + t, same(await there(rig, "kofi"), [...own, Q[2]]), await there(rig, "kofi")); await x.close();
@@ -175,9 +199,9 @@ const CASES = {
   // the same in a browser with no room left: nothing can be set aside, so the log stays where it is, whoever signs in
   async fulllog() {
     const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await wait(1200); await p.reload(); await wait(1500); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; await age(p); await fill(p);
-    st.who = "kofi"; await p.reload(); await wait(2000); const q = await asks(p); await done(p, Q[2]); await wait(1200); ok("fulllog", "a full browser, a log that names nobody, someone else signs in: asked, and only their own mark goes to them", /Quest B/.test(q) && same(await there(rig, "kofi"), [Q[2]]), [q, await there(rig, "kofi")]);
+    st.who = "kofi"; await st.landed; await p.reload(); await wait(2000); const q = await asks(p); await done(p, Q[2]); await wait(1200); ok("fulllog", "a full browser, a log that names nobody, someone else signs in: asked, and only their own mark goes to them", /Quest B/.test(q) && same(await there(rig, "kofi"), [Q[2]]), [q, await there(rig, "kofi")]);
     await p.click("#whose button:not(.yes)"); await wait(300); await p.reload(); await wait(1500); ok("fulllog", "Not mine, and opened again: still not theirs", same(await there(rig, "kofi"), [Q[2]]) && same(await here(p), [Q[0], Q[1]]), [await there(rig, "kofi"), await here(p)]);
-    st.who = "member"; await p.reload(); await wait(2500); const w = await asks(p), t0 = await there(rig); await p.click("#whose .yes"); await wait(1500); ok("fulllog", "the first player again: asked, nothing sent yet", /Quest B/.test(w) && same(t0, [Q[0]]), [w, t0]);
+    st.who = "member"; await st.landed; await p.reload(); await wait(2500); const w = await asks(p), t0 = await there(rig); await p.click("#whose .yes"); await wait(1500); ok("fulllog", "the first player again: asked, nothing sent yet", /Quest B/.test(w) && same(t0, [Q[0]]), [w, t0]);
     ok("fulllog", "Add to my account: the mark that was waiting reaches their account, and only theirs", same(await there(rig), [Q[0], Q[1]]) && same(await there(rig, "kofi"), [Q[2]]), [await there(rig), await there(rig, "kofi")]); await x.close();
   },
   // the same for a player who is alone on their browser: asked about what waits, and only that
@@ -194,18 +218,18 @@ const CASES = {
   // marks made while nobody is signed in go to nobody by themselves, in a browser of one's own too: the player is asked
   async guest() {
     const [x, rig] = await sameClock(), st = { who: "visitor" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await p.reload(); await wait(800); await done(p, Q[1]); await p.close();
-    st.who = "kofi"; p = await quests(x); await wait(1500); ok("guest", "marked signed out on two visits, and the first to sign in is somebody else: asked, and nothing goes to them", /these 2 quest marks/.test(await asks(p)) && !(await there(rig, "kofi")).length && !(await here(p)).length, [await asks(p), await there(rig, "kofi"), await here(p)]);
+    st.who = "kofi"; await st.landed; p = await quests(x); await wait(1500); ok("guest", "marked signed out on two visits, and the first to sign in is somebody else: asked, and nothing goes to them", /these 2 quest marks/.test(await asks(p)) && !(await there(rig, "kofi")).length && !(await here(p)).length, [await asks(p), await there(rig, "kofi"), await here(p)]);
     await p.click("#whose button:not(.yes)"); await wait(200); await p.reload(); await wait(1500); ok("guest", "Not mine: not asked again, and still nothing of it on their account", !(await asks(p)) && !(await there(rig, "kofi")).length, [await asks(p), await there(rig, "kofi")]); await p.close();
-    st.who = "member"; p = await quests(x); await wait(1500); ok("guest", "the player who made them signs in: asked", /these 2 quest marks/.test(await asks(p)) && !(await there(rig)).length, [await asks(p), await there(rig)]);
+    st.who = "member"; await st.landed; p = await quests(x); await wait(1500); ok("guest", "the player who made them signs in: asked", /these 2 quest marks/.test(await asks(p)) && !(await there(rig)).length, [await asks(p), await there(rig)]);
     await p.click("#whose .yes"); await wait(1500); ok("guest", "Add to my account: both are there, and nothing is asked", same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]) && !(await asks(p)), [await there(rig), await here(p), await asks(p)]); await p.close();
-    st.who = "visitor"; p = await quests(x); await done(p, Q[2]); await p.close(); st.who = "kofi"; p = await quests(x); await wait(1500);
+    st.who = "visitor"; await st.landed; p = await quests(x); await done(p, Q[2]); await p.close(); st.who = "kofi"; await st.landed; p = await quests(x); await wait(1500);
     ok("guest", "marked in an account's log after signing out, then someone else signs in: asked about that mark only, and nothing sent", /Quest C/.test(await asks(p)) && !/Quest [ABD]/.test(await asks(p)) && !(await there(rig, "kofi")).length && !(await here(p)).length, [await asks(p), await there(rig, "kofi")]); await p.close();
-    st.who = "member"; p = await quests(x); await wait(1500); ok("guest", "the account's owner again: asked too, their own marks untouched", /Quest C/.test(await asks(p)) && same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]), [await asks(p), await there(rig)]);
+    st.who = "member"; await st.landed; p = await quests(x); await wait(1500); ok("guest", "the account's owner again: asked too, their own marks untouched", /Quest C/.test(await asks(p)) && same(await there(rig), [Q[0], Q[1]]) && same(await here(p), [Q[0], Q[1]]), [await asks(p), await there(rig)]);
     await p.click("#whose .yes"); await wait(1500); ok("guest", "and it is theirs once they say so", same(await there(rig), Q.slice(0, 3)) && !(await asks(p)), [await there(rig), await asks(p)]);
-    await p.close(); st.who = "visitor"; p = await quests(x); await done(p, Q[0]); await p.close(); st.who = "member"; p = await quests(x); await wait(1500); const w = await asks(p), left = Q.slice(0, 3);
+    await p.close(); st.who = "visitor"; await st.landed; p = await quests(x); await done(p, Q[0]); await p.close(); st.who = "member"; await st.landed; p = await quests(x); await wait(1500); const w = await asks(p), left = Q.slice(0, 3);
     ok("guest", "a mark taken off signed out: asked, and still on until then", /Quest A \(mark taken off\)/.test(w) && same(await there(rig), left) && same(await here(p), left), [w, await there(rig), await here(p)]); await p.close(); await x.close();
     // the level goes the same way: shown, and never sent by itself
-    const [y, r2] = await sameClock(), s2 = { who: "visitor" }; await link(y, r2, s2); p = await quests(y); await p.fill("#lv", "31"); await p.dispatchEvent("#lv", "change"); await wait(300); await p.close(); s2.who = "member"; p = await quests(y); await wait(1500);
+    const [y, r2] = await sameClock(), s2 = { who: "visitor" }; await link(y, r2, s2); p = await quests(y); await p.fill("#lv", "31"); await p.dispatchEvent("#lv", "change"); await wait(300); await p.close(); s2.who = "member"; await s2.landed; p = await quests(y); await wait(1500);
     const lv = async () => (await (await r2.call("/me/quests", "member")).json()).level || 0, box = () => p.inputValue("#lv"); ok("guest", "a level typed signed out: still in the box after signing in, and not sent", (await box()) === "31" && !(await lv()), [await box(), await lv()]);
     await p.fill("#lv", "32"); await p.dispatchEvent("#lv", "change"); await wait(1200); ok("guest", "typed again signed in: it is on the account", (await lv()) === 32, await lv()); await y.close();
   },
@@ -216,8 +240,8 @@ const CASES = {
       try { await setMarks(rig, { [Q[0]]: "done" }); await setMarks(rig, { [Q[0]]: "done" }, "kofi"); } finally { Date.now = D; }
       const T = async (w) => (await (await rig.call("/me/quests", w)).json()).done[Q[0]]; ok("sametime", "the two accounts have it at the same second" + t, (await T("member")) === (await T("kofi")) && (await T("member")) > 0, [await T("member"), await T("kofi")]);
       let p = await quests(x); await wait(600); st.mode = "off"; await done(p, Q[1]); await wait(400); st.mode = ""; await age(p); if (full) await fill(p); await p.close();
-      st.who = "kofi"; p = await quests(x); await wait(1500); ok("sametime", "the other player signs in" + t + ": asked, and the first player's waiting mark doesn't go to them", /Quest B/.test(await asks(p)) && same(await there(rig, "kofi"), [Q[0]]) && same(await here(p), full ? [Q[0], Q[1]] : [Q[0]]), [await asks(p), await there(rig, "kofi"), await here(p)]); await p.close();
-      st.who = "member"; p = await quests(x); await wait(1500); const w = await asks(p); await p.click("#whose .yes"); await wait(1500); ok("sametime", "the first player" + t + ": asked, and it reaches their account when they say so", /Quest B/.test(w) && same(await there(rig), [Q[0], Q[1]]) && same(await there(rig, "kofi"), [Q[0]]), [w, await there(rig), await there(rig, "kofi")]); await x.close();
+      st.who = "kofi"; await st.landed; p = await quests(x); await wait(1500); ok("sametime", "the other player signs in" + t + ": asked, and the first player's waiting mark doesn't go to them", /Quest B/.test(await asks(p)) && same(await there(rig, "kofi"), [Q[0]]) && same(await here(p), full ? [Q[0], Q[1]] : [Q[0]]), [await asks(p), await there(rig, "kofi"), await here(p)]); await p.close();
+      st.who = "member"; await st.landed; p = await quests(x); await wait(1500); const w = await asks(p); await p.click("#whose .yes"); await wait(1500); ok("sametime", "the first player" + t + ": asked, and it reaches their account when they say so", /Quest B/.test(w) && same(await there(rig), [Q[0], Q[1]]) && same(await there(rig, "kofi"), [Q[0]]), [w, await there(rig), await there(rig, "kofi")]); await x.close();
     }
   },
   // the account answers late: what is marked before it does belongs to whoever is at the page now, not to the last player here
@@ -225,38 +249,38 @@ const CASES = {
     for (const full of [0, 1]) {
       const [x, rig] = await sameClock(), st = { who: "member" }, t = full ? ", in a full browser" : ""; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await p.fill("#lv", "40"); await p.dispatchEvent("#lv", "change"); await wait(400); st.mode = "";
       const free = async () => { for (const r of st.held || []) r(); st.held = []; st.late = 0; await wait(2500); }, slow = async () => { st.late = 1; const q = await x.newPage(); q.goto("https://maplefm.gg/quests.html").catch(() => {}); await q.waitForFunction(() => document.getElementById("lv"), null, { timeout: 30000 }); return q; };
-      await p.close(); st.who = "kofi"; p = await slow(); if (full) { await p.evaluate(() => localStorage.setItem("room", "x".repeat(400))); await fill(p); await p.evaluate(() => localStorage.removeItem("room")); }
+      await p.close(); st.who = "kofi"; await st.landed; p = await slow(); if (full) { await p.evaluate(() => localStorage.setItem("room", "x".repeat(400))); await fill(p); await p.evaluate(() => localStorage.removeItem("room")); }
       await p.fill("#lv", "22"); await p.dispatchEvent("#lv", "change"); await free(); const L = async (w) => (await (await rig.call("/me/quests", w)).json()).level || 0;
       ok("lateanswer", "someone else opens the page, sets a level before the account answers" + t + ": it is theirs", (await L("kofi")) === 22 && !(await there(rig, "kofi")).length, [await L("kofi"), await there(rig, "kofi")]); await p.close();
-      st.who = "member"; p = await x.newPage(); await p.goto("https://maplefm.gg/quests.html"); await wait(3500); ok("lateanswer", "the first player again" + t + ": their own waiting mark and level, untouched, reach their account", same(await there(rig), [Q[0], Q[1]]) && (await L("member")) === 40 && !(await asks(p)), [await there(rig), await L("member"), await asks(p)]); await x.close();
+      st.who = "member"; await st.landed; p = await x.newPage(); await p.goto("https://maplefm.gg/quests.html"); await wait(3500); ok("lateanswer", "the first player again" + t + ": their own waiting mark and level, untouched, reach their account", same(await there(rig), [Q[0], Q[1]]) && (await L("member")) === 40 && !(await asks(p)), [await there(rig), await L("member"), await asks(p)]); await x.close();
     }
   },
   // marked while the account couldn't be reached, page closed: nobody can say who that was
   async outage() {
-    const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await wait(300); await p.close();
-    p = await quests(x); await done(p, Q[1]); await done(p, Q[2]); await wait(300); st.mode = ""; await p.close(); st.who = "kofi"; p = await quests(x); await wait(1500);
+    const [x, rig] = await sameClock(), st = { sign: "cookie", who: "member" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await wait(1200); st.mode = "off"; await done(p, Q[1]); await wait(300); await p.close();
+    p = await quests(x); await done(p, Q[1]); await done(p, Q[2]); await wait(300); st.mode = ""; await p.close(); st.who = "kofi"; await st.landed; p = await quests(x); await wait(1500);
     const q0 = await asks(p); ok("outage", "someone else signs in: asked, and nothing sent", /Quest C/.test(q0) && !(await there(rig, "kofi")).length, [q0, await there(rig, "kofi")]); await p.click("#whose .yes"); await wait(1200); ok("outage", "theirs once they say so", (await there(rig, "kofi")).includes(Q[2]), await there(rig, "kofi")); await p.close();
-    st.who = "member"; p = await quests(x); await wait(1800); ok("outage", "the first player: the mark they made signed in, which waited all along, reaches their account, and nothing of the other's", same(await there(rig), [Q[0], Q[1]]), await there(rig)); await p.close();
+    st.who = "member"; await st.landed; p = await quests(x); await wait(1800); ok("outage", "the first player: the mark they made signed in, which waited all along, reaches their account, and nothing of the other's", same(await there(rig), [Q[0], Q[1]]), await there(rig)); await p.close();
     // the same page still open when the account answers again: whose it is, is known then
     st.mode = "off"; p = await quests(x); await done(p, Q[3]); await wait(300); st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2500); ok("outage", "still open when the account answers: sent, and nothing asked", same(await there(rig), [Q[0], Q[1], Q[3]]) && !(await asks(p)), [await there(rig), await asks(p)]);
     // the same, by somebody else, under a quest the first player had a change waiting for
-    st.mode = "off"; await done(p, Q[0]); await wait(300); await p.close(); st.who = "club"; p = await quests(x); await done(p, Q[0]); await done(p, Q[2]); await wait(300); st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2500);
-    ok("outage", "someone else marks quests before the account answers: theirs", same(await there(rig, "club"), [Q[0], Q[2]]) && same(await here(p), [Q[0], Q[2]]), [await there(rig, "club"), await here(p)]); await p.close(); st.who = "member"; p = await quests(x); await wait(2000);
+    st.mode = "off"; await done(p, Q[0]); await wait(300); await p.close(); st.who = "club"; await st.landed; p = await quests(x); await done(p, Q[0]); await done(p, Q[2]); await wait(300); st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2500);
+    ok("outage", "someone else marks quests before the account answers: theirs", same(await there(rig, "club"), [Q[0], Q[2]]) && same(await here(p), [Q[0], Q[2]]), [await there(rig, "club"), await here(p)]); await p.close(); st.who = "member"; await st.landed; p = await quests(x); await wait(2000);
     ok("outage", "and the first player's own change to the same quest still reaches their account", same(await there(rig), [Q[1], Q[3]]) && same(await here(p), [Q[1], Q[3]]), [await there(rig), await here(p)]); await x.close();
   },
   // two tabs, one of them opened signed out: what is marked there isn't sent by the other one, which still counts as signed in
   async twotabs() {
     const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); const p = await quests(x); await done(p, Q[0]); await wait(1200);
-    st.who = "visitor"; const q = await quests(x); await done(q, Q[1]); await q.fill("#lv", "1"); await q.dispatchEvent("#lv", "change"); await wait(400); st.who = "member"; await done(p, Q[2]); await wait(1500); const L = (await (await rig.call("/me/quests", "member")).json()).level || 0;
+    st.who = "visitor"; await st.landed; const q = await quests(x); await done(q, Q[1]); await q.fill("#lv", "1"); await q.dispatchEvent("#lv", "change"); await wait(400); st.who = "member"; await st.landed; await done(p, Q[2]); await wait(1500); const L = (await (await rig.call("/me/quests", "member")).json()).level || 0;
     ok("twotabs", "the signed-in tab sends its own mark only", same(await there(rig), [Q[0], Q[2]]) && !L, [await there(rig), L]); await p.close(); await q.close();
     const r = await quests(x); await wait(1500); ok("twotabs", "opened again: asked about the other one", /Quest B/.test(await asks(r)) && !/Quest C/.test(await asks(r)) && same(await there(rig), [Q[0], Q[2]]), [await asks(r), await there(rig)]); await r.close();
-    let m = await build(x); await level(m, 44); await wait(1300); st.who = "visitor"; const n = await build(x); await level(n, 77); await wait(400); st.who = "member"; await level(m, 55); await wait(1500); await m.close(); await n.close(); m = await build(x); await wait(1200);
+    let m = await build(x); await level(m, 44); await wait(1300); st.who = "visitor"; await st.landed; const n = await build(x); await level(n, 77); await wait(400); st.who = "member"; await st.landed; await level(m, 55); await wait(1500); await m.close(); await n.close(); m = await build(x); await wait(1200);
     ok("twotabs", "the same for builds: the signed-in tab's is on the account, the other is kept and asked about", (await strThere(rig)) === 55 && (await str(m)) === 55 && /STR 77/.test(await asks(m, ".whose")), [await strThere(rig), await str(m), await asks(m, ".whose")]); await x.close();
   },
   // one kept log that can't be read doesn't hide the others, and isn't thrown away
   async damaged() {
-    const [x, rig] = await sameClock(), st = { who: "visitor" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await p.evaluate(() => { localStorage.setItem("fm-qlog-?1", '{"done":{"Quest C":17'); localStorage.setItem("fm-build-of-?1", '{"fm-bu'); }); await p.close(); st.who = "member"; p = await quests(x); await wait(1500);
-    ok("damaged", "asked about the one that can be read, the other stays where it is", /Quest A/.test(await asks(p)) && (await p.evaluate(() => localStorage.getItem("fm-qlog-?1"))) === '{"done":{"Quest C":17', await asks(p)); await p.close(); st.who = "visitor"; p = await build(x); await level(p, 33); await wait(300); await p.close(); st.who = "member"; p = await build(x);
+    const [x, rig] = await sameClock(), st = { who: "visitor" }; await link(x, rig, st); let p = await quests(x); await done(p, Q[0]); await p.evaluate(() => { localStorage.setItem("fm-qlog-?1", '{"done":{"Quest C":17'); localStorage.setItem("fm-build-of-?1", '{"fm-bu'); }); await p.close(); st.who = "member"; await st.landed; p = await quests(x); await wait(1500);
+    ok("damaged", "asked about the one that can be read, the other stays where it is", /Quest A/.test(await asks(p)) && (await p.evaluate(() => localStorage.getItem("fm-qlog-?1"))) === '{"done":{"Quest C":17', await asks(p)); await p.close(); st.who = "visitor"; await st.landed; p = await build(x); await level(p, 33); await wait(300); await p.close(); st.who = "member"; await st.landed; p = await build(x);
     ok("damaged", "the same for builds", /STR 33/.test(await asks(p, ".whose")) && (await p.evaluate(() => localStorage.getItem("fm-build-of-?1"))) === '{"fm-bu', await asks(p, ".whose")); await x.close();
   },
   async oldbuild() {
@@ -264,9 +288,9 @@ const CASES = {
     for (const nome of [0, 1]) for (const has of [0, 1]) {
       const [x, rig] = await sameClock(), t = (has ? " who has a build" : "") + (nome ? ", and the server can't say who this is" : ""), st = { who: "member" }; if (has) await post(rig, "kofi", 11);
       const theirs = has ? 11 : undefined; await link(x, rig, st); await wait(1100); let p = await build(x); await level(p, 44); await wait(1300); st.mode = "off"; await level(p, 66); await wait(400); st.mode = ""; await old(p); await p.close();
-      st.who = "kofi"; st.nome = nome; p = await build(x); await wait(1200); const q = await asks(p, ".whose"); await p.reload(); await wait(2000); ok("oldbuild", "someone else" + t + " signs in: asked, and the first player's build doesn't go to them", /Is this your training build\?/.test(q) && /STR 66/.test(q) && (await strThere(rig, "kofi")) === theirs && (await str(p)) === theirs, [q, await strThere(rig, "kofi"), await str(p)]);
+      st.who = "kofi"; await st.landed; st.nome = nome; p = await build(x); await wait(1200); const q = await asks(p, ".whose"); await p.reload(); await wait(2000); ok("oldbuild", "someone else" + t + " signs in: asked, and the first player's build doesn't go to them", /Is this your training build\?/.test(q) && /STR 66/.test(q) && (await strThere(rig, "kofi")) === theirs && (await str(p)) === theirs, [q, await strThere(rig, "kofi"), await str(p)]);
       await p.click(".whose button:not(.yes)"); await wait(200); const l = await asks(p, ".whose"); await p.reload(); await wait(1500); ok("oldbuild", "Not mine: not used, and not asked again" + t, /^Not used/.test(l) && (nome || !(await asks(p, ".whose"))) && (await strThere(rig, "kofi")) === theirs, [l, await asks(p, ".whose")]); await p.close();
-      st.who = "member"; st.nome = 0; p = await build(x); await wait(1500); const w = await asks(p, ".whose"), t0 = await strThere(rig); await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "the first player again, after someone" + t + ": asked, nothing sent yet", /STR 66/.test(w) && t0 === 44, [w, t0]);
+      st.who = "member"; await st.landed; st.nome = 0; p = await build(x); await wait(1500); const w = await asks(p, ".whose"), t0 = await strThere(rig); await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "the first player again, after someone" + t + ": asked, nothing sent yet", /STR 66/.test(w) && t0 === 44, [w, t0]);
       ok("oldbuild", "Use this build" + t + ": their waiting change reaches their account", (await strThere(rig)) === 66 && (await str(p)) === 66 && (await strThere(rig, "kofi")) === theirs, [await strThere(rig), await str(p), await strThere(rig, "kofi")]); await p.close(); await x.close();
     }
     // a player who is alone here, with a build saved on another device in between
@@ -275,23 +299,23 @@ const CASES = {
     ok("oldbuild", "alone on their browser, a build saved elsewhere in between: asked, with the account's build in use until then", /STR 66/.test(await asks(p, ".whose")) && (await strThere(rig)) === 55 && (await str(p)) === 55, [await asks(p, ".whose"), await strThere(rig), await str(p)]);
     await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "Use this build: it reaches their account, and nothing is asked", (await strThere(rig)) === 66 && (await str(p)) === 66 && !(await asks(p, ".whose")), [await strThere(rig), await str(p), await asks(p, ".whose")]); await x.close();
     // made signed out: to nobody by itself, whoever signs in first
-    [x, rig] = await sameClock(); st = { who: "visitor" }; await link(x, rig, st); p = await build(x); await level(p, 33); await wait(400); await p.close(); st.who = "kofi"; p = await build(x); await wait(1200); ok("oldbuild", "made signed out, and somebody else is the first to sign in: asked, and it doesn't go to them", /STR 33/.test(await asks(p, ".whose")) && (await strThere(rig, "kofi")) === undefined && (await str(p)) === undefined, [await asks(p, ".whose"), await strThere(rig, "kofi"), await str(p)]); await p.close();
-    st.who = "member"; p = await build(x); await wait(1200); await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "the player who made it says so: on their account", (await strThere(rig)) === 33 && !(await asks(p, ".whose")), [await strThere(rig), await asks(p, ".whose")]); await wait(1100); st.mode = "off"; await level(p, 44); await wait(300); st.mode = ""; await p.close();
-    st.who = "visitor"; p = await build(x); await level(p, 77); await wait(400); await p.close(); st.who = "kofi"; p = await build(x); await wait(1500); const a = await asks(p, ".whose"), k = await strThere(rig, "kofi"); await p.close(); st.who = "member"; p = await build(x); await wait(1500);
+    [x, rig] = await sameClock(); st = { who: "visitor" }; await link(x, rig, st); p = await build(x); await level(p, 33); await wait(400); await p.close(); st.who = "kofi"; await st.landed; p = await build(x); await wait(1200); ok("oldbuild", "made signed out, and somebody else is the first to sign in: asked, and it doesn't go to them", /STR 33/.test(await asks(p, ".whose")) && (await strThere(rig, "kofi")) === undefined && (await str(p)) === undefined, [await asks(p, ".whose"), await strThere(rig, "kofi"), await str(p)]); await p.close();
+    st.who = "member"; await st.landed; p = await build(x); await wait(1200); await p.click(".whose .yes"); await wait(1500); ok("oldbuild", "the player who made it says so: on their account", (await strThere(rig)) === 33 && !(await asks(p, ".whose")), [await strThere(rig), await asks(p, ".whose")]); await wait(1100); st.mode = "off"; await level(p, 44); await wait(300); st.mode = ""; await p.close();
+    st.who = "visitor"; await st.landed; p = await build(x); await level(p, 77); await wait(400); await p.close(); st.who = "kofi"; await st.landed; p = await build(x); await wait(1500); const a = await asks(p, ".whose"), k = await strThere(rig, "kofi"); await p.close(); st.who = "member"; await st.landed; p = await build(x); await wait(1500);
     ok("oldbuild", "changed signed out over a change that waited: the one that waited reaches its account, the other is asked about and goes to neither", /STR 77/.test(a) && k === undefined && /STR 77/.test(await asks(p, ".whose")) && (await strThere(rig)) === 44 && (await str(p)) === 44, [a, k, await asks(p, ".whose"), await strThere(rig), await str(p)]); await p.close();
     // the account answers late: the change made before it does is of whoever is at the page now
-    await wait(1100); p = await build(x); st.mode = "off"; await level(p, 55); await wait(300); st.mode = ""; await p.close(); st.who = "club"; st.late = 1; p = await build(x); await level(p, 88); for (const f of st.held || []) f(); st.held = []; st.late = 0; await wait(2500); const c = await strThere(rig, "club"); await p.close(); st.who = "member"; p = await build(x); await wait(2000);
+    await wait(1100); p = await build(x); st.mode = "off"; await level(p, 55); await wait(300); st.mode = ""; await p.close(); st.who = "club"; await st.landed; st.late = 1; p = await build(x); await level(p, 88); for (const f of st.held || []) f(); st.held = []; st.late = 0; await wait(2500); const c = await strThere(rig, "club"); await p.close(); st.who = "member"; await st.landed; p = await build(x); await wait(2000);
     ok("oldbuild", "someone else changes it before the account answers: it is theirs, and the first player's waiting change still reaches its own account", c === 88 && (await strThere(rig)) === 55 && (await str(p)) === 55, [c, await strThere(rig), await str(p)]); await x.close();
     // two accounts with a build saved at the very same second
     [x, rig] = await sameClock(); st = { who: "member" }; await link(x, rig, st); const D = Date.now, at = Math.ceil(D() / 1000 + 1) * 1000; Date.now = () => at; try { await post(rig, "member", 21); await post(rig, "kofi", 22); } finally { Date.now = D; }
-    p = await build(x); await wait(1500); const mine = await str(p); st.mode = "off"; await level(p, 66); await wait(300); st.mode = ""; await old(p); await p.close(); st.who = "kofi"; p = await build(x); await wait(1500); ok("oldbuild", "saved at the same second on two accounts: the other player is asked, and keeps their own", mine === 21 && /STR 66/.test(await asks(p, ".whose")) && (await strThere(rig, "kofi")) === 22 && (await str(p)) === 22, [mine, await asks(p, ".whose"), await strThere(rig, "kofi"), await str(p)]); await x.close();
+    p = await build(x); await wait(1500); const mine = await str(p); st.mode = "off"; await level(p, 66); await wait(300); st.mode = ""; await old(p); await p.close(); st.who = "kofi"; await st.landed; p = await build(x); await wait(1500); ok("oldbuild", "saved at the same second on two accounts: the other player is asked, and keeps their own", mine === 21 && /STR 66/.test(await asks(p, ".whose")) && (await strThere(rig, "kofi")) === 22 && (await str(p)) === 22, [mine, await asks(p, ".whose"), await strThere(rig, "kofi"), await str(p)]); await x.close();
   },
   async buildsignout(c) {
-    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await build(c[0]); await level(p, 44); await wait(1500); st.mode = "off"; await level(p, 66); await wait(500); await p.close(); st.mode = ""; st.who = "visitor"; p = await build(c[0]);
-    ok("buildsignout", "signed out with a build unsent: it is still in this browser", (await str(p)) === 66, await str(p)); await p.close(); st.who = "member"; p = await build(c[0]); await wait(1200);
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); let p = await build(c[0]); await level(p, 44); await wait(1500); st.mode = "off"; await level(p, 66); await wait(500); await p.close(); st.mode = ""; st.who = "visitor"; await st.landed; p = await build(c[0]);
+    ok("buildsignout", "signed out with a build unsent: it is still in this browser", (await str(p)) === 66, await str(p)); await p.close(); st.who = "member"; await st.landed; p = await build(c[0]); await wait(1200);
     ok("buildsignout", "signed in again: it is still here, never replaced by the older one", (await str(p)) === 66, await str(p)); ok("buildsignout", "and it reaches the account", (await strThere(rig)) === 66, await strThere(rig));
-    await wait(1100); st.mode = "off"; await level(p, 77); await wait(500); await p.close(); st.mode = ""; st.who = "club"; p = await build(c[0]); await wait(1200); ok("buildsignout", "someone else signs in here instead: they don't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
-    await p.close(); st.who = "member"; p = await build(c[0]); await wait(1200); ok("buildsignout", "and the first player's build reaches their own account", (await strThere(rig)) === 77 && (await str(p)) === 77, [await strThere(rig), await str(p)]);
+    await wait(1100); st.mode = "off"; await level(p, 77); await wait(500); await p.close(); st.mode = ""; st.who = "club"; await st.landed; p = await build(c[0]); await wait(1200); ok("buildsignout", "someone else signs in here instead: they don't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+    await p.close(); st.who = "member"; await st.landed; p = await build(c[0]); await wait(1200); ok("buildsignout", "and the first player's build reaches their own account", (await strThere(rig)) === 77 && (await str(p)) === 77, [await strThere(rig), await str(p)]);
   },
   async build(c) {
     const rig = await makeRig({}), a = { who: "member" }, z = { who: "member" }; await link(c[0], rig, a); await link(c[1], rig, z);
@@ -310,7 +334,138 @@ const CASES = {
     const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); const p = await build(c[0]); await level(p, 44); await wait(1500); a.mode = "off"; await level(p, 66); await wait(500); const said = await p.evaluate(() => (document.getElementById("bsave") || {}).textContent || "");
     ok("buildoffline", "a save that didn't reach the account isn't called saved there", !/account/.test(said), said); await p.close(); a.mode = ""; const q = await build(c[0]); await wait(800);
     ok("buildoffline", "and it reaches the account the next time", (await strThere(rig)) === 66 && (await str(q)) === 66, { account: await strThere(rig), browser: await str(q) });
-    await q.close(); a.who = "club"; const s = await build(c[0]); await wait(800); ok("buildoffline", "someone else signs in on the same browser: their account doesn't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+    await q.close(); a.who = "club"; await a.landed; const s = await build(c[0]); await wait(800); ok("buildoffline", "someone else signs in on the same browser: their account doesn't get it", (await strThere(rig, "club")) === undefined, await strThere(rig, "club"));
+  },
+  // a tab left open on a shared browser, and someone else signs in from another page meanwhile
+  async opentab(c) {
+    const rig = await makeRig({}), a = { who: "member", mode: "500" }; await link(c[0], rig, a); a.mode = ""; let p = await quests(c[0]);
+    a.mode = "500"; await done(p, Q[0]); await wait(800); a.who = "club"; await a.landed; a.mode = ""; await wait(7000);
+    ok("opentab", "a mark that didn't save, someone else signs in, the open tab tries again: they don't get it", !(await there(rig, "club")).length, await there(rig, "club"));
+    ok("opentab", "and the open tab shows their log now, not the first player's", !(await here(p)).length && !(await asks(p)), { here: await here(p), asks: await asks(p) });
+    await done(p, Q[1]); await wait(1200); ok("opentab", "a mark they make in it now goes to them", same(await there(rig, "club"), [Q[1]]), await there(rig, "club"));
+    a.who = "member"; await a.landed; await p.close(); p = await quests(c[0]); await wait(1200);
+    ok("opentab", "the first player signs in again: the mark reaches their own account, and nothing of the other's", same(await there(rig), [Q[0]]) && same(await here(p), [Q[0]]), { account: await there(rig), here: await here(p) });
+  },
+  async opentabmark(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }; await link(c[0], rig, a); let p = await quests(c[0]); await done(p, Q[2]); await wait(1200);
+    a.mode = "500"; await done(p, Q[0]); await wait(800); a.mode = ""; a.who = "club"; await a.landed; await done(p, Q[1]); await wait(7000);
+    ok("opentabmark", "someone else signs in and marks a quest in the first player's open tab: asked about that one only, nothing sent", !(await there(rig, "club")).length && same(await there(rig), [Q[2]]) && /this quest mark/.test(await asks(p)) && (await asks(p)).includes(Q[1]), { theirs: await there(rig, "club"), first: await there(rig), asks: await asks(p) });
+    await p.click("#whose .yes"); await wait(1200); ok("opentabmark", "Add to my account: it is there, and only that one", same(await there(rig, "club"), [Q[1]]), await there(rig, "club"));
+    a.who = "member"; await a.landed; await p.close(); p = await quests(c[0]); await wait(1200);
+    ok("opentabmark", "the first player signs in again: their unsaved mark reaches their account, the other one doesn't", same(await there(rig), [Q[0], Q[2]]) && !(await asks(p)), { account: await there(rig), asks: await asks(p) });
+  },
+  async opentablevel(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }, lv = async (who) => (await (await rig.call("/me/quests", who)).json()).level || 0, type = async (p, v) => { await p.fill("#lv", String(v)); await p.dispatchEvent("#lv", "change"); }; await link(c[0], rig, a);
+    let p = await quests(c[0]); await type(p, 30); await wait(1200); a.who = "club"; await a.landed; await type(p, 45); await wait(2500);
+    ok("opentablevel", "someone else signs in and types a level in the first player's open tab: nothing sent to either, and the box shows what their account has", (await lv("club")) === 0 && (await lv("member")) === 30 && (await p.inputValue("#lv")) === "", { theirs: await lv("club"), first: await lv("member"), box: await p.inputValue("#lv") });
+    await type(p, 45); await wait(1200); ok("opentablevel", "typed again: it is on their account", (await lv("club")) === 45 && (await lv("member")) === 30, { theirs: await lv("club"), first: await lv("member") });
+    a.who = "member"; await a.landed; await p.close(); p = await quests(c[0]); await wait(1000); ok("opentablevel", "the first player signs in again: their own level is there", (await p.inputValue("#lv")) === "30" && (await lv("member")) === 30, { box: await p.inputValue("#lv"), account: await lv("member") });
+  },
+  async opentabfull(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }; await link(c[0], rig, a); let p = await quests(c[0]); await done(p, Q[2]); await wait(1200); a.mode = "500"; await done(p, Q[0]); await wait(800); await fill(p);
+    a.mode = ""; a.who = "club"; await a.landed; await done(p, Q[1]); await wait(7000); const bar = await asks(p, "#savebar"), q = await asks(p);
+    ok("opentabfull", "a full browser, someone else marks a quest in the first player's open tab: asked about it, nothing sent, and not called saved", !(await there(rig, "club")).length && q.includes(Q[1]) && !q.includes(Q[0]) && /out of space/.test(bar) && !/^Saved/.test(bar), { theirs: await there(rig, "club"), asks: q, bar });
+    await p.click("#whose .yes"); await wait(1500); const after = await asks(p, "#savebar"); ok("opentabfull", "Add to my account: it is there, and the warning goes", same(await there(rig, "club"), [Q[1]]) && !/out of space/.test(after), { theirs: await there(rig, "club"), bar: after });
+    a.who = "member"; await a.landed; await p.close(); p = await quests(c[0]); await wait(1500); ok("opentabfull", "the first player signs in again: their unsaved mark reaches their account, and nothing of the other's", same(await there(rig), [Q[0], Q[2]]), await there(rig));
+  },
+  // a yes to the question counts, also while an earlier mark on the same quest is still on its way
+  async yeswins(c) {
+    const rig = await makeRig({}), a = { who: "member", mode: "500" }; await link(c[0], rig, a); let p = await quests(c[0]); await done(p, Q[0]); await wait(800); await p.close();
+    a.who = "visitor"; await a.landed; p = await quests(c[0]); await done(p, Q[0]); await wait(500); await p.close();
+    a.who = "member"; await a.landed; p = await quests(c[0]); await wait(1500); const q = await asks(p); await p.click("#whose .yes"); await wait(500); a.mode = ""; await p.reload(); await wait(2500);
+    ok("yeswins", "marked with saving down, taken off signed out, then Add to my account before the first mark was saved: it is off", q.includes(Q[0] + " (mark taken off)") && !(await there(rig)).length && !(await here(p)).length && !(await asks(p)), { asks: q, account: await there(rig), page: await here(p), after: await asks(p) });
+  },
+  // of two kept logs the later one counts
+  async twokept(c) {
+    const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); let p = await quests(c[0]); await wait(800);
+    await p.evaluate((q) => { const t = Date.now(); localStorage.setItem("fm-qlog-?" + (t - 9e5), JSON.stringify({ done: {}, doing: {}, wait: { set: { [q]: null } } })); localStorage.setItem("fm-qlog-?" + (t - 6e5), JSON.stringify({ done: { [q]: t - 6e5 }, doing: {}, wait: { set: { [q]: "done" } } })); }, Q[0]);
+    await p.reload(); await wait(1500); const q = await asks(p); await p.click("#whose .yes"); await wait(1200); const again = await asks(p); await p.reload(); await wait(1500);
+    ok("twokept", "taken off, then marked, both kept: asked once, and it is marked", q.includes(Q[0]) && !again && !(await asks(p)) && same(await there(rig), [Q[0]]), { asks: q, again, later: await asks(p), account: await there(rig) });
+    await p.evaluate((q) => { const t = Date.now() - 3e5; localStorage.setItem("fm-qlog-?" + t, JSON.stringify({ done: { [q]: t }, doing: {}, wait: { set: { [q]: "done" } } })); }, Q[1]); await p.reload(); await wait(1500);
+    a.mode = "500"; await done(p, Q[1]); await done(p, Q[1]); await p.click("#whose .yes"); await wait(400); a.mode = ""; await p.reload(); await wait(2500);
+    ok("twokept", "marked and taken off here while the question is up, then Add to my account: what was done last stays", same(await there(rig), [Q[0]]) && same(await here(p), [Q[0]]), { account: await there(rig), page: await here(p) });
+    await done(p, Q[3]); await wait(1200); await p.evaluate((q) => { const l = JSON.parse(localStorage.getItem("fm-qlog")), t = Date.now(); l.done[q] = t - 9e5; localStorage.setItem("fm-qlog", JSON.stringify(l)); localStorage.setItem("fm-qlog-?" + (t - 6e5), JSON.stringify({ done: { [q]: t - 6e5 }, doing: {}, wait: { set: { [q]: "done" } } })); localStorage.setItem("fm-qlog-?" + (t + 6e4), JSON.stringify({ done: {}, doing: {}, wait: { set: { [q]: null } } })); }, Q[3]);
+    await p.reload(); await wait(1500); const off = await asks(p); await p.click("#whose .yes"); await wait(1200); ok("twokept", "marked, then taken off, both kept: asked once, and it is off", /Quest D \(mark taken off\)/.test(off) && !(await asks(p)) && !(await there(rig)).includes(Q[3]), { asks: off, again: await asks(p), account: await there(rig) });
+  },
+  // two tabs, and the news of the first one's mark hasn't reached the second yet
+  async latenews(c) {
+    const rig = await makeRig({}), a = { who: "visitor" }; await link(c[0], rig, a); const p = await quests(c[0]), p2 = await c[0].newPage();
+    await p2.addInitScript(() => addEventListener("storage", (e) => e.stopImmediatePropagation(), true)); await p2.goto("https://maplefm.gg/quests.html"); await p2.waitForSelector("#qs .q"); await wait(500);
+    await done(p, Q[0]); await wait(400); await done(p2, Q[1]); await wait(400); await p.close(); await p2.close(); a.who = "member"; await a.landed; const n = await quests(c[0]); await wait(1500); const q = await asks(n);
+    ok("latenews", "a mark in each of two tabs, signed out: both are there and asked about, nothing sent", q.includes(Q[0]) && q.includes(Q[1]) && !(await there(rig)).length, { asks: q, account: await there(rig) });
+  },
+  // the answer to "who is signed in" is still on its way when another tab opens as the second player
+  async raceopen(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }; await link(c[0], rig, a); const p = await quests(c[0]); await done(p, Q[0]); await wait(1200);
+    let held = []; await p.route(/api\.maplefm\.gg\/me$/, async (r) => { await new Promise((z) => held.push(z)); await r.fallback(); }); a.who = "club"; await a.landed; await done(p, Q[1]); await wait(400); let n = await quests(c[0]); await wait(1200); const q = await asks(n);
+    ok("raceopen", "a mark the page is still asking about, and the other player opens a tab: asked there, nothing sent", held.length > 0 && q.includes(Q[1]) && !(await there(rig, "club")).length, { held: held.length, asks: q, account: await there(rig, "club") });
+    for (const z of held) z(); held.push = (z) => z(); await wait(1500); await p.close(); await n.close(); a.who = "member"; await a.landed; n = await quests(c[0]); await wait(1500);
+    ok("raceopen", "the first player signs in again: it isn't theirs by itself", same(await there(rig), [Q[0]]) && (await asks(n)).includes(Q[1]), { account: await there(rig), asks: await asks(n) });
+  },
+  // kept marks of two players in one place: the one that isn't asked about, because this player has it too, isn't thrown away
+  async mixedkept(c) {
+    const rig = await makeRig({}), a = { who: "club" }; await link(c[0], rig, a); await setMarks(rig, { [Q[0]]: "done" }, "club");
+    let p = await quests(c[0]); await wait(800); await p.evaluate(([x, y]) => { const t = Date.now(); localStorage.setItem("fm-qlog-?" + t, JSON.stringify({ done: { [x]: t, [y]: t }, doing: {}, wait: { set: { [x]: "done", [y]: "done" } } })); }, [Q[0], Q[1]]);
+    await p.reload(); await wait(1500); const q = await asks(p); await p.click("#whose .yes"); await wait(1200); const again = await asks(p); await p.close(); a.who = "member"; await a.landed; p = await quests(c[0]); await wait(1500); const m = await asks(p);
+    ok("mixedkept", "Add to my account takes only what was asked about, the other mark is still there for its player", q.includes(Q[1]) && !q.includes(Q[0]) && !again && same(await there(rig, "club"), [Q[0], Q[1]]) && m.includes(Q[0]) && !m.includes(Q[1]), { asks: q, again, first: m, account: await there(rig, "club") });
+  },
+  // two tabs marked in the same moment, and the second one stored its log without the first one's mark
+  async samemoment(c) {
+    const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); const p = await quests(c[0]), p2 = await quests(c[0]); await wait(500); a.mode = "500";
+    const was = await p.evaluate(() => localStorage.getItem("fm-qlog")); await done(p, Q[0]); await p2.evaluate(([w, q]) => { const l = JSON.parse(w); l.done[q] = Date.now(); l.wait = { set: { [q]: "done" } }; localStorage.setItem("fm-qlog", JSON.stringify(l)); }, [was, Q[1]]);
+    await wait(600); a.mode = ""; await p2.close(); await p.reload(); await wait(2500); ok("samemoment", "both marks are saved", same(await there(rig), [Q[0], Q[1]]), await there(rig));
+  },
+  // the Back button brings a page back as it was, and it slept through what another page saved
+  async opentabback(c) {
+    const rig = await makeRig({}), a = { sign: "cookie", who: "member" }; await link(c[0], rig, a); const p = await quests(c[0]); await done(p, Q[0]); await wait(1000);
+    await p.evaluate(() => { window.addEventListener("storage", (e) => e.stopImmediatePropagation(), true); }); a.who = "club"; await a.landed; await p.evaluate((n) => localStorage.setItem("fm-qlog", JSON.stringify({ done: { [n]: 1 }, doing: {}, level: 0, who: "x", wait: { set: {} } })), Q[3]);
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))); await wait(300); const on = async (q) => { const id = "#q-" + (1001 + Q.indexOf(q)); await p.evaluate((h) => { location.hash = ""; location.hash = h; }, id); await wait(200); return p.locator(id + " button.ok.on").count(); }, shows = [await on(Q[3]), await on(Q[0])];
+    ok("opentabback", "a page brought back by the Back button shows the log this browser has now", same(await here(p), [Q[3]]) && shows[0] === 1 && shows[1] === 0, [await here(p), shows]);
+    await done(p, Q[1]); await wait(1500); ok("opentabback", "and that log is still kept for its own player", await p.evaluate((n) => ((JSON.parse(localStorage.getItem("fm-qlog-x") || "{}").done) || {})[n] === 1, Q[3]), await p.evaluate(() => Object.keys(localStorage)));
+    ok("opentabback", "and nothing of the first player's goes to who is signed in", !(await there(rig, "club")).includes(Q[0]), await there(rig, "club"));
+  },
+  // the page opened while the quest log couldn't be read, though it did learn who was signed in
+  async opentabdown(c) {
+    const rig = await makeRig({}), a = { who: "member" }; await link(c[0], rig, a); let p = await quests(c[0]); a.mode = "off"; await done(p, Q[0]); await wait(500); await p.close(); a.mode = "";
+    let down = true; await c[0].route(/api\.maplefm\.gg\/me\/quests/, (r) => down ? r.abort() : r.fallback()); p = await quests(c[0]); await wait(1000); a.who = "club"; await a.landed; down = false; await wait(9000);
+    ok("opentabdown", "opened while the log couldn't be read, then someone else signs in: they don't get the first player's waiting mark", !(await there(rig, "club")).length, await there(rig, "club"));
+    a.who = "member"; await a.landed; await p.close(); p = await quests(c[0]); await wait(1200); ok("opentabdown", "and it reaches the first player's account", same(await there(rig), [Q[0]]), await there(rig));
+    await setMarks(rig, { [Q[3]]: "done" }, "club"); await p.close(); down = true; p = await quests(c[0]); await wait(1000); a.who = "club"; await a.landed; down = false; await wait(9000); a.who = "member"; await a.landed; await p.close(); p = await quests(c[0]); await wait(1200);
+    ok("opentabdown", "the other player's marks never end up under the first player's name", same(await there(rig), [Q[0]]) && same(await here(p), [Q[0]]), { account: await there(rig), here: await here(p) });
+  },
+  // Someone else signs in, or the same player again: a tab that was open opens again by itself, and what was changed in it before
+  // that is asked about if nobody can say whose it is. With cookies, and in a browser that sends none
+  async otherquests() {
+    for (const sign of ["both", "token"]) { const how = sign === "token" ? ", no cookies" : "";
+      { const [x, rig] = await sameClock(), a = { sign, who: "member" }; await link(x, rig, a); let p = await quests(x); await done(p, Q[2]); await wait(1200); a.mode = "500"; await done(p, Q[0]); await wait(600); a.mode = "";
+        a.who = "club"; await a.landed; await wait(1500); const shown = await here(p); await done(p, Q[1]); await wait(1500);
+        ok("otherquests", "the open tab shows the other player's log by itself, and their mark goes to them only" + how, !shown.length && same(await there(rig, "club"), [Q[1]]) && same(await there(rig), [Q[2]]) && !(await asks(p)), { shown, theirs: await there(rig, "club"), first: await there(rig), asks: await asks(p) });
+        a.who = "member"; await a.landed; await wait(2000); ok("otherquests", "the first player again, in the same tab: their unsaved mark reaches their account, the other's doesn't" + how, same(await there(rig), [Q[0], Q[2]]) && same(await here(p), [Q[0], Q[2]]) && same(await there(rig, "club"), [Q[1]]), { first: await there(rig), here: await here(p), theirs: await there(rig, "club") }); await x.close(); }
+      { const [x, rig] = await sameClock(), a = { sign, who: "member" }; await link(x, rig, a); let p = await quests(x); await done(p, Q[2]); await wait(1200);
+        a.mode = "off"; a.who = "club"; await a.landed; await done(p, Q[1]); await wait(500); a.who = "member"; await a.landed; a.mode = ""; await p.reload(); await wait(2500);
+        ok("otherquests", "the account can't be reached, someone else signs in, marks a quest in the open tab, and the first player signs in again: asked, not saved" + how, same(await there(rig), [Q[2]]) && !(await there(rig, "club")).length && (await asks(p)).includes(Q[1]), { first: await there(rig), theirs: await there(rig, "club"), asks: await asks(p) }); await x.close(); }
+    }
+    { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }; await link(x, rig, a); let p = await quests(x); await done(p, Q[0]); await wait(1200); a.mode = "off"; await done(p, Q[1]); await p.reload(); await wait(1500); await done(p, Q[1]); await done(p, Q[2]); await wait(300);
+      a.mode = ""; a.who = "club"; await a.landed; await wait(1500); const q = await asks(p); a.who = "member"; await a.landed; await wait(2000);
+      ok("otherquests", "marked while the account can't be reached, in a page opened then: the first player's, without a question, and the last mark counts", !q && !(await asks(p)) && same(await there(rig), [Q[0], Q[2]]) && same(await here(p), [Q[0], Q[2]]) && !(await there(rig, "club")).length, { asked: q, first: await there(rig), here: await here(p), theirs: await there(rig, "club") }); await x.close(); }
+    for (const sign of ["both", "token"]) { const [x, rig] = await sameClock(), a = { sign, who: "member" }, got = []; await link(x, rig, a); const p = await quests(x); await done(p, Q[0]); await wait(1200); a.who = "visitor"; await a.landed; a.sees = (w, who) => { if (w.startsWith("POST")) got.push(who); }; await done(p, Q[1]); await wait(1500);
+      ok("otherquests", "signed out in another tab: the open tab saves nothing with the sign-in it had, and says so" + (sign === "token" ? ", no cookies" : ""), !got.length && same(await there(rig), [Q[0]]) && /signed out/.test(await p.textContent("#savebar")), { got, first: await there(rig), bar: await p.textContent("#savebar") }); await x.close(); }
+    for (const [how, made] of [["damaged", () => "zz"], ["another account's", () => token(IDS.kofi)], ["run out", () => token(IDS.member, undefined, 5)]]) { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }, got = []; await link(x, rig, a); const o = await x.newPage(); await o.goto(LAND); const t = await made(); await o.evaluate((v) => localStorage.setItem("fm-tok", v), t); await o.close();
+      const p = await quests(x); a.sees = (w, who) => { if (w.startsWith("POST")) got.push(who); }; await done(p, Q[0]); await wait(1500); const bar = await p.textContent("#savebar"), kept = await here(p);
+      ok("otherquests", "the token here is " + how + ": nothing is saved by the cookie instead, the mark stays, and the page says so", !(await there(rig)).length && !(await there(rig, "kofi")).length && got.every((w) => w === (how === "run out" ? "member" : "visitor")) && same(kept, [Q[0]]) && /signed out/.test(bar), { first: await there(rig), got, kept, bar }); await x.close(); }
+    { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }, got = []; await link(x, rig, a); const p = await quests(x), other = await token(IDS.club); await wait(800);
+      a.sees = (w, who) => { if (w === "GET /me") a.cookie = other; else if (w.startsWith("POST")) got.push(who); }; await done(p, Q[0]); await wait(1500);
+      ok("otherquests", "someone else signs in between the page's question and its save: it reaches the account it was made for", same(await there(rig), [Q[0]]) && !(await there(rig, "club")).length && got[0] === "member", { first: await there(rig), theirs: await there(rig, "club"), got }); await x.close(); }
+    { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }; await link(x, rig, a); const p = await quests(x), o = await x.newPage(); await o.goto("https://maplefm.gg/signed-in-test.html"); await wait(500); const t = await token(IDS.club);
+      a.mode = "off"; await p.evaluate(() => { Object.defineProperty(navigator, "onLine", { get: () => false, configurable: true }); window.stayed = 1; }); await o.evaluate((v) => localStorage.setItem("fm-tok", v), t); a.cookie = t; await wait(800); const stayed = await p.evaluate(() => window.stayed === 1); await done(p, Q[1]); await wait(500);
+      a.mode = ""; await p.evaluate(() => { delete navigator.onLine; Object.defineProperty(navigator, "onLine", { get: () => true, configurable: true }); window.dispatchEvent(new Event("online")); }); await wait(3500);
+      ok("otherquests", "no connection when the tab notices: it stays, and opens again when there is one. What was marked is asked about", stayed && !(await there(rig)).length && !(await there(rig, "club")).length && (await asks(p)).includes(Q[1]), { stayed, first: await there(rig), theirs: await there(rig, "club"), asks: await asks(p) }); await x.close(); }
+  },
+  // an old change that was kept isn't offered over what the player did later
+  async lateroverold() {
+    const [x, rig] = await sameClock(), a = { who: "member" }; await link(x, rig, a); const p = await quests(x); await wait(600); await p.evaluate((q) => { const t = Date.now() - 6e5; localStorage.setItem("fm-qlog-?" + t, JSON.stringify({ done: {}, doing: {}, wait: { set: { [q[0]]: null, [q[1]]: "done" } } })); }, [Q[0], Q[1]]);
+    await done(p, Q[0]); await wait(1200); await p.reload(); await wait(1500); const q = await asks(p); await p.click("#whose .yes"); await wait(1200);
+    ok("lateroverold", "taken off and kept, then marked: only the other mark is asked about, and the later one stays", q.includes(Q[1]) && !q.includes(Q[0]) && same(await there(rig), [Q[0], Q[1]]), { asks: q, account: await there(rig) }); await x.close();
   },
 };
 // contexts first: the rig moves this process's clock
