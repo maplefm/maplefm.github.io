@@ -1653,6 +1653,11 @@
       var da = Math.abs(Math.log(l.u / ma)), dob = Math.abs(Math.log(l.u / mo));
       if (da > Math.log(1.6) && dob < Math.log(1.3)) { l.i = sp.b + ": " + other; l.tierFixed = true; }
     });
+    // An asking price of a billion mesos or more is a shop's "not for sale" sign (99,999,999,999 for an Undershirt,
+    // 12,345,678,910 for a Razor, Dec 2026): no sale has come near one (the biggest seen is 55M), so it never prices an
+    // item, and the listing isn't shown. A sale is kept whatever its price.
+    var NOT_FOR_SALE = 1e9;
+    L = L.filter(function (l) { return l.so || !(l.u >= NOT_FOR_SALE); });
     // Trade chat prices typed without the k: "Angel Halo 230" for an item that sells around 230,000 means 230k.
     // Only for chat (shop windows show the full number); the price is scaled by 1,000 or 1,000,000 when that lands
     // within 3x of what the item goes for in shops, and dropped when neither does.

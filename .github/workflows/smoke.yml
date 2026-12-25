@@ -227,6 +227,9 @@ jobs:
       - name: A 10% scroll is a Greater or a Chaos scroll, never a Chaos one filed as Greater
         run: python3 tests/scroll-chaos-tier.py
       # after the steps above install Pillow and numpy, which the watcher imports
+      - name: An ask of a billion mesos or more never prices an item
+        run: python3 tests/not-for-sale.py
+      # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
       - name: The scanner's first minute (world read off the game, the hold, hovers still wanted, the scan page's ticks)
