@@ -145,6 +145,12 @@ r = await rig(small); await r.env.ACCOUNTS.put("newthing:" + A(1), "kept words")
 x = await (await import(pathToFileURL(join(later, "index.js")).href)).tick(r.env, { pub: owner.pub, now: () => r.clock.t, log: () => {} }); rmSync(later, { recursive: true }); recs = []; const late1 = await throws(async () => { recs = await openCopy(x, r.get(x.id), owner.key); });
 ok("a page saved today opens a copy made later, with kinds of record it has never heard of", x.state === "ok" && !late1 && recs.some((y) => y.k === "newthing:" + A(1) && y.v === "kept words") && recs.some((y) => y.k === "tb:newer:1") && recs.some((y) => y.t === "newtable" && y.row && y.row.a === "row"), [x.state, x.why, late1]);
 ok("  and still refuses one whose counts don't add up", (await throws(() => openCopy({ ...x, kinds: { ...x.kinds, "newthing:": { ...x.kinds["newthing:"], n: 2 }, "acct:": { ...x.kinds["acct:"], n: x.kinds["acct:"].n - 1 } } }, r.get(x.id), owner.key))) === "count_differs");
+// payday's own note of what a week started from: without it a payday put back halfway would count carried pay twice
+{ const p = await rig(small); p.env.INBOX_DB.sq.exec("CREATE TABLE paysnap (week TEXT PRIMARY KEY, body TEXT NOT NULL, t INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)");
+  const row = p.env.INBOX_DB.sq.prepare("INSERT INTO paysnap VALUES (?, ?, ?, ?)"); row.run("2026-12-14", "", T0 - 7 * 86400, 1); row.run("2026-12-21", JSON.stringify({ t: T0, carry: { [A(1)]: 40000 } }), T0, 0);
+  const c = await p.go(), all = (d) => JSON.stringify(d.sq.prepare("SELECT * FROM paysnap ORDER BY week").all()), to = fakeEnv(p.clock);
+  ok("payday's saved copy is in it, a finished week's empty one too, and the copy is whole", c.state === "ok" && c.kinds["d1.paysnap"] && c.kinds["d1.paysnap"].n === 2, [c.state, c.why, c.skipped]);
+  await putBack(await openCopy(c, p.get(c.id), owner.key), to.env, { now: T0, apply: true }); ok("  and comes back the same", to.env.INBOX_DB.sq.prepare("SELECT name FROM sqlite_master WHERE name = 'paysnap'").get() && all(to.env.INBOX_DB) === all(p.env.INBOX_DB)); }
 // a copy whose contents its own list of kinds doesn't cover: forged in the test, everything else about it is in order
 const forged = async (list, kinds) => { const c = await sealKept(list, owner.pub, T0), f = Object.fromEntries(c.files); return throws(() => openCopy(kinds ? { ...c.man, kinds } : c.man, async (p) => f[p], owner.key)); };
 const fine = { k: "acct:" + A(1), v: "{}" };
