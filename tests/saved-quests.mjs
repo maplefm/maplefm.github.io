@@ -19,7 +19,9 @@ const sameClock = async () => { Date.now = NOW; const off = AT - NOW(), x = awai
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 const Q = ["Quest A", "Quest B", "Quest C", "Quest D"], GUIDE = JSON.stringify({ items: { Apple: {} }, ids: {}, mobimg: {}, quests: Q.map((q, k) => ({ id: 1001 + k, n: q, lv: 1, g: "Roger", gid: 3, a: "Maple Island", rep: 0, jobs: [0], pre: [], need: [], kill: [], exp: 2, meso: 0, fame: 0, get: [], end: 3, town: "Amherst" })) });
 const WORLD = { at: 1797000000, built: "2026-12-01", credit: "Made-up map data.", maps: { "Town A": { id: 1, name: "Town A", region: "Victoria Island", town: true, mobs: [], portals: [] } }, mobs: {}, cabs: [], vip: [], boats: [], scrolls: {}, pots: {}, first: {}, unreleased: 0 };
-const b = fx.attach(await pw[process.env.ENGINE || "chromium"].launch());
+// Everything a page asks for is answered by this test. Whatever it does not answer goes nowhere: a page that is closed in the middle
+// of a save still sends it, past the test, and that must not reach the real server
+const b = fx.attach(await pw[process.env.ENGINE || "chromium"].launch({ proxy: { server: "http://127.0.0.1:9" } }));
 async function ctx() {
   const c = await b.newContext({ viewport: { width: 1280, height: 900 } });
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
