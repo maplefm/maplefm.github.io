@@ -217,6 +217,8 @@ jobs:
           python3 tests/cutnames.py --board
           python3 tests/names-refresh.py
           python3 tests/unread-backing.py
+      - name: The partner's feed sends no counts, so its 1 never overrules a player's count
+        run: python3 tests/partner-count.py
       # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py

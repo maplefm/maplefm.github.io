@@ -1346,8 +1346,12 @@
     var seen = {}, L = [], who = {}, sellerLast = {}, itemLast = {}, chatSrc = new Map();   // chatSrc: who read each chat post
     // A shop row read as "4 for 133,333" when the same seller's same item at the same price was also read
     // as "1 for 133,333" is a misread bundle size; equipment never comes in bundles.
-    var oneSeen = {}, bundleSeen = {};
-    ordered.forEach(function (s) { s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p; if ((r.q || 1) === 1) oneSeen[k] = 1; else if (r.q >= 50) bundleSeen[k] = Math.max(bundleSeen[k] || 0, r.q); }); });
+    // The partner's feed never sends a count (Dec 25 2026: every one of his rows says 1), so his 1 is no reading: it
+    // never marks a player's "3 for 120,000" as a misread, and his row of that listing takes the count a player read
+    // (else the one listing became two, "1 for 120,000" among them), when every player read the same count.
+    var oneSeen = {}, bundleSeen = {}, countSeen = {}, noCount = function (s) { return !!OFF_LADDER_WHO[s.by || s.who || ""]; };
+    ordered.forEach(function (s) { var nc = noCount(s); s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p, q = r.q || 1; if (q === 1) { if (!nc) oneSeen[k] = 1; } else if (q >= 50) bundleSeen[k] = Math.max(bundleSeen[k] || 0, q); else (countSeen[k] || (countSeen[k] = {}))[q] = ((countSeen[k] || {})[q] || 0) + 1; }); });
+    var smallCount = function (k) { var c = countSeen[k], ks = c ? Object.keys(c) : []; return ks.length === 1 ? +ks[0] : 0; };   // players who disagree on the count set none
     // An item's usual bundle (Nov 30 2026, Black Friday Mystery Fashion Crate): crates sell in stacks of 11, and the
     // reader sometimes takes "11" for "1", so a stack at 1.2M became one crate at 1.2M. When an item is seen in the same
     // small bundle size 8+ times (and in at least 1 of 10 of its listings), a "1 for" listing priced over 4 times that bundle's price each, and right for the
@@ -1391,6 +1395,7 @@
         // The other way round for real bundles: arrows read once as 975 and once as 1 at the same price are the bundle.
         // A bundle of 50 or more is never a misread 1; only small counts ("4 for") fall back to 1.
         if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) qty = bundleSeen[sl + "|" + name + "|" + r.p];
+        else if (qty === 1 && noCount(s) && !oneSeen[sl + "|" + name + "|" + r.p] && smallCount(sl + "|" + name + "|" + r.p) && canStack(name, cat0)) qty = smallCount(sl + "|" + name + "|" + r.p);
         else if (qty > 1 && qty < 50 && (oneSeen[sl + "|" + name + "|" + r.p] || !canStack(name, cat0))) qty = 1;
         else if (qty >= 50 && !canStack(name, cat0)) qty = 1;
         else if (qty === 1 && usualBundle[name] && canStack(name, cat0)) { var ub = usualBundle[name], pe = r.p / ub.n; if (r.p > ub.each * 4 && pe >= ub.each / 2 && pe <= ub.each * 2) qty = ub.n; }
