@@ -928,6 +928,8 @@ button, .card, .cchip, .li, .pill, .tabs button, input, select { transition: bac
 .top-right .pill.adminpill { text-decoration: none; font-weight: 700; color: var(--accent, #6d3fd1); border-color: var(--accent, #6d3fd1); }
 .signpill .clubtag { margin-left: 2px; }
 @media (max-width: 640px) { .signpill #signtxt { display: none; } .signpill.in #signtxt { display: inline; } }
+/* a long Discord name ends in … on a phone, instead of making the page wider than the screen */
+@media (max-width: 640px) { .top-right .pill.signpill.in { box-sizing: border-box; min-width: 0; max-width: 100%; } .signpill.in > * { flex-shrink: 0; } .signpill.in #signtxt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 .roundbtn { border: 1px solid var(--line); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-sm); }
 .roundbtn:hover { border-color: var(--line2); }
 .menu, .fbox { border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
@@ -1317,6 +1319,24 @@ footer.clubfoot { padding-bottom: 96px; }
   .top-right .menu { top: 44px; right: 0; }
 }
 @media (max-width: 640px) { .top { position: relative; } }
+/* a phone zoomed past 160%: the logo, search and world buttons give way so the page is never wider than the screen.
+   Wider than it, the Safari of 2024 never finished laying out the page and nothing opened */
+@media (max-width: 240px) {
+  .top .brand { min-width: 0; padding-right: 42px; gap: 8px; }
+  .top .brand p, header.top .ssf { min-width: 0; }
+  .top .brand h1 { font-size: 1.35rem; }
+  .top-right .worldsw { min-width: 0; }
+  .top-right .worldsw button { min-width: 0; padding: 6px 4px; }
+  .top-right .worldsw button img { display: none; }
+}
+/* the Ko-fi line is wider than that with some letters: it wraps before the screen gets too narrow for it */
+@media (max-width: 240px) { .strip a.st.kofiline, .strip a.st.kofiline .kl-t { white-space: normal; min-width: 0; flex-shrink: 1; } }
+@media (max-width: 210px) {
+  .top .brand h1::before { display: none; }
+  .top .ssf { padding-left: 8px; }
+  .top .ssf .ssgo { padding: 0 8px; }
+  .top .signpill.unsaved .clubtag { display: none; }
+}
 
 /* ---- the item card opens big, over the board ---- */
 .sheetback, .hsph { display: none; }
@@ -2125,4 +2145,13 @@ body.sheet .side, body.bigcard .side { margin-bottom: var(--savebar); }
   .savebar .sbx { position: absolute; top: 0; right: 4px; }
   .savebar .sbtn:not(.two) { position: relative; z-index: 1; }
   :root.savebaron .drawer:not(.open) { display: none; }
+}
+/* a phone zoomed past 185%: the two big counts one under the other, so the page stays inside the screen (see .top above) */
+@media (max-width: 210px) {
+  .hero.v2 .plbl { min-width: 0; max-width: 100%; }
+  .hero.v2 .life .hsm { grid-template-columns: minmax(0, 1fr); }
+  .hero.v2 .life .hsm b { overflow-wrap: anywhere; }
+  .hero.v2 .plbl .plt, .hero.v2 .plbl .allitems { flex: 0 1 auto; white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; margin-left: 0; padding-left: 0; padding-right: 0; }
+  .strip .st, .strip .st * { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .clubfoot .sf-cols { grid-template-columns: minmax(0, 1fr); } .clubfoot .sf-cols a { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 }

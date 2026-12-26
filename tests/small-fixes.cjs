@@ -39,10 +39,8 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const m = /<a[^>]*href="([^"]+)"[^>]*>the market<\/a>/.exec(html);
       ok("\"the market\" opens the Player Market", m && m[1] === "/market.html", m && m[1]);
     }
-    // a phone zoomed to 200% (195 px wide): every shop in an item's list shows its seller, place and button apart. On a phone the
-    // page takes the width of its widest part, today the logo and the world buttons (219 px, more with wide letters): there the
-    // boxes stay inside the page. In a plain narrow window they stay inside 195 px. Until Dec 26 2026 this asked for 195 px on
-    // the phone too, and failed on a computer with wide letters though the list was right.
+    // a phone zoomed to 200% (195 px wide): every shop in an item's list shows its seller, place and button apart, and the page is as
+    // wide as the screen, on a phone and in a plain narrow window. Try it with wide letters too (FONTCONFIG_FILE): GitHub's are wider
     for (const how of ["phone", "desktop"]) {
       const c = await context(how), p = await c.newPage(); await p.setViewportSize({ width: 195, height: 422 });
       await p.goto("https://maplefm.gg/#item=Steely%20Throwing%20Knives", { waitUntil: "domcontentloaded" });
@@ -50,7 +48,7 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const r = await p.evaluate(() => [...document.querySelectorAll(".ip .lbuy .li")].filter((e) => e.offsetHeight).slice(0, 12).map((e) => {
         const L = e.getBoundingClientRect(), B = [".p", ".lshop", ".lwhere", ".lseen", ".lact"].map((k) => e.querySelector(k)).filter((x) => x && x.offsetHeight).map((x) => x.getBoundingClientRect()), s = e.querySelector(".lshop").getBoundingClientRect();
         return { name: Math.round(s.width), page: innerWidth, out: [L].concat(B).some((b) => b.right > innerWidth + 1 || b.right > L.right + 1), hit: B.some((a, i) => B.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)) }; }));
-      ok("at 200% zoom an item's shop list shows every seller, nothing on top of anything (" + (how === "phone" ? "phone" : "a 195 px window") + ")", r.length > 3 && r.every((x) => x.name >= 100 && !x.out && !x.hit && (how === "phone" || x.page === 195)), JSON.stringify(r.slice(0, 3)));
+      ok("at 200% zoom an item's shop list shows every seller, nothing on top of anything (" + (how === "phone" ? "phone" : "a 195 px window") + ")", r.length > 3 && r.every((x) => x.name >= 100 && !x.out && !x.hit && x.page === 195), JSON.stringify(r.slice(0, 3)));
       await c.close();
     }
     // Market Close when its report can't be reached, and when there really is none
@@ -240,6 +238,23 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
         await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(700); const now = await p.evaluate(() => scrollY); if (was < 200 || Math.abs(now - was) > 3) off.push(how + " after " + n + ": " + was + " to " + now);
       }
       ok(dev + " " + w + ": Back from an item leaves the list where it was", !off.length, off.join(", ")); await c.close();
+    }
+    // the front page zoomed far in: never wider than the screen, or older Safari doesn't open it at all
+    for (const w of [215, 211, 201, 195, 160, 130]) {
+      const c = await context("phone"), p = await c.newPage(); await p.setViewportSize({ width: w, height: 640 });
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector("tr[data-item]", { state: "attached", timeout: 20000 }).catch(() => {}); await p.waitForTimeout(400);
+      const r = await p.evaluate((w) => ({ wide: document.documentElement.scrollWidth - w, out: [...document.querySelectorAll(".top .worldsw button, .top #menubtn, .top .ssf input, .top .ssf button")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > w + 1); }).map((e) => e.textContent.trim() || e.id) }), w);
+      ok("the front page fits a screen " + w + " px wide", r.wide <= 0 && !r.out.length, r.wide + " px too wide, outside: " + r.out.join(", "));
+      await c.close();
+    }
+    // the longest Discord name of a signed-in Club member doesn't make the page wider than a phone either
+    for (const w of [390, 195, 130]) {
+      const c = await context("phone"), J = (o) => (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" }, body: JSON.stringify(o) });
+      await c.route(/^https:\/\/api\.maplefm\.gg\/me$/, J({ signedIn: true, account: { id: "900000000000000002", name: "W".repeat(32), club: true, watchers: [] } })); await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, J({ settings: {}, updated: 0 })); await c.route(/^https:\/\/api\.maplefm\.gg\/deals\/mega/, J({ world: "Windia", deals: [] }));
+      const p = await c.newPage(); await p.setViewportSize({ width: w, height: 640 }); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector(".signpill.in", { state: "attached", timeout: 20000 }).catch(() => {}); await p.waitForTimeout(400);
+      const r = await p.evaluate((w) => { const e = document.querySelector(".signpill.in"), b = e && e.getBoundingClientRect(), t = e && e.querySelector(".clubtag").getBoundingClientRect(); return { wide: document.documentElement.scrollWidth - w, in: !!b && b.right <= w && t.right <= b.right, name: e ? e.querySelector("#signtxt").textContent.length : 0 }; }, w);
+      ok("a member's 32-letter name fits a screen " + w + " px wide", r.wide <= 0 && r.in && r.name === 32, JSON.stringify(r));
+      await c.close();
     }
     // every share picture the quest route names exists in this checkout
     {
