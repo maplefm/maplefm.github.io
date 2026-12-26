@@ -71,9 +71,9 @@ EQUIP = set()              # items that are equipment with upgrade slots (itemdb
 HOVER_INFO = {}            # (hover key, t) -> (world, spot actually read or None, stats) of the read HOVERS/HOVERS_REAL hold
 SPELL_GAP = 1800           # (seconds) one shop's seller read under two spellings: the reads come within this of each other
 # letters the screen reader is known to confuse in seller names (in lower case, as listing keys hold them: capital I and
-# small l, small h and n). Owner, Dec 25 2026 (v27 question 2): only these join; digits and any other letter never do
+# small l, small h and n). Only these join; digits and any other letter never do
 LOOKALIKE = ({"i", "l"}, {"h", "n"})
-# the same answer: no changes to past weeks. Reads before the week of Dec 21 2026 keep the old rule (no join, and a
+# no changes to past weeks. Reads before the week of Dec 21 2026 keep the old rule (no join, and a
 # listing hovered in both worlds stays one)
 SPELL_FROM = int(datetime.datetime(2026, 12, 21, tzinfo=ET).timestamp())
 

@@ -1,8 +1,8 @@
 """One equipment read under two spellings of the seller earns once, and nothing else is joined.
 
-On Dec 24 and 25 one Zenith scanner read a shop twice and the seller came out with h for n, or capital I for small l,
-so credits.py saw two listings and gave the first-stats (hover) credit twice (3 reads, 6 credits). Owner, Dec 25 2026
-(v27 question 2): join only what the reader really confuses, never two honest sellers, and keep the worlds apart.
+A scanner can read one shop twice and the seller come out with h for n, or capital I for small l, so credits.py
+saw two listings and gave the first-stats (hover) credit twice. Join only what the reader really confuses, never two
+honest sellers, and keep the worlds apart.
 
 The rule: a read that repeats an earlier one by the same person, in the same known world, the same room and channel
 actually read, with the same item, price, bundle and stats, within 30 minutes, whose seller differs ONLY by letters the
@@ -63,7 +63,7 @@ ok("both spellings in one upload: one credit", h.get("SynScan") == 1, h)
 h = pair("SynSeIler", "SynSeller", x={"SLOTS": 7, "WATK": 40}, b_x=STATS)
 ok("the same stats, one read without \"no upgrades used\": one credit", h.get("SynScan") == 1, h)
 
-# 2. two honest sellers: never joined (owner's condition), same gear, same room, within 30 minutes
+# 2. two honest sellers: never joined, same gear, same room, within 30 minutes
 h = pair("Hero12", "Hero13", gap=300)
 ok("names one digit apart (Hero12, Hero13), 5 minutes: two credits", h.get("SynScan") == 2, h)
 h = hovers([doc("SynScan", NOW, [row(NOW, "Hero12"), row(NOW, "Hero13")])])
