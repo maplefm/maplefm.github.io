@@ -102,6 +102,9 @@ async function use(ctx, opts) {
       // the server's own time, asked for since Dec 23 2026 when a page opens (assets/board.js, clockAsk). It is never market
       // data, so no pack holds it: the server would have given the time it was, which here is the pack's clock
       if (!e && k === "https://api.maplefm.gg/data/sig") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ at: ix.at + (Date.now() - T0) }), headers: cors });
+      // the second place the page looks for the newest upload's stamp, only when the server's answer above came without one:
+      // no pack holds it, so it stays unanswered as before, and how fast the machine under the test is no longer decides if that counts
+      if (!e && k === "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/live.sig") return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"no stamp in a recorded pack"}', headers: cors });
       if (!e && LATER[k] && ix.at < LATER[k]) return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not yet on the site when the pack was recorded"}', headers: cors });
       if (!e) { missed.push(k); return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not in the fixture pack"}', headers: cors }); }
       return r.fulfill({ status: e.status, contentType: e.type, body: e.bytes ? body(ix, e) : "", headers: cors });
