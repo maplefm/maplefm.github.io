@@ -312,14 +312,6 @@ jobs:
         run: python3 tests/deals-partner-cap.py
       - name: Mega Deals tab feed is for holders only
         run: node tests/mega-feed-worker.mjs
-      - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
-        env:
-          FIXTURE: market-a
-        # the two halves side by side: one after the other they'd take the job over its limit. Each one's result counts
-        run: |
-          PART=builds node --experimental-sqlite tests/saved-quests.mjs > "$RUNNER_TEMP/builds.txt" 2>&1 & p=$!
-          a=0; PART=marks node --experimental-sqlite tests/saved-quests.mjs || a=$?
-          b=0; wait $p || b=$?; cat "$RUNNER_TEMP/builds.txt"; exit $((a | b))
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed
@@ -498,7 +490,7 @@ jobs:
     concurrency:
       group: market-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 35       # Dec 22 2026: the job runs 24-25 min and the limit alone cut the report-only steps at its end on several PRs. More time, no test dropped; a hung step still stops at 35
+    timeout-minutes: 55       # Dec 26 2026: 29-33 min, and some 10 more with the saved quests step from the smoke job. Dec 22 2026: the job ran 24-25 min and the limit alone cut the report-only steps at its end on several PRs. More time, no test dropped; a hung step still stops at 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -620,6 +612,15 @@ jobs:
           node tests/item-link-world.cjs desktop
       # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
       # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
+      - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
+        env:
+          FIXTURE: market-a
+        # Dec 26 2026: moved here from the smoke job, which reached its own 60 minutes with it. Same step, same data.
+        # the two halves side by side: one after the other they'd take the job over its limit. Each one's result counts
+        run: |
+          PART=builds node --experimental-sqlite tests/saved-quests.mjs > "$RUNNER_TEMP/builds.txt" 2>&1 & p=$!
+          a=0; PART=marks node --experimental-sqlite tests/saved-quests.mjs || a=$?
+          b=0; wait $p || b=$?; cat "$RUNNER_TEMP/builds.txt"; exit $((a | b))
       - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
         continue-on-error: true
         env:
