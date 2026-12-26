@@ -236,6 +236,8 @@ jobs:
           which tesseract || (sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr)
           python3 tests/scan-first.py
           python3 tests/watcher-world.py
+          python3 tests/fmwatcher-shop-anywhere.py
+          python3 tests/fmwatcher-browser-send.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
       - name: A sold slot resent on a later day is one sale
