@@ -2139,12 +2139,26 @@
           else if (Math.abs(Math.log(i.typ / o.typ)) < Math.log(1.15) && o.n >= 4 && i.n >= 4) i.flags.push("Typical matches the " + t + " tier almost exactly, which usually means tiers got mixed up");
         });
       }
+      // An equip priced from clean copies is judged against clean copies, like with like. Streams
+      // can't read stats, so for it check 2 would set a clean price against a mixed one: it is skipped. Check 3 compares
+      // the clean price with last week's clean copies, not with every copy (Work Gloves: 1,899 clean against a mixed 500K).
+      // Only when last week has 3 or more clean copies to compare with: with fewer, both checks stay as they were, so a
+      // price with nothing like it to check against is still doubted the old way.
+      var oldOf = function (clean) { return i.all.filter(function (x) { return !x.b && now - x.t > 4 * DAY && now - x.t <= 11 * DAY && (!clean || cleanCopy(i, x)); }).map(function (x) { return x.u; }); };
+      var likeClean = cleanTyp(i), old = likeClean ? oldOf(true) : [];
+      if (old.length < 3) { likeClean = false; old = oldOf(false); }
       // 2. our watchers and the streams disagree by more than 2x
       var mine = recent.filter(function (x) { return !x.stream; }).map(function (x) { return x.u; }), strm = recent.filter(function (x) { return x.stream; }).map(function (x) { return x.u; });
-      if (mine.length >= 3 && strm.length >= 3) { var a = median(mine), b = median(strm); if (Math.max(a, b) > 2 * Math.min(a, b)) i.flags.push("Our watchers see about " + short(a) + " but streams see about " + short(b)); }
+      if (!likeClean && mine.length >= 3 && strm.length >= 3) { var a = median(mine), b = median(strm); if (Math.max(a, b) > 2 * Math.min(a, b)) i.flags.push("Our watchers see about " + short(a) + " but streams see about " + short(b)); }
       // 3. typical jumped or crashed more than 2.5x in a week
-      var old = i.all.filter(function (x) { return !x.b && now - x.t > 4 * DAY && now - x.t <= 11 * DAY; }).map(function (x) { return x.u; });
       if (old.length >= 3 && i.typN >= 3) { var r = i.typ / median(old); if (r > 2.5 || r < 0.4) i.flags.push("Typical is " + (r > 1 ? r.toFixed(1) + "x" : Math.round((1 - r) * 100) + "% under") + " what it was last week (" + short(median(old)) + ")"); }
+      // The members' deal strip and its pings keep the doubt as it was before clean prices were judged by clean copies:
+      // checks 2 and 3 against every copy. i.checkDeals is set only where that differs from i.check, and only the strip reads it.
+      var dealDoubt = false;
+      if (likeClean) {
+        if (mine.length >= 3 && strm.length >= 3 && Math.max(median(mine), median(strm)) > 2 * Math.min(median(mine), median(strm))) dealDoubt = true;
+        var oldAll = oldOf(false); if (oldAll.length >= 3 && i.typN >= 3) { var r0 = i.typ / median(oldAll); if (r0 > 2.5 || r0 < 0.4) dealDoubt = true; }
+      }
       // 4. everyone is listing well under typical: typical is stale, the "deals" are just today's price
       var ask = i.asks.filter(function (x) { return now - x.t <= DAY && !x.chat && !x.spot; }), sellers = {};
       ask.forEach(function (x) { sellers[String(x.s).toLowerCase()] = x.u; });
@@ -2157,12 +2171,15 @@
       // 6. an item sold in known stacks whose prices don't say which listings are stacks (BUNDLE_KIN)
       if (KIN_UNCLEAR[i.item]) i.flags.push("Sold in stacks of " + KIN_SIZE[i.item] + ", and these prices don't show which listings are one and which are a stack");
       i.check = i.flags.filter(function (f) { return !/^Rough price/.test(f); }).length > 0;
+      if (dealDoubt && !i.check) i.checkDeals = true;
     });
   }
 
   // A price the site states as a fact: 3+ sales, nothing flagged, not rough, not a lead. Anything else shows a range
   // or nothing in the places that headline a number (mover, Popular, NPC badge, Big sales, deals, bots).
   function firm(i) { return !!i && i.kind === "sale" && !i.check && !i.unreadTyp && i.conf !== "lead" && (i.salesN || 0) >= 3; }
+  // the same for the members' deal strip, with the doubt it had before clean prices were judged by clean copies
+  function firmDeals(i) { return firm(i) && !i.checkDeals; }
   window.fmCheapNow = function (n, at) { var i = D && D.byName[n]; if (!i) return null; var c = cheapestNow(i, at || i.bestAt || Date.now()); return c ? { u: c.u, q: c.q || 1, t: c.t, s: c.s } : null; };
   window.fmFirm = function (n) { return D ? firm(D.byName[n]) : null; };
 
@@ -7454,9 +7471,9 @@ function holdNote(seen, post, bits, t, open, rec) {
       var off = ref ? 1 - l.u / ref : 0;
       var r = { l: l, typ: ref, off: off, profit: 0, why: "", check: false, roll: g };
       if (npcGain >= 1000 && npcGain >= flip) { r.profit = npcGain; r.why = "NPC buys at " + M(vp); }
-      else if (i.typ && i.kind === "sale" && sold7 >= 3 && off >= 0.25 && flip >= MINPROF && (g != null || firm(i))) {   // a flagged, rough or thin price is never a deal
+      else if (i.typ && i.kind === "sale" && sold7 >= 3 && off >= 0.25 && flip >= MINPROF && (g != null || firmDeals(i))) {   // a flagged, rough or thin price is never a deal
         if (i.equip && g == null) r.lowFlip = i.bands ? (i.bands.lo * (1 - FASTPCT / 100) - l.u) * q : null;
-        r.profit = flip; r.why = Math.round(off * 100) + "% under " + M(ref) + (i.equip ? (g == null ? " if average roll" : g === 0 ? " for an average roll" : " for a " + (g > 0 ? "+" : "") + g + " roll") : ""); r.check = off > 0.85 || (l.chat && off > 0.7) || i.check || (i.equip && g == null && i.unreadTyp);
+        r.profit = flip; r.why = Math.round(off * 100) + "% under " + M(ref) + (i.equip ? (g == null ? " if average roll" : g === 0 ? " for an average roll" : " for a " + (g > 0 ? "+" : "") + g + " roll") : ""); r.check = off > 0.85 || (l.chat && off > 0.7) || i.check || i.checkDeals || (i.equip && g == null && i.unreadTyp);
         // the going rate, not a deal: 3 or more other sellers in the last day ask within 25% of this price
         var near = {}; i.asks.forEach(function (x) { if (x !== l && now - x.t <= DAY && !x.chat && Math.abs(Math.log(x.u / l.u)) < Math.log(1.25)) near[String(x.s).toLowerCase()] = 1; });
         delete near[String(l.s).toLowerCase()];

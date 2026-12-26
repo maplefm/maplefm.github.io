@@ -389,6 +389,8 @@ jobs:
         run: python3 tests/bundle-kin.py
       - name: A name cut to a letter of its last word is not guessed when several items share the rest
         run: python3 tests/cut-last-word.py
+      - name: "An equip priced from clean copies is doubted only against clean copies; the deal strip keeps its old doubt"
+        run: python3 tests/clean-price-check.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
