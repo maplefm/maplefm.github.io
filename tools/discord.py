@@ -219,6 +219,26 @@ def mz(n):
     """an amount with the meso coin"""
     return f"{meso(n)} {coin()}"
 
+def short(n, up=False):
+    """3.2M, 69.7K, 950: for a post's title. A profit is cut down and a price (up) rounded up, so a title never promises
+    more than the post says"""
+    n = max(0, int(n or 0))
+    for at, u, over in ((1000000000, "B", 999000001), (1000000, "M", 999001), (1000, "K", 1000)):
+        if n < (over if up else at): continue
+        d = 0 if n >= 100 * at else 1 if n >= 10 * at else 2
+        cut = (n * 10 ** d + (at - 1 if up else 0)) // at
+        return (f"{cut / 10 ** d:.{d}f}".rstrip("0").rstrip(".") if d else str(cut)) + u
+    return str(n)
+
+# A Mega Deal's own post is found in a list of titles, and a phone cuts a title at its end: the estimated profit stands first.
+# The world isn't in it, each world has its own #mega-deals. "before fees" is the post's first line
+DEAL_TITLE = 90
+def deal_title(name, p, q, flip):
+    first, rest = f"+{short(flip)} est. profit · ", f" · {short(p, True)}" + (f" each ×{q}" if q > 1 else "")
+    room = DEAL_TITLE - len(first) - len(rest)
+    name = str(name or "?")
+    return first + (name if len(name) <= room else name[:room - 1].rstrip() + "…") + rest
+
 def tier(n):
     for at, name in TIERS:
         if n >= at: return name
@@ -1440,7 +1460,7 @@ def job_deals(data_dir, summary_path, state_path):
         roll = (f"\nSold {r['rolln']} in 14 days: **{plain(r['roll'], 60)}**, median {mz(int(it['typ']))}" if r.get("line")
                 else f" · **{plain(r['roll'], 40)}**, typical for this grade from {r['rolln']} sales" if r.get("roll") else "")
         line = (f'**{plain(shown(r.get("i")), 64)}**' + (f" ×{q}" if q > 1 else "") + f" listed at **{meso(int(r['p']))}** {coin()}" + (" each" if q > 1 else "")
-                + f"\n**+{meso(int(flip))}** {coin()} to flip · {int(round(off * 100))}% under " + ("its line" if r.get("line") else f"{'Sells for' if (it.get('v2') or {}).get('live') else 'typical'} {mz(int(it['typ']))}") + roll)
+                + f"\nEst. profit before fees **{meso(int(flip))}** {coin()} · {int(round(off * 100))}% under " + ("its line" if r.get("line") else f"{'Sells for' if (it.get('v2') or {}).get('live') else 'typical'} {mz(int(it['typ']))}") + roll)
         mgw = MEGA_WORD.get(r.get("mg") or "") if r.get("chat") else None
         if r.get("chat"):
             where = (mgw.capitalize() if mgw else "Trade chat") + ((", CH " + str(int(r["c"]))) if str(r.get("c") or "").isdigit() else "")
@@ -1455,7 +1475,7 @@ def job_deals(data_dir, summary_path, state_path):
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         LAST.clear()
-        done = post("mega_deals", embeds=[emb], thread=f'{shown(r.get("i"))} · {meso(int(r["p"]))}' + (f" ×{q}" if q > 1 else ""), once=True, until=when["start"] + DEAL_WIN)
+        done = post("mega_deals", embeds=[emb], thread=deal_title(shown(r.get("i")), int(r["p"]), q, flip), once=True, until=when["start"] + DEAL_WIN)
         how = "failed" if LAST.get("unsent") else LAST.get("status") or ("delivered" if done else "failed")
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
         e = next((x for x in feed if isinstance(x, dict) and x.get("key") == key and x.get("tries")), None)

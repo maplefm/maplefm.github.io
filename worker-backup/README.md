@@ -40,7 +40,7 @@ Putting real records back is always the owner's separate decision. `tools/recove
 - It removes nothing the copy doesn't have. Before it writes over anything, it seals what is there now (a player may have saved since the copy) with the same key, stores it under `accounts-backup/before/<id>/`, opens it again, and only then writes. If that fails, nothing is written. To undo: the same command with `--copy <id>`.
 - A record that changes again after that is left alone and counted. Run it again.
 - `before/` is never cleaned up by itself, the bucket lock doesn't cover it, and the hourly watch doesn't look at it.
-- One player: `recover.mjs one ACCOUNT_ID`. Their lists go back as the newest save, or their own devices would put the damaged ones back.
+- One player: `recover.mjs one ACCOUNT_ID`. Their lists, quests, builds and alerts go back as the newest save, or their own devices would put the damaged ones back. Pay, claims and shop listings stay as they are now, unless `--everything` is added (the owner's decision).
 - Everything: create a new store and database, name them in the config, `recover.mjs all --apply`, check, then point the site server at them. It refuses stores that already hold accounts, unless `--over-live` is added (the owner's decision).
 - The database alone, last 30 days: Cloudflare's Time Travel is quicker.
 

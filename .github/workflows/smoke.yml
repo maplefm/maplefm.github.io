@@ -149,6 +149,9 @@ jobs:
           node tests/maple-island-faults.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
+      # Dec 25 2026: one Hamburger listed for 1 meso made healing free on Zenith, and mesos an hour too high
+      - name: Mesos an hour count a potion price that can be trusted
+        run: node tests/potion-price.cjs /tmp/world.json
       # Dec 22 2026: Back between maps, shared routes, quest links under the top bar, and the
       # item window's Full page in Zenith. Uses /tmp/world.json from the step above.
       - name: Back, shared links and the top bar keep the visitor's place (maps, routes, quest links, Zenith item window)
@@ -413,6 +416,7 @@ jobs:
       - name: "The Shops page and the player market compare a price only with one that is known and alike"
         run: |
           node tests/shop-copy-page.cjs chromium
+          node tests/shop-still.cjs chromium
           node tests/market-unsure-price.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
@@ -526,7 +530,9 @@ jobs:
           FIXTURE: market-a
         run: node tests/phone-taps.cjs phone,side,desk
       - name: The tabs on a phone page don't push the cards down when they arrive
-        run: node tests/phone-tabs-still.cjs
+        run: |
+          node tests/phone-tabs-still.cjs
+          node tests/foot-still.cjs
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
@@ -577,6 +583,15 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-b1.cjs
+      - name: Every item card has Watch, Sell list and Log a trade, and equipment Stat alert
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-card-buttons.cjs
+      # until Dec 23 2026 the trade form opened behind the item card: the button was there and seemed to do nothing
+      - name: The buttons under an item card do what they say (Log a trade opens in front, Back returns to the item)
+        env:
+          FIXTURE: market-a
+        run: node tests/item-card-actions.cjs phone desktop
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a
@@ -834,7 +849,7 @@ jobs:
           FIXTURE: market-a
         run: |
           PHONE=1 node --experimental-sqlite tests/save-warning.mjs
-          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert survive
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert cardbuttons survive
       - name: "Every other button that saves something says so when it did not (Earn, training build, player market, quest reports)"
         run: PHONE=1 node tests/save-everywhere.mjs && node --experimental-sqlite tests/market-lost.mjs
       - name: Small faults stay fixed (crew link, scan page market link, Market Close load failure, quest route on phones, damaged item links, share picture)

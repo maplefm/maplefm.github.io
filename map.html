@@ -292,7 +292,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function defDay(d) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + " " + (+m[3]) : "latest"; }
   function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
   function secs(t) { t = Math.round(t); return t < 60 ? t + "s" : Math.floor(t / 60) + "m " + (t % 60 < 10 ? "0" : "") + (t % 60) + "s"; }
-  var W = null, NOTES = null, PRICE = {}, MAPS = {}, PAGES = [], BYID = {}, MOBX = {}, EQUIP = {};
+  var W = null, NOTES = null, PRICE = {}, FIRM = {}, MAPS = {}, PAGES = [], BYID = {}, MOBX = {}, EQUIP = {};
   var SORT = "exp"; try { SORT = localStorage.getItem("fm-train-sort") || "exp"; } catch (e) {}
   // the two switches on Where to train, and the map row that is open
   var TF = { one: false, crowd: false }; try { TF = Object.assign(TF, JSON.parse(localStorage.getItem("fm-train-f") || "{}")); } catch (e) {}
@@ -353,10 +353,13 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (E > A * (1 + f)) c = Math.min(0.03, Math.max(0.02, Math.exp((A - E) / 18) * 0.03)); else { var q = E / A; c = q <= 1 - f ? 1 : q >= 1 + f ? 0 : (1 + f - q) / (2 * f); }
     return { dmg: dmg, hit: c + (1 - c) * 0.08 };
   }
-  // cheapest HP and MP right now: the lower of the NPC price and the Free Market typical, per point restored
+  // cheapest HP and MP right now: the lower of the NPC price and the Free Market typical, per point restored. A Free Market
+  // price counts here only when the board calls it firm: one Hamburger listed for 1 meso made healing free (Dec 2026).
+  // Nor under a quarter of what the shops charge: then three sold for 1 meso, a gift and not a supply
+  function firm(r) { return r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return String(f).indexOf("Rough price") === 0; }); }
   function bestPot(kind) {
     var best = null;
-    Object.keys(W.pots).forEach(function (n) { var p = W.pots[n]; if (!p[kind] || p.pct) return; var fm = PRICE[n], price = Math.min(p.npc || 1e9, fm || 1e9); if (price >= 1e9) return; var per = price / p[kind]; if (!best || per < best.per) best = { name: n, per: per, price: price, fm: fm && fm < (p.npc || 1e9) }; });
+    Object.keys(W.pots).forEach(function (n) { var p = W.pots[n]; if (!p[kind] || p.pct) return; var fm = FIRM[n]; if (fm * 4 < p.npc) fm = 0; var price = Math.min(p.npc || 1e9, fm || 1e9); if (price >= 1e9) return; var per = price / p[kind]; if (!best || per < best.per) best = { name: n, per: per, price: price, fm: fm && fm < (p.npc || 1e9) }; });
     return best || { name: "Red Potion", per: 0.5, price: 50 };
   }
 
@@ -386,17 +389,27 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   function saveBuild(b) {
     if (turned()) { ACCT.signedIn = false; ACCT.out = true; NEWB = false; }   // made after someone signed in or out: asked about
-    if (ACCT.signedIn && !ours()) { BUILD = b; EDITED = NEWER = true; BHERE = false; return someoneElse(); }
+    if (ACCT.signedIn && !ours()) { BUILD = b; EDITED = NEWER = true; BHERE = false; only(""); return someoneElse(); }
     // the sign-in in this browser is still the one this page opened with, and it is this build's player: nothing to doubt, also
     // while the account can't be reached
     var sure = !ACCT.out && !!holder() && holder() === (ACCT.signedIn ? BID : marked("fm-build-out") ? "" : marked("fm-build-acct"));
-    BUILD = b; EDITED = NEWER = true; if (ACCT.signedIn ? marked("fm-build-out") && !aside("?" + Date.now()) : !sure && !unnamed()) { BHERE = false; return sendBuild(); }
+    BUILD = b; EDITED = NEWER = true; if (ACCT.signedIn ? marked("fm-build-out") && !aside("?" + Date.now()) : !sure && !unnamed()) { BHERE = false; only(""); return sendBuild(); }
     if (ACCT.signedIn) mark("fm-build-out", "");   // another tab changed it signed out: that one is kept for the question
     if (sure) { MEM = ""; mark("fm-build-dbt", ""); }
     else if (ACCT.signedIn && BID) { var d = doubt(); MEM = JSON.stringify({ was: d ? d.was : snap(), t: Date.now() }); mark("fm-build-dbt", MEM); if (marked("fm-build-dbt") === MEM) MEM = ""; }
-    try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; } catch (e) { BHERE = false; } mark("fm-build-mode", MODE); var now = Date.now(); mark("fm-build-wait", now);
+    try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; ONLY = null; } catch (e) { BHERE = false; only(sure ? holder() : ""); } mark("fm-build-mode", MODE); var now = Date.now(); mark("fm-build-wait", now);
     MADE = TOK && !turned() ? { b: JSON.stringify(b), t: now, at: marked("fm-build-acct") === holder() ? marked("fm-build-at") : "", first: !BID } : null;
     if (!turn()) sendBuild();
+  }
+  // ONLY: a change the browser had no room for and no account has yet, so it is on this page and nowhere else. who: the player it
+  // is known to be of, or "". at: fm-build-at when it was made
+  var ONLY = null;
+  function only(who) { ONLY = { b: JSON.stringify(BUILD), who: who, at: +marked("fm-build-at") }; }
+  // the page has met an account: the change goes there if it is that player's and nothing was saved there since. If not, it is kept
+  // for the question, and without room for that it stays on the page, which goes on saying so
+  function onlyHere(j) {
+    if (ONLY.who && ONLY.who === String(j.id) && holder() === ONLY.who && !(j.build && j.build.job && (j.build.updated || 0) > ONLY.at)) { BID = ONLY.who; ACCT.signedIn = true; ACCT.out = BFAIL = false; return sendBuild(); }
+    if (keep(ONLY.b)) return location.reload(); failed();
   }
   // Which build is newer, this device's or the account's? fm-build-at: when the account last had this very build.
   // fm-build-wait: when it was changed here since, until the account says yes. fm-build-acct: whose account that is.
@@ -427,6 +440,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (k) { WAITING = Math.min(old || WAITING || Date.now(), Date.now()); if (!old) mark("fm-bwait-at", WAITING); } else if (ACCT.synced) { WAITING = 0; mark("fm-bwait-at", ""); }
     if (k === was && k && !tried) { var x = b.querySelector("span"), l = saveLine(k); if (x && x.textContent !== l) { x.textContent = l; tall(); } return; }
     if (!k && (!was || was === "ok" || !ACCT.synced)) return;   // a new try on its way: what the strip says is still true
+    if (!k && whose()) { b.hidden = true; b.dataset.k = ""; return tall(); }   // the player is asked about a build: it can be the one that wasn't saved
     if (!k) k = "ok";   // it was not saved, and now the account has confirmed it
     var head = tried && k !== "ok" && k !== "out" ? "Still not saved" : { late: "Not saved to your account yet", out: "You're signed out", gone: "This browser is out of space", ok: "Saved to your account" }[k], line = saveLine(k), at = b.contains(document.activeElement);
     b.dataset.k = k; b.hidden = false; b.className = "savebar" + (k === "ok" ? " ok" : ""); b.textContent = ""; clearTimeout(SAVED);
@@ -438,7 +452,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   var PRESSED = false;   // "Try again" was pressed, so a failure is told as one
   function again() {
-    clearTimeout(BTIMER); if (!BHERE && BUILD && (ACCT.signedIn ? ours() : unnamed())) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; } catch (e) {}
+    clearTimeout(BTIMER); if (!BHERE && BUILD && (ACCT.signedIn ? ours() : unnamed())) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; ONLY = null; } catch (e) {}
     if (ACCT.signedIn) sendBuild(); else loadAccountBuild();
   }
   function failed() {
@@ -553,6 +567,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
         SENDB = false; if (!j) return failed();
         BFAIL = false; BTRY = 0; clearTimeout(BTIMER);
         var asked = TOK ? keptBuilds().filter(function (x) { return x.o["fm-build"] === b; }) : []; asked.forEach(function (x) { mark(x.k, ""); }); if (asked.length && TAB === "train") renderTrain();   // another tab set this very change aside meanwhile: it is on its account now, nothing to ask
+        if (ONLY && ONLY.b === b) ONLY = null;
         if (!ours()) return;   // what is kept here is someone else's by now
         if (+w > +marked("fm-build-last")) mark("fm-build-last", w);
         if (j.build && (!BHERE || marked("fm-build-wait") || marked("fm-build") === b)) mark("fm-build-at", j.build.updated);   // not for an older build another tab put here
@@ -635,6 +650,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       return Promise.race([fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }), new Promise(function (y, n) { setTimeout(n, 15000); })]).then(function (r) { return r.json(); }).then(function (m) { if (m.signedIn && m.account) j.id = String(m.account.id); return j; }).catch(function (e) { if (marked("fm-build-acct")) throw e; return j; });
     }).then(function (j) {
       if (!j.signedIn) { ACCT.out = true; NEWB = false; buildSaid(); return; }
+      if (ONLY) return onlyHere(j);
       latest(); left(j.id || "!"); whoseBuild(j); if (!mineNow(j.id || "!")) return;
       mark("fm-build-out", ""); BOLD = NEWB = false; if (!j.id) mark("fm-build-acct", "");
       ACCT.signedIn = true; ACCT.out = false; BFAIL = false; BID = String(j.id || ""); NEWER = false; mark("fm-build-dbt", ""); putBack(BID);
@@ -1304,7 +1320,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     // one row per monster: the game lists some spawn groups twice ("Iron Hog x12" and "Iron Hog x1")
     PAGES.forEach(function (pg) { var m = MAPS[pg], by = {}, out = []; (m.mobs || []).forEach(function (x) { if (by[x[0]]) by[x[0]][1] += x[1]; else { by[x[0]] = [x[0], x[1]]; out.push(by[x[0]]); } }); m.mobs = out; });
     W.first0 = Object.keys(W.first || {}).map(function (k) { return W.first[k]; }).sort()[0] || "";
-    ((res[2] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if (r.equip) EQUIP[r.item] = 1; } });
+    ((res[2] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if (firm(r)) FIRM[r.item] = r.typ; if (r.equip) EQUIP[r.item] = 1; } });
     $("credit").textContent = W.credit + " Training notes summarize what players report; potion costs are estimates.";
     var recent = PAGES.filter(function (p) { return MAPS[p].since && MAPS[p].since > W.first0 && Date.now() - Date.parse(MAPS[p].since) < 14 * 864e5; });
     $("newmaps").textContent = PAGES.length + " maps" + (recent.length ? " · new lately: " + recent.slice(0, 6).join(", ") : "") + ". Updated " + W.built + ".";

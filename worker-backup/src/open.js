@@ -63,6 +63,11 @@ export function oneAccount(records, id) {
   return { mine, linked };
 }
 
+// What a player saved: lists, quests, builds and alerts. The rest of an account (pay, claims, shop listings) moves on
+// with other people and must not be turned back together with a list.
+const LISTS = new Set(["settings:", "quests:", "build:", "alerts:", "settings", "settings_old"]), kindOf = (r) => (r.k != null ? r.k.slice(0, r.k.indexOf(":") + 1) : r.t);
+export function savedLists(mine) { const lists = [], rest = new Map(); for (const r of mine) { const k = kindOf(r); if (LISTS.has(k)) lists.push(r); else rest.set(k, [...(rest.get(k) || []), r]); } return { lists, rest }; }
+
 const ident = (s) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? '"' + s + '"' : bad("record_damaged"));
 // What writing this record would replace, in the copy's own form. A database row is replaced when it shares any unique key.
 async function current(r, target, keys) {
@@ -74,12 +79,15 @@ async function current(r, target, keys) {
   const db = target.INBOX_DB, t = ident(r.t), out = new Map();
   if (!keys.has(r.t)) {
     const cols = (await db.prepare(`PRAGMA table_info(${t})`).all()).results.filter((c) => c.pk).map((c) => c.name), sets = cols.length ? [cols] : [];
-    for (const x of (await db.prepare(`PRAGMA index_list(${t})`).all()).results.filter((x) => x.unique)) { const c = (await db.prepare(`PRAGMA index_info(${ident(x.name)})`).all()).results.map((y) => y.name); if (c.length && c.every(Boolean)) sets.push(c); }
+    for (const x of (await db.prepare(`PRAGMA index_list(${t})`).all()).results.filter((x) => x.unique)) { const c = (await db.prepare(`PRAGMA index_info(${ident(x.name)})`).all()).results.map((y) => y.name); if (!c.length || !c.every(Boolean)) continue;
+      // unique for some rows only (... WHERE state = 'open'): two rows outside that rule can share the value, neither replaces the other
+      const sql = x.partial ? ((await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").bind(x.name).first()) || {}).sql : ""; sets.push(Object.assign(c, { only: x.partial ? /\bWHERE\b([\s\S]*)$/i.exec(sql || "")?.[1] || bad("record_damaged") : "" })); }
     keys.set(r.t, sets);
   }
   for (const set of keys.get(r.t)) {
     if (set.some((c) => r.row[c] == null)) continue;
-    for (const row of (await db.prepare(`SELECT * FROM ${t} WHERE ${set.map((c) => ident(c) + " = ?").join(" AND ")}`).bind(...set.map((c) => r.row[c])).all()).results) out.set(JSON.stringify(row), { t: r.t, row });
+    if (set.only) { const cols = Object.keys(r.row); if (!(await db.prepare(`SELECT 1 AS yes FROM (SELECT ${cols.map((c) => "? AS " + ident(c)).join(", ")}) WHERE ${set.only}`).bind(...cols.map((c) => r.row[c])).first())) continue; }
+    for (const row of (await db.prepare(`SELECT * FROM ${t} WHERE ${set.map((c) => ident(c) + " = ?").join(" AND ")}${set.only ? ` AND (${set.only})` : ""}`).bind(...set.map((c) => r.row[c])).all()).results) out.set(JSON.stringify(row), { t: r.t, row });
   }
   return [...out.values()];
 }

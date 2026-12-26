@@ -445,7 +445,9 @@ def build(world, guide, summary, notes, out, zenith=None):
         best = None
         for n, p in POTS.items():
             if not p.get("hp") or p.get("pct"): continue
-            price = min(p.get("npc") or 1e9, PRICE.get(n) or 1e9)
+            fm, npc = PRICE.get(n) or 1e9, p.get("npc") or 1e9
+            if p.get("npc") and fm * 4 < npc: fm = 1e9   # three Hamburgers sold for 1 meso are gifts, not a supply: the shops charge 350
+            price = min(npc, fm)
             if price >= 1e9: continue
             per = price / p["hp"]
             if not best or per < best[1]: best = (n, per)
