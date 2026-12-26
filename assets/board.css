@@ -1581,6 +1581,13 @@ td:has(> .lgt) { white-space: nowrap; }
 /* a Discord link's listing or sale (Nov 29 2026): first in its list, a gold bar and wash that fade over 6.5 s. The
    board's redraws re-add the class with a negative delay, so the fade carries on where it was instead of restarting */
 /* Dec 5 2026: it stays lit while the card is open, labelled From Discord, after two pulses */
+/* the shop of the deal that was pressed (Dec 25 2026) */
+.li.came, .b2-shop.b2-came { background: var(--gold-soft); box-shadow: inset 5px 0 0 var(--gold); }
+:root:not([data-theme="dark"]) .li.came { --up: #0b6847; }   /* the greens stay readable on the gold */
+.li.camegone small { grid-column: 1 / -1; color: var(--ink); font-size: .84rem; font-style: normal; font-weight: 700; } .b2-empty.b2-gone { color: var(--ink); }
+/* with an item open the button "Top" would lie on its shops, and scroll the hidden list behind them */
+body.sheet .sn-top, body.bigcard .sn-top { display: none; }
+.li .lshop .camet, .b2-shop .b2-camet { display: block; width: max-content; color: var(--ink); font-size: .75rem; font-weight: 800; }
 .li.linkhit { position: relative; background: var(--gold-soft); box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold); animation: linkpulse 1.3s ease-out 2; }
 .li.linkhit::after { content: "From Discord"; position: absolute; bottom: 3px; right: 8px; font-size: .62rem; font-weight: 800; line-height: 1.5; padding: 0 8px; border-radius: 999px; background: var(--gold); color: #1b1430; pointer-events: none; }
 @media (min-width: 700px) { .li.linkhit::after { bottom: auto; right: auto; top: 3px; left: 14px; } }
