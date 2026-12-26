@@ -111,6 +111,9 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      # Dec 26 2026: a long item name in the "Biggest sale" tile made /windia/ wider than a narrow phone
+      - name: World pages fit a narrow phone whatever the item is called
+        run: node tests/world-tile.cjs /tmp/ip
       # Dec 20 2026 (quest page incident): when the live data host fails, quest pages keep the built prices labelled
       # with their date (never "today's"), the quest log shows the copy saved in the browser with a dated warning, and a
       # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
