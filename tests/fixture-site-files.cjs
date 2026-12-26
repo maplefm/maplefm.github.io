@@ -9,10 +9,17 @@ const fs = require("fs"), path = require("path"), pw = require("playwright"), F 
   const b = await pw.chromium.launch(), ctx = await b.newContext(); await F.use(ctx);
   const p = await ctx.newPage(); await p.route("https://maplefm.gg/", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>t</title>" }));
   await p.goto("https://maplefm.gg/");
-  const got = await p.evaluate(async () => { const r = await fetch("/data/equip-registry.json?v=test"); return { s: r.status, n: (await r.text()).length }; });
-  const want = fs.statSync(path.join(__dirname, "..", "data", "equip-registry.json")).size;
+  // the search index too (Dec 26 2026: a pointer resting over the search box during a link test asked for it, and the
+  // market job failed "could not answer: https://maplefm.gg/data/sitesearch.json")
+  let bad = 0;
+  for (const f of ["equip-registry.json", "sitesearch.json"]) {
+    const got = await p.evaluate(async (f) => { const r = await fetch("/data/" + f + "?v=test"); return { s: r.status, n: (await r.text()).length }; }, f);
+    const want = fs.readFileSync(path.join(__dirname, "..", "data", f), "utf8").length;
+    const ok = got.s === 200 && got.n === want; bad += !ok;
+    console.log((ok ? "ok   " : "FAIL ") + "data/" + f + " comes from the checkout in replay | " + JSON.stringify(got) + " want " + want);
+  }
+  const miss = F.misses ? F.misses() : [];
+  if (miss.length) { bad++; console.log("FAIL counted as missing from the pack: " + miss.join(", ")); }
   await b.close();
-  const ok = got.s === 200 && got.n === want;
-  console.log((ok ? "ok   " : "FAIL ") + "data/equip-registry.json comes from the checkout in replay | " + JSON.stringify(got) + " want " + want);
-  process.exitCode = ok ? 0 : 1;
+  process.exitCode = bad ? 1 : 0;
 })().catch((e) => { console.error("CRASH", e); process.exit(2); });
