@@ -211,6 +211,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .rworld button:hover, .rworld button:focus-visible { background: rgba(255,255,255,.2); }
 .rworld .rnote { flex-basis: 100%; font-weight: 700; }
 @media (max-width: 700px) { .strip { grid-template-columns: 1fr 1fr; } .strip b { font-size: 1.3rem; } .strip div:first-child { grid-column: 1 / -1; } }
+@media (max-width: 280px) { .strip { grid-template-columns: minmax(0, 1fr); } }   /* a phone zoomed far in: "Not available" needs the whole row */
 .herobtn { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 .btnx { display: inline-block; text-decoration: none; font: 700 .95rem var(--display); padding: 9px 16px; border-radius: 12px; background: var(--accent); color: #fff; box-shadow: 0 3px 0 rgba(20,6,50,.35); border: 0; cursor: pointer; }
 .btnx.ghost { background: transparent; color: var(--accent-ink); border: 2px solid var(--accent); box-shadow: none; }

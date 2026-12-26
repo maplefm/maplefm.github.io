@@ -56,5 +56,8 @@ const WIN = /11\.1K|1\.11M/, ZEN = /13K|1\.3M/;
     await p.waitForTimeout(200); let v = await look(); ok("the button shows the other world's mark and says what is shown now", v.join("|") === "See Windia's|/assets/world-windia.png||true|Showing Zenith's pay", v);
     await b1.click(); await p.waitForTimeout(200); v = await look(); ok("... and both follow a tap", v.join("|") === "See Zenith's|/assets/world-zenith.png||true|Showing Windia's pay", v); await p.context().close(); }
   for (const w of [320, 382, 669, 1440]) { const p = await open(own(), { w, st: PAID }), m = await p.evaluate(() => { const b = document.getElementById("rtog"), r = b ? b.getBoundingClientRect() : { height: 0 }; return [document.documentElement.scrollWidth - innerWidth, Math.round(r.height)]; }); ok("at " + w + " wide nothing sticks out and the button is a finger high", m[0] <= 0 && m[1] >= 44, m); await p.context().close(); }
+  // a phone zoomed far in: the words and the figures stay inside the page
+  for (const w of [240, 195]) for (const [n, r] of [["Not available", "cut"], ["the figures", own()]]) {
+    const p = await open(r, { world: "Zenith", w }), over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(w + " px, " + n + ": the page isn't wider than the screen", over <= 0, over); await p.context().close(); }
   await b.close(); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); console.log("CRASHED"); process.exit(3); });
