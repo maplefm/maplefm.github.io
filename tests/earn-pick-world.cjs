@@ -10,16 +10,17 @@ const status = (pending, chars) => ({ signedIn: true, name: "Lab", avatar: "", s
 (async () => {
   const b = await chromium.launch();
   async function open(names, o) {
-    o = o || {}; const c = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: o.dark ? "dark" : "light" }), p = await c.newPage(); let pend = names.slice(), chars = []; p.sent = []; p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
+    o = o || {}; let asked = 0; const c = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: o.dark ? "dark" : "light" }), p = await c.newPage(); let pend = names.slice(), chars = []; p.sent = []; p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
     await c.addInitScript((w) => { try { if (w) localStorage.setItem("fm-world", w); } catch (e) {} }, o.world);
     await c.route("**/*", async (r) => { const q = r.request(), u = new URL(q.url()), js = (s, x) => r.fulfill({ status: s, headers: H, contentType: "application/json", body: JSON.stringify(x) });
       if (u.host === "maplefm.gg") { const f = path.join(R, decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: T[path.extname(f).slice(1)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); }
       if (u.origin !== API) return r.abort();
       if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: H });
-      if (u.pathname === "/earn/status") return js(200, status(pend, chars));
+      if (u.pathname === "/earn/status") { p.asked = ++asked; return js(200, status(pend, chars)); }
       if (u.pathname === "/earn/character") { const d = JSON.parse(q.postData()); p.sent.push(d); if (o.refuse) { o.refuse--; return js(400, { error: "Try again tomorrow." }); }
         pend = pend.filter((x) => x.ign !== d.ign); if (d.mine !== false) chars = chars.concat([{ ign: d.ign, world: d.world }]); return js(200, { ok: true }); }
       return js(200, {}); });
+    if (o.clock) await p.clock.install();
     await p.goto("https://maplefm.gg/contribute.html", { waitUntil: "load" }); await p.waitForSelector("#a3 .ask"); return p;
   }
   const chosen = (p) => p.evaluate(() => [].map.call(document.querySelectorAll('#a3 select, #a3 [role=radio][aria-checked="true"]'), (e) => e.value || e.textContent));
@@ -54,5 +55,19 @@ const status = (pending, chars) => ({ signedIn: true, name: "Lab", avatar: "", s
     p = await open([{ ign: "SynOne", world: "Windia" }]); await world(p, "Windia").focus({ timeout: 3000 }).catch(() => {}); await p.keyboard.press("ArrowRight");
     ok("arrow keys choose", JSON.stringify(await chosen(p)) === '["Zenith"]', await chosen(p)); await p.keyboard.press("Tab"); await p.keyboard.press("Enter"); await p.waitForTimeout(300);
     ok("... then Tab and Enter confirm", JSON.stringify(p.sent) === JSON.stringify([{ ign: "SynOne", world: "Zenith" }]), p.sent); await p.context().close(); }
+  { // the page looks for news every 30 seconds: it waits while the question is in use, and carries on afterwards
+    const p = await open([{ ign: "SynOne", world: "Windia" }], { clock: 1 }), at = () => p.evaluate(() => document.activeElement.textContent), n = p.asked;
+    await world(p, "Windia").focus({ timeout: 3000 }).catch(() => {}); await p.clock.runFor(65000); await p.waitForTimeout(200);
+    ok("a minute on a world button: the keyboard's place is kept", await at() === "Windia" && p.asked === n, [await at(), p.asked - n]);
+    await p.keyboard.press("ArrowRight"); await p.keyboard.press("Tab"); await p.clock.runFor(65000); await p.waitForTimeout(200);
+    ok("... and on Yes, that's me", await at() === "Yes, that's me" && p.asked === n, [await at(), p.asked - n]);
+    await p.keyboard.press("Tab"); await p.clock.runFor(65000); await p.waitForTimeout(200);
+    ok("... and on No", await at() === "No" && p.asked === n, [await at(), p.asked - n]);
+    await p.evaluate(() => document.activeElement.blur()); await p.clock.runFor(31000); await p.waitForTimeout(200);
+    ok("... away from the question the page looks again", p.asked > n, p.asked - n);
+    ok("... and the player's pick is still there", JSON.stringify(await chosen(p)) === '["Zenith"]' && await yes(p).isEnabled(), await chosen(p)); await p.context().close(); }
+  { // each world button shows its world's mark
+    const p = await open([{ ign: "SynOne", world: "Windia" }]), m = await p.evaluate(() => [].map.call(document.querySelectorAll("#a3 [role=radio]"), (b) => { const i = b.querySelector("img"); return [b.textContent, i && i.getAttribute("src"), i && i.alt, i ? i.naturalWidth > 0 : false]; }));
+    ok("each world button shows its own mark", JSON.stringify(m) === JSON.stringify([["Windia", "/assets/world-windia.png", "", true], ["Zenith", "/assets/world-zenith.png", "", true]]), m); await p.context().close(); }
   await b.close(); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); console.log("CRASHED"); process.exit(3); });
