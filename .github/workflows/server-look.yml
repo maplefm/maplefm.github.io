@@ -1,0 +1,35 @@
+# Looks at the live Club FM server and changes nothing (owner's decision CF-057, Dec 22 2026: a strictly look-only trial).
+# It is the first step towards releasing the server from GitHub instead of from the owner's computer. This file cannot
+# release: it only ever runs "look", which sends nothing but reads, and its key has the read-only role "Metadata
+# Read-Only" on the one server clubfm-accounts. The owner makes the key, types it into GitHub and deletes it afterwards.
+# Without the key it says so and stops.
+name: Server look (reads only)
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: server-look
+  cancel-in-progress: false
+jobs:
+  look:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: server-look
+    permissions: { contents: read, checks: read, actions: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262      # v4, as read on Dec 15 2026; re-check before use
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      - name: The tool's own tests pass on this copy
+        run: |
+          for t in workerdeploy workerdeploy_races workerdeploy_safety workerdeploy_look; do
+            python3 -B tests/$t.py > /tmp/$t.txt || { grep '^FAIL' /tmp/$t.txt; exit 1; }
+            tail -1 /tmp/$t.txt
+          done
+      - name: Look
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_LOOK_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/workerdeploy.py look --commit "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
