@@ -347,6 +347,8 @@ jobs:
         run: python3 tests/bundle-misread.py
       - name: "A new fashion crate's stacks of 11 are priced per crate, singles stay singles"
         run: python3 tests/bundle-kin.py
+      - name: A name cut to a letter of its last word is not guessed when several items share the rest
+        run: python3 tests/cut-last-word.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
@@ -503,6 +505,8 @@ jobs:
           node tests/price-by-stat-ux.cjs chromium phone
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
+          node tests/deal-first.cjs phone
+          node tests/deal-first.cjs desk
           node tests/patch-items.cjs
       - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
         env:
