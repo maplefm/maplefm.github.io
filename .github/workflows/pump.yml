@@ -125,6 +125,8 @@ jobs:
             if [ -s /tmp/inbox.json ] && ! cmp -s /tmp/inbox.json data/inbox.json; then cp /tmp/inbox.json data/inbox.json; fi
             # other worlds (Zenith) in their own file: no Windia price, deal or post reads it; the board's world switch does
             if [ -s /tmp/inbox-zenith.json ] && ! cmp -s /tmp/inbox-zenith.json data/inbox-zenith.json; then cp /tmp/inbox-zenith.json data/inbox-zenith.json; fi
+            # sales whose slot was for sale again when last seen: only the credits read this file
+            if [ -s /tmp/relisted.json ] && ! cmp -s /tmp/relisted.json data/relisted.json; then cp /tmp/relisted.json data/relisted.json; fi
             if [ $(( n % 15 )) -eq 0 ] && [ "$LINKS_OK" = 1 ]; then python3 $T/ranks.py data data/ranks.json /tmp/links.json || true; fi
             # Club FM Discord: big sales every pass, rank changes every half hour (quiet when the secret is missing)
             # live posts are surprises only; the daily wrap (after 1 AM Eastern) carries the day's top sales and movers

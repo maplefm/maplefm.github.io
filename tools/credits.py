@@ -167,12 +167,12 @@ SELF_TO_BAR = 0.25         # an unverified sale counts this much toward the unlo
 
 def observations(data_dir):
     """Every look at a shop listing by a watcher: key -> [(t, scanner, sold, open)]"""
-    obs = collections.defaultdict(list)
+    obs = collections.defaultdict(list); away, home = collections.defaultdict(list), set()
     TAGS.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear(); HOVER_INFO.clear(); SHOP_ROWS.clear()
     hov, real = {}, {}                       # (key, world) -> (t, scanner, spot, stats) of the first such read
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
-        if b not in NAMES and b not in ("inbox.json", "inbox-zenith.json", "streams.json", "streams-vods.json"): continue
+        if b not in NAMES and b not in ("inbox.json", "inbox-zenith.json", "relisted.json", "streams.json", "streams-vods.json"): continue
         stream = b.startswith("streams")
         docs = load(f, [])
         if not isinstance(docs, list): continue
@@ -197,7 +197,7 @@ def observations(data_dir):
                 if t > at: t = at                                         # a row cannot be newer than the upload it came in
                 if r.get("so") and r.get("ss") and t < int(r["ss"]) - 1800:   # claimed sold long before the pump first saw it sold
                     t = int(r["ss"]) - 1800                               # the pump runs every 5 minutes; half an hour of slack
-                look[(key, t)][1 if r.get("so") else 0] += 1
+                look[(key, t, "" if stream else str(r.get("w") or ""))][1 if r.get("so") else 0] += 1
                 spot = None
                 if not stream and re.match(r"^FM\d+$", str(r.get("r") or "")) and r.get("c") and not r.get("ri"):   # a room actually read: a misread or an inferred room is no spot
                     spot = (str(r["r"]), int(r["c"])); SPOTS[spot].append((t, who)); KEYSPOT[key] = spot
@@ -206,9 +206,14 @@ def observations(data_dir):
                     hk = (key, world_of(b, r))
                     if hk not in hov or t < hov[hk][0]: hov[hk] = (t, who, spot, stats_of(r["x"]))
                     if item in EQUIP and full_read(r["x"]) and (hk not in real or t < real[hk][0]): real[hk] = (t, who, spot, stats_of(r["x"]))
-            for (key, t), (u, sld) in look.items():
-                obs[key].append((t, who, sld, u))
+            for (key, t, w), (u, sld) in look.items():
+                (away[(key, w)] if w else obs[key]).append((t, who, sld, u))
+                if not stream and not w: home.add(key)
     HOVERS.update(split_worlds(hov)); HOVERS_REAL.update(split_worlds(real))
+    # worlds stay apart: the same listing read in Windia and in another world is two listings, and neither confirms the
+    # other. A stream's look has no world, so it still counts for a listing read in one world only
+    for (key, w), looks in away.items():
+        obs[(key[0] + "|" + w.lower(),) + key[1:] if key in home else key] += looks
     return obs
 
 def price_ok(item, price):
