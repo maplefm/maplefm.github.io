@@ -76,6 +76,9 @@ LOOKALIKE = ({"i", "l"}, {"h", "n"})
 # no changes to past weeks. Reads before the week of Dec 21 2026 keep the old rule (no join, and a
 # listing hovered in both worlds stays one)
 SPELL_FROM = int(datetime.datetime(2026, 12, 21, tzinfo=ET).timestamp())
+SHOP_ROWS = collections.defaultdict(list)   # (world, room and channel read, seller lower) -> [(t, (item, price, bundle))]
+SPELL_SHARED = 2           # other listings the two spellings' shops must both show, at the same price and bundle, to be one
+                           # shop: two honest sellers with look-alike names and identical gear keep both credits
 
 def misread_apart(a, b):
     """Two different seller names of the same length that differ only where one has a letter the reader confuses with
@@ -105,9 +108,16 @@ def same_read_twice(key, t, who, earlier):
     for k2, t2, w2 in earlier:
         w_2, spot2, x2 = HOVER_INFO.get((k2, t2), (None, None, None))
         if k2[1:] == key[1:] and person(w2) == person(who) and abs(t - t2) <= SPELL_GAP and w_2 == w and spot2 == spot \
-                and x2 == x and misread_apart(seller_of(k2), seller_of(key)):
+                and x2 == x and misread_apart(seller_of(k2), seller_of(key)) \
+                and len(shared_listings(w, spot, seller_of(k2), t2, seller_of(key), t) - {tuple(key[1:4])}) >= SPELL_SHARED:
             return True
     return False
+
+def shared_listings(w, spot, a, ta, b, tb):
+    """the listings (item, price, bundle) that seller a's shop showed around ta and seller b's around tb, in one world,
+    room and channel: one shop read under two spellings shows the same other listings, two honest shops rarely do"""
+    near = lambda s, t: {l for t2, l in SHOP_ROWS.get((w, spot, s), ()) if abs(t2 - t) <= SPELL_GAP}
+    return near(a, ta) & near(b, tb)
 
 WORLDS = ("windia", "zenith")
 
@@ -158,7 +168,7 @@ SELF_TO_BAR = 0.25         # an unverified sale counts this much toward the unlo
 def observations(data_dir):
     """Every look at a shop listing by a watcher: key -> [(t, scanner, sold, open)]"""
     obs = collections.defaultdict(list)
-    TAGS.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear(); HOVER_INFO.clear()
+    TAGS.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear(); HOVER_INFO.clear(); SHOP_ROWS.clear()
     hov, real = {}, {}                       # (key, world) -> (t, scanner, spot, stats) of the first such read
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
@@ -191,6 +201,7 @@ def observations(data_dir):
                 spot = None
                 if not stream and re.match(r"^FM\d+$", str(r.get("r") or "")) and r.get("c") and not r.get("ri"):   # a room actually read: a misread or an inferred room is no spot
                     spot = (str(r["r"]), int(r["c"])); SPOTS[spot].append((t, who)); KEYSPOT[key] = spot
+                    if t >= SPELL_FROM: SHOP_ROWS[(world_of(b, r), spot, key[0])].append((t, key[1:4]))
                 if not stream and not unpaid(who) and isinstance(r.get("x"), dict) and r["x"]:
                     hk = (key, world_of(b, r))
                     if hk not in hov or t < hov[hk][0]: hov[hk] = (t, who, spot, stats_of(r["x"]))

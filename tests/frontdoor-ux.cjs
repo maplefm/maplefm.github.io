@@ -83,14 +83,18 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   // 5. the item list arriving late (a slow phone connection): no shop-window crop stands in for a known item's icon
   const p2 = await ctx.newPage();
   await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); r.continue(); });
+  // the item list is read from its own response, not looked up in the page's timing entries: those stop at 250 by default,
+  // and the front page loads about that many files, so on a full run the late item list could find no room and be missing
+  const dbResp = p2.waitForResponse((r) => /data\/itemdb\.json/.test(r.url()), { timeout: 90000 }).catch(() => null);
   await p2.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p2.waitForFunction(() => document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }).catch(() => {});
   await p2.waitForTimeout(9000);
   const crops = await p2.evaluate(() => [...document.querySelectorAll("#picks img, #rows img")].filter((im) => /^data:|\/shard|crop/.test(im.getAttribute("src") || "")).map((im) => (im.closest("[data-item]") || {}).dataset ? im.closest("[data-item]").dataset.item : "?"));
   // Stage 5: "known" means the game data has an icon for it. An item listed in /i/missing.json has no icon anywhere (the
   // seven Dec 9 patch items, for now), and a crop is the picture it is meant to show; it is drawn as a marked full tile.
-  const noicon = await p2.evaluate(async () => { try { const u = performance.getEntriesByType("resource").map((e) => e.name).find((n) => /data\/itemdb\.json/.test(n)); const [db, miss] = await Promise.all([fetch(u).then((r) => r.json()), fetch("/i/missing.json").then((r) => r.json())]);
-    const m = new Set((Array.isArray(miss) ? miss : Object.keys(miss)).map(String)), out = {}; db.items.forEach((r) => { if (m.has(String(r[1]))) out[r[0]] = 1; }); return out; } catch (e) { return null; } });
+  const dbRes = await dbResp, db = dbRes ? await dbRes.json().catch(() => null) : null;
+  const noicon = !db ? null : await p2.evaluate(async (db) => { try { const miss = await fetch("/i/missing.json").then((r) => r.json());
+    const m = new Set((Array.isArray(miss) ? miss : Object.keys(miss)).map(String)), out = {}; db.items.forEach((r) => { if (m.has(String(r[1]))) out[r[0]] = 1; }); return out; } catch (e) { return null; } }, db);
   ok("slow item list: the list of items with no icon anywhere could be read", !!noicon, "");
   const wrong = crops.filter((n) => !(noicon || {})[n]);
   ok("slow item list: no crops on known items", wrong.length === 0, wrong.slice(0, 5).join(", ") + (crops.length ? " (" + crops.length + " crops on items with no icon anywhere, as intended)" : ""));
