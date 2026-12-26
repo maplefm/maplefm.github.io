@@ -82,8 +82,8 @@ wild = set(re.findall(r"/tmp/arch/(?:data/)?[^\s\"';)]*\*[^\s\"';)]*", pump)); k
 ok("the price job copies archive files to the public side by name, never all of them", not re.search(r"cp -\w*[rRa]\w* +\"?/tmp/arch|rsync[^\n]*/tmp/arch", pump) and wild == known, sorted(wild ^ known))
 wd = open(ROOT + "/tools/watchdog.py", encoding="utf-8").read(); part = re.search(r'try:\n    hj = json\.loads\(body\).*?no health file yet", ms\)\n', wd, re.S).group(0)
 def owner(h):
-    got = {}; exec(part, {"json": json, "body": json.dumps(h), "NOW": time.time(), "ms": 1, "check": lambda n, o, detail="", ms=None: got.update({n: (o, detail)})}); return got
+    got = {}; exec(part, {"json": json, "body": json.dumps(h), "NOW": time.time(), "ms": 1, "check": lambda n, o, detail="", ms=None, unknown=False: got.update({n: (o, detail, unknown)})}); return got
 g = owner(h); ok("the watchdog tells the owner in plain words", g["Mega Deals list"][0] is False and "Zenith: some posted Mega Deals are missing" in g["Mega Deals list"][1] and "Scanner health" in g, g)
 d = day(); sys.argv = ["health.py", d, d + "/health.json"]; health.main(); g = owner(json.load(open(d + "/health.json"))); ok("and is quiet on an ordinary day", g["Mega Deals list"][0] is True, g)
-g = owner({"at": time.time() * 1000, "flags": []}); ok("an older health file without it raises nothing", "Mega Deals list" not in g and g["Scanner health"][0], g)
+g = owner({"at": time.time() * 1000, "flags": []}); ok("an older health file without it raises nothing, and ends nothing", g["Mega Deals list"][0] and g["Mega Deals list"][2] and g["Scanner health"][0], g)
 print("FAILED" if fails else "all passed"); sys.exit(1 if fails else 0)

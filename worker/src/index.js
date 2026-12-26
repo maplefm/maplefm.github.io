@@ -122,7 +122,7 @@ async function route(req, env, url) {
     const pick = (e) => e ? { t: e.t, status: e.status } : null;
     return json({ worlds: !!(ids && ids.Windia && ids.Zenith && ids.Windia.feed && ids.Zenith.feed), sync: sync ? { at: sync.at, members: sync.members, changed: sync.changed, failed: sync.failed, error: sync.error ? String(sync.error).slice(0, 120) : undefined } : null, dealFeedErr: pick(df), zenithErr: pick(zo) }, 200, { "Cache-Control": "no-store" });
   }
-  if (p === "/data/snap-status" && req.method === "GET") return json((await env.ACCOUNTS.get("snap:last" + snapWorld(url), "json")) || {}, 200, { "Cache-Control": "no-store" });
+  if (p === "/data/snap-status" && req.method === "GET") return json(snapStatus(await env.ACCOUNTS.get("snap:last" + snapWorld(url), "json")), 200, { "Cache-Control": "no-store" });
   if (p === "/snap" && req.method === "POST") return snapPut(req, env);
   if (p === "/data/sig" && req.method === "GET") return dataSig(env);
   if (p === "/inbox" && req.method === "POST") return inboxPost(req, env);
@@ -1515,6 +1515,10 @@ async function snapPut(req, env) {
   return json({ ok: true, bytes: body.length });
 }
 // the stored board as text: the gzipped copy, or a plain one from before it was kept gzipped
+// ok says the board was stored and is not old: an outside monitor looks for "ok":true, and old prices are not healthy.
+// 90 minutes is also when the page stops using this board. Nothing but the watchdog and outside monitors reads ok.
+const SNAP_OLD = 90 * 6e4;
+export function snapStatus(j) { return !j ? {} : j.ok && Date.now() - j.at > SNAP_OLD ? Object.assign({}, j, { ok: false, error: "old" }) : j; }
 // "" for Windia, "-zenith" for Zenith: the suffix of that world's stored board; any other world has none
 function snapWorld(url) { return String(url.searchParams.get("w") || "").toLowerCase() === "zenith" ? "-zenith" : ""; }
 export async function snapText(env, w = "") {
@@ -3823,22 +3827,40 @@ async function channelIntros(env) {
 // ---------------------------------------------------------------- watchdog DMs
 // The Watchdog workflow writes data/watchdog.json on the live branch every 15 minutes. When the set of failing
 // checks changes, or it repaired something, every admin gets one DM: what broke, what it fixed, what still needs a hand.
+const upper = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+// what is known about the worlds in off ([{ w, kind }], see worldAlert), and not more: "can't tell" is not "none"
+function offText(off) {
+  const names = (k) => off.filter((o) => (o.kind || "world") === k).map((o) => o.w).join(" or "), [no, feed, unread] = ["world", "feed", "unread"].map(names);
+  return [no && "no " + no + " shops are coming in", feed && "the main scanner sends no " + feed + " shops", unread && "it can't be told whether " + unread + " shops are coming in"].filter(Boolean).join("; ");
+}
 const WD_URL = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/watchdog.json";
-function wdEmbeds(wd, prev) {
+// off: worlds whose shops have stopped (worldAlert told that), so no message claims that everything is fine. The same goes for
+// a check that was failing and can't be read right now (news.held).
+function wdEmbeds(wd, prev, off = []) {
   const failing = wd.failing || [], was = (prev && prev.failing) || [], fixed = (wd.repairs || []).filter((r) => r.ok);
   const byName = {}; (wd.checks || []).forEach((c) => { byName[c.name] = c; });
   const when = "Checked <t:" + wd.at + ":t>";
+  const news = wdNews(wd, prev), held = news.held.map((n) => "**" + n + "**: " + (news.gone[n.toLowerCase()] ? "isn't in the health check's report right now" : "can't be read right now") + ", it was failing before");
+  if (news.lost.length) return [{ title: "\u2139\ufe0f No longer checked: " + news.lost.join(", ").slice(0, 200), color: 0xe67e22, fields: [], footer: { text: "Watchdog" },
+    description: "It was failing when it was last seen. Nothing shows that it is fixed, and the health check hasn't looked at it for 3 days. " + when }];
+  // something is over while another check still fails: say what is over, and that the rest is known
+  if (failing.length && !news.fresh.length && news.over.length) {
+    const rest = off.filter((o) => !failing.includes(o.w + " listings")).map((o) => "**" + o.w + "**: " + offText([o])).concat(failing.map((n) => "**" + n + "**: " + ((byName[n] && byName[n].detail) || "failing")), held).join("\n").slice(0, 1000);
+    return [{ title: "\u2705 Fixed: " + news.over.join(", ").slice(0, 200), color: 0x2ecc71, fields: [{ name: "Still open, you were told before or it waits for the morning summary", value: rest }], footer: { text: "Watchdog" }, description: when }];
+  }
   if (failing.length) {
     const lines = failing.map((n) => "**" + n + "**: " + ((byName[n] && byName[n].detail) || "failing"));
     const fields = [{ name: "What's wrong", value: lines.join("\n").slice(0, 1000) }];
+    if (news.over.length) fields.push({ name: "Back up", value: news.over.join(", ").slice(0, 1000) });
     if (fixed.length) fields.push({ name: "Already tried", value: fixed.map((r) => r.what).join("\n").slice(0, 1000) });
     fields.push({ name: "Next", value: fixed.length ? "Watching to see if the fix holds. The daily check-up picks up anything still broken." : "Can't fix this one on its own. The daily check-up will look at it, or ask Claude now." });
     return [{ title: "\u26a0\ufe0f Club FM: " + failing.length + (failing.length === 1 ? " check failing" : " checks failing"), color: 0xe5484d, fields, footer: { text: "Watchdog" }, description: when }];
   }
-  const back = was.filter((n) => !failing.includes(n));
+  const back = [...new Set(news.over.concat(was.filter((n) => !failing.includes(n) && !news.held.includes(n))))];
   const fields = [];
   if (back.length) fields.push({ name: "Back up", value: back.join(", ").slice(0, 1000) });
   if (fixed.length) fields.push({ name: "Fixed on its own", value: fixed.map((r) => r.what).join("\n").slice(0, 1000) });
+  if (off.length || held.length) return [{ title: "\u2705 Fixed: " + back.join(", ").slice(0, 200), color: 0x2ecc71, fields: [{ name: "Still open", value: (off.length ? [upper(offText(off)) + "."] : []).concat(held).join("\n").slice(0, 900) + "\nYou'll get a message when that is over." }], footer: { text: "Watchdog" }, description: when }];
   fields.push({ name: "All checks", value: (wd.checks || []).length + " of " + (wd.checks || []).length + " passing" });
   return [{ title: "\u2705 Club FM is healthy", color: 0x2ecc71, fields, footer: { text: "Watchdog" }, description: when }];
 }
@@ -3955,42 +3977,200 @@ async function wdDM(env, ids, embeds) {
   const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
   let sent = 0;
   for (const id of ids) {
-    const c = await (await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null);
+    const c = await fetch((env.DISCORD_API || DISCORD) + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) }).then((r) => r.json()).catch(() => null);
     if (!c || !c.id) continue;
-    const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds }) });
-    if (r.ok) sent++;
+    const r = await fetch((env.DISCORD_API || DISCORD) + "/channels/" + c.id + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds }) }).catch(() => null);
+    if (r && r.ok) sent++;
   }
   return sent;
 }
 // One DM per incident: when a check starts failing that wasn't failing before, when everything is green again after a
 // failure, or when the watchdog fixed something new. A failing check whose wording changes, or one of several clearing
 // while others still fail, sends nothing (Nov 15 to 29: 5 of 21 alerts were the same problem reworded).
-export function wdWorth(wd, prev) {
+export function wdWorth(wd, prev) { const n = wdNews(wd, prev); return n.fresh.length > 0 || n.over.length > 0 || n.lost.length > 0; }
+// fresh: urgent checks that just started failing. over: what ended and the owner wasn't told yet. Ordinary checks share one
+// end message, sent when the last of them is fine again. A check of its own kind (OWN, or alert: "own" in the watchdog's
+// file) can stay red for days or weeks (a source offline, a weekly job that failed): it gets its own end, and never holds back the others'.
+// open: every failure the owner was told of or that is going on, without an end message so far.
+// held: what was failing and can't be read right now (unknown: true in the watchdog's file). Not an end, and no news either.
+function wdNews(wd, prev) {
   // Only the site being down, a job failing twice (Jobs still failing) or stale data DM at once (Nov 29 2026). Scanner
   // quality, search basics, a first job failure the watchdog re-runs, late jobs, Discord feeds and its own fixes wait
-  // for the 8:30 morning summary. One alert when an urgent check starts failing, one all-clear when none is left.
-  const nm = (x) => String(x).split(":")[0].trim().toLowerCase();
-  const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds"]);
-  const urgent = (list) => (list || []).map(nm).filter((x) => !LATER.has(x));
-  const now = new Set(urgent(wd.failing)), before = new Set(urgent(prev && prev.failing));
-  const fresh = [...now].some((x) => !before.has(x));
-  const clear = before.size > 0 && now.size === 0;
-  return fresh || clear;
+  // for the 8:30 morning summary.
+  const nm = (x) => String(x).split(":")[0].trim(), key = (x) => nm(x).toLowerCase();
+  const LATER = new Set(["scanner health", "search basics", "visitors' browsers", "scheduled jobs", "jobs on schedule", "discord feeds",
+    "windia listings", "zenith listings"]);   // worldAlert tells these two sooner
+  const all = wd.checks || [];
+  const OWN = new Set(["weekly fact check", "jobs still failing"].concat(((prev && prev.own) || []).filter((x) => !all.some((c) => key(c.name) === x)), all.filter((c) => c.alert === "own").map((c) => key(c.name))));
+  const urgent = (list) => (list || []).filter((x) => !LATER.has(key(x))), has = (list, x) => list.some((y) => key(y) === key(x));
+  // held: it was failing, and this report doesn't show how it is: its line can't be read, or isn't there at all (gone: since
+  // when). A reminder ("Accounts backup, day 3") goes by the line it belongs to.
+  const before = urgent(prev && prev.failing), line = (x) => key(x).replace(/, day \d+$/, ""), gone = {};
+  let held = before.filter((x) => {
+    if (has(wd.failing || [], x)) return false;
+    const c = all.filter((y) => key(y.name) === line(x));
+    if (!c.length) gone[key(x)] = (prev.gone || {})[key(x)] || wd.at;
+    return !c.length || c.some((y) => y.unknown);
+  });
+  const now = urgent(wd.failing).concat(held), was = ((prev && prev.open) || []).concat(before);
+  const ended = was.filter((x, i) => !has(now, x) && !has(was.slice(0, i), x)), left = now.some((x) => !OWN.has(key(x)));
+  const over = ended.filter((x) => OWN.has(key(x)) || !left).map(nm),
+    fresh = now.filter((x) => !has(before, x)).map(nm);
+  // a line that stays away for 3 days isn't checked any more (renamed, switched off): told once as that, never as fixed
+  const lost = fresh.length || over.length ? [] : held.filter((x) => gone[key(x)] && wd.at - gone[key(x)] > 3 * 86400);
+  held = held.filter((x) => !lost.includes(x)); lost.forEach((x) => delete gone[key(x)]);
+  const open = now.map(nm).concat(ended.map(nm).filter((x) => !over.includes(x))).filter((x) => !has(lost, x));
+  return { fresh, over, open: [...new Set(open)], own: [...OWN], held, gone, lost: lost.map(nm) };
+}
+// One owner alert, true once Discord accepted it or the owner switched this kind of message off. again: a repeat of a
+// refused DM, not kept a second time in the owner's list. retry: false: both callers try again by themselves.
+async function tellOwner(env, e, again) {
+  try {
+    const muted = (await noteQuiet(env)).alert === true;
+    return (again ? !muted && (await wdDM(env, await wdAdmins(env), [e])) : await ownerNote(env, "alert", [e], "", { retry: false })) > 0 || muted;
+  } catch (x) { return false; }
+}
+// The watchdog can't report its own death: when GitHub stops running jobs, its file just stops changing and nobody is
+// told (Dec 22 2026). The public board file is rebuilt every pass (at most 15 minutes apart, Dec 15 to 22), the watchdog's
+// file about hourly (longest gap 4.6 hours). live.sig is not used: it only moves when new scans arrive, so quiet scanners
+// would look like an outage. One DM when the board's build time is over 2 hours old, can't be read for 2 hours, or the
+// watchdog's file is over 6 hours old, a reminder a day, one DM when it is over. A DM counts as sent only once Discord
+// accepted it; until then it is tried again every half hour. Reads and tells only; starts nothing.
+const BUILT_URL = WD_URL.replace("watchdog.json", "summary-public.json"), SILENT = { prices: 2, unread: 2, watchdog: 6 };
+async function worldsOff(env) {   // worlds the owner was told have stopped, and not yet that they are back
+  const st = (await env.ACCOUNTS.get("wd:worlds", "json").catch(() => null)) || {};
+  return Object.keys(st.inc || {}).filter((w) => st.inc[w].told && !st.inc[w].over).map((w) => ({ w, kind: st.inc[w].kind }));
+}
+async function silentAlert(env, wdAt) {
+  const now = Math.floor(Date.now() / 1000); let st = (await env.ACCOUNTS.get("wd:silent", "json").catch(() => null)) || {};
+  // the build time is at the start of a 1.4 MB file, so only the first 1 KB is asked for
+  const head = await fetch(BUILT_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker", Range: "bytes=0-1023" } }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const m = /"at":\s*(\d{12,})/.exec(head), at = m ? Math.floor(Number(m[1]) / 1000) : 0, save = (x) => env.ACCOUNTS.put("wd:silent", JSON.stringify(x));
+  const tell = (e, again) => tellOwner(env, e, again);
+  if (!at && !st.unread) { await save({ ...st, unread: now }); return false; }
+  const since = { prices: at, unread: at ? 0 : st.unread, watchdog: wdAt || 0 };
+  const why = ["prices", "unread", "watchdog"].find((k) => since[k] && now - since[k] > SILENT[k] * 3600);
+  if (!why) {
+    if (!at) return false;
+    if (st.told) {
+      const off = await worldsOff(env);
+      if (st.over && now - st.tried < 1800) return false;
+      await save({ since: st.since, told: st.told, over: st.over || now, tried: now });
+      if (!(await tell({ title: "✅ Club FM is updating again", color: 0x2ecc71, description: "The silence that began <t:" + st.since + ":f> is over." + (off.length ? " Still open: " + offText(off) + "." : "") }, st.over))) return false;
+    }
+    if (st.told || st.unread || st.since) await env.ACCOUNTS.delete("wd:silent");
+    return false;
+  }
+  if (st.over) st = { unread: st.unread };     // silent again before the all-clear got through: a new silence
+  if ((st.told && now - st.told < 86400) || (st.tried && now - st.tried < 1800)) return why !== "watchdog";
+  const inc = { unread: at ? 0 : st.unread, since: st.since || since[why] };
+  await save({ ...inc, told: st.told, tried: now });
+  if (await tell({ title: "🔕 Club FM has gone silent", color: 0xe5484d,
+    description: { prices: "Prices have not updated since", unread: "The price data can't be read since", watchdog: "The health check has not reported since" }[why] + " <t:" + since[why] + ":f>. First look at https://www.githubstatus.com. If GitHub is fine, open https://github.com/maplefm/maplefm.github.io/actions/workflows/pump.yml and press Run workflow." }, st.tried && !(st.told && st.told >= st.tried))) await save({ ...inc, told: now });
+  return why !== "watchdog";      // true: prices themselves have stopped, so worldAlert has nothing to add
+}
+// One world can stop while the other goes on, and "Fresh prices" stays green (Zenith, Dec 22 2026, 5:58 AM Eastern). Every
+// 5 minutes this looks at when each world's shops last arrived, and tells the owner after 2 hours without any:
+//   feed    the main scan feed has stopped in that world, other scanners still send some of its shops
+//   world   nobody sends that world's shops
+//   unread  it can't be told whether shops arrive
+// Two sources. The fast table has every signed upload the moment it arrives, for 2 hours. The pump's private scan report
+// (tools/sourcewatch.py, about half-hourly) also has uploads sent in several parts, which the fast table skips. So a world
+// counts as stopped only when a report made an hour or more into the silence shows none either.
+// One message per stop, one reminder after 4 hours, then one a day, one message when it is back. Nothing is said while
+// the whole site is silent (silentAlert has told that). Counts and times only are kept, no seller or scanner.
+const WORLD_H = 2, REPORT_H = 3;
+async function worldArrivals(env, st, now) {
+  const seen = {}, note = (w, main, t) => { const o = seen[w]; if (t > 0 && t <= now + 600) { o.any = Math.max(o.any, t); if (main) o.main = Math.max(o.main, t); } };
+  for (const w of ["Windia", "Zenith"]) seen[w] = Object.assign({ main: 0, any: 0 }, (st.seen || {})[w]);
+  let first = false, at = 0;
+  try {
+    const from = Math.max(((st.at || 0) - 60) * 1000, (now - WORLD_H * 3600) * 1000);
+    const r = await env.INBOX_DB.prepare("SELECT json_extract(row, '$.w') w, nm = 'Partner' main, MAX(posted) t FROM fast WHERE posted > ? AND json_extract(row, '$.chat') IS NULL GROUP BY 1, 2").bind(from).all();
+    for (const x of r.results || []) note(x.w === "Zenith" ? "Zenith" : "Windia", x.main, Math.floor(x.t / 1000));
+    first = true;
+  } catch (e) {}
+  const rep = await vaultJSON(env, "data/source-watch.json", 240).catch(() => null);
+  if (rep && rep.at) {
+    at = rep.at;
+    for (const w of ["Windia", "Zenith"]) { const x = (rep.worlds || {})[w] || {}; for (const [k, main] of [["partner_last_min", true], ["ours_last_min", false]]) if (typeof x[k] === "number") note(w, main, at - x[k] * 60); }
+  }
+  return { seen, first, at };
+}
+// ws: the worlds this message is about, since: when each one's last shop came in
+function worldEmbed(ws, kind, since, now, still) {
+  const names = ws.join(" and "), one = ws.length === 1;
+  const ago = (t) => { const h = Math.floor((now - t) / 3600); return h < 48 ? h + " hours" : Math.floor(h / 24) + " days"; };
+  const last = ws.map((w) => "Last " + w + " shop: <t:" + since[w] + ":f>, over " + ago(since[w]) + " ago.").join("\n");
+  const e = { color: 0xe5484d, footer: { text: "You'll get one message when it's over." }, title: still ? "\u23f0 Not fixed yet: " : "\u26a0\ufe0f " }, todo = (value) => { e.fields = [{ name: "What to do", value }]; return e; };
+  if (kind === "unread") {
+    e.title += "Can't tell if " + names + " scans are coming in"; e.description = "The scan report has stopped, so scanning may be fine.\n" + last;
+    return todo("Open [the price job](https://github.com/maplefm/maplefm.github.io/actions/workflows/pump.yml). If it isn't running, press Run workflow.");
+  }
+  if (kind === "feed") { e.title += "The main scanner has stopped sending " + names; e.description = "Other scanners still send a few " + names + " shops, so some prices will be old.\n" + last; }
+  else { e.title += "No " + ws.join(" or ") + " shops are coming in"; e.description = "Visitors still see the older " + names + " prices." + (one ? " This is about " + names + " only, not " + (names === "Zenith" ? "Windia" : "Zenith") + "." : "") + "\n" + last; }
+  return todo("1. Look at the scanning PC. Is it on, and is the scanner running?\n2. Is the game signed in to " + names + "?\nIf both are fine, wait for the next message.");
+}
+export async function worldAlert(env, siteSilent, tell = tellOwner) {
+  const now = Math.floor(Date.now() / 1000), st = (await env.ACCOUNTS.get("wd:worlds", "json").catch(() => null)) || {};
+  const { seen, first, at } = await worldArrivals(env, st, now), inc = Object.assign({}, st.inc), due = {};
+  const save = () => env.ACCOUNTS.put("wd:worlds", JSON.stringify({ at: first ? now : st.at || 0, seen, inc }));
+  // worlds with the same thing to say at the same moment share one message
+  const say = (key, w) => (due[key] = due[key] || []).push(w), waiting = (i) => i && i.tried && now - i.tried < 1800;
+  for (const w of siteSilent ? [] : ["Windia", "Zenith"]) {
+    const { main, any } = seen[w], old = (t) => now - t >= WORLD_H * 3600;
+    let i = inc[w];
+    if (!main) continue;                                             // never seen yet: nothing to compare with
+    if (!old(main)) {
+      if (!i) continue;
+      if (!i.told) { delete inc[w]; continue; }                      // never told: no lone all-clear
+      if (i.over && waiting(i)) continue;
+      say(["back", i.kind === "unread", !!i.over].join(), w);
+      inc[w] = { ...i, over: i.over || main, tried: now };
+      continue;
+    }
+    if (i && i.over) { i = null; delete inc[w]; }                     // stopped again before the all-clear got through: a new stop
+    const sure = at >= main + 3600 && now - at < REPORT_H * 3600;
+    if (!sure && now - at < REPORT_H * 3600) continue;                // the next report is on its way
+    const kind = sure ? (old(any) ? "world" : "feed") : i && i.told ? i.kind : "unread";   // a reminder keeps to what was known
+    if (i && i.told && i.kind === "unread" && kind !== "unread") i = null;   // now it is known: that is news
+    if (waiting(i) || (i && i.told && now - i.told < (i.n > 1 ? 24 : 4) * 3600)) continue;
+    say(["stop", kind, !!(i && i.told), !!(i && i.tried && !(i.told >= i.tried))].join(), w);
+    inc[w] = { ...(i || { n: 0 }), since: main, kind, tried: now };
+  }
+  await save();                                                       // before telling, so a crash can't repeat a message every 5 minutes
+  for (const [key, ws] of Object.entries(due)) {
+    const [what, a, b, c] = key.split(","), names = ws.join(" and "), since = Object.fromEntries(ws.map((w) => [w, inc[w].since]));
+    if (what === "stop") {
+      if (await tell(env, worldEmbed(ws, a, since, now, b === "true"), c === "true")) for (const w of ws) inc[w] = { ...inc[w], told: now, n: inc[w].n + 1 };
+    } else {
+      const rest = Object.keys(inc).filter((w) => !ws.includes(w) && inc[w].told && !inc[w].over).map((w) => ({ w, kind: inc[w].kind }));
+      const lasted = a === "true" ? "" : ws.map((w) => (ws.length > 1 ? w + ": it" : "It") + " lasted from <t:" + inc[w].since + ":f> to about <t:" + inc[w].over + ":f>.\n").join("");
+      if (await tell(env, { title: "\u2705 Fixed: " + names + " shops are coming in again", color: 0x2ecc71, description: lasted + (rest.length ? "Still open: " + offText(rest) + "." : "You don't need to do anything.") }, b === "true")) for (const w of ws) delete inc[w];
+    }
+  }
+  if (Object.keys(due).length) await save();
 }
 async function watchdogAlert(env) {
   if (!env.DISCORD_BOT_TOKEN) return;
-  const r = await fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } });
-  if (!r.ok) return;
-  const wd = await r.json().catch(() => null);
+  const r = await fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } }).catch(() => null);
+  const wd = r && r.ok ? await r.json().catch(() => null) : null;
+  const prev = (await env.ACCOUNTS.get("wd:last", "json").catch(() => null)) || null;
+  // its file can't be read, or an older copy came: what is known is the newest one seen, so that never looks like a silence that is over
+  const siteSilent = await silentAlert(env, Math.max((wd && wd.at) || 0, (prev && prev.at) || 0)).catch(() => false);
+  await worldAlert(env, siteSilent).catch(() => {});
   if (!wd || !wd.at) return;
-  const prev = (await env.ACCOUNTS.get("wd:last", "json")) || null;
-  if (prev && prev.at >= wd.at) return;
-  const sig = (wd.failing || []).join("|") + "#" + (wd.repairs || []).map((x) => x.what).join("|");
-  const prevSig = prev ? (prev.failing || []).join("|") + "#" + (prev.repairs || []).map((x) => x.what).join("|") : null;
-  await env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [] }));
-  if (prevSig === null || sig === prevSig) return;
-  if (!wdWorth(wd, prev)) return;
-  await ownerNote(env, "alert", wdEmbeds(wd, prev));
+  // failing: the newest state, also read by the morning summary. told: the state the owner was last told about, kept while a
+  // message waits because Discord refused it. Each try is worded from the newest state, so an old message never goes out late.
+  const t = Math.floor(Date.now() / 1000), waiting = !!(prev && prev.tried);
+  if (prev && prev.at >= wd.at && !waiting) return;
+  const keep = (x) => env.ACCOUNTS.put("wd:last", JSON.stringify({ at: wd.at, failing: wd.failing || [], repairs: wd.repairs || [], ...x }));
+  if (waiting && t - prev.tried < 1800) { if (wd.at > prev.at) await keep({ told: prev.told, open: prev.open, own: prev.own, gone: prev.gone, tried: prev.tried }); return; }
+  const base = prev && { failing: (prev.told || prev.failing || []).concat(prev.held || []), open: prev.open, own: prev.own, gone: prev.gone }, news = wdNews(wd, base);
+  const seen = { open: news.open, own: news.own, held: news.held, gone: news.gone };
+  if (!prev || !(news.fresh.length || news.over.length || news.lost.length)) return keep(seen);
+  await keep({ told: base.failing, open: base.open, own: news.own, gone: { ...news.gone, ...base.gone }, tried: t });      // before telling: a restart in between tries again, half an hour later
+  if (await tellOwner(env, wdEmbeds(wd, base, await worldsOff(env))[0], waiting)) await keep(seen);
 }
 async function watchdogTest(me, env) {
   const saved = (await env.ACCOUNTS.get("wd:admins", "json")) || [];
@@ -4000,7 +4180,7 @@ async function watchdogTest(me, env) {
   const at = Math.floor(Date.now() / 1000);
   const broken = { at, failing: ["Fresh prices", "!price (api.maplefm.gg)"], repairs: [{ what: "restarted the live pump (prices were stale)", ok: true }],
     checks: [{ name: "Fresh prices", detail: "updated 52 min ago" }, { name: "!price (api.maplefm.gg)", detail: "status 522" }] };
-  const healed = { at: at + 900, failing: [], repairs: [], checks: (live && live.checks) || new Array(14).fill({}) };
+  const healed = { at: at + 900, failing: [], repairs: [], checks: (live && live.checks) || broken.checks };
   const embeds = [{ title: "Sample alerts", description: "This is a test. Here's what the watchdog sends when something breaks, then when it's fixed.", color: 0x6d3fd1 }]
     .concat(wdEmbeds(broken, { failing: [] })).concat(wdEmbeds(healed, broken));
   if (live) embeds.push({ title: "Right now", color: live.ok ? 0x2ecc71 : 0xe5484d, description: (live.ok ? "All " + live.checks.length + " checks passing. " : "Failing: " + live.failing.join(", ") + ". ") + "Last check <t:" + live.at + ":R>." });

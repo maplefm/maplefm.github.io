@@ -74,7 +74,7 @@ put(at=NOW - 60, ok=True, detail="x", missed=[]); ok("watchdog: everything read 
 put(at=NOW - 60, ok=True, detail="x", missed=[]); ok("watchdog: a fresh good answer is green", w(p) == (True, "x"))
 put(at=NOW - 60, ok=False, detail="y", missed=[]); ok("watchdog: a bad answer is red with its words", w(p) == (False, "y"))
 put(at=NOW - 4000, ok=True, detail="x", missed=[]); ok("watchdog: an hour-old answer is red", w(p)[0] is False)
-ok("watchdog: the check is made on every run", 'private_archive(_read)\ncheck("Private archive", _ok, _detail)' in src and '"archive_read": int(archive_read)' in src)
+ok("watchdog: the check is made on every run", 'private_archive(_read)\ncheck("Private archive", _ok, _detail, unknown=_ok and archive_read != NOW)' in src and '"archive_read": int(archive_read)' in src)
 
 # each world's listings by itself. Dec 22 2026: Zenith stopped at 5:58 AM Eastern, Windia went on, and nothing said so
 rep = lambda st=200, at=NOW - 600, **w: (lambda path: (st, {"content": base64.b64encode(json.dumps({"at": at, "sellers": "made-up name", "worlds": {k: {"partner_last_min": v, "ours_last_min": 5, "note": "made-up name"} for k, v in w.items()}}).encode()).decode()}, None))
@@ -94,8 +94,11 @@ put(at=NOW - 60, ok=True, detail="x", missed=[], scans={"at": NOW - 60, "min": {
 put(at=NOW - 60, ok=True, detail="x", missed=["scan report"], scans=None); ok("GitHub busy once: not a fault", L("Zenith")[0] is True)
 put(at=NOW - 4000, ok=True, detail="x", missed=[], scans={"at": NOW - 60, "min": {"Zenith": 3}}); ok("an hour-old answer, or none: red", L("Zenith")[0] is False and ns["world_listings"]("Zenith", True, "/none")[0] is False)
 ok("watchdog: both worlds are checked on every run, each under its own name", 'for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))' in src)
-late = re.search(r"const LATER = new Set\(\[(.*?)\]", open(os.path.join(ROOT, "worker", "src", "index.js"), encoding="utf-8").read()).group(1)
-ok("the server sends these to the owner at once, not with the morning report", "listings" not in late and "scanner health" in late)
+srv = open(os.path.join(ROOT, "worker", "src", "index.js"), encoding="utf-8").read()
+late = re.search(r"const LATER = new Set\(\[(.*?)\]", srv, re.S).group(1); alerts = srv[srv.index("async function watchdogAlert("):].split("\n}\n")[0]
+own = "await worldAlert(env" in alerts and "ctx.waitUntil(watchdogAlert(env)" in srv      # the server's own alert per world, within minutes (tests/world-alert.mjs)
+ok("the owner is told of a stopped world once, and at once: by the server's own alert, or by this check when the server has none",
+   all((w + " listings" in late) == own for w in ("windia", "zenith")) and "price data" not in late and "scanner health" in late, "server's own alert: %s" % own)
 
 # "Price data" reads both worlds' price files (Dec 22 2026: it read Windia's only, so Zenith's could stop unseen)
 ns["time"] = time

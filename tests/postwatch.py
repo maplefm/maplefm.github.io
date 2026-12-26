@@ -116,7 +116,7 @@ wd, wf = open(os.path.join(ROOT, "tools", "watchdog.py")).read(), open(os.path.j
 ok("the health check runs it before it counts what fails, saves the list and publishes a new entry at once", 0 < wd.index("postwatch.run(") < wd.index("failing = sorted(") and '"posts": posts' in wd and "bool(posts_new)" in wd)
 ok("its job brings the program along", "FETCH_HEAD:tools/postwatch.py > /tmp/postwatch.py" in wf)
 sv = open(os.path.join(ROOT, "worker", "src", "index.js")).read(); n = "Discord feeds: Market Close refused by Discord (Market report)"
-later = re.search(r"const LATER = new Set\(\[(.+?)\]\)", sv).group(1); shown = re.search(r"const other = .+?filter\(\(x\) => /(\^\(.+?\))/i\.test", sv).group(1)
+later = re.search(r"const LATER = new Set\(\[(.+?)\]\)", sv, re.S).group(1); shown = re.search(r"const other = .+?filter\(\(x\) => /(\^\(.+?\))/i\.test", sv).group(1)
 ok("the server keeps that name for the morning summary, and sends no message of its own at night", '"%s"' % n.split(":")[0].lower() in later and re.match(shown, n, re.I), (later, shown))
 src = open(os.path.join(ROOT, "tools", "discord.py")).read(); ok("both programs use the same words", all('"%s"' % w in src for w in W.WORDS if w != "stopped") and set(W.SAID) == set(W.WORDS))
 ok("smoke.yml runs this test", "tests/postwatch.py" in open(os.path.join(ROOT, ".github", "workflows", "smoke.yml")).read())

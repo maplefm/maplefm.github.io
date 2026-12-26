@@ -191,8 +191,10 @@ def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplef
 checks, repairs = [], []
 
 
-def check(name, ok, detail="", ms=None, fix=None):
-    checks.append({"name": name, "ok": bool(ok), "detail": detail, "ms": ms, "fix": fix})
+def check(name, ok, detail="", ms=None, fix=None, alert=None, unknown=False):
+    """alert="own": a failure that gets a message of its own when it starts and when it ends (the server reads it).
+    unknown: it couldn't be read this time. No failure, and no all-clear either for one that was failing before."""
+    checks.append(dict({"name": name, "ok": bool(ok), "detail": detail, "ms": ms, "fix": fix}, **({"alert": alert} if alert else {}), **({"unknown": True} if unknown else {})))
     return ok
 
 
@@ -421,8 +423,10 @@ try:
     if isinstance(hj.get("deals"), dict):
         df = hj["deals"].get("flags") or []
         check("Mega Deals list", not df, "; ".join(df)[:300] if df else "every posted deal is on the site's list", ms)
+    else: check("Mega Deals list", True, "not read this time", ms, unknown=True)
 except Exception:
     check("Scanner health", True, "no health file yet", ms)
+    check("Mega Deals list", True, "not read this time", ms, unknown=True)
 
 # 4. Workflows: failed scheduled jobs get one automatic re-run; the pump gets restarted when prices go stale
 if TOKEN:
@@ -450,7 +454,7 @@ if TOKEN:
              "maintenance.yml": 12, "news.yml": 34, "report.yml": 34, "seo.yml": 8 * 24 + 4, "weekly.yml": 8 * 24 + 4,
              "weeklyrecap.yml": 8 * 24 + 4, "speedwatch.yml": 34, "factcheck.yml": 8 * 24 + 4, "sitecheck.yml": 34,
              "partners.yml": 8 * 24 + 4, "scanvault.yml": 34}
-    late, failing_now, unread = [], [], []
+    late, failing_now, unread, unjudged = [], [], [], []
     for wf, hrs in EVERY.items():
         s2, rr = gh(f"/actions/workflows/{wf}/runs?per_page=8&exclude_pull_requests=true")
         if s2 not in (200, 404):
@@ -464,14 +468,20 @@ if TOKEN:
             continue
         rr = [r for r in (rr.get("workflow_runs") or []) if r.get("event") != "pull_request"] if isinstance(rr, dict) else []
         done = [r for r in rr if r.get("status") == "completed"]
-        if done and done[0].get("conclusion") in ("failure", "timed_out", "startup_failure"):
-            failing_now.append(done[0]["name"])
+        # a run that was cancelled or skipped proves nothing: the last one that ended by itself counts. Main only: a green try on
+        # a working branch doesn't mean the job works again
+        ended = [r for r in done if r.get("conclusion") in ("success", "failure", "timed_out", "startup_failure") and r.get("head_branch", "main") == "main"]
+        if not ended:
+            unjudged.append(wf)    # nothing on file shows whether it works: not known, never "fine"
+        elif ended[0]["conclusion"] != "success":
+            failing_now.append(ended[0]["name"])
         ok_runs = [r for r in done if r.get("conclusion") == "success"]
         last = calendar.timegm(time.strptime(ok_runs[0]["updated_at"], "%Y-%m-%dT%H:%M:%SZ")) if ok_runs else 0
         busy = any(r.get("status") in ("queued", "in_progress", "waiting", "pending") for r in rr)
         if NOW - last > hrs * 3600 and not busy:    # a run underway is on schedule, not late
             late.append(f"{(rr[0]['name'] if rr else wf)} (last success {'never' if not last else str(int((NOW - last) / 3600)) + 'h ago'})")
-    check("Jobs still failing", not failing_now, "none" if not failing_now else ", ".join(sorted(set(failing_now))))
+    check("Jobs still failing", not failing_now, ", ".join(sorted(set(failing_now))) if failing_now else "GitHub didn't answer for %d jobs" % len(unread) if unread
+          else "no finished run on file for " + ", ".join(unjudged) if unjudged else "none", unknown=not failing_now and bool(unread or unjudged))
     check("Jobs on schedule", not late, ("all ran on time" if not late else "late: " + "; ".join(late))
           + (f" (GitHub didn't answer for {len(unread)} jobs, checked next run)" if unread else ""))
 
@@ -504,12 +514,12 @@ if _ab and not _ab[0] and backup_reminder(): check(backup_reminder(), False, "st
 try: _read = json.load(open(OUT)).get("archive_read")
 except Exception: _read = 0
 _ok, _detail, archive_read = private_archive(_read)
-check("Private archive", _ok, _detail)
+check("Private archive", _ok, _detail, unknown=_ok and archive_read != NOW)     # something wasn't answered this time
 # 4c4. Each world's listings by itself (Dec 22 2026)
 for _w in ("Windia", "Zenith"): check(_w + " listings", *world_listings(_w, fresh))
 # 4c5. The weekly fact check's sources (Dec 23 2026): a part it couldn't check is not a pass
 _fp = factcheck_parts(get)
-if _fp: check("Weekly fact check", *_fp)
+check("Weekly fact check", *(_fp or (True, "not read this time")), unknown=not _fp)
 
 # 4d. QA outcome watch (Cycle 8, tools/qawatch.py), REPORT ONLY: report-only steps that failed inside a green run, and
 # QA schedules that stopped starting. Kept under "qa", never in "failing", so it sends no DM and repairs nothing.

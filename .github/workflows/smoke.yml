@@ -121,7 +121,7 @@ jobs:
           python3 tests/watchdog-ledger-compare.py
       # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
       - name: Weekly fact check counts an offline source as not checked
-        run: python3 tests/factcheck-offline.py
+        run: python3 tests/factcheck-offline.py && python3 tests/watchdog-unread.py
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
@@ -314,6 +314,8 @@ jobs:
           b=0; wait $p || b=$?; cat "$RUNNER_TEMP/builds.txt"; exit $((a | b))
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
+      - name: The owner is told once when the site or a world goes silent, reminded, and told when it is back
+        run: node --experimental-sqlite tests/silent-alert.mjs && node --experimental-sqlite tests/world-alert.mjs && node --experimental-sqlite tests/watchdog-message.mjs
       - name: New listings since a time are streamed, only what changed
         run: node tests/live-delta-worker.mjs
       - name: One player, one rank row
