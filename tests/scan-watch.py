@@ -149,7 +149,7 @@ def twice(change, then, later=1800, gap=1800):
     f = files(); change(f); first = scanwatch.report(f, NOW, scanwatch.report(f, NOW - gap)); g = files(); then(g); return first, scanwatch.report(g, NOW + later if later > 1800 else NOW, first)
 def shut(f): f.update(sent=None, stages=None, streams=None, credits=None, rejects=None, Windia=None, Zenith=None, **{k + w: None for k in ("summary-", "public-") for w in ("Windia", "Zenith")})
 for name, change in (("door", code(403)), ("lost", lose(3, w="Zenith")), ("new", lose(3, known=0, w="Zenith")), ("board", flowing), ("public", lambda f: f["public-Zenith"].update(at=(NOW - 7200) * 1000)), ("file", lambda f: f["Zenith"].pop()), ("world", swapped),
-                     ("placed", lambda f: f["stream-worlds"].update(at=iso(NOW - 11 * 3600))), ("refused", lambda f: f.update(rejects={time.strftime("%Y-%m-%d", time.gmtime(NOW)): {"not stored: watcher": 4}}))):
+                     ("placed", lambda f: f["stream-worlds"].update(at=iso(NOW - 11 * 3600))), ("refused", lambda f: f.update(rejects={time.strftime("%Y-%m-%d", time.gmtime(NOW - 1800)): {"not stored: watcher": 4}}))):
     one, two = twice(change, shut); was = {tuple(x["id"]) for x in one["steps"] if x["sure"]}; held = {tuple(x["id"]) for x in two["steps"] if x.get("held")}
     ok("no all-clear while it can't be judged: " + name, was and was <= held and not two["ended"], (was, two["steps"], two["ended"]))
     one, two = twice(change, lambda f: [x.update(arr=NOW + 60) for x in f["stages"]["last"].values()]); ok("an all-clear when it is seen working: " + name, {tuple(x["id"]) for x in two["ended"]} == was and not two["steps"], (two["steps"], two["ended"]))

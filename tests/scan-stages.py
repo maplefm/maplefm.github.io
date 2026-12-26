@@ -51,7 +51,7 @@ ok("no scanner, name or seller in what is written", not re.search("marigold|" + 
 
 # ---- the server keeps uploads a day longer than their rows are kept here: one that was in date when it came and is read again
 # after that has only aged out. It is no failed upload, and doesn't fill the list of them
-OLD = NOW - 14 * DAY - 20 * 3600
+OLD = (NOW // DAY - 14) * DAY - 60   # the last minute of the newest day that isn't kept any more, whatever the time is now
 st = inbox.merge(fresh(), post(arr=OLD)); ok("an upload that was in date when it came and is past its days now: not kept, and no failed upload", not rows(st) and not why(st), st["stages"])
 st = inbox.merge(fresh(), post(arr=NOW - 9 * DAY, t=NOW - 16 * DAY)); ok("nor one that brought the last week again", not rows(st) and not why(st), st["stages"])
 st = inbox.merge(fresh(), post(arr=NOW - 9 * DAY, t=NOW - 25 * DAY)); ok("one that was too old when it came still counts", why(st) in (["date"], ["clock"]), st["stages"])
