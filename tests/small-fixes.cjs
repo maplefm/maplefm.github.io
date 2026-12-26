@@ -13,6 +13,8 @@
 //          of Back are checked the same way.
 //   After switching worlds the totals stayed the other world's for up to 5 minutes, and a page opened in Zenith had no
 //          "Full price history" on Windia's items.
+//   On a computer the line over the list kept saying "Sorted by mesos asked" after another order was chosen, in browsers that
+//          report nothing when the same text is written again (Chrome up to 133 does). Every browser is made to do that here.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/small-fixes.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -260,6 +262,18 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const m = await p.evaluate((w) => [...document.querySelectorAll(".menu, .menu :is(a, b, small, button, label)")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > w); }).map((e) => e.id || e.textContent.trim().slice(0, 30)), w);
       ok("and the whole menu with that name stands inside a screen " + w + " px wide", !m.length, m.join(", "));
       await c.close();
+    }
+    // the order chosen and the line that names it always agree, also where writing the same text again reports no change
+    for (const dev of ["desktop", "phone"]) {
+      const c = await context(dev), p = await c.newPage();
+      await p.addInitScript(() => { const d = Object.getOwnPropertyDescriptor(Node.prototype, "textContent"); Object.defineProperty(Node.prototype, "textContent", { ...d, set(v) { const t = this.firstChild; if (t && t === this.lastChild && t.nodeType === 3 && t.data === String(v)) return; d.set.call(this, v); } }); });
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr[data-item]"), null, { timeout: 30000 }); await p.waitForTimeout(800);
+      const got = [];
+      for (const o of ["Highest price", "Lowest price", "Most seen sold", "Mesos asked"]) {
+        await p.click("#fbtn"); await p.locator("#fsort .fchip", { hasText: o }).click(); await p.waitForTimeout(500);
+        got.push(await p.evaluate((o) => [o, document.getElementById("fnow").firstElementChild.textContent.toLowerCase().startsWith("sorted by " + o.toLowerCase()), document.querySelector('#fsort [aria-pressed="true"]').innerText === o, !!document.querySelector("#fby #fback, #fby button") === (o !== "Mesos asked")], o));
+      }
+      ok(dev + ": the line over the list names the order chosen, and the way back stands there only when it leads somewhere", got.every((g) => g[1] && g[2] && g[3]), JSON.stringify(got)); await c.close();
     }
     // every share picture the quest route names exists in this checkout
     {

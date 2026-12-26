@@ -169,7 +169,9 @@
     var c = F.found(); $("fdone").textContent = c == null ? "Show prices" : "Show " + c.toLocaleString("en-US") + (c === 1 ? " price" : " prices");
     if (D() && $("fbtn")) $("fbtn").querySelector(".fbl").textContent = innerWidth < 350 ? "Filter" : "Sort & filter";
   }
-  new MutationObserver(words).observe($("count"), { childList: true, characterData: true, subtree: true });
+  // a new order redraws the rows, but often leaves the count as it was, and older Chrome (up to 133) reports nothing when the same
+  // text is written again: so the rows are watched too
+  var redrawn = new MutationObserver(words); redrawn.observe($("count"), { childList: true, characterData: true, subtree: true }); redrawn.observe(firstRows, { childList: true });
   $("fdone").addEventListener("click", done); $("fstats").addEventListener("click", function () { $("fbtn").click(); F.stats(); });
   // the sheet takes the keyboard with it and gives it back
   new MutationObserver(function () { var f = $("fbox"), o = !f.hidden; document.body.classList.toggle("fsheet", o && PHONE.matches); if (o) { words(); var a = f.querySelector("#fsort [aria-pressed='true']") || f.querySelector("select"); if (a) a.focus({ preventScroll: true }); f.scrollTop = 0; } else if (f.contains(document.activeElement) || document.activeElement === document.body) $("fbtn").focus({ preventScroll: true }); }).observe($("fbox"), { attributes: true, attributeFilter: ["hidden"] });
