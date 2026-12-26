@@ -141,11 +141,11 @@ MAGE_M = [
 TEXT3 = {
     "fighter-sword": {
         "pitch": "STR with DEX only to each sword's need. Power Strike and Slash Blast 20 by 23, then Sword Mastery, Rage and Final Attack.",
-        "best": ["Rage is +40 attack for you and your party", "Sword Mastery is +20 accuracy", "Final Attack: Sword hits 3 mobs"],
+        "best": ["Rage is +40 attack power for you and your party", "Sword Mastery is +20 accuracy", "Final Attack: Sword hits 3 mobs"],
         "weak": ["Rage also lowers weapon defense, by 40 at 30", "DEX has to match your level from 20"],
         "why": W1 + [BOOST.format(w="Sword"),
-                     "Rage 1 goes in at 32: it's already +10 attack for 150 seconds for 1 SP, about +20% damage on a 50 attack Aluminum Baseball Bat.",
-                     MASTERY_VS.format(m="Sword", other="Rage", other_why="the other 29 points of Rage add 30 attack, about 43% on a 60 attack Zard. Per point Mastery is worth more, and it's +20 accuracy too."),
+                     "Rage 1 goes in at 32: it's already +10 attack power for 150 seconds for 1 SP, for you and your party.",
+                     MASTERY_VS.format(m="Sword", other="Rage", other_why="the other 29 points of Rage add 30 attack power. Per point Mastery is worth more, and it's +20 accuracy too."),
                      "Final Attack: Sword 1 goes in early: when you use an attack skill there's a 25% chance it unlocks Final Attack for 60 seconds, and while it's lit you can use it on up to 3 mobs for 140%. Points 2 to 30 raise that to 200%.",
                      "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come last.",
                      DEX2H.format(w="sword", first="Two-Handed Sword", lv=20, skip=", except the Wooden Baseball Bat at 15 and Aluminum Baseball Bat at 30"),
@@ -153,15 +153,15 @@ TEXT3 = {
         "mistakes": [IRONBODY,
                      "Maxing Sword Booster early. Points 2 to 20 only stretch it from 100 to 300 seconds. That's 19 SP, over 6 levels, that should be in Mastery and Rage.",
                      "Forgetting DEX before 20. Two-Handed Sword needs 20 DEX at 20, so put your AP from 18 to 20 into DEX, or you stay on the Wooden Baseball Bat's 35 attack instead of 40.",
-                     "Leaving Rage at 0 until later. Its first point is +10 attack, about 20% on an Aluminum Baseball Bat, for 1 SP."],
+                     "Leaving Rage at 0 until later. Its first point is +10 attack power, for 1 SP."],
     },
     "fighter-axe": {
         "pitch": "STR with DEX only to each axe's need. Power Strike and Slash Blast 20 by 23, then Axe Mastery, Rage and Final Attack.",
-        "best": ["Rage is +40 attack for you and your party", "Axe Mastery makes mobs bleed", "Final Attack: Axe hits 3 mobs"],
+        "best": ["Rage is +40 attack power for you and your party", "Axe Mastery makes mobs bleed", "Final Attack: Axe hits 3 mobs"],
         "weak": ["No accuracy from Axe Mastery, unlike Sword Mastery", "Rage also lowers weapon defense, by 40 at 30"],
         "why": W1 + [BOOST.format(w="Axe"),
-                     "Rage 1 goes in at 32: it's already +10 attack for 1 SP, about +20% damage on a 50 attack Blue Axe.",
-                     MASTERY_VS.format(m="Axe", other="Rage", other_why="the other 29 points of Rage add 30 attack, about 43% on a 60 attack Sabretooth. Per point Mastery is worth more, and at 20 your hits have a 25% chance to make the mob bleed."),
+                     "Rage 1 goes in at 32: it's already +10 attack power for 1 SP, for you and your party.",
+                     MASTERY_VS.format(m="Axe", other="Rage", other_why="the other 29 points of Rage add 30 attack power. Per point Mastery is worth more, and at 20 your hits have a 25% chance to make the mob bleed."),
                      "Final Attack: Axe 1 goes in early: when you use an attack skill there's a 25% chance it unlocks Final Attack for 60 seconds, and while it's lit you can use it on up to 3 mobs for 140%. Points 2 to 30 raise that to 200%.",
                      "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come last.",
                      DEX2H.format(w="axe", first="Iron Axe", lv=20, skip="")],
@@ -328,8 +328,8 @@ def numbers(b, st):
     P, Sec, M = st[40][0], st[40][1], WMULT[k]
     avg = lambda ms: 0.9 + (P * ((ms / 10 + 0.1) * 0.7 + 1) / 2 * M + Sec) / 100
     a40, a32 = WPN[w40]["watk"], WPN[w32]["watk"]
-    return {"mastery": round((avg(MS[20]) / avg(MS[5]) - 1) * 100), "rage": round(((a40 + 40) / (a40 + 10) - 1) * 100),
-            "rage1": round(10 / a32 * 100), "w40": w40, "a40": a40, "w32": w32, "a32": a32}
+    # Rage is "+N attack power" with no percentage: where attack power enters the damage formula is not confirmed
+    return {"mastery": round((avg(MS[20]) / avg(MS[5]) - 1) * 100), "w40": w40, "a40": a40, "w32": w32, "a32": a32}
 
 
 def text_for(b, st):
@@ -339,9 +339,6 @@ def text_for(b, st):
     an = lambda w: ("an " if w[0] in "AEIOU" else "a ") + w
     def fix(x):
         x = re.sub(r"average hit about \d+%", f"average hit about {n['mastery']}%", x)
-        x = re.sub(r"about \d+% on an? \d+ attack [A-Z][\w' ]*?\.", f"about {n['rage']}% on {an(str(n['a40']))} attack {n['w40']}.", x)
-        x = re.sub(r"about \+\d+% damage on an? \d+ attack [A-Z][\w' ]*?\.", f"about +{n['rage1']}% damage on {an(str(n['a32']))} attack {n['w32']}.", x)
-        x = re.sub(r"about \d+% on an? [A-Z][\w' ]*?, for 1 SP", f"about {n['rage1']}% on {an(n['w32'])}, for 1 SP", x)
         return x
     for key in ("why", "mistakes"):
         t[key] = [fix(x) for x in t[key]]
