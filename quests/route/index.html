@@ -104,7 +104,7 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   var NF = new Intl.NumberFormat("en-US"); function fmt(n) { return NF.format(+n || 0); }   // one formatter for the whole list
   function itemSlug(n) { return n.replace(/: (Lesser|Intermediate|Greater)$/, function (m, t) { return " " + ({ Lesser: "100%", Intermediate: "60%", Greater: "10%" }[t]); }).toLowerCase().replace(/%/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
-  var D = null, DONE = {}, HIDE = false, FOLLOW = /[?&]follow=1/.test(location.search), PIP = null;
+  var D = null, K = [], DONE = {}, HIDE = false, FOLLOW = /[?&]follow=1/.test(location.search), PIP = null;
   try { DONE = JSON.parse(localStorage.getItem("fm-route") || "{}") || {}; } catch (e) {}
   try { HIDE = localStorage.getItem("fm-route-hide") === "1"; } catch (e) {}
   var ME = { lv: 0, fam: 0 }; try { var pl = JSON.parse(localStorage.getItem("fm-play") || "null"); if (pl) { ME.lv = pl.lv || 0; ME.fam = pl.fam || 0; } } catch (e) {}
@@ -112,6 +112,17 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
   function saveMe() { try { var pl = JSON.parse(localStorage.getItem("fm-play") || "{}") || {}; pl.lv = ME.lv || 0; pl.fam = ME.fam || 0; localStorage.setItem("fm-play", JSON.stringify(pl)); } catch (e) {} }
   // a step keeps its tick when the route is rebuilt: its key is the stretch, the map and its first quest
   function key(s) { if (s.k !== "quest") return s.k + "|" + s.band; var q = s.do.filter(function (d) { return d[0] === "pick" || d[0] === "hand"; })[0]; return s.band + "|" + s.map + "|" + (q ? q[2] : s.do[0][1]); }
+  // two steps can share that key (a quest picked up at one step and handed in at a later step on the same map). The first
+  // keeps it, so every tick made so far, and an older copy of this page open in another tab, still mean that step; a later
+  // one adds what it does and which time, so ticking one never ticks the other
+  function keys(stops) {
+    var seen = {};
+    return stops.map(function (s) {
+      var k = key(s); seen[k] = (seen[k] || 0) + 1; if (seen[k] === 1) return k;
+      var q = s.k === "quest" && s.do.filter(function (d) { return d[0] === "pick" || d[0] === "hand"; })[0];
+      return k + "|" + (q ? q[0] : "step") + "|" + seen[k];
+    });
+  }
   function bandOf(lv) { for (var i = 0; i < D.bands.length; i++) if (lv >= D.bands[i][0] && lv < D.bands[i][1]) return i; return D.bands.length - 1; }
 
   function mapLink(n) { var s = D.map[n]; if (!s) return el("span", "mp", n); var a = el("a", null, n); a.href = "/map/" + s + "/"; return a; }
@@ -129,9 +140,9 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
   function verb(k, t) { return el("span", "v " + k, t); }
 
   function stopCard(s, i, num) {
-    var d = el("div", "stop " + s.k + (DONE[key(s)] ? " done" : "")); d.id = "s" + i;
+    var d = el("div", "stop " + s.k + (DONE[K[i]] ? " done" : "")); d.id = "s" + i;
     var left = el("div"); left.appendChild(el("div", "n", num));
-    var ck = el("button", "ck", "✓"); ck.type = "button"; ck.setAttribute("aria-label", "Mark step " + num + " done"); ck.setAttribute("aria-pressed", DONE[key(s)] ? "true" : "false");
+    var ck = el("button", "ck", "✓"); ck.type = "button"; ck.setAttribute("aria-label", "Mark step " + num + " done"); ck.setAttribute("aria-pressed", DONE[K[i]] ? "true" : "false");
     ck.addEventListener("click", function () { toggle(i); });
     left.appendChild(ck); d.appendChild(left);
     var b = el("div"); b.style.minWidth = "0";
@@ -166,9 +177,9 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
     d.appendChild(b); return d;
   }
 
-  function nextIndex() { for (var i = 0; i < D.stops.length; i++) if (!DONE[key(D.stops[i])]) return i; return -1; }
+  function nextIndex() { for (var i = 0; i < D.stops.length; i++) if (!DONE[K[i]]) return i; return -1; }
   function progress() {
-    var n = D.stops.filter(function (s) { return DONE[key(s)]; }).length;
+    var n = D.stops.filter(function (s, i) { return DONE[K[i]]; }).length;
     $("pbar").style.width = Math.round(n / D.stops.length * 100) + "%";
     $("ptxt").textContent = n ? n + " of " + D.stops.length + " steps done" : D.stops.length + " steps";
   }
@@ -183,18 +194,18 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
         if (pb.route) hd.appendChild(el("small", null, fmt(pb.route) + " maps walked · " + fmt(pb.quest_exp) + " quest EXP"));
         L.appendChild(hd);
       }
-      if (HIDE && DONE[key(s)]) return;
+      if (HIDE && DONE[K[i]]) return;
       var c = stopCard(s, i, num); if (i === nx) c.classList.add("next"); L.appendChild(c);
     });
     progress(); if (FOLLOW || PIP) drawFollow();
   }
   function toggle(i) {
-    var k = key(D.stops[i]); if (DONE[k]) delete DONE[k]; else DONE[k] = Date.now(); save();
+    var k = K[i]; if (DONE[k]) delete DONE[k]; else DONE[k] = Date.now(); save();
     var y = window.scrollY; render(); window.scrollTo(0, y);   // ticking a step never moves the page
   }
   function jump() {
     var i = nextIndex();
-    if (ME.lv) { var b = bandOf(ME.lv); for (var j = 0; j < D.stops.length; j++) if (D.stops[j].band >= b && !DONE[key(D.stops[j])]) { if (j > i) i = j; break; } }
+    if (ME.lv) { var b = bandOf(ME.lv); for (var j = 0; j < D.stops.length; j++) if (D.stops[j].band >= b && !DONE[K[j]]) { if (j > i) i = j; break; } }
     var e = i >= 0 && $("s" + i); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -205,7 +216,7 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
     var num = i + 1; f.appendChild(el("div", "up", "Step " + num + " of " + D.stops.length + " · Level " + D.bands[D.stops[i].band][0] + " to " + (D.bands[D.stops[i].band][1] >= 200 ? "the end" : D.bands[D.stops[i].band][1])));
     var c = stopCard(D.stops[i], i, num); c.classList.add("next"); c.querySelector(".ck").remove(); f.appendChild(c);
     var fb = el("div", "fb"), done = el("button", null, "Done, next step"), back = el("button", "sec", "Back one");
-    done.addEventListener("click", function () { toggle(i); }); back.addEventListener("click", function () { var p = -1; for (var j = i - 1; j >= 0; j--) if (DONE[key(D.stops[j])]) { p = j; break; } if (p >= 0) toggle(p); });
+    done.addEventListener("click", function () { toggle(i); }); back.addEventListener("click", function () { var p = -1; for (var j = i - 1; j >= 0; j--) if (DONE[K[j]]) { p = j; break; } if (p >= 0) toggle(p); });
     fb.appendChild(back); fb.appendChild(done); f.appendChild(fb);
     if (D.stops[i + 1]) { f.appendChild(el("div", "up", "Then")); var c2 = stopCard(D.stops[i + 1], i + 1, num + 1); c2.querySelector(".ck").remove(); f.appendChild(c2); }
   }
@@ -235,7 +246,7 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
   if (FOLLOW) document.body.classList.add("follow");
 
   fetch("/data/questroute.json").then(function (r) { return r.json(); }).then(function (d) {
-    D = d; var n = d.numbers;
+    D = d; K = keys(d.stops); var n = d.numbers;
     var S = $("sum"); [[fmt(n.quests_on), "quests on the route"], [Math.round(100 * (1 - n.route_maps / n.level_order_maps)) + "% less walking", fmt(n.route_maps) + " maps vs " + fmt(n.level_order_maps) + " one at a time"], [d.stops.filter(function (s) { return s.k === "train"; }).length, "training stops"], [fmt(n.quests_off), "listed apart, below"]].forEach(function (x) { var c = el("div"); c.appendChild(el("b", null, x[0])); c.appendChild(el("span", null, x[1])); S.appendChild(c); });
     render();
     var O = $("off"), why = {}; d.off.forEach(function (o) { var w = o[3].split(" (")[0]; (why[w] = why[w] || []).push(o); });
