@@ -207,9 +207,10 @@ body{padding-bottom:70px}
   }
   // text the way the server keeps it, to compare with what it has
   function kept(x) { return String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f<>@`]/g, " ").replace(/\s+/g, " ").trim(); }
-  // a typed price, read one way only; the page sends the number it read, never the text. A point or comma with exactly three digits behind it groups
-  // thousands ("15.000" is 15,000, "1,200k" is 1.2 million), but "1.250m" is 1.25 million. "1.200k", "15.000m" and "1,250m" can mean
-  // two prices a thousand times apart, so they aren't read at all, and neither is a decimal without a letter: "1.5" is a forgotten m, not 2 mesos
+  // a typed price, read one way only; the page sends the number it read, never the text. A comma with exactly three digits behind it groups
+  // thousands ("1,250", "1,200k" is 1.2 million), and so do two groups after points ("1.250.000"); "1.250m" is 1.25 million. "1.250", "1.200k",
+  // "15.000m" and "1,250m" can mean two prices a thousand times apart, so they aren't read at all, and neither is a decimal without a letter:
+  // "1.5" is a forgotten m, not 2 mesos
   function amount(x) {
     var s = String(x == null ? "" : x).trim().toLowerCase(), m, g, v, both;
     if (/\d\s+(?!\d{3}(?!\d))\d/.test(s)) return NaN;   // "1 5m"; "15 000" is fine
@@ -219,6 +220,7 @@ body{padding-bottom:70px}
     if (!m) return NaN;
     g = !both && /^[1-9]\d*([.,])\d{3}(\1\d{3})*$/.exec(m[1]); v = parseFloat(m[1].replace(",", "."));
     if (!m[2] && !g && /[.,]/.test(m[1])) return NaN;   // "1.5": the letter is missing
+    if (!m[2] && g && !g[2] && g[1] === ".") return NaN;   // "1.250": 1,250, or 1.25 million with the letter missing
     if (g && !g[2] && /^\d{4}/.test(m[1]) && (!m[2] || m[2] === "k")) return NaN;   // "1500.000", "1234,567k"
     if (g && (g[2] || !m[2] || m[2] === "k" && g[1] === ",")) v = +m[1].replace(/[.,]/g, "");
     else if (g && (m[2] === "k" || m[2].charAt(0) !== "b" && (g[1] === "," || /000$/.test(m[1])))) return NaN;
@@ -579,7 +581,7 @@ body{padding-bottom:70px}
   function unclear(t) {
     var s = String(t).trim().toLowerCase().replace(/\s+/g, ""), m, d; if (amount(t) >= 1) return "";
     if ((m = /^(\d{1,4})[.,](\d{1,2})$/.exec(s)) && +(d = m[1] + "." + m[2])) return "\u201c" + s + "\u201d needs a letter: " + d + "k is " + full(d * 1e3) + " and " + d + "m is " + full(d * 1e6) + ".";
-    if ((m = /^([1-9]\d{0,2})[.,](\d{3})(k|kk|m|mil|mill|million)$/.exec(s))) { d = m[3] === "k" ? 1e3 : 1e6; return "\u201c" + s + "\u201d can mean " + full((m[1] + "." + m[2]) * d) + " or " + full((m[1] + m[2]) * d) + " mesos. Type the full number."; }
+    if ((m = /^([1-9]\d{0,2})[.,](\d{3})(k|kk|m|mil|mill|million|)$/.exec(s))) { d = !m[3] || m[3] === "k" ? 1e3 : 1e6; return "\u201c" + s + "\u201d can mean " + full((m[1] + "." + m[2]) * d) + " or " + full((m[1] + m[2]) * d) + " mesos. Type the full number."; }
     return "Enter a price in mesos, like 15m or 800k.";
   }
   // the line under price and quantity: the exact sum in full numbers, or what is still unclear. It is quiet while somebody types, because
