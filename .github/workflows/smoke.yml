@@ -69,6 +69,8 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           node tests/key-copy.mjs && python3 tests/key-copy-real.py
+      - name: Full-day sales comparison stays private and counts each sale once
+        run: python3 tests/fullday-private.py && python3 tests/fullday-private.py faults
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
@@ -85,11 +87,18 @@ jobs:
         run: |
           for f in tools/*.py; do python3 -m py_compile "$f"; done
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
           mkdir -p /tmp/wp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
           ! grep -rqE 'Drops [0-9]{4,} to' /tmp/wp/monster
+          # a town board's quests start in its town (the 36 Kerning City board quests said Henesys until Dec 2026; which
+          # maps a giver stands on is tested in tests/giver-maps.py), and
+          # jump quest and subway maps say their monsters give no EXP, not "average level 200, 0.0 EXP"
+          ! grep -rq 'Community Board (Kerning City) in Henesys' /tmp/wp/quest
+          ! grep -rq ', 0.0 EXP per 100 HP' /tmp/wp/map
+          # only timers of 60 s or more are called slow (an obstacle every 6 s is not a slow respawn)
+          ! grep -rqiE 'slow respawns: [^<]*every ([0-9]|[1-5][0-9]) s[,.<]' /tmp/wp
           # the item pages too (they build the quest and map pages as well): a broken item page build left new quests,
           # like the Halloween event, off the site for hours on Oct 31
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
@@ -217,7 +226,9 @@ jobs:
           python3 tests/cutnames.py --board
           python3 tests/names-refresh.py
           python3 tests/unread-backing.py
-      # after the step above installs Pillow and numpy, which the watcher imports
+      - name: A 10% scroll is a Greater or a Chaos scroll, never a Chaos one filed as Greater
+        run: python3 tests/scroll-chaos-tier.py
+      # after the steps above install Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
       - name: The scanner's first minute (world read off the game, the hold, hovers still wanted, the scan page's ticks)
@@ -225,6 +236,8 @@ jobs:
           which tesseract || (sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr)
           python3 tests/scan-first.py
           python3 tests/watcher-world.py
+          python3 tests/fmwatcher-shop-anywhere.py
+          python3 tests/fmwatcher-browser-send.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
       - name: A sold slot resent on a later day is one sale
@@ -274,7 +287,11 @@ jobs:
       - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
         env:
           FIXTURE: market-a
-        run: node --experimental-sqlite tests/saved-quests.mjs
+        # the two halves side by side: one after the other they'd take the job over its limit. Each one's result counts
+        run: |
+          PART=builds node --experimental-sqlite tests/saved-quests.mjs > "$RUNNER_TEMP/builds.txt" 2>&1 & p=$!
+          a=0; PART=marks node --experimental-sqlite tests/saved-quests.mjs || a=$?
+          b=0; wait $p || b=$?; cat "$RUNNER_TEMP/builds.txt"; exit $((a | b))
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed
@@ -293,10 +310,14 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/streamvault.py && python3 tests/streamvault-faults.py && python3 tests/accounting.py
-      - name: "Resale prediction monitor (Cycle 8 owner section 7, off until approved): sealing, scoring, flags, planted faults"
+      - name: "Archive separation by period: seed, verify, reading across periods, stream copy across the boundary"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
-          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py
+          python3 tests/archsplit.py && python3 tests/archsplit-faults.py
+      - name: "Resale prediction monitor (Cycle 8, on since Dec 22): sealing, scoring, flags, planted faults, evaluation window untouched"
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py && python3 tests/resale-frozen.py
       - name: "Exact-stat engine (offline, not public): unit tests and the shared Python/JS evidence vectors (findings B-F, J, O)"
         run: |
           python3 -m unittest tools/equipprice/tests/test_engine.py tools/equipprice/tests/test_contract.py tools/equipprice/tests/test_vectors.py tools/equipprice/tests/test_finding_j.py tools/equipprice/tests/test_manipulation.py
@@ -309,7 +330,7 @@ jobs:
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
-        run: python3 tests/questseen.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
+        run: python3 tests/questseen.py && python3 tests/giver-maps.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
       - name: Cloudflare R2 copy
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log
@@ -329,7 +350,7 @@ jobs:
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
-        run: python3 tests/meso-credits.py && python3 tests/earn-bar-all.py && python3 tests/earn-unlock-kept.py && python3 tests/earn-unlock-edge.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/owed-claims.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
+        run: python3 tests/meso-credits.py && python3 tests/earn-bar-all.py && python3 tests/earn-unlock-kept.py && python3 tests/earn-unlock-edge.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/owed-claims.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs && node --experimental-sqlite tests/character-fix.mjs
       # Dec 22: one rule for what counts as a deal and when it goes public, on the Worker's routes and in the pump's files
       - name: "Members' head start: no public route or file shows a deal before its time (both worlds, planted faults)"
         run: node tests/hold-core.mjs && python3 tests/public-counts.py && node --experimental-sqlite tests/hold-shared.mjs && node --experimental-sqlite tests/hold-newest.mjs && python3 tests/deal-delivery.py && ONLY="no longer looks like one" python3 tests/held-public-faults.py
@@ -369,7 +390,8 @@ jobs:
         run: |
           # side by side: they share nothing and use no port
           python3 tests/together.py -j 3 "node tests/world-prefetch.cjs" "ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium" \
-            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium"
+            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium" \
+            "node tests/market-listing-ux.cjs chromium" "node tests/market-stack-ux.cjs chromium" "node tests/market-list-ux.cjs chromium" "node tests/market-sell-ux.cjs chromium"
           SMALL=1 node tests/item-world-ux.cjs chromium
       - name: "The Shops page and the player market compare a price only with one that is known and alike"
         run: |
@@ -647,7 +669,7 @@ jobs:
       - name: Every item page shows a Zenith player only Zenith's prices
         run: |
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
           node tests/item-world-all.cjs /tmp/summary-public.json /tmp/itemguide.json /tmp/world.json /tmp/summary-zenith-public.json
   backup-rehearsal:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
