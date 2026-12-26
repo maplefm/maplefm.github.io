@@ -47,8 +47,10 @@ try:
     one = lines(plant(1)); ok("the pages say what a touch costs, in both worlds", len(one) >= 20 and all(a and z for _, a, z in one), one[:2])
     ok("one listing at 1 meso sets no price", not any("Hamburger" in a + z for _, a, z in one), next((x for x in one if "Hamburger" in x[1] + x[2]), ""))
     ok("nothing costs 0 mesos", not any(re.match(r"0\b", x) for _, a, z in one for x in (a, z)), one[:2])
-    firm = lines(plant(1, n=40, kind="sale", salesN=30, conf="verified", basis="24h"))
-    ok("a price from many sales does count, and under 1 meso is said so", all("Hamburger" in a and "Hamburger" in z for _, a, z in firm) and any(a.startswith("less than 1 meso") for _, a, z in firm) and not any(re.match(r"0\b", x) for _, a, z in firm for x in (a, z)), firm[:3])
+    sold = dict(n=40, kind="sale", conf="verified", basis="24h")
+    gift = lines(plant(1, **{**sold, "salesN": 3})); ok("three sold for 1 meso set no price either: the shops charge 350", not any("Hamburger" in a + z for _, a, z in gift), gift[:2])
+    low = lines(plant(87, salesN=30, **sold)); ok("under a quarter of the shop's price doesn't count", not any("Hamburger" in a + z for _, a, z in low), low[:2])
+    firm = lines(plant(88, salesN=30, **sold)); ok("a cheap price from many sales does count", all("Hamburger" in a and "Hamburger" in z for _, a, z in firm) and not any(re.match(r"0\b", x) for _, a, z in firm for x in (a, z)), firm[:3])
 finally:
     for p, b in was.items():
         if open(p, "rb").read() != b: open(p, "wb").write(b)
