@@ -12,7 +12,7 @@ steps and names each one that fails:
             had scans kept before. Fewer is written down only
   new       the same from scanners that never had a scan kept, only uploads that are whole and correctly signed. It can
             be a false alarm, but a first-time player whose scans all fail looks just the same
-  file      a kept upload isn't in its world's list of scans
+  file      a kept upload isn't in its world's list of scans (one put in the other world on purpose doesn't count)
   board     scans are in, but the world's prices don't count them (45 minutes on, stream reads 105), also while newer ones
             keep coming. Main scans, players' scans and stream reads are each judged by the newest row of their own kind that
             the prices count ("src" in the private summary), so one kind can't stand in for another
@@ -128,8 +128,10 @@ def report(files, now, prev=None):
             e = last.get(t + "|" + w) or {}
             infile = newest(docs[w], now, lambda d: tags.get(d.get("inbox")) == t)
             o[t] = {"arrived": e.get("arr") or None, "newest_kept": e.get("row") or None, "newest_in_file": infile or None}
-            if isinstance(docs[w], list) and e.get("row"):
-                if e["row"] - infile <= FILE_WAIT: fine(w, t, "file")
+            row, (put, own) = e.get("row"), (files.get("refiled") or {}).get(t + "|" + w) or (0, 0)
+            if row and put >= row: row = own           # the newest one is in the other world's list on purpose: judged by the next
+            if isinstance(docs[w], list) and row:
+                if row - infile <= FILE_WAIT: fine(w, t, "file")
                 elif now - (e.get("arr") or 0) < 86400: found(w, t, "file")
             top = max(top, infile)
         here = lambda d: (chan.get(d.get("by")) or {}).get("world") == w
@@ -221,9 +223,33 @@ def said(steps, blind=(), hits=(), well=()):
              "why": sorted(bad[n]), "held": sorted(held[n] - bad[n]), "fine": sorted(fine[n] - bad[n] - held[n])} for n in names]
 
 
+def refiled(ids, tags):
+    """{"tool|world": (newest listing the pump leaves out of that world's list on purpose, newest of the others)}. A scan can lose
+    its world's name on the way: the pump keeps it out of Windia's list when the same scanner read the same shop in the other
+    world within a day (tools/inbox.py publish). That is no scan gone missing. Told here from the kept rows by that same rule and
+    nothing wider, so one the pump leaves out for any other reason still counts as missing."""
+    out = {}
+    for h, me in ids.items():
+        rows = [r for k, doc in (me.get("docs") or {}).items() if k.endswith("|watcher-shop") for r in doc["rows"].values() if isinstance(r.get("t"), int)]
+        def keys(r):         # exactly the pump's own match (tools/inbox.py publish, shopk)
+            shop, title = str(r.get("s") or "").lower(), str(r.get("sh") or "").strip().lower()
+            return [(shop, "t:" + title)] if title else [(shop, "c:%s|%s|%s|%s" % (r.get("c"), r.get("r"), r.get("i"), r.get("p")))]
+        other = {}
+        for r in rows:
+            if r.get("w"):
+                for k in keys(r): other.setdefault(k, []).append(r["t"])
+        for r in rows:
+            if r.get("so"): continue
+            at = "%s|%s" % (tags.get(h[:4]), r.get("w") or "Windia"); x = out.setdefault(at, [0, 0])
+            put = not r.get("w") and any(abs(r["t"] - t) <= 86400 for k in keys(r) for t in other.get(k, ()))
+            x[0 if put else 1] = max(x[0 if put else 1], r["t"])
+    return out
+
+
 def read(d):
     meta = statefile.load(os.path.join(d, "inbox_state.json"), {})
     f = {"stages": meta.get("stages"), "tags": {h[:4]: me.get("tool") or ("watcher" if me.get("ver") else "main") for h, me in (meta.get("ids") or {}).items()}}
+    f["refiled"] = refiled(meta.get("ids") or {}, f["tags"])
     for k, n in (("sent", "scan-test"), ("Windia", "inbox"), ("Zenith", "inbox-zenith"), ("streams", "streams"), ("stream-worlds", "stream-worlds"), ("credits", "credits"),
                  ("summary-Windia", "summary"), ("summary-Zenith", "summary-zenith"), ("public-Windia", "summary-public"), ("public-Zenith", "summary-zenith-public")):
         f[k] = load(os.path.join(d, n + ".json"))
