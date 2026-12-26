@@ -207,7 +207,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .strip small { display: block; font: 800 .78rem var(--body); color: var(--muted); margin-top: 2px; }
 .rworld { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 2px 0; font: 800 .9rem var(--body); color: #e8dcff; }
 .rworld b { color: var(--gold-hi); }
-.rworld button { font: 700 .9rem var(--display); padding: 6px 14px; min-height: 44px; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; border: 2px solid var(--gold-hi); cursor: pointer; }
+.rworld button { display: inline-flex; align-items: center; gap: 6px; font: 700 .9rem var(--display); padding: 6px 14px; min-height: 44px; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; border: 2px solid var(--gold-hi); cursor: pointer; }
 .rworld button:hover, .rworld button:focus-visible { background: rgba(255,255,255,.2); }
 .rworld .rnote { flex-basis: 100%; font-weight: 700; }
 @media (max-width: 700px) { .strip { grid-template-columns: 1fr 1fr; } .strip b { font-size: 1.3rem; } .strip div:first-child { grid-column: 1 / -1; } }
@@ -316,7 +316,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div><b id="rcap" class="mz">…</b><small>most a person earns a week<span class="rw" hidden> on <span id="rw2"></span></span></small></div>
     <div><b>Friday</b><small>payday, for the week before</small></div>
   </div>
-  <p class="rworld" id="rworld" hidden><span>Showing <b id="rwname"></b>'s pay</span><button type="button" id="rtog">See Zenith's</button><span class="rnote" id="rnote" hidden></span></p>
+  <p class="rworld" id="rworld" hidden><span id="rwsay">Showing <b id="rwname"></b>'s pay</span><button type="button" id="rtog" aria-describedby="rwsay"><img src="/assets/world-zenith.png" alt="" width="24" height="24"><span>See Zenith's</span></button><span class="rnote" id="rnote" hidden></span></p>
   <details class="ratebox" id="ratebox" hidden>
     <summary><b>Meso rate</b> <span id="ratetxt"></span></summary>
     <p>The rate is what Cash Shop items sell for on the Free Market. Every day we take each Cash Shop item with 3 or more sales, work out its price per 1,000 NX, and take the middle, weighted by sales. Friday locks the week's rate from the middle of the last 7 days, and it moves at most 20% from the week before. Each world has its own rate.</p>
@@ -519,9 +519,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     $("r100").classList.toggle("mz", ok); $("rcap").classList.toggle("mz", ok);   // no meso sign on "Not available"
     $("rw1").textContent = $("rw2").textContent = $("rwname").textContent = k;
     [].forEach.call(document.querySelectorAll("#strip .rw"), function (x) { x.hidden = false; });
-    $("rtog").textContent = "See " + other + "'s"; $("rworld").hidden = false;
+    $("rtog").lastChild.textContent = "See " + other + "'s"; $("rtog").firstChild.src = "/assets/world-" + other.toLowerCase() + ".png"; $("rworld").hidden = false;
     var note = ok && typeof w.note === "string" ? w.note.trim().slice(0, 160) : "";
-    var n = !ok ? k + "'s pay figures aren't available right now." : lent ? k + " currently uses Windia's rate." : note ? k + ": " + note.replace(/\.$/, "") + "." : "";
+    var n = !ok ? k + "'s pay figures aren't available right now." : lent ? k + " currently uses Windia's rate." : note ? (/^(Windia|Zenith)/.test(note) ? "" : k + ": ") + note.replace(/\.$/, "") + "." : "";
     $("rnote").textContent = n; $("rnote").hidden = !n;
     var o = $("payrules"); o.textContent = "";
     ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (ok && amt(w.per1kNX) ? " (about " + M(w.per1kNX) + " mesos for " + k + " pay today" + (lent ? ", Windia's rate" : "") + ")" : "") + ".",
