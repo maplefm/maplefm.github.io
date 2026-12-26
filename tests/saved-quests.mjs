@@ -78,6 +78,7 @@ const there = async (rig, who) => Object.keys((await (await rig.call("/me/quests
 // what the page asks about marks or a build that nobody can say whose they are ("" when it doesn't ask)
 const asks = (p, at) => p.evaluate((s) => { const e = document.querySelector(s); return e && !e.hidden ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, at || "#whose");
 // as today's page left it: no name on it, and nothing that says it was on an account
+const two = async (rig) => { for (const [w, n] of [["member", 44], ["club", 55]]) await rig.call("/me/build", w, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", lv: 0, str: n }) }); }, ask = (p) => asks(p, "#v-train .whose"), bar = (p) => p.evaluate(() => { const e = document.getElementById("savebar"); return e.hidden ? "" : e.textContent; });
 const age = (p) => p.evaluate(() => { const l = JSON.parse(localStorage.getItem("fm-qlog")); delete l.who; delete l.acct; delete l.signed; delete l.out; localStorage.setItem("fm-qlog", JSON.stringify(l)); });
 // leaves the browser no room for one more character
 const fill = (p) => p.evaluate(() => { let v = "", s = "x".repeat(1 << 22); while (s.length) try { localStorage.setItem("other", v + s); v += s; } catch (e) { s = s.slice(Math.ceil(s.length / 2)); if (s.length === 1 && v.length % 2) s = ""; } });
@@ -553,7 +554,6 @@ const CASES = {
       ok("otherquests", "no connection when the tab notices: it stays, and opens again when there is one. What was marked is asked about", stayed && !(await there(rig)).length && !(await there(rig, "club")).length && (await asks(p)).includes(Q[1]), { stayed, first: await there(rig), theirs: await there(rig, "club"), asks: await asks(p) }); await x.close(); }
   },
   async otherbuild() {
-    const two = async (rig) => { for (const [w, n] of [["member", 44], ["club", 55]]) await rig.call("/me/build", w, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", lv: 0, str: n }) }); }, ask = (p) => asks(p, "#v-train .whose");
     for (const sign of ["both", "token"]) { const how = sign === "token" ? ", no cookies" : "";
       { const [x, rig] = await sameClock(), a = { sign, who: "member" }; await two(rig); await link(x, rig, a); const p = await build(x); a.mode = "500"; await level(p, 46); await wait(600); a.mode = "";
         a.who = "club"; await a.landed; await wait(2500); const shown = await str(p); await level(p, 57); await wait(1500);
@@ -575,9 +575,26 @@ const CASES = {
       a.sees = (w, who) => { if (w === "GET /me") a.cookie = other; else if (w.startsWith("POST")) got.push(who); }; await level(p, 46); await wait(1500);
       ok("otherbuild", "someone else signs in between the page's question and its save: it reaches the account it was made for", (await strThere(rig)) === 46 && (await strThere(rig, "club")) === 55 && got[0] === "member", { first: await strThere(rig), theirs: await strThere(rig, "club"), got }); await x.close(); }
   },
+  // changed without a connection in a browser that has no room for it, and a new sign-in in another tab: the change is only on this page.
+  // It goes to its own player's account or to nobody's, and is never called saved before that account has it
+  async buildfull() {
+    const swap = async (o, a, id) => { const t = await token(id); await o.evaluate((v) => localStorage.setItem("fm-tok", v), t); a.cookie = t; await wait(800); };
+    const net = (p, on) => p.evaluate((v) => { Object.defineProperty(navigator, "onLine", { get: () => v, configurable: true }); if (v) window.dispatchEvent(new Event("online")); }, on);
+    for (const [how, steps] of [["the same player signs in again", ["change", "member"]], ["someone else signs in", ["change", "club"]], ["changed after the same player signed in again", ["member", "change"]], ["changed after someone else signed in", ["club", "change"]], ["someone else and back, then changed", ["club", "member", "change"]], ["the same player signs in again, and another device saved since", ["change", "device", "member"]], ["someone else signs in, and the browser has lost its note of whose build it is", ["nameless", "change", "club"]]]) {
+      const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }, got = [], mine = steps[0] === "change" && steps[1] === "member"; await two(rig); await link(x, rig, a); const p = await build(x), o = await x.newPage(); await o.goto(LAND); a.sees = (w, who) => { if (w === "POST /me/build") got.push(who); };
+      await net(p, false); await p.evaluate(() => { window.stayed = 1; }); a.mode = "off"; if (steps[0] === "nameless") await p.evaluate(() => localStorage.removeItem("fm-build-acct")); await fill(p); for (const s of steps.filter((v) => v !== "nameless")) if (s === "change") { await level(p, 46); await wait(500); } else if (s === "device") { rig.step(5); await rig.call("/me/build", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", lv: 0, str: 48 }) }); } else await swap(o, a, IDS[s]);
+      const first = steps.includes("device") ? 48 : 44, off = await bar(p); a.mode = ""; await net(p, true); await wait(4000); const on = await bar(p), there = [await strThere(rig), await strThere(rig, "club")];
+      ok("buildfull", how + ": " + (mine ? "it reaches their account" : "it goes to no account, and the page still says it isn't saved"), /out of space/.test(off) && (mine ? there[0] === 46 && !/lost/.test(on) : there[0] === first && !got.length && /lost if you close/.test(on)) && there[1] === 55, { off, on, there, got });
+      if (!mine) { await o.evaluate(() => localStorage.removeItem("other")); await p.click("#savebar button"); await wait(4000); const q = await ask(p), t2 = [await strThere(rig), await strThere(rig, "club")];
+        ok("buildfull", how + ", and then there is room: asked about, and not called saved", /STR 46/.test(q) && t2[0] === first && t2[1] === 55 && !/Saved/.test(await bar(p)), { q, t2, bar: await bar(p) }); }
+      await x.close(); }
+    { const [x, rig] = await sameClock(), a = { sign: "both", who: "member" }; await two(rig); await link(x, rig, a); const p = await build(x), o = await x.newPage(); await o.goto(LAND); await net(p, false); await p.evaluate(() => { window.stayed = 1; }); a.mode = "off"; await level(p, 46); await wait(500); await swap(o, a, IDS.club);
+      const stayed = await p.evaluate(() => window.stayed === 1); a.mode = ""; await net(p, true); await wait(3500); ok("buildfull", "with room, someone else signs in without a connection: the page doesn't open again before there is one, and shows theirs then", stayed && (await str(p)) === 55 && (await strThere(rig)) === 44 && (await strThere(rig, "club")) === 55, { stayed, here: await str(p) });
+      await swap(o, a, IDS.member); await wait(3500); ok("buildfull", "the first player again: their change reaches their account", (await strThere(rig)) === 46 && (await strThere(rig, "club")) === 55, { there: await strThere(rig) }); await x.close(); }
+  },
   // the server takes no more saves from this account for the rest of the hour: the page says so, keeps the change and sends it later
   async buildlimit() {
-    const [x, rig] = await sameClock(), a = { who: "member" }, bar = (p) => p.evaluate(() => { const e = document.getElementById("savebar"); return e.hidden ? "" : e.textContent; }); await link(x, rig, a); let last = 0;
+    const [x, rig] = await sameClock(), a = { who: "member" }; await link(x, rig, a); let last = 0;
     for (let k = 0; k < 60; k++) last = (await rig.call("/me/build", "member", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job: "Beginner", lv: 0, str: 44 }) })).status;
     const p = await build(x); await level(p, 46); await wait(1500);
     ok("buildlimit", "refused: the page says it isn't saved, and the change stays in this browser", last === 200 && /^Not saved to your account yet.*kept in this browser/.test(await bar(p)) && (await str(p)) === 46 && (await strThere(rig)) === 44, { last, bar: await bar(p), here: await str(p), account: await strThere(rig) });
