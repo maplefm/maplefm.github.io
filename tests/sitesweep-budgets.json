@@ -1,343 +1,517 @@
 {
- "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages also the ten with the most pictures or the largest files. Raise one only in a reviewed pull request that says why.",
- "at": "2026-12-22",
+ "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages, which have a limit for each size (by the pictures in the page: under 10, 10 to 19, 20 to 39, 40 or more), also the five with the most pictures, the five largest files and the five with the most picture bytes of each size. Each limit counts what the page costs to open, less the pictures it marks to load lazily; those are limited by count (lazy) and by their files' sizes in this checkout (lazybytes). Raise one only in a reviewed pull request that says why.",
+ "at": "2026-12-26",
  "kinds": {
   "/": {
-   "requests": 281,
+   "data": 33997029,
+   "elements": 7406,
+   "image": 168677,
+   "requests": 160,
    "script": 613534,
    "stylesheet": 232058,
-   "image": 292785,
-   "data": 33997392,
-   "elements": 7406
+   "lazy": 38,
+   "lazybytes": 39388
   },
   "/404.html": {
+   "data": 0,
+   "elements": 123,
+   "image": 1623,
    "requests": 10,
    "script": 53141,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 0,
-   "elements": 123
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/bot/": {
+   "data": 0,
+   "elements": 152,
+   "image": 1623,
    "requests": 9,
    "script": 46763,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 0,
-   "elements": 152
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/builds/": {
-   "requests": 33,
+   "data": 0,
+   "elements": 281,
+   "image": 25265,
+   "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 37461,
-   "data": 0,
-   "elements": 281
+   "lazy": 16,
+   "lazybytes": 12290
   },
   "/contribute.html": {
+   "data": 8271,
+   "elements": 387,
+   "image": 2698,
    "requests": 16,
    "script": 56380,
    "stylesheet": 26990,
-   "image": 2698,
-   "data": 8271,
-   "elements": 387
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/crafting/": {
+   "data": 0,
+   "elements": 170,
+   "image": 7179,
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 25265,
-   "data": 0,
-   "elements": 170
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/earn.html": {
+   "data": 8271,
+   "elements": 387,
+   "image": 2698,
    "requests": 17,
    "script": 56380,
    "stylesheet": 26990,
-   "image": 2698,
-   "data": 8271,
-   "elements": 387
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/guides/": {
+   "data": 0,
+   "elements": 158,
+   "image": 1623,
    "requests": 15,
    "script": 60194,
    "stylesheet": 59694,
-   "image": 1623,
-   "data": 0,
-   "elements": 158
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/how-it-works.html": {
+   "data": 0,
+   "elements": 226,
+   "image": 1623,
    "requests": 10,
    "script": 53141,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 0,
-   "elements": 226
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/item/": {
-   "requests": 267,
+   "data": 154281,
+   "elements": 10648,
+   "image": 8254,
+   "requests": 23,
    "script": 66131,
    "stylesheet": 59694,
-   "image": 293022,
-   "data": 154286,
-   "elements": 10648
+   "lazy": 2123,
+   "lazybytes": 2177525
   },
   "/items/": {
-   "requests": 266,
+   "data": 154281,
+   "elements": 10648,
+   "image": 8254,
+   "requests": 22,
    "script": 66131,
    "stylesheet": 59694,
-   "image": 293022,
-   "data": 154286,
-   "elements": 10648
+   "lazy": 2123,
+   "lazybytes": 2177525
   },
   "/map.html": {
+   "data": 64559,
+   "elements": 236,
+   "image": 1623,
    "requests": 22,
    "script": 100810,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 64559,
-   "elements": 236
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/maps/": {
+   "data": 0,
+   "elements": 1155,
+   "image": 7179,
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 25265,
-   "data": 0,
-   "elements": 1155
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/market.html": {
-   "requests": 30,
+   "data": 461715,
+   "elements": 324,
+   "image": 2698,
+   "requests": 16,
    "script": 50002,
    "stylesheet": 26990,
-   "image": 17915,
-   "data": 462446,
-   "elements": 324
+   "lazy": 15,
+   "lazybytes": 15304
   },
   "/market/": {
-   "requests": 32,
+   "data": 461715,
+   "elements": 324,
+   "image": 2698,
+   "requests": 17,
    "script": 50002,
    "stylesheet": 26990,
-   "image": 17915,
-   "data": 462446,
-   "elements": 324
+   "lazy": 15,
+   "lazybytes": 15304
   },
   "/monsters/": {
-   "requests": 101,
+   "data": 0,
+   "elements": 592,
+   "image": 6968,
+   "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 31152,
-   "data": 0,
-   "elements": 592
+   "lazy": 105,
+   "lazybytes": 0
   },
   "/quests.html": {
+   "data": 516200,
+   "elements": 218,
+   "image": 1623,
    "requests": 20,
    "script": 73175,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 516200,
-   "elements": 218
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/quests/": {
+   "data": 0,
+   "elements": 2134,
+   "image": 7179,
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 25265,
-   "data": 0,
-   "elements": 2134
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/recap/": {
+   "data": 0,
+   "elements": 464,
+   "image": 7179,
    "requests": 16,
    "script": 60194,
    "stylesheet": 59694,
-   "image": 25265,
-   "data": 0,
-   "elements": 497
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/report.html": {
+   "data": 449444,
+   "elements": 166,
+   "image": 25265,
    "requests": 17,
    "script": 56380,
    "stylesheet": 26990,
-   "image": 25265,
-   "data": 449444,
-   "elements": 166
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/scan/": {
+   "data": 8,
+   "elements": 300,
+   "image": 4922,
    "requests": 16,
    "script": 83692,
    "stylesheet": 26990,
-   "image": 4922,
-   "data": 8,
-   "elements": 300
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/shop.html": {
+   "data": 454914,
+   "elements": 143,
+   "image": 1623,
    "requests": 14,
    "script": 50002,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 455645,
-   "elements": 143
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/shortcuts.html": {
+   "data": 4671,
+   "elements": 585,
+   "image": 1623,
    "requests": 11,
    "script": 53141,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 4671,
-   "elements": 585
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/streamers.html": {
+   "data": 0,
+   "elements": 198,
+   "image": 1623,
    "requests": 12,
    "script": 56380,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 0,
-   "elements": 198
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/terms.html": {
+   "data": 0,
+   "elements": 166,
+   "image": 1623,
    "requests": 10,
    "script": 53141,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 0,
-   "elements": 166
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/training/": {
+   "data": 0,
+   "elements": 210,
+   "image": 7179,
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 25265,
-   "data": 0,
-   "elements": 210
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/windia/": {
-   "requests": 102,
+   "data": 0,
+   "elements": 940,
+   "image": 2698,
+   "requests": 16,
    "script": 60194,
    "stylesheet": 59694,
-   "image": 93180,
-   "data": 0,
-   "elements": 940
+   "lazy": 89,
+   "lazybytes": 98026
   },
   "/zenith/": {
-   "requests": 102,
+   "data": 0,
+   "elements": 938,
+   "image": 2698,
+   "requests": 16,
    "script": 60194,
    "stylesheet": 59694,
-   "image": 95392,
-   "data": 0,
-   "elements": 938
+   "lazy": 89,
+   "lazybytes": 95099
   },
   "builds": {
+   "data": 0,
+   "elements": 1944,
+   "image": 46323,
    "requests": 44,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 46323,
-   "data": 0,
-   "elements": 1944
+   "lazy": 4,
+   "lazybytes": 0
   },
   "c": {
-   "requests": 293,
+   "data": 34015854,
+   "elements": 8162,
+   "image": 168677,
+   "requests": 164,
    "script": 613534,
    "stylesheet": 232058,
-   "image": 297910,
-   "data": 34016218,
-   "elements": 8162
+   "lazy": 41,
+   "lazybytes": 40810
   },
   "crafting": {
-   "requests": 113,
-   "script": 60194,
-   "stylesheet": 72172,
-   "image": 116042,
    "data": 0,
-   "elements": 2098
-  },
-  "guides": {
-   "requests": 72,
-   "script": 60194,
-   "stylesheet": 59694,
-   "image": 56602,
-   "data": 0,
-   "elements": 768
-  },
-  "item": {
-   "requests": 76,
-   "script": 90957,
-   "stylesheet": 61548,
-   "image": 23520,
-   "data": 1524366,
-   "elements": 1163
-  },
-  "items": {
-   "requests": 209,
-   "script": 60194,
-   "stylesheet": 59694,
-   "image": 235560,
-   "data": 0,
-   "elements": 5648
-  },
-  "map": {
-   "requests": 34,
-   "script": 78680,
-   "stylesheet": 72172,
-   "image": 33090,
-   "data": 0,
-   "elements": 650
-  },
-  "monster": {
-   "requests": 72,
-   "script": 74033,
-   "stylesheet": 75000,
-   "image": 50980,
-   "data": 0,
-   "elements": 977
-  },
-  "quest": {
-   "requests": 48,
-   "script": 83916,
-   "stylesheet": 75000,
-   "image": 28248,
-   "data": 0,
-   "elements": 555
-  },
-  "quests": {
+   "elements": 2098,
+   "image": 8254,
    "requests": 18,
    "script": 60194,
    "stylesheet": 72172,
-   "image": 26340,
+   "lazy": 155,
+   "lazybytes": 151718
+  },
+  "guides": {
    "data": 0,
-   "elements": 1443
+   "elements": 768,
+   "image": 2698,
+   "requests": 16,
+   "script": 60194,
+   "stylesheet": 59694,
+   "lazy": 58,
+   "lazybytes": 53834
+  },
+  "item, 10 to 19 pictures": {
+   "data": 1524366,
+   "elements": 954,
+   "image": 2698,
+   "requests": 22,
+   "script": 90957,
+   "stylesheet": 61548,
+   "lazy": 22,
+   "lazybytes": 20045
+  },
+  "item, 20 to 39 pictures": {
+   "data": 1524366,
+   "elements": 700,
+   "image": 2698,
+   "requests": 22,
+   "script": 90957,
+   "stylesheet": 61548,
+   "lazy": 44,
+   "lazybytes": 14801
+  },
+  "item, 40 or more pictures": {
+   "data": 1524366,
+   "elements": 1163,
+   "image": 2496,
+   "requests": 22,
+   "script": 90957,
+   "stylesheet": 61548,
+   "lazy": 64,
+   "lazybytes": 11176
+  },
+  "item, under 10 pictures": {
+   "data": 0,
+   "elements": 234,
+   "image": 8254,
+   "requests": 17,
+   "script": 70922,
+   "stylesheet": 61548,
+   "lazy": 9,
+   "lazybytes": 8766
+  },
+  "items": {
+   "data": 0,
+   "elements": 5450,
+   "image": 8254,
+   "requests": 17,
+   "script": 60194,
+   "stylesheet": 59694,
+   "lazy": 716,
+   "lazybytes": 712228
+  },
+  "map": {
+   "data": 0,
+   "elements": 650,
+   "image": 8244,
+   "requests": 21,
+   "script": 78680,
+   "stylesheet": 72172,
+   "lazy": 16,
+   "lazybytes": 8382
+  },
+  "monster, 10 to 19 pictures": {
+   "data": 0,
+   "elements": 350,
+   "image": 8249,
+   "requests": 21,
+   "script": 74033,
+   "stylesheet": 75000,
+   "lazy": 12,
+   "lazybytes": 6612
+  },
+  "monster, 20 to 39 pictures": {
+   "data": 0,
+   "elements": 765,
+   "image": 8249,
+   "requests": 21,
+   "script": 74033,
+   "stylesheet": 75000,
+   "lazy": 24,
+   "lazybytes": 18186
+  },
+  "monster, 40 or more pictures": {
+   "data": 0,
+   "elements": 977,
+   "image": 13534,
+   "requests": 21,
+   "script": 74033,
+   "stylesheet": 75000,
+   "lazy": 52,
+   "lazybytes": 43029
+  },
+  "monster, under 10 pictures": {
+   "data": 0,
+   "elements": 255,
+   "image": 7179,
+   "requests": 20,
+   "script": 74033,
+   "stylesheet": 75000,
+   "lazy": 6,
+   "lazybytes": 950
+  },
+  "quest, 10 to 19 pictures": {
+   "data": 0,
+   "elements": 422,
+   "image": 8254,
+   "requests": 23,
+   "script": 83916,
+   "stylesheet": 75000,
+   "lazy": 21,
+   "lazybytes": 17370
+  },
+  "quest, 20 to 39 pictures": {
+   "data": 0,
+   "elements": 533,
+   "image": 8254,
+   "requests": 23,
+   "script": 83916,
+   "stylesheet": 75000,
+   "lazy": 27,
+   "lazybytes": 20124
+  },
+  "quest, 40 or more pictures": {
+   "data": 0,
+   "elements": 545,
+   "image": 8225,
+   "requests": 23,
+   "script": 83916,
+   "stylesheet": 75000,
+   "lazy": 38,
+   "lazybytes": 27278
+  },
+  "quest, under 10 pictures": {
+   "data": 0,
+   "elements": 371,
+   "image": 8254,
+   "requests": 23,
+   "script": 83916,
+   "stylesheet": 75000,
+   "lazy": 9,
+   "lazybytes": 6282
+  },
+  "quests": {
+   "data": 0,
+   "elements": 1443,
+   "image": 8254,
+   "requests": 18,
+   "script": 60194,
+   "stylesheet": 72172,
+   "lazy": 0,
+   "lazybytes": 0
   },
   "recap": {
+   "data": 0,
+   "elements": 496,
+   "image": 25265,
    "requests": 15,
    "script": 57236,
    "stylesheet": 59694,
-   "image": 25265,
-   "data": 0,
-   "elements": 503
+   "lazy": 0,
+   "lazybytes": 0
   },
   "scan": {
+   "data": 0,
+   "elements": 196,
+   "image": 1623,
    "requests": 10,
    "script": 50002,
    "stylesheet": 26990,
-   "image": 1623,
-   "data": 0,
-   "elements": 196
+   "lazy": 0,
+   "lazybytes": 0
   },
   "sha256:40e79c7a516b": {
-   "requests": 285,
+   "data": 33997024,
+   "elements": 7406,
+   "image": 168677,
+   "requests": 164,
    "script": 616773,
    "stylesheet": 232058,
-   "image": 292785,
-   "data": 33997388,
-   "elements": 7406
+   "lazy": 38,
+   "lazybytes": 39388
   },
   "training": {
-   "requests": 33,
+   "data": 0,
+   "elements": 950,
+   "image": 8206,
+   "requests": 20,
    "script": 62806,
    "stylesheet": 72172,
-   "image": 31572,
-   "data": 0,
-   "elements": 950
+   "lazy": 14,
+   "lazybytes": 0
   }
  },
- "heaviest_from": "2026-12-26: item, monster and quest"
+ "heaviest_from": "2026-12-26: item, monster and quest, by size"
 }
