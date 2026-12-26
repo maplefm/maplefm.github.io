@@ -127,6 +127,8 @@ body{padding-bottom:70px}
 .form .wsw label{display:block;position:relative}
 .form .wsw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .form .wsw .ck{display:none;width:14px;height:8px;flex:none;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:translateY(-2px) rotate(-45deg);box-sizing:border-box;margin-right:1px}.form .wsw input:checked+span .ck{display:block}
+/* the checkmark takes the place of this much room, so the buttons keep their size and place when one is picked */
+.form .wsw input:not(:checked)+span{padding-left:18px;padding-right:25px}
 .wpick.need .wsw{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .wpick p{flex:1 1 100%;margin:0;color:var(--bad);font-weight:700;font-size:.86rem}.wpick p:empty{display:none}
 @media (forced-colors:active){.wsw button[aria-pressed="true"],.wsw input:checked+span{forced-color-adjust:none;background:Highlight;color:HighlightText}}
@@ -246,7 +248,7 @@ body{padding-bottom:70px}
     var canSwitch = !ME || !MYW || MYW.length !== 1 || savedWorld();
     b.appendChild(el("span", canSwitch ? "wl sw" : "wl", WORLD + " market"));
     if (canSwitch) { var g = el("div", "wsw"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "World"); WORLDS.forEach(function (w) { var x = el("button"); x.type = "button"; x.appendChild(emblem(w)); x.appendChild(document.createTextNode(w)); x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); g.appendChild(x); }); b.appendChild(g); }
-    var s = el("a", "btn sell", "+ Sell an item"); s.id = "sell"; s.href = "#new"; s.hidden = !SELL; b.appendChild(s);
+    var s = el("a", "btn sell", "+ Sell an Item"); s.id = "sell"; s.href = "#new"; s.hidden = !SELL; b.appendChild(s);
   }
   var SELL = false;   // the Sell button is there with the list, not on a listing or the form
   function sellBtn(on) { SELL = on; var s = $("sell"); if (s) s.hidden = !on; }
@@ -509,7 +511,7 @@ body{padding-bottom:70px}
   // ---- one listing
   function detail(id, fresh, news) {
     var v = $("view"); v.textContent = "";
-    var b = el("a", "back", "← All Listings"); b.href = "#"; v.appendChild(b);
+    var b = el("a", "back", "← All listings"); b.href = "#"; v.appendChild(b);
     var p = el("section", "panel dt"); v.appendChild(p); p.appendChild(el("p", "hint", "Loading…"));
     api("/market/" + id).then(function (l) {
       p.textContent = "";
@@ -680,12 +682,12 @@ body{padding-bottom:70px}
       ba.appendChild(confirmBtn("Buyer backed out: put it back up", "", null, "/release")); p.appendChild(ba);
     }
     if (open) {
-      p.appendChild(el("h3", null, "Change your listing"));
+      p.appendChild(el("h3", null, "Change Your Listing"));
       var f = el("form", "form");
       function fld(lbl, val, attrs) { var la = el("label", null, lbl), i = el(attrs && attrs.tag || "input"); i.value = val == null ? "" : val; if (attrs) Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); la.appendChild(i); f.appendChild(la); return i; }
-      var pr = fld("Price each", meso(l.price), { inputmode: "text" }), qt = fld("How many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-game name", l.ign, { maxlength: "12" });
+      var pr = fld("Price Each", meso(l.price), { inputmode: "text" }), qt = fld("How Many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-Game Name", l.ign, { maxlength: "12" });
       var nt = fld("Note", l.note, { tag: "textarea", maxlength: "200" }); nt.parentNode.className = "wide"; st.parentNode.className = ig.parentNode.className = "half";
-      var sv = el("button", "btn go", "Save changes"); sv.type = "submit"; var fa = el("div", "acts"); fa.appendChild(sv); f.appendChild(fa); p.appendChild(f);
+      var sv = el("button", "btn go", "Save Changes"); sv.type = "submit"; var fa = el("div", "acts"); fa.appendChild(sv); f.appendChild(fa); p.appendChild(f);
       // only what this player changed is kept and put back, so a reload never brings an older value over a newer one
       var F = { price: pr, qty: qt, stats: st, ign: ig, note: nt }, was = {}, dk = "edit:" + l.id, dr = draft(dk) || {};
       Object.keys(F).forEach(function (k) { was[k] = F[k].value; if (dr[k] != null) F[k].value = dr[k]; });

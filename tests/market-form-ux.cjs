@@ -5,7 +5,7 @@
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = process.env.PAGE_ROOT || path.join(__dirname, "..");
 const eng = process.argv[2] || "chromium"; let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x))); };
 const MINE = { id: "aaaaaaaaaa", item: "Cromi", qty: 3, price: 1e6, stats: "", note: "a note", ign: "Maple", seller: { id: "9", name: "Tester", avatar: "", trades: 0 }, seen: null, created: 1, updated: 1, expires: 9e12, status: "active", source: "site", thread: "", url: "", detail: "", shot: "", world: "Windia", mine: true, offers: [] };
-const SIZES = [["computer", 1280, 860], ["phone, open", 669, 867], ["phone, closed", 382, 580], ["phone, open sideways", 951, 585], ["phone, closed sideways", 594, 368]];
+const SIZES = [["computer", 1280, 860], ["phone, open", 669, 867], ["phone, closed", 382, 580], ["phone, open sideways", 951, 585], ["phone, closed sideways", 594, 368], ["narrow phone", 320, 568]];
 // what is wider than the box it stands in, or cut off at the window's edge
 const out = () => [...document.querySelectorAll("#view .panel *")].filter((e) => { const r = e.getBoundingClientRect(), q = e.parentElement.getBoundingClientRect(); return r.width > 2 && (r.right > q.right + 1 || r.left < q.left - 1 || r.right > innerWidth + 1); }).map((e) => e.tagName + "." + e.className + " " + e.textContent.slice(0, 24));
 (async () => {
@@ -30,7 +30,7 @@ const out = () => [...document.querySelectorAll("#view .panel *")].filter((e) =>
     say("no sideways scrolling", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 0);
     const pics = await p.$$eval(".wpick .wsw img", (a) => a.map((i) => [i.getAttribute("src"), i.naturalWidth > 0, i.offsetHeight])); say("both worlds with their emblem", pics.length === 2 && pics.every((x) => x[1] && x[2] === 24), pics);
     const hs = await p.$$eval(".wpick .wsw span, .form .btn", (a) => a.map((e) => Math.round(e.getBoundingClientRect().height))); say("buttons a finger can hit", hs.length === 4 && hs.every((x) => x >= (w < 960 ? 44 : 36)), hs);
-    say("one row for the worlds", (await p.locator(".wpick").boundingBox()).height <= 56, await p.locator(".wpick").boundingBox());
+    say("one row for the worlds, on the narrowest phone with its word above", (await p.locator(".wpick").boundingBox()).height <= (w < 360 ? 80 : 56), await p.locator(".wpick").boundingBox());
     say("no world is chosen by the page", (await p.locator("[name=world]:checked").count()) === 0);
     say("one place to choose a world, not two", (await p.locator("#worldbar").isVisible()) === false);
     say("the first question has the keyboard, not the box below it", (await p.evaluate(() => document.activeElement.name)) === "world", await p.evaluate(() => document.activeElement.name));
@@ -41,12 +41,14 @@ const out = () => [...document.querySelectorAll("#view .panel *")].filter((e) =>
     await press(p.locator("#view .form .btn.go")); await p.waitForTimeout(200);
     say("without a world nothing is sent, and the form says so", !posted && /Pick the world you're selling on: Windia or Zenith\./.test(await p.innerText(".wpick")), posted);
     const at = await p.locator(".wpick").boundingBox(); say("the message is on the screen", at.y >= 0 && at.y + at.height <= h, at);
+    const place = () => p.$$eval(".wpick .wsw label, .form [name=item]", (a) => a.map((e) => { const r = e.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width]; })), was = await p.evaluate(() => { const e = document.querySelector(".wpick p"); e.style.display = "none"; }).then(place);
     await p.keyboard.press("Space"); say("the keyboard is on the worlds: Space picks the first", (await p.locator("[name=world]:checked").inputValue()) === "Windia"); await p.waitForTimeout(200);
     say("the message goes once a world is picked", !/Pick the world/.test(await text())); say("Windia's own typical price", /1M/.test(await hint()), await hint());
     await press(world("Zenith")); await p.waitForFunction(() => /3M/.test(document.querySelector("#view .form label .hint").textContent)).catch(() => {}); say("Zenith's own typical price", /3M/.test(await hint()), await hint());
     say("what was typed stays", (await p.inputValue("[name=item]")) === "Cromi" && (await p.inputValue("[name=price]")) === "5m");
     const fill = await p.evaluate(() => [...document.querySelectorAll(".wpick .wsw span")].map((e) => getComputedStyle(e).backgroundColor)); say("the chosen world is filled in, the other isn't", fill[1] === "rgb(109, 63, 209)" && fill[0] !== fill[1], fill);
     const marks = await p.$$eval(".wpick .wsw .ck", (a) => a.map((e) => e.getClientRects().length > 0)), last = () => p.locator("#view .form .btn.go").innerText(); say("the chosen world has the checkmark, the other none", !marks[0] && marks[1], marks); say("the last button says where it goes up", (await last()) === "List on Zenith", await last());
+    const now = await place(); say("picking a world moves nothing", now.every((x, i) => i === 2 ? Math.abs(x[2] - was[i][2]) < 1.5 : x.every((v, j) => j === 1 || Math.abs(v - was[i][j]) < 1.5)) && now[1][1] - now[0][1] === was[1][1] - was[0][1], [was, now]);
     await p.reload(); await p.waitForSelector("[name=item]"); await p.waitForTimeout(400); say("a reload keeps the chosen world", (await p.locator("[name=world]:checked").inputValue().catch(() => "")) === "Zenith");
     say("and so does the button after a reload", (await last()) === "List on Zenith", await last());
     await p.fill("[name=item]", "Work Gloves"); await press(world("Windia")); await p.waitForTimeout(300); await press(world("Zenith")); await p.waitForTimeout(400);
