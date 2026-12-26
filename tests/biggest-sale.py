@@ -3,7 +3,7 @@ the board is sure of (the market report's rule, tools/report.py firm()). Through
 small made-up market, then tools/itempages.py world_hub on what it published:
  1. a sure-priced item's sale today is the biggest sale, not a one-off robe seen sold at 55M (too few sales to be sure)
  2. a bigger sale of a sure-priced item from two days ago is not "the last 24 hours", and one at 20x its price is junk
- 3. the page says "Biggest sale, last 24 hours" with that sale, and its question says the same
+ 3. the page says "Biggest sale seen by scanners, last 24 hours" with that sale, and its question says only scanned sales count
  4. no such sale: the page says "None yet" in words, never a number
  5. a summary from before this rule (no bigH): the line is left out, never called today's
 Run: python3 tests/biggest-sale.py  (exit 1 on any failure)
@@ -66,11 +66,11 @@ def hub(s):
     itempages.world_hub(o, "Windia", s, ids, {x: "x-%d" % j for j, x in enumerate(ids)}, "Dec 24", [])
     return open(os.path.join(o, "windia", "index.html"), encoding="utf-8").read()
 h = hub(summ)
-ok("the page says last 24 hours, with the sale", "Biggest sale, last 24 hours" in h and "Zombie Teddy Bear" in h and "Biggest sale today" not in h, h[h.find("Biggest"):h.find("Biggest") + 160])
-ok("  and its question says the same", "biggest Windia sale in the last 24 hours?" in h and "sale today?" not in h)
+ok("the page says last 24 hours, with the sale", "Biggest sale seen by scanners, last 24 hours" in h and "Only sales our scanners saw happen are counted" in h and "Zombie Teddy Bear" in h and "Biggest sale today" not in h, h[h.find("Biggest"):h.find("Biggest") + 160])
+ok("  and its question says the same", "biggest Windia sale our scanners saw in the last 24 hours?" in h and "sale today?" not in h)
 none = dict(summ, kpi=dict(kpi, big=None))
 h = hub(none)
-ok("no such sale: says None yet, in words", "Biggest sale, last 24 hours</span><b>None yet</b>" in h and "None yet of an item whose price" in h, h[h.find("Biggest"):h.find("Biggest") + 160])
+ok("no such sale: says None yet, in words", "Biggest sale seen by scanners, last 24 hours</span><b>None yet</b>" in h and "Scanners saw no sale" in h and "None yet of an item whose price" in h, h[h.find("Biggest"):h.find("Biggest") + 160])
 old = dict(summ, kpi={"big": {"i": "Blue Sauna Robe", "p": 55000000}, "sales": 9})
 h = hub(old)
 ok("an older summary: the line is left out, never called today's", "Biggest sale" not in h and "55,000,000" not in h and "55M" not in h)
