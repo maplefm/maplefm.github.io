@@ -2,7 +2,7 @@
 
 For the owner, or any engineer the owner asks. It needs no AI. You need: the **recovery key** (only the owner has it), a computer with [Node 22 or newer](https://nodejs.org), and a sign-in to the Cloudflare account.
 
-**Putting real records back is the owner's decision each time.** Everything up to the word `--apply` only reads.
+**Putting real records back is the owner's decision each time.** `recover.mjs` only reads until the word `--apply` is added. Three other steps act at once: making new stores and changing the site's settings (D, steps 1 and 4), and the `restore` command in E.
 
 ## Which way
 | What happened | Do | Newest state you get back |
@@ -57,26 +57,32 @@ To use an older copy, add `--copy <copy name>` to any command. The names are the
 
 ## C. One player's records
 The account id is the player's Discord user id: in Discord, Settings, Advanced, turn on Developer Mode, then right-click the player and choose Copy User ID. Type it into the command only. It never goes into a ticket, a commit or a chat.
-1. Ask the player to close the site everywhere, and wait two minutes: Cloudflare's store can show an older answer for a minute.
-2. See what would change: `node worker-backup/tools/recover.mjs one ACCOUNT_ID --key ../key.txt --config ../recover.toml`
-3. Put it back: the same command with `--apply`.
-4. It prints a line starting with `kept first`. Save it: the same command with that `--copy` name undoes the restore.
-5. Wait two minutes, then ask the player to open the site and look.
+It puts back what a player saved: lists, quests, builds and alerts. Pay, claims, the pay-to character and shop listings stay as they are now.
+1. If another device or open page still shows the lists, the player takes a picture first. Then they close the site everywhere. Wait two minutes: Cloudflare's store can show an older answer for a minute, and an open page could save over what is put back.
+2. Choose a copy from **before** the loss and add `--copy <copy name>` to every command below. Without it the newest copy is used, which may already lack the lists.
+3. See what would change: `node worker-backup/tools/recover.mjs one ACCOUNT_ID --copy <copy name> --key ../key.txt --config ../recover.toml`. What the player added to these lists since that copy will be replaced: say so before you go on.
+4. Put it back: the same command with `--apply`.
+5. It prints a line starting with `kept first`. Save it: the same command with that `--copy` name undoes the restore.
+6. Wait two minutes, then ask the player to open the site and look.
+
+A line `left as it is now, although the copy differs` names what was not touched, for example a claim paid since. That is right. `--everything` puts those back too: a paid claim would read unpaid again. Only when the account itself is gone, and only after the owner has compared every claim with what was really sent.
 
 `changed again meanwhile and left alone` above 0 means the player saved during the restore. Run it again.
 
 ## D. Everything
 Never put a whole copy over stores that still work: every player would lose what they saved since. The command refuses when it finds accounts there. Use new stores.
+Choose a copy from before the damage and add `--copy <copy name>` to every command here. The newest one may already hold the damage.
 1. `npx wrangler kv namespace create accounts-restored` and `npx wrangler d1 create inbox-restored`. Put both ids in `../recover.toml`. The bucket stays.
 2. `recover.mjs all` counts. `recover.mjs all --apply` writes. A few hundred accounts took under a minute in tests on one machine; over the internet expect longer.
 3. Run `recover.mjs all` once more after two minutes. `would write: 0` means everything is there. If step 2 stopped halfway, run it again with `--over-live` added: these are the new stores, not the live ones, so nothing is lost.
 4. **This step changes the live site. The owner decides.** Dashboard, Workers & Pages, `clubfm-accounts`, Settings, Bindings: write down the store behind `ACCOUNTS` and behind `INBOX_DB`, then edit each to the new one and deploy. Do the same for `clubfm-backup`, and put the new ids in `worker-backup/wrangler.toml`, or its next deploy goes back to the old ones.
    - Check: sign in on the site in a private window with a test account and look at its saved lists. Without one, ask the owner to look at their own; nobody else signs in as the owner. Then look at `status/last.json` after the next copy.
    - Going back: set the same two bindings to the stores you wrote down. Don't delete the old ones.
-5. Players sign in again if asked. Scanner posts and other working tables that aren't account data start empty and fill up by themselves. `src/kinds.js` lists what isn't copied and why.
+5. **Pay nobody yet.** Claims paid since that copy read unpaid again. Compare every open claim with what was really sent in the game. If a payday ran since the copy or was running when it was made, an engineer looks before the site uses the new stores.
+6. Players sign in again if asked. Scanner posts and other working tables that aren't account data start empty and fill up by themselves. `src/kinds.js` lists what isn't copied and why.
 
 ## E. The database alone (Cloudflare's Time Travel)
-Built into Cloudflare, always on. It holds saved lists only once the site keeps them in the database (table `settings`); before that they are in the accounts store, which has no such history.
+**Step 2 acts at once and has no trial run.** Built into Cloudflare, always on. It holds saved lists only once the site keeps them in the database (table `settings`); before that they are in the accounts store, which has no such history.
 1. `npx wrangler d1 time-travel info <database name>` and write the current bookmark down: it is the way back.
 2. `npx wrangler d1 time-travel restore <database name> --timestamp=<time, for example 2026-12-22T08:00:00Z>`
 
