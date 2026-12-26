@@ -4,7 +4,8 @@ until the next success.
 
 Runs the real section 4 code (4 and 4b) from tools/watchdog.py against made-up GitHub answers. Offline.
 Run: python3 tests/watchdog-cancelled.py
-Fault run: WATCHDOG=<a copy where with_result() returns every run> must FAIL cases 1 and 3."""
+Fault runs: WATCHDOG=<a copy where with_result() returns every run> must FAIL cases 1, 3, 4b and 4c; a copy whose
+NOT_A_RESULT leaves out "skipped" must FAIL 4b and 4c."""
 import calendar, os, sys, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 fails = 0
@@ -60,6 +61,13 @@ ok("3. 'Jobs still failing' looks past a cancelled run to the failure before it"
 wf = {"world.yml": [run_(12, "World", "skipped", 20, event="schedule"), run_(10, "World", "success", 300, event="schedule")]}
 c, rep, calls = watchdog([], wf)
 ok("4. a skipped run after a success is not a failure", c["Jobs still failing"]["ok"], c["Jobs still failing"])
+
+# 4b. a skipped run after a failure: the failure is still seen, in both checks
+c, rep, calls = watchdog([run_(2, "Smoke", "skipped", 10), run_(1, "Smoke", "failure", 40)], {})
+ok("4b. a failure just before a skipped run is still seen", not c["Scheduled jobs"]["ok"] and "Smoke" in c["Scheduled jobs"]["detail"], c["Scheduled jobs"])
+wf = {"world.yml": [run_(12, "World", "skipped", 20, event="schedule"), run_(11, "World", "failure", 300, event="schedule")]}
+c, rep, calls = watchdog([], wf)
+ok("4c. 'Jobs still failing' looks past a skipped run to the failure before it", not c["Jobs still failing"]["ok"] and "World" in c["Jobs still failing"]["detail"], c["Jobs still failing"])
 
 # 5. unchanged: the latest real result decides, and a success after a failure clears it
 c, rep, calls = watchdog([run_(3, "Smoke", "success", 5), run_(2, "Smoke", "cancelled", 10), run_(1, "Smoke", "failure", 40)], {})
