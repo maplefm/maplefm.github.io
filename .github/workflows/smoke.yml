@@ -231,6 +231,8 @@ jobs:
           python3 tests/unread-backing.py
       - name: A 10% scroll is a Greater or a Chaos scroll, never a Chaos one filed as Greater
         run: python3 tests/scroll-chaos-tier.py
+      - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
+        run: python3 tests/biggest-sale.py
       # after the steps above install Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
@@ -439,7 +441,7 @@ jobs:
       - name: Game file monitor (read only, no network)
         run: python3 tests/gamefiles.py
       - name: Item list pilot (one build per daily slot, a late second start stops, clock changes)
-        run: python3 tests/slot.py
+        run: python3 tests/slot.py && python3 tests/jobstart.py
       - name: Public status records (outcomes and counts only, nothing private)
         run: python3 tests/jobstatus.py
       - name: Outcome checks (a fresh time on stale or empty content is caught; shadow only)
