@@ -7163,8 +7163,10 @@ function holdNote(seen, post, bits, t, open, rec) {
     return { list: sm.rows, byName: byName, L: [], sales: [], active: [], latest: sm.at, who: who.slice(0, 10), whoAll: who, spotN: 0, preview: true, at: sm.at, kpi: sm.kpi || null };
   }
   function loadPreview() { return ALTW ? null : previewFrom(loadLS("fm-summary", null)); }   // the saved copy is Windia's
+  var PREV_ASKED = false;   // the same file says which items have a page of their own ("Full price history" in the item window)
   function remotePreview() {
     if (ALTW) return Promise.resolve();                   // Windia's prices: never shown as another world's
+    PREV_ASKED = true;
     var local = loadLS("fm-summary", null), lat = local && local.at || 0;
     return fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (sm) {
       if (sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
@@ -8102,9 +8104,17 @@ function holdNote(seen, post, bits, t, open, rec) {
     var early = window.__lifeP; window.__lifeP = null;
     (early || getRaw("data/lifetime-public.json")).then(function (j) {
       // each world has its own totals (Zenith's count from Nov 28 2026); no totals for a world means no lifetime line
-      if (j && ALTW) j = WORLD === "Zenith" ? j.zenith : null;
-      if (j && j.listings > 0) { LIFE = j; LIVE_ADD.life = 0; LIVE_ADD.lifeBase = j.listings; renderStats(); }
+      if (j) { LIFE_ALL = j; j = lifeOf(); }
+      if (j) { LIFE = j; LIVE_ADD.life = 0; LIVE_ADD.lifeBase = j.listings; renderStats(); }
     });
+  }
+  function lifeOf() { var j = LIFE_ALL; if (j && ALTW) j = WORLD === "Zenith" ? j.zenith : null; return j && j.listings > 0 ? j : null; }
+  // Another world: its own totals from the file already here, and its own running counters. A counter never goes below
+  // the number it already showed, so with one set for both worlds Zenith kept Windia's numbers (Dec 25 2026)
+  var WCOUNT = {};
+  function lifeWorld(left) {
+    WCOUNT[left] = [LIVE_ADD, STATSHOWN, STATBASE]; var c = WCOUNT[WORLD] || [{ life: 0, lifeBase: 0, active: 0, board: null }, {}, {}];
+    LIVE_ADD = c[0]; STATSHOWN = c[1]; STATBASE = c[2]; STATPILL = {}; LIFE = lifeOf();
   }
   // Live counters (owner, Nov 30 2026): listings scanned and for sale now roll up as fresh scans land, between the
   // 5-minute reloads of the real totals. A new listing from the fast lane adds one to each; the next real totals
@@ -8120,7 +8130,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     requestAnimationFrame(step);
     var old = STATPILL[key]; STATPILL[key] = { n: (old && old.until > Date.now() ? old.n : 0) + (to - from), until: Date.now() + 3000 };
   }
-  var LIFE = null;
+  var LIFE = null, LIFE_ALL = null;   // LIFE_ALL: the file, with every world's totals
   function lifeMd(d) { var t = Date.parse(d + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
   // the stats line under Popular now: the two numbers people look for first (listings scanned, for sale now) larger,
   // everything else in one quiet line (lifetime totals from tools/lifetime.py, the board's own counts)
@@ -8602,14 +8612,18 @@ function holdNote(seen, post, bits, t, open, rec) {
     var apply = function (d) {
       if (seq !== WSWITCH) return;
       if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
-      WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
+      var left = WORLD; WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0; lifeWorld(left);   // the player market is per world too
       if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
       FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); quietDrawn(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
       // Newer listings and a newer board are asked for a second later (Dec 24 2026): unpacking a board that arrived at once
       // held up a tap straight back to the other world. Switching again before that starts the second over.
-      FRESH_T = Date.now(); clearTimeout(WNEWS); WNEWS = setTimeout(function () { snapRefresh(); FRESH_T = 0; freshPoll(); }, 1000);
+      FRESH_T = Date.now(); clearTimeout(WNEWS); WNEWS = setTimeout(function () {
+        snapRefresh(); FRESH_T = 0; freshPoll();
+        // opened in another world, now in Windia: the item window gets its "Full price history" button here too
+        if (!ALTW && !PREV_ASKED) remotePreview().then(function () { if (cardOpen() && state.sel && !ALTW) renderItem(); });
+      }, 1000);
     };
     if (WBOARD[w]) { apply(WBOARD[w]); return; }
     $("livetxt").textContent = "Loading"; $("livepill").classList.add("stale");
