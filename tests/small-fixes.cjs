@@ -215,6 +215,32 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok(dev + " " + w + ": with 30 days of sales in the page 7D and 30D are there and differ", both[0] === a.units && both[1] !== both[0] && !/no /.test(both.join()), both.join(" | "));
       await c.close();
     }
+    // an item opens at its top, also when the one before it was closed halfway down
+    for (const dev of ["desktop", "phone"]) {
+      const c = await context(dev), p = await c.newPage(), off = []; let moved = 0;
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector("#rows tr[data-item]", { timeout: 20000 });
+      for (let k = 0; k < 4; k++) {
+        await p.locator("#rows tr[data-item]").nth(k).click({ position: { x: 60, y: 12 } }); await p.waitForFunction(() => document.getElementById("side").offsetHeight > 200); await p.waitForTimeout(700);
+        const at = await p.evaluate(() => { const s = document.getElementById("side"), t = s.scrollTop; s.scrollTop = 300; return [Math.round(t), s.scrollTop]; });
+        if (at[0] > 2) off.push(k + 1 + ": " + at[0]); if (at[1] > 50) moved++;
+        await p.waitForTimeout(100); await p.goBack(); await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(200);
+      }
+      ok(dev + ": each item opens at its top (4 opened, " + moved + " left halfway down)", !off.length && moved > 1, "opened partway down: " + off.join(", "));
+      await c.close();
+    }
+    // and Back leaves the list where it was: the browser's Back and the item's own Back button, after reading halfway down the item
+    for (const dev of ["desktop", "phone"]) for (const w of ["Windia", "Zenith"]) {
+      const c = await context(dev), p = await c.newPage(), off = [];
+      await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview && document.querySelectorAll("#rows tr[data-item]").length > 25, null, { timeout: 60000 }); await p.waitForTimeout(800);
+      for (const how of ["the browser's Back", "its own Back button"]) {
+        const n = await p.evaluate(() => { const r = [...document.querySelectorAll("#rows tr[data-item]")][20]; r.scrollIntoView({ block: "center" }); return r.dataset.item; }); await p.waitForTimeout(500);
+        const was = await p.evaluate(() => scrollY); await p.locator("#rows tr[data-item]").nth(20).click({ position: { x: 60, y: 12 } }); await p.waitForFunction(() => /item=/.test(location.hash) && document.getElementById("side").offsetHeight > 200); await p.waitForTimeout(700);
+        await p.evaluate(() => { document.getElementById("side").scrollTop = 300; }); await p.waitForTimeout(100);
+        if (how[0] === "t") await p.goBack(); else await p.evaluate(() => { const b = [...document.querySelectorAll("#side button, #side a")].find((e) => e.offsetHeight && /back|close/i.test(e.textContent + (e.getAttribute("aria-label") || ""))); if (!b) throw new Error("no Back button"); b.click(); });
+        await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(700); const now = await p.evaluate(() => scrollY); if (was < 200 || Math.abs(now - was) > 3) off.push(how + " after " + n + ": " + was + " to " + now);
+      }
+      ok(dev + " " + w + ": Back from an item leaves the list where it was", !off.length, off.join(", ")); await c.close();
+    }
     // every share picture the quest route names exists in this checkout
     {
       const html = read("quests/route/index.html"), imgs = [...html.matchAll(/<meta[^>]+(?:property|name)="(?:og|twitter):image"[^>]+content="https:\/\/maplefm\.gg\/([^"]+)"/g)].map((m) => m[1]);

@@ -5053,7 +5053,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     document.querySelectorAll('tbody tr[data-item="' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]').forEach(function (r) { r.classList.add("sel"); });
     renderItem(); ev("#open:" + name);
-    $("side").scrollTop = 0; showCard();
+    showCard(); $("side").scrollTop = 0;   // once it shows: a closed window ignores this and opens where the last item was left
   }
   // The item card opens over the board: a big framed card on a wide screen, the full screen on a phone. The board
   // behind it is never touched, so closing the card leaves it exactly where it was.
