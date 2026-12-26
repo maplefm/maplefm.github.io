@@ -69,6 +69,8 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           node tests/key-copy.mjs && python3 tests/key-copy-real.py
+      - name: Full-day sales comparison stays private and counts each sale once
+        run: python3 tests/fullday-private.py && python3 tests/fullday-private.py faults
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
@@ -85,7 +87,7 @@ jobs:
         run: |
           for f in tools/*.py; do python3 -m py_compile "$f"; done
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
           mkdir -p /tmp/wp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
@@ -302,6 +304,10 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/streamvault.py && python3 tests/streamvault-faults.py && python3 tests/accounting.py
+      - name: "Archive separation by period: seed, verify, reading across periods, stream copy across the boundary"
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          python3 tests/archsplit.py && python3 tests/archsplit-faults.py
       - name: "Resale prediction monitor (Cycle 8, on since Dec 22): sealing, scoring, flags, planted faults, evaluation window untouched"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
@@ -378,7 +384,8 @@ jobs:
         run: |
           # side by side: they share nothing and use no port
           python3 tests/together.py -j 3 "node tests/world-prefetch.cjs" "ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium" \
-            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium"
+            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium" \
+            "node tests/market-listing-ux.cjs chromium" "node tests/market-stack-ux.cjs chromium" "node tests/market-list-ux.cjs chromium" "node tests/market-sell-ux.cjs chromium"
           SMALL=1 node tests/item-world-ux.cjs chromium
       - name: "The Shops page and the player market compare a price only with one that is known and alike"
         run: |
@@ -647,7 +654,7 @@ jobs:
       - name: Every item page shows a Zenith player only Zenith's prices
         run: |
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
           node tests/item-world-all.cjs /tmp/summary-public.json /tmp/itemguide.json /tmp/world.json /tmp/summary-zenith-public.json
   backup-rehearsal:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
