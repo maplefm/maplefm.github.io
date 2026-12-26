@@ -30,6 +30,9 @@ UA = {"User-Agent": "maplefm.gg weekly fact check (+https://maplefm.gg)"}
 START = time.time()
 BUDGET = 14 * 60          # stop fetching after this many seconds and report what was checked (partial)
 GAP = 0.25                # about 4 requests a second
+WIKI_GAP = 1.0            # the wiki: at most one request a second, one at a time (a weekly read, never a crawl)
+WIKI_HOST = urllib.parse.urlsplit(WIKI).netloc
+WIKI_WHY = [""]           # why the wiki could not be read, in plain words, when its first request said so
 FAILED = []               # urls that could not be fetched
 _last = [0.0]
 CACHE = None
@@ -48,12 +51,15 @@ def get(url, tries=5):
     if time.time() - START > BUDGET or DOWN.get(host, 0) >= 2:
         FAILED.append(url); return None
     for k in range(tries):
-        wait = GAP - (time.time() - _last[0])
+        wait = (WIKI_GAP if host == WIKI_HOST else GAP) - (time.time() - _last[0])
         if wait > 0: time.sleep(wait)
         _last[0] = time.time()
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
                 j = json.loads(r.read().decode("utf-8"))
+            # the wiki asks a busy-time reader to wait (maxlag): wait as told and ask again, never faster
+            if isinstance(j, dict) and isinstance(j.get("error"), dict) and j["error"].get("code") == "maxlag":
+                time.sleep(min(30, 5 * (k + 1))); continue
             if CACHE: json.dump(j, open(fn, "w", encoding="utf-8"))
             DOWN[host] = 0
             return j
@@ -76,7 +82,7 @@ def get(url, tries=5):
 def cargo(table, fields, where=None):
     out, off = [], 0
     while True:
-        q = {"action": "cargoquery", "format": "json", "limit": 500, "offset": off, "tables": table, "fields": ",".join(fields)}
+        q = {"action": "cargoquery", "format": "json", "maxlag": 5, "limit": 500, "offset": off, "tables": table, "fields": ",".join(fields)}
         if where: q["where"] = where
         j = get(WIKI + "?" + urllib.parse.urlencode(q))
         rows = (j or {}).get("cargoquery")
@@ -119,12 +125,43 @@ ELEM = {"F": "Fire", "I": "Ice", "L": "Lightning", "S": "Poison", "H": "Holy", "
 JOBBITS = [(1, "Beginner"), (2, "Warrior"), (4, "Magician"), (8, "Bowman"), (16, "Thief"), (32, "Pirate")]
 
 
+def wiki_answer(e):
+    """What a failed wiki request means, in plain words: the wiki's own server not answering is not the same as the wiki
+    turning this job away, and the owner does something different about each."""
+    code = getattr(e, "code", None)
+    if code in (520, 521, 522, 523, 524, 530):
+        return "%s could not be reached: its own server did not answer its Cloudflare front (HTTP %d)" % (WIKI_HOST, code)
+    if code in (401, 403):
+        return "%s turned this job's requests away (HTTP %d); it may not let GitHub's network in" % (WIKI_HOST, code)
+    if code == 429: return "%s asked this job to slow down (HTTP 429)" % WIKI_HOST
+    if code: return "%s answered with an error (HTTP %d)" % (WIKI_HOST, code)
+    return "%s could not be reached (no answer: %s)" % (WIKI_HOST, type(e).__name__)
+
+
+def wiki_probe(tries=2):
+    """One light request (the wiki's site name) before any other. "" when the wiki answers; otherwise why not. When it
+    doesn't answer, nothing else is asked of it this run: no sign-in, no table, no retries against a server that is down."""
+    url = WIKI + "?" + urllib.parse.urlencode({"action": "query", "meta": "siteinfo", "format": "json", "maxlag": 5})
+    why = ""
+    for k in range(tries):
+        if k: time.sleep(20)
+        _last[0] = time.time()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                json.loads(r.read().decode("utf-8"))
+            return ""
+        except Exception as e:
+            why = wiki_answer(e)
+    FAILED.append(url); DOWN[WIKI_HOST] = 2
+    print("wiki not reached, nothing more is asked of it this run:", why)
+    return why
+
+
 def main():
     import wikiapi
     # the wiki's Cargo tables need a signed-in account (Nov 5). The wiki being down is a source being down, never a
-    # failed check: on Dec 1 its 522 crashed the run before anything was checked
-    try: wikiapi.login(UA["User-Agent"])
-    except Exception as e: print("wiki login failed, reading as a visitor:", str(e)[:120]); FAILED.append("wiki login")
+    # failed check: on Dec 1 its 522 crashed the run before anything was checked. One light request first: when the wiki
+    # doesn't answer it, the run neither signs in nor asks for its tables.
     ap = argparse.ArgumentParser()
     ap.add_argument("itemguide"); ap.add_argument("world"); ap.add_argument("out")
     ap.add_argument("--known", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "factcheck_known.json"))
@@ -132,6 +169,10 @@ def main():
     a = ap.parse_args()
     global CACHE
     if a.cache: CACHE = a.cache; os.makedirs(CACHE, exist_ok=True)
+    WIKI_WHY[0] = "" if CACHE else wiki_probe()
+    if not WIKI_WHY[0]:
+        try: wikiapi.login(UA["User-Agent"])
+        except Exception as e: print("wiki login failed, reading as a visitor:", str(e)[:120]); FAILED.append("wiki login")
     guide = json.load(open(a.itemguide, encoding="utf-8"))
     world = json.load(open(a.world, encoding="utf-8"))
     try: known = json.load(open(a.known, encoding="utf-8"))
@@ -418,6 +459,9 @@ def main():
     over = time.time() - START > BUDGET
     def why(host):
         n = sum(1 for u in FAILED if urllib.parse.urlsplit(u).netloc == host)
+        if host == WIKI_HOST and WIKI_WHY[0]:
+            seen = world.get("wiki_built") if isinstance(world, dict) else None
+            return WIKI_WHY[0] + ("; Club FM last read the wiki on %s" % seen if seen else "")
         if over: return "the run reached its %d-minute limit before %s answered everything" % (BUDGET // 60, host)
         return "%s could not be reached (%d request%s failed)" % (host, n, "" if n == 1 else "s")
     io_host, wiki_host = urllib.parse.urlsplit(IO).netloc, urllib.parse.urlsplit(WIKI).netloc   # (a wiki table is all or nothing)
