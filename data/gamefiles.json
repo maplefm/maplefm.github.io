@@ -160,7 +160,7 @@
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2026-12-26T06:44:50Z",
+  "at": "2026-12-26T08:51:10Z",
   "obs": {
    "newest": "3.1",
    "patch": "3.1.0",
@@ -173,145 +173,8 @@
    ]
   }
  },
- "rev": 138,
+ "rev": 139,
  "runs": [
-  {
-   "attempt": 1,
-   "commit": "19a3fb51ea28",
-   "duration_ms": 6498,
-   "error": null,
-   "events": [
-    "b65bd065591860ff",
-    "59f10268450d1b41",
-    "b3805323564f2926",
-    "2531531c1eb5c3f6",
-    "eb3aad9c012248b8",
-    "39778f7272d711da",
-    "515bf8ba8b9e9756",
-    "00bc2bb62203db6c",
-    "5ebd4ebed7046a68",
-    "51a41d45a4e04399",
-    "ef65da3b175a2fd6",
-    "89ab42d9001a950a",
-    "9fb5c7c08df1a76f",
-    "a02ce9f4504f2b34",
-    "c86b458fd99c20e6",
-    "e6f88ff67904152a",
-    "d20a6584ac1115a9"
-   ],
-   "evidence": {
-    "changes": [
-     [
-      "version_added",
-      "3.0"
-     ],
-     [
-      "version_added",
-      "3.1"
-     ],
-     [
-      "probe_available",
-      "item:Aqua Snowboard"
-     ],
-     [
-      "probe_available",
-      "item:Ascetic Path"
-     ],
-     [
-      "probe_available",
-      "item:Bardiche"
-     ],
-     [
-      "probe_available",
-      "item:Heavenpiercer"
-     ],
-     [
-      "probe_available",
-      "item:Iron Truncheon"
-     ],
-     [
-      "probe_available",
-      "item:Kaiser"
-     ],
-     [
-      "probe_available",
-      "item:Manhole Cover"
-     ],
-     [
-      "probe_available",
-      "item:Silver Snowboard"
-     ],
-     [
-      "probe_available",
-      "item:Sky Snowboard"
-     ],
-     [
-      "probe_available",
-      "item:Spiked Mace"
-     ],
-     [
-      "probe_available",
-      "map:Rotting Shaft I"
-     ],
-     [
-      "probe_available",
-      "map:Rotting Shaft II"
-     ],
-     [
-      "probe_available",
-      "map:Scorching Sand"
-     ],
-     [
-      "probe_available",
-      "map:The King's Sandbar"
-     ],
-     [
-      "probe_available",
-      "mob:King Clang"
-     ]
-    ],
-    "found": [
-     "item:Aqua Snowboard",
-     "item:Ascetic Path",
-     "item:Bardiche",
-     "item:Heavenpiercer",
-     "item:Iron Truncheon",
-     "item:Kaiser",
-     "item:Manhole Cover",
-     "item:Silver Snowboard",
-     "item:Sky Snowboard",
-     "item:Spiked Mace",
-     "map:Rotting Shaft I",
-     "map:Rotting Shaft II",
-     "map:Scorching Sand",
-     "map:The King's Sandbar",
-     "mob:King Clang"
-    ],
-    "newest": "3.1",
-    "patch": "3.0.0",
-    "probes": 15,
-    "requests": 17,
-    "unknown": [],
-    "versions": [
-     "1",
-     "1.2",
-     "3.0",
-     "3.1"
-    ]
-   },
-   "finished": "2026-12-21T04:37:04Z",
-   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
-   "intervention": true,
-   "job": "gamefiles",
-   "partial": false,
-   "retries": 0,
-   "run_id": "gamefiles:2026-12-21T04:1",
-   "shadow": true,
-   "slot": "2026-12-21T04",
-   "started": "2026-12-21T04:36:57Z",
-   "status": "changed",
-   "verified": "version list and every probe read"
-  },
   {
    "attempt": 1,
    "commit": "e233c9eaa851",
@@ -2317,8 +2180,42 @@
    "started": "2026-12-26T06:44:50Z",
    "status": "succeeded",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "0254df43e3e8",
+   "duration_ms": 186,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "3.1",
+    "patch": "3.1.0",
+    "probes": 0,
+    "requests": 2,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2",
+     "3.0",
+     "3.1"
+    ]
+   },
+   "finished": "2026-12-26T08:51:10Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-26T08:1",
+   "shadow": true,
+   "slot": "2026-12-26T08",
+   "started": "2026-12-26T08:51:10Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2026-12-26T06:44:50Z"
+ "updated": "2026-12-26T08:51:10Z"
 }
