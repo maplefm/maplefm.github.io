@@ -121,6 +121,13 @@ with sync_playwright() as p:
         ch = pg.evaluate("window.fmCheap ? JSON.stringify(window.fmCheap()) : null") if PUBLIC_OK else None
         if ch: open(os.path.join(os.path.dirname(OUT) or ".", "cheap-" + ("zenith" if ALT else "windia") + ".json"), "w", encoding="utf-8").write(ch)
     except Exception as e: print("cheap", e)
+    # the hourly sales of the last 7 days behind the equip charts: hourly-<world>.json (tools/hourly.py), once an hour
+    if PUBLIC_OK and os.environ.get("SALES_LEDGER_DIR"):
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import hourly
+            print(hourly.build(pg, os.environ["SALES_LEDGER_DIR"], "Zenith" if ALT else "Windia", os.path.join(os.path.dirname(OUT) or ".", "hourly-" + ("zenith" if ALT else "windia") + ".json")))
+        except Exception as e: print("hourly", type(e).__name__)      # the last file stays; the page drops it after 6 hours
     names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, db:m.db||0, made:m.made||0, cl:cl, out:out});})()")
     b.close()
     if not s:

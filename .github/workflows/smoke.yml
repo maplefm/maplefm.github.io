@@ -391,6 +391,11 @@ jobs:
         run: python3 tests/cut-last-word.py
       - name: "An equip priced from clean copies is doubted only against clean copies; the deal strip keeps its old doubt"
         run: python3 tests/clean-price-check.py
+      - name: Equipment price charts draw their line from the copies the price uses
+        # Work Gloves showed a clean price of about 2,000 beside a line drawn from scrolled copies up to 1.1M (Dec 2026)
+        run: python3 tests/chart-line.py && python3 tests/chart-line-more.py && python3 tests/chart-card.py
+      - name: "Equip charts by the hour: the numbers, the head start, the page"
+        run: python3 tests/hourly.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)

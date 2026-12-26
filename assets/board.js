@@ -534,6 +534,7 @@
   }
   // the 1 meso the list writes for items without a price is no price here either
   function vendor(name) { var v = VEND[String(name).toLowerCase()]; return v > 1 ? v : 0; }
+  var NPC_FLOOR = 0.5;
   // Cash Shop prices in NX (data/nx_prices.json, from Nexon's shop update). With the typical meso sale of the same
   // items this gives the going rate: how many mesos a thousand NX fetches on the Free Market.
   var NX = {}, NXRATE = 0;
@@ -1121,6 +1122,23 @@
                     // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
                     // 7: names settled while the list held id 0 stand-ins for Zelya’s statues are worked out again (Dec 11 2026)
   window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV, db: CNC.db, made: CNC.at }; };
+  // For the hourly sales file (tools/hourly.py): q = {item: [stats read, ...]}. Answers, for each equip priced from sales,
+  // which of those copies its chart line counts ("1"), the line's basis and the lowest price that counts, by the same
+  // rules as the headline.
+  window.fmLineCopies = function (q) {
+    var out = {};
+    Object.keys(q).forEach(function (n) {
+      var i = D && D.byName && D.byName[n]; if (!i || !i.equip || askPriced(i) || !i.lineBasis) return;
+      var hasSl = !!(dbBase(n) || {}).SLOTS;
+      out[n] = { c: i.lineBasis, min: vendorLow(n) * NPC_FLOOR, k: q[n].map(function (x) {
+        if (!x) return i.lineBasis === "all" ? 1 : 0;
+        var l = { x: x, item: n }, p = rollPick(n, l), g = p ? sane(p.g, p.k, n, l) : null, su = slotsUsed(n, l), sp = scrollSplit(n, l);
+        var known = g != null && !(sp && !sp.ok), plain = known && !p.combo && p.k !== "TOTAL" && (!hasSl || su === 0), off = known && !plain && (!!p.combo || (su || 0) > 0);
+        return (i.lineBasis === "clean" ? plain : i.lineBasis === "usual" ? !off : true) ? 1 : 0;
+      }).join("") };
+    });
+    return out;
+  };
   // the cheapest equip listed now, for build guides (owner's call, Dec 4 2026): exactly the card's Cheapest now
   // (shownBest: shop listings only, nothing seen gone or sold, no misread slices of typical, the clean copy on an equip
   // priced clean, fresh first), so the guide's pill and the card it opens always show the same number.
@@ -1721,7 +1739,6 @@
     // one (a stack by its price each, stars and bullets by the set), and only on what the board shows: the scans
     // themselves are kept as they came in. When two items share a name (Maplemas Wreath: an ornament, and a Cash Shop hat
     // no NPC buys) nobody can tell which was sold, so the lowest price counts, and none if one of them has none.
-    var NPC_FLOOR = 0.5;
     if (NPC_FLOOR) L = L.filter(function (l) { var v = vendorLow(l.i); return !(v && l.u < v * NPC_FLOOR); });
     // One shop, two spellings: the reader sometimes adds or drops a letter at the start or end of a name
     // ("sDububelly" for "Dububelly"). Two names that differ by one edge letter and were seen with the same
@@ -1921,6 +1938,7 @@
       }
       // Equips: one name, very different items. Prices split into low, average and high rolls; known rolls
       // (hovered in game or written in chat) decide the bands when there are enough of them.
+      var plainL = [], offL = [];   // filled below for equips: the chart line uses the same copies as the headline
       if (it.cat === "Weapons" || it.cat === "Equips") {
         it.equip = true;
         mergeReads(it.all);
@@ -1950,7 +1968,7 @@
         // Identical copies only: the headline price of an equip is what a plain copy sells for (an average roll with no
         // scroll slots used). Copies known to be scrolled, failed or rolled high or low are priced in Price by roll and
         // never move the headline. With fewer than 3 plain copies sold, the usual sales are used minus the known odd ones.
-        var hasSlH = !!(dbBase(it.item) || {}).SLOTS, offL = [], plainL = [];
+        var hasSlH = !!(dbBase(it.item) || {}).SLOTS;
         it.rolls.forEach(function (r) { var su = slotsUsed(it.item, r.l); if (!r.combo && r.k !== "TOTAL" && (!hasSlH || su === 0)) plainL.push(r.l); else if (r.combo || (su || 0) > 0) offL.push(r.l); });
         var plainS = plainL.filter(function (x) { return x.so && !x.pricey && now - x.t <= 14 * DAY; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 10);
         // The scanners named behind the price, and how sure it is, come from the copies the price rests on. Above they
@@ -2098,7 +2116,18 @@
         it.deal = rdOpen.length ? rdOpen[0].off : -1;
       }
       var days = {};
-      it.all.forEach(function (x) { if (x.b) return; var d = new Date(x.t).toDateString(); (days[d] || (days[d] = [])).push(x.u); });
+      // The chart line follows the headline (Dec 2026). An equip priced from clean copies
+      // charts clean copies only; any other equip leaves out the copies known to be scrolled, failed or rolled high or
+      // low. Like the headline, the line rests on sales only, not asks. Before, Work Gloves (Windia) headlined Clean 2K
+      // while the line ended at 620K from scrolled copies.
+      var onLine = it.equip && it.basis === "clean" ? new Set(plainL) : null, hovLine = it.equip && it.basis === "hovered" ? new Set(offL) : null;
+      it.lineBasis = onLine ? "clean" : hovLine ? "usual" : it.equip ? "all" : "";
+      // An equip priced from asking prices gets no line at all: a day's middle of asks for copies of every roll is no trend.
+      var dotsOnly = askPriced(it);
+      var lineCopy = function (x) { return onLine ? onLine.has(x) : !!x.x && !hovLine.has(x); }, lineSale = function (x) { return x.so && !x.pricey && !x.ol; };
+      // ol marks a copy that is off the line. It sits on the listing itself, so the finished board visitors load has it too
+      it.all.forEach(function (x) { x.ol = !!(onLine || hovLine) && !x.b && !lineCopy(x); });
+      it.all.forEach(function (x) { if (x.b || dotsOnly) return; if (it.equip && !lineSale(x)) return; var d = new Date(x.t).toDateString(); (days[d] || (days[d] = [])).push(x.u); });
       var dk = Object.keys(days).sort(function (a, b) { return Date.parse(a) - Date.parse(b); });
       it.daily = dk.map(function (d) { return [Date.parse(d), median(days[d])]; });
       it.trend = it.daily.length >= 3 ? (it.daily[it.daily.length - 1][1] / it.daily[0][1] - 1) : -9;
@@ -2177,6 +2206,8 @@
 
   // A price the site states as a fact: 3+ sales, nothing flagged, not rough, not a lead. Anything else shows a range
   // or nothing in the places that headline a number (mover, Popular, NPC badge, Big sales, deals, bots).
+  // an equip whose price rests on asking prices: too few sales, or only old ones that today's asks sit well above
+  function askPriced(i) { return !!i && !!i.equip && (i.kind === "ask" || i.basis === "asknow"); }
   function firm(i) { return !!i && i.kind === "sale" && !i.check && !i.unreadTyp && i.conf !== "lead" && (i.salesN || 0) >= 3; }
   // the same for the members' deal strip, with the doubt it had before clean prices were judged by clean copies
   function firmDeals(i) { return firm(i) && !i.checkDeals; }
@@ -3188,7 +3219,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = sname(i.bestL) + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
       else bc.appendChild(el("span", "srcp none", "None for sale"));
       tr.appendChild(bc);
-      var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", "Too few days")); tr.appendChild(trc);
+      var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", askPriced(i) ? "Too few sales" : "Too few days")); tr.appendChild(trc);
       var sc = el("td", "c col-sales"); sc.appendChild(el("span", "cnt" + (i.salesN ? "" : " zero"), fmt(i.salesN))); tr.appendChild(sc);
       var vc = el("td", "col-vol"); if (i.vol) vc.appendChild(money(i.vol)); tr.appendChild(vc);
       return tr;
@@ -6082,33 +6113,79 @@ function holdNote(seen, post, bits, t, open, rec) {
     c.appendChild(document.createTextNode("Prices: Club FM scans"));
     if (id) { c.appendChild(document.createTextNode(" · Item data from ")); var a = el("a", null, "maplestory.io"); a.href = IO + id; a.target = "_blank"; a.rel = "noopener"; c.appendChild(a); }
   }
+  // Hourly sales of the last 7 days for equips (data/hourly-<world>.json, tools/hourly.py): the middle sale of each hour
+  // and a line that is the middle of the 24 hours around it, from the copies the headline rests on. Fetched when the first
+  // equip card opens, never with the page; without it the chart is drawn from the board's own sales, as before.
+  var HOURS = {}, hoursAt = {};   // one file per world: the page changes world without loading again
+  function hoursLoad(i) {
+    var w = WORLD;
+    if (!i.equip || Date.now() - (hoursAt[w] || 0) < H) return;
+    hoursAt[w] = Date.now();
+    fetch(LIVE + "data/hourly-" + w.toLowerCase() + ".json?h=" + Math.floor(hoursAt[w] / H)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || j.world !== w || !j.items || typeof j.from !== "number" || typeof j.to !== "number" || !(j.to > j.from) || j.to - j.from > 8 * DAY) return;
+      HOURS[w] = j; if (w !== WORLD) return;
+      var n = state.sel && D && D.byName && D.byName[state.sel]; if (n && hoursOf(n)) redrawChart(n);
+    }).catch(function () {});
+  }
+  // an item's hours as [time, middle sale, line, starts a new stretch]; none when the file is over 6 hours old, the entry
+  // is damaged, or the item is priced from asks or from other copies than the file was made for
+  function hoursOf(i) {
+    var f = HOURS[WORLD], h = f && i.equip && !askPriced(i) && Date.now() - f.to < 6 * H && Object.prototype.hasOwnProperty.call(f.items, i.item) && f.items[i.item];
+    if (!h || h.c !== i.lineBasis) return null;
+    var list = function (v, least) { return Array.isArray(v) && v.every(function (x) { return typeof x === "number" && x >= least; }); };
+    if (!list(h.h, 0) || !list(h.m, 1) || !list(h.l, 0) || !list(h.b, 0) || !h.h.length || h.m.length !== h.h.length || h.l.length !== h.h.length) return null;
+    if (h.h.reduce(function (a, b) { return a + b; }, 0) * H >= f.to - f.from) return null;   // every hour lies inside the week
+    var t = f.from;
+    return h.h.map(function (g, k) { t += g * H; return [t + H / 2, h.m[k], h.l[k], h.b.indexOf(k) >= 0]; });
+  }
   // the card's price chart: every sale and asking price we saw, with the daily typical price as a line
   function bigChart(i, wide) {
-    var pts = (i.sales || []).map(function (x) { return [x.t, x.u, 1]; }).concat((i.asks || []).map(function (x) { return [x.t, x.u, 0]; }));
+    hoursLoad(i);
+    var hrs = hoursOf(i);
+    // An equip's line is on the headline's copies (clean ones when the headline is Clean).
+    // Copies off that line stay on the chart as faint dots, and the scale follows the line's own copies, so a few
+    // scrolled copies at 300x the clean price no longer flatten the line at the bottom.
+    var offOf = function (x) { return !!x.ol; };
+    var pts = (i.sales || []).map(function (x) { return [x.t, x.u, 1, offOf(x)]; }).concat((i.asks || []).map(function (x) { return [x.t, x.u, 0, offOf(x)]; }));
     var dl = (i.daily || []).filter(function (d) { return d && d[1] > 0; });
+    if (hrs) { pts = hrs.map(function (p) { return [p[0], p[1], 1, false]; }); dl = []; }
     if (pts.length < 3 && dl.length < 2) return null;
     if (pts.length < 3) pts = [];
     // drawn at the width it gets on a phone: a 560 wide picture made smaller left its price numbers 5 px high (Dec 23 2026)
     var room = Math.round(wide || Math.min(560, ($("ip") && $("ip").clientWidth || 560) - 24)), W = room < 560 ? Math.max(220, room) : 560, small = W < 560 ? { "font-size": "11.5" } : {}, Hh = 210, pl = W < 560 ? 52 : 46, pr = 14, pt = 12, pb = 24;
-    var ys = pts.map(function (p) { return p[1]; }).concat(dl.map(function (d) { return d[1]; }));
+    var onPts = pts.filter(function (p) { return !p[3]; }), offN = pts.length - onPts.length;
+    var onSold = onPts.filter(function (p) { return p[2]; });
+    var ys = (offN && onSold.length >= 3 ? onSold : onPts.length >= 3 ? onPts : pts).map(function (p) { return p[1]; }).concat(dl.map(function (d) { return d[1]; }));
     var lo = quant(ys, .03), hi = quant(ys, .97); if (hi <= lo) { lo *= .8; hi = hi * 1.2 + 1; }
     var span = hi - lo; lo = Math.max(0, lo - span * .06); hi = hi + span * .06;
     var ts = pts.map(function (p) { return p[0]; }).concat(dl.map(function (d) { return d[0] + DAY / 2; }));
     var t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts); if (t1 - t0 < H) { t0 -= H / 2; t1 += H / 2; }
+    if (hrs) { t0 = HOURS[WORLD].from; t1 = HOURS[WORLD].to; }
     var X = function (t) { return pl + (t - t0) / (t1 - t0) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (Hh - pt - pb); };
     var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + Hh, role: "img", "aria-label": "Prices over time", "class": "bchart" });
     [0, 1, 2, 3].forEach(function (k) { var v = lo + (hi - lo) * k / 3; svg.appendChild(svgEl("line", { x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), stroke: "var(--line)" })); svg.appendChild(txt(pl - 5, Y(v) + 4, short(v), Object.assign({ "text-anchor": "end" }, small))); });
     if (i.hi > i.lo) svg.appendChild(svgEl("rect", { x: pl, y: Y(i.hi), width: W - pl - pr, height: Math.max(2, Y(i.lo) - Y(i.hi)), fill: "rgba(124,77,230,.13)" }));
-    pts.forEach(function (p) { svg.appendChild(p[2] ? svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3.2, fill: "var(--orange)", "fill-opacity": ".6" }) : svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3.2, fill: "none", stroke: "var(--wood)", "stroke-width": "1.3", "stroke-opacity": ".8" })); });
+    var offAbove = 0, offBelow = 0;
+    pts.forEach(function (p) { if (!p[3]) return; if (p[1] > hi) { offAbove++; return; } if (p[1] < lo) { offBelow++; return; } svg.appendChild(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.8, fill: p[2] ? "var(--muted)" : "none", stroke: "var(--muted)", "stroke-width": "1.2", "fill-opacity": ".45", "stroke-opacity": ".6" })); });
+    pts = onPts.length >= 3 || offN === 0 ? onPts : pts.filter(function (p) { return !p[3]; });
+    var dot = function (x, y, sold) { return sold ? svgEl("circle", { cx: x, cy: y, r: 3.2, fill: "var(--orange)", "fill-opacity": ".6" }) : svgEl("circle", { cx: x, cy: y, r: 3.2, fill: "none", stroke: i.equip ? "var(--ask)" : "var(--wood)", "stroke-width": "1.3", "stroke-opacity": ".8" }); };
+    // an ask far over the scale is counted, not pinned to the top edge where it would look like a price
+    if (hrs) pts = pts.filter(function (p) { if (p[1] > hi) offAbove++; if (p[1] < lo) offBelow++; return p[1] <= hi && p[1] >= lo; });
+    else if (i.equip) pts = pts.filter(function (p) { if (p[2] || p[1] <= hi) return true; offAbove++; return false; }).sort(function (a, b) { return a[2] - b[2]; });   // sales drawn over asks
+    pts.forEach(function (p) { svg.appendChild(dot(X(p[0]), Y(p[1]), p[2])); });
+    if (hrs) {
+      var seg = [], stroke = function () { if (seg.length > 1) svg.appendChild(svgEl("polyline", { points: seg.join(" "), fill: "none", stroke: "var(--orange-lo)", "stroke-width": "2.4", "stroke-linejoin": "round", "stroke-linecap": "round" })); seg = []; };
+      hrs.forEach(function (p) { if (p[3] || !p[2]) stroke(); if (p[2]) seg.push(X(p[0]).toFixed(1) + "," + Y(p[2]).toFixed(1)); }); stroke();
+    }
     if (dl.length >= 2) svg.appendChild(svgEl("polyline", { points: dl.map(function (d) { return X(Math.min(t1, Math.max(t0, d[0] + DAY / 2))).toFixed(1) + "," + Y(d[1]).toFixed(1); }).join(" "), fill: "none", stroke: "var(--orange-lo)", "stroke-width": "2.4", "stroke-linejoin": "round", "stroke-linecap": "round" }));
     // equips with a ladder: the Clean grade's daily middle (green) and the grade picked on the card (blue), so the
     // chart reads the same way as the buttons
     var LC = i.equip ? ladderOf(i) : null, glines = [];
-    if (LC && LC.top) {
+    if (LC && LC.top && !askPriced(i)) {   // two sales of one grade are no trend either
       var gv = LC.views[LADSTAT[i.item] && LC.views[LADSTAT[i.item]] ? LADSTAT[i.item] : LC.pick] || [], gsel = LADSEL[i.item + "|" + (LADSTAT[i.item] || LC.pick)];
       var gc = gv.filter(function (g) { return /^Clean( \d+ (M?ATT))?$/.test(g.name) && g.basis === "sold"; }).sort(function (a, b) { return b.use.length - a.use.length; })[0] || LC.top;
       var gs = gv.filter(function (g) { return g.id === gsel; })[0];
-      [[gc, "#1f9d55"], [gs && gs !== gc ? gs : null, "#2f6fe0"]].forEach(function (pair) {
+      [[i.lineBasis === "clean" || hrs ? null : gc, "#1f9d55"], [gs && gs !== gc ? gs : null, "#2f6fe0"]].forEach(function (pair) {
         var g = pair[0]; if (!g || !g.use || g.use.length < 2) return;
         var by = {}; g.use.forEach(function (l) { var d = new Date(l.t).toDateString(); (by[d] || (by[d] = [])).push(l.u); });
         var line = Object.keys(by).map(function (d) { return [Date.parse(d), median(by[d])]; }).sort(function (a, b) { return a[0] - b[0]; });
@@ -6117,9 +6194,24 @@ function holdNote(seen, post, bits, t, open, rec) {
       });
     }
     var multi = t1 - t0 > 1.5 * DAY;
-    [t0, (t0 + t1) / 2, t1].forEach(function (t, k) { svg.appendChild(txt(k === 0 ? pl : k === 1 ? (pl + W - pr) / 2 : W - pr, Hh - 6, new Date(t).toLocaleString("en-US", multi ? { month: "short", day: "numeric" } : { hour: "numeric", minute: "2-digit" }), Object.assign({ "text-anchor": k === 0 ? "start" : k === 1 ? "middle" : "end" }, small))); });
+    if (hrs) for (var d0 = new Date(t0); ;) {   // a rule at each midnight and the date under the middle of its day, on a phone under every other day
+      d0.setHours(24, 0, 0, 0); if (+d0 >= t1) break;
+      var d1 = new Date(+d0); d1.setHours(24, 0, 0, 0); d1 = Math.min(t1, +d1);
+      svg.appendChild(svgEl("line", { x1: X(+d0), x2: X(+d0), y1: pt, y2: Hh - pb, stroke: "var(--line)", "stroke-dasharray": "2 4" }));
+      if (d1 - d0 > DAY / 2 && (W >= 560 || Math.floor((t1 - d0) / DAY) % 2 === 0)) svg.appendChild(txt((X(+d0) + X(d1)) / 2, Hh - 6, d0.toLocaleString("en-US", { month: "short", day: "numeric" }), Object.assign({ "text-anchor": "middle" }, small)));
+    }
+    else [t0, (t0 + t1) / 2, t1].forEach(function (t, k) { svg.appendChild(txt(k === 0 ? pl : k === 1 ? (pl + W - pr) / 2 : W - pr, Hh - 6, new Date(t).toLocaleString("en-US", multi ? { month: "short", day: "numeric" } : { hour: "numeric", minute: "2-digit" }), Object.assign({ "text-anchor": k === 0 ? "start" : k === 1 ? "middle" : "end" }, small))); });
     var box = el("div", "subw bchartw"), hd = sub4(); hd.appendChild(document.createTextNode("Price over time"));
-    var sm0 = el("small", null, pts.length ? "dots: sales and asks · line: typical by day" : "typical price by day");
+    var sm0 = el("small", null, hrs ? "Dots: middle " + (i.lineBasis === "clean" ? "clean " : "") + "sale each hour · line: middle of 24 hours" : i.lineBasis === "clean" ? "Line: clean copies sold" + (offN ? " · faint: other copies" : "") :
+      i.lineBasis === "usual" ? "Line: sales, scrolled and rolled copies left out" + (offN ? " (faint)" : "") :
+      askPriced(i) ? "Too few recent sales for a line" : i.equip && dl.length >= 2 ? "Line: middle sale by day" :
+      pts.length ? "dots: sales and asks · line: typical by day" : "typical price by day");
+    if (offAbove) sm0.appendChild(document.createTextNode(" · " + offAbove + " more above"));
+    if (hrs && offBelow) sm0.appendChild(document.createTextNode(" · " + offBelow + " more below"));
+    if (i.equip && pts.length && !hrs) {   // which dots are sales and which are asks, drawn as on the chart
+      var ck = el("span", "ckey"), mark = function (sold) { var m = svgEl("svg", { viewBox: "0 0 10 10", "aria-hidden": "true" }); m.appendChild(dot(5, 5, sold)); return m; };
+      ck.appendChild(mark(1)); ck.appendChild(document.createTextNode("sold")); ck.appendChild(mark(0)); ck.appendChild(document.createTextNode("asking")); sm0.appendChild(ck);
+    }
     glines.forEach(function (gl) { var k0 = el("span", "glk " + (gl[1] === "#1f9d55" ? "gg" : "gb")); k0.style.color = gl[1]; k0.textContent = " · " + gl[0]; sm0.appendChild(k0); });
     hd.appendChild(sm0); box.appendChild(hd); box.appendChild(svg);
     // turned, or opened in a narrower place than guessed: drawn again at the width it has
