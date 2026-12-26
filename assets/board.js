@@ -7156,6 +7156,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var say = $("savesay"), words = k ? (still ? "Still not saved" : S[0]) + ". " + (S[1] ? saveLine(k) : "") : ""; clearTimeout(saveSaid); say.textContent = ""; if (words) saveSaid = setTimeout(function () { say.textContent = words; }, 80);
   }
   function saveTall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
+  if (window.ResizeObserver && $("savebar")) new ResizeObserver(saveTall).observe($("savebar"));   // a turned or unfolded phone: its words take more or fewer lines
   // the player's own try: the lists in this browser first, then the account
   function saveAgain(x) {
     if (SYNC_OFF) { location.reload(); return; }

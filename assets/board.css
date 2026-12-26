@@ -2295,6 +2295,9 @@ body.sheet .side, body.bigcard .side { margin-bottom: var(--savebar); }
   .savebar .sbtn:not(.two) { position: relative; z-index: 1; }
   :root.savebaron .drawer:not(.open) { display: none; }
 }
+/* wide enough for text and button in one row: the x gets its own place beside the button, not under it */
+@media (min-width: 383px) and (max-width: 700px) { .savebar:has(.sbx):not(:has(.two)) { padding-right: 48px; } }
+@media (max-width: 700px) { .savebar:has(.sbx) b { white-space: normal; } }
 
 /* a phone on its side with the keyboard open has a strip left: the search gets it, not the header or what floats over the page */
 @media (max-height: 330px) {
