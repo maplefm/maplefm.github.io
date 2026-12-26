@@ -21,6 +21,8 @@ for j in TESTS:
     parts = re.split(r"&& '([a-z])' \|\| ", g); first, second = set(NUM.findall(parts[0])), set(NUM.findall(parts[2])) if len(parts) == 5 else set()
     ok(j + ": three places, each pull request in exactly one, and none shared with another job", g.startswith(j + "-slot-${{ ") and g.endswith("'c' }}") and [*parts[1::2]] == ["a", "b"]
        and "github.event_name != 'pull_request'" in parts[0] and first and second and not first & second and len(first | second) < 10, "%s %s" % (sorted(first), sorted(second)))
+    # Dec 26 2026: the item pages job waits 60 minutes for its checks. In main's line, behind twelve runs of main, they never started
+    ok(j + ": the item pages refresh doesn't wait behind the runs of main", g.startswith(j + "-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || "))
     ok(j + ": skipped only for the weekly planted-fault run, as before", jobs.get(j, {}).get("if") == "github.event.schedule != '43 8 * * 0'")
 ok("no other job may fail without blocking than before", sorted(j for j in jobs if jobs[j].get("continue-on-error")) == ["live-market", "qa-faults"])
 print("%d failed" % fails if fails else "all passed"); sys.exit(1 if fails else 0)
