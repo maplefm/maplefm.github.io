@@ -45,6 +45,24 @@ with contextlib.redirect_stdout(buf): J.main()
 J.subprocess.run = real_run
 ok("the pump's call starts the fact check again when its wiki part is unchecked", any(c[:3] == ["gh", "workflow", "run"] and "factcheck.yml" in c for c in calls), (calls, buf.getvalue()))
 
+# a lasting failure is reported by the watchdog, not by the starter (Dec 26 2026, owner's answer: "report persistent
+# failure"): the weekly fact check fails there while any part is unchecked, and both daily jobs are watched for a stop
+import ast
+wsrc = open(os.path.join(ROOT, "tools", "watchdog.py")).read()
+fn = next(n for n in ast.parse(wsrc).body if isinstance(n, ast.FunctionDef) and n.name == "factcheck_parts")
+g = {"json": __import__("json"), "time": __import__("time")}
+g["ask"] = lambda get, url, parse: (parse(get(url)), 200, 1, None)
+exec(compile(ast.Module(body=[fn], type_ignores=[]), "watchdog.py", "exec"), g)
+import json as _j
+r = g["factcheck_parts"](lambda u: _j.dumps({"parts": {"wiki": {"name": "Wiki facts", "checked": False, "since": T("2026-12-23T12:00:00Z"), "why": "could not be reached"}}}))
+ok("the watchdog reports a part the fact check couldn't check, with since when", r is not None and r[0] is False and "since Dec 23" in r[1], r)
+r = g["factcheck_parts"](lambda u: _j.dumps({"parts": {"wiki": {"name": "Wiki facts", "checked": True}}}))
+ok("and passes once the part is checked again", r is not None and r[0] is True, r)
+ok("the watchdog raises the fact check's result as a check of its own", 'check("Weekly fact check", *_fp)' in wsrc)
+for wf in ("world.yml", "speedwatch.yml"):
+    m = re.search(r'"%s":\s*(\d+)' % re.escape(wf), wsrc)
+    ok("the watchdog reports %s as stopped or failing after at most 34 hours" % wf, m is not None and int(m.group(1)) <= 34, m and m.group(0))
+
 every = dict(J.EVERY)
 ok("the daily world update is started when GitHub skipped it for 30 hours", every.get("world.yml") == 30)
 ok("so is the daily page speed check", every.get("speedwatch.yml") == 30)
