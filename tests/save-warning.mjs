@@ -197,8 +197,8 @@ const CASES = {
   async copy() {
     const { st, p } = await start(); await p.evaluate((n) => { const t = Date.UTC(2026, 11, 1); localStorage.setItem("fm-sell", JSON.stringify([{ i: n[2], q: 7, t }])); localStorage.setItem("fm-watch", JSON.stringify({ [n[1]]: { t, under: 1234567, underT: "1,234,567" }, [n[2]]: { t } })); }, [A, B, C]); await p.reload(); await ready(p); await wait(1500);
     st.mode = "big"; await trade(p, B); await until(p, /no room/); const [d] = await Promise.all([p.waitForEvent("download"), press(p, "Download a copy")]), f = fs.readFileSync(await d.path(), "utf8"), day = "2026-12-01T00:00:00.000Z";
-    const rows = f.split("\n"), want = ["to sell," + day + "," + C + ",,7,", "watchlist," + day + "," + B + ",,,1234567", "watchlist," + day + "," + C + ",,,"];
-    ok("the copy holds both trades with what was paid, the sell list, and the alert price", rows.length === 6 && [A, B].every((n) => rows.some((r) => r.startsWith("trades,") && r.endsWith("," + n + ",buy,1,1000000"))) && want.every((r) => rows.includes(r)), f);
+    const rows = f.split("\n"), want = ["to sell," + day + "," + C + ",,7,,", "watchlist," + day + "," + B + ",,,1234567,", "watchlist," + day + "," + C + ",,,,"];   // the last column is the world: only a trade, or an alert set in one, has it
+    ok("the copy holds both trades with what was paid and their world, the sell list, and the alert price", rows.length === 6 && [A, B].every((n) => rows.some((r) => r.startsWith("trades,") && r.endsWith("," + n + ",buy,1,1000000,Windia"))) && want.every((r) => rows.includes(r)), f);
   },
   // two tabs of one browser: when one of them gets it saved, the other stops warning
   async tabs() {
