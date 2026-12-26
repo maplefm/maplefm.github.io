@@ -33,6 +33,8 @@ d = day(); fp = d + "/discord_dealfeed.json"; fd = json.load(open(fp)); big = [x
 f = flags(d); ok("deals posted twice are noticed", f == ["Windia: 6 Mega Deals were posted twice"], f)
 d = day(posted=20, quiet=0); sp = d + "/discord_deals.json"; s = json.load(open(sp)); s["deals_skip"] = {"a|x|1": [NOW - 9000, "repeat"], "b|x|1": [NOW - 9000, "cap"], "c|x|1": [NOW - 9000, "late"], "d|x|1": [NOW - 60, "late"], "seller3|made up item|1003": [NOW - 9000, "late"]}; json.dump(s, open(sp, "w"))
 w = dealcheck.run(d, NOW)["worlds"]["Windia"]; ok("every deal found is counted once, with why it wasn't posted", w["found"] == 23 and w["skipped"] == {"cap": 1, "late": 1, "repeat": 1} and not w["doubled"], w)
+s["deals_extra"] = [[NOW - 9000, "Made Up Item", 100, 50000, 20000], [NOW - 5000, "Made Up Item", 90, 110000, 50000], [NOW - 60, "Made Up Item", 80, 300000, 110000], [NOW - 90000, "Made Up Item", 70, 70000, 30000]]; json.dump(s, open(sp, "w"))
+w = dealcheck.run(d, NOW)["worlds"]; ok("posts past an item's limit are counted per world with their profit, not the last 45 minutes or older days", (w["Windia"]["extra"], w["Zenith"]["extra"]) == ({"n": 2, "profit": 160000}, {"n": 0, "profit": 0}), w)
 r = dealcheck.run(day(fresh=20), NOW); ok("deals from the last 45 minutes are never counted (some are still the members' own)", not r["flags"] and r["worlds"]["Windia"]["posted"] == 60, r)
 ok("the day this starts, older posts aren't held against it", not flags(day(keep=lambda k: k < 25, full=NOW - 3600 - 24 * 1300)))
 d = day(); os.remove(d + "/discord_dealfeed_zenith.json"); f = flags(d); ok("a list that is gone altogether is noticed", len(f) == 1 and f[0].startswith("Zenith: 60 of 60"), f)
