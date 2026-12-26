@@ -61,6 +61,7 @@
   // appear on the ladder, in tiers or in rank-up notices. Matched by the name the Worker files his scans under, so no
   // install tag ships in this public file (Dec 19 2026)
   var OFF_LADDER_WHO = { Partner: 1, VioletScanner: 1 };
+  var QTY_HELD = 0;   // shop rows held back by the last build because their count is in doubt (summary kpi.qtyHeld)
   // the partner's stat reads lack crit, crit damage and base vs bonus: shown on his listings, never used to price rolls
   // or an equip's headline, whichever way they reached the listing (his own read, or carried onto a sale)
   // Only on items that carry crit or crit damage (in the item list or on any read of the item): there a +1 crit pair
@@ -1352,6 +1353,14 @@
     var oneSeen = {}, bundleSeen = {}, countSeen = {}, noCount = function (s) { return !!OFF_LADDER_WHO[s.by || s.who || ""]; };
     ordered.forEach(function (s) { var nc = noCount(s); s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p, q = r.q || 1; if (q === 1) { if (!nc) oneSeen[k] = 1; } else if (q >= 50) bundleSeen[k] = Math.max(bundleSeen[k] || 0, q); else (countSeen[k] || (countSeen[k] = {}))[q] = ((countSeen[k] || {})[q] || 0) + 1; }); });
     var smallCount = function (k) { var c = countSeen[k], ks = c ? Object.keys(c) : []; return ks.length === 1 ? +ks[0] : 0; };   // players who disagree on the count set none
+    // A count in doubt is held, never guessed (owner, Dec 25 2026): when players read the same listing (seller, item,
+    // price) as different small counts, "3" and "4", or as a count and "1", nobody knows how many there are, so its
+    // shop rows set no price, listing or sale. The raw scans keep them. Bundles of 50+ and things that never stack are not affected.
+    // Only shop windows count here: a chat post never shows a count, so its 1 is no reading either.
+    var oneShop = {}, countShop = {};
+    ordered.forEach(function (s) { if (noCount(s) || /chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p, q = r.q || 1; if (q === 1) oneShop[k] = 1; else if (q < 50) (countShop[k] || (countShop[k] = {}))[q] = 1; }); });
+    var qtyDoubt = function (k) { var c = countShop[k]; return !!c && (!!oneShop[k] || Object.keys(c).length > 1); };
+    QTY_HELD = 0;
     // An item's usual bundle (Nov 30 2026, Black Friday Mystery Fashion Crate): crates sell in stacks of 11, and the
     // reader sometimes takes "11" for "1", so a stack at 1.2M became one crate at 1.2M. When an item is seen in the same
     // small bundle size 8+ times (and in at least 1 of 10 of its listings), a "1 for" listing priced over 4 times that bundle's price each, and right for the
@@ -1392,6 +1401,7 @@
         if (chat && CHATFIX[sl + "|" + name + "|" + r.p]) name = CHATFIX[sl + "|" + name + "|" + r.p];
         if (!chat) itemLast[sl + "|" + name] = Math.max(itemLast[sl + "|" + name] || 0, t);
         var cat0 = category(name), qty = r.q || 1;
+        if (!chat && qty < 50 && canStack(name, cat0) && qtyDoubt(sl + "|" + name + "|" + r.p)) { QTY_HELD++; return; }
         // The other way round for real bundles: arrows read once as 975 and once as 1 at the same price are the bundle.
         // A bundle of 50 or more is never a misread 1; only small counts ("4 for") fall back to 1.
         if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) qty = bundleSeen[sl + "|" + name + "|" + r.p];
@@ -7095,7 +7105,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
     var who = (D.whoAll || []).map(function (w) { return { name: w.name, rank: w.rank, sales: w.sales, week: w.week, rows: w.rows, shopsN: w.shopsN, daysN: w.daysN, stream: w.stream, club: w.club }; });
     var big = D.sales.slice().sort(function (a, b) { return b.p - a.p; })[0];
-    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
+    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0, qtyHeld: QTY_HELD }, hw: hoverWanted() };
   }
   function saveSummary() {
     if (!D || D.preview || !D.list.length) return;
