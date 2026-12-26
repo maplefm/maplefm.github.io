@@ -5009,6 +5009,33 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (history.state && history.state.fmcard) { try { history.back(); return; } catch (e) {} }
     try { history.replaceState(null, "", location.pathname + location.search + (state.tab === "deals" ? "#deals" : state.tab === "mega" ? "#mega" : "")); } catch (e) {}
   }
+  // Log a trade from an open item: the item closes, or the form would open behind it (it did until Dec 23 2026). The item
+  // keeps its own step in the history, so Back opens it again where it was read, over the view it was opened from. In the
+  // popup on other pages there is no form: the price board opens with it, and Back returns to that page and item
+  function logTrade(name) {
+    if (CARD) { cardSay({ go: location.origin + "/?w=" + WORLD.toLowerCase() + "#positions&plog=b,0,1," + encodeURIComponent(name) }); return; }
+    if (cardOpen()) {
+      try { history.replaceState(Object.assign({}, history.state, { fmfrom: state.tab, y: Math.round(CARD_Y), sy: Math.round($("side").scrollTop) }), "", location.href); history.pushState({ fmlog: 1 }, "", "#positions"); } catch (e) {}
+      closeCard(true);
+    }
+    state.tab = "pos"; render(); showForm("buy", name, 1, 0);
+  }
+  function showForm(side, name, q, price) { pform(side, name, q, price); $("pos-paid").scrollIntoView({ block: "center" }); CARD_Y = window.scrollY; }
+  // Back to an item left that way, or Forward to the form again
+  function backToCard(n) {
+    var s = history.state || {}; if (!s.fmfrom || cardOpen()) return false;
+    if (state.tab !== s.fmfrom) { state.tab = s.fmfrom; render(); }
+    window.scrollTo(0, s.y || 0); pick(n, true);
+    // the item's parts (its chart, its listings) fill in one after another: its place is set again each time, until the
+    // reader touches the page. The browser's own scroll anchoring would move it as parts come in above
+    var S = $("side"), GO = ["wheel", "touchstart", "pointerdown", "keydown"];
+    var put = function () { if (state.sel === n && cardOpen()) S.scrollTop = s.sy || 0; };
+    var end = function () { T.forEach(clearTimeout); S.style.overflowAnchor = ""; GO.forEach(function (e) { document.removeEventListener(e, end, true); }); };
+    S.style.overflowAnchor = "none"; put();
+    var T = [0, 100, 300, 900].map(function (d) { return setTimeout(put, d); }); T.push(setTimeout(end, 950));
+    GO.forEach(function (e) { document.addEventListener(e, end, true); });
+    return true;
+  }
   // A roll's listings, for the list that opens under Price by roll: what's for sale now (cheapest first, with where to
   // find it), then what sold (newest first). The same copy read twice in one visit counts once.
   function forSale(l) { return !l.so && !l.b && l.st !== "gone" && l.st !== "sold" && Date.now() - l.t < 3 * DAY; }
@@ -5996,11 +6023,25 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
     $("wiki").appendChild(shareBox(i));
+    // Watch, Sell list, Stat alert (a Mega Deals benefit) and Log a trade, under every item card. The B1 equipment card
+    // returned before them from Dec 22 2026, so they were missing on equipment.
+    function itemBtns(i) {
+      var btns = el("div", "panelbtns");
+      var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
+      stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
+      var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
+      as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
+      if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
+      var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
+      pb.addEventListener("click", function () { logTrade(i.item); }); btns.appendChild(pb);
+      return btns;
+    }
     // equipment: the B1 card (owner approved Dec 22 2026). If it can't load or draw, the card before it is shown instead
     // a shared listing link (Discord, a deal or sale link) is landed by the card before B1, which puts the linked listing
     // first and highlights it; B1 has no such view yet (Dec 22 2026)
     if (i.equip && EQB1 && !(LHL && LHL.n === i.item)) {
       var b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); ip.appendChild(b1h);
+      ip.appendChild(itemBtns(i));
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
@@ -6150,15 +6191,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
-    var btns = el("div", "panelbtns");
-    var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
-    stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
-    var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
-    as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
-    if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
-    var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
-    pb.addEventListener("click", function () { state.tab = "pos"; render(); pform("buy", i.item, 1, 0); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); }); btns.appendChild(pb);
-    ip.appendChild(btns);
+    ip.appendChild(itemBtns(i));
     var mvs = el("div", "mvs"); [["3 days", 1], ["7 days", 2]].forEach(function (x) { if (i.mv[x[1]] == null) return; var s = el("span"); s.appendChild(el("span", "lbl", x[0] + " ")); s.appendChild(moveTag(i.mv[x[1]])); mvs.appendChild(s); });
     if (!LD && mvs.childNodes.length) ip.appendChild(mvs);
     if (i.bid) { var bd = el("div", "bids"); bd.appendChild(document.createTextNode("Buyers in chat: top offer ")); bd.appendChild(money(i.bid)); bd.appendChild(document.createTextNode(" from " + i.bids.length + (i.bids.length === 1 ? " offer" : " offers"))); ip.appendChild(bd); }
@@ -7727,9 +7760,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   }, true);
   // back and forward: a step without #item= closes the card, a step with one opens that item
   window.addEventListener("popstate", function () {
-    var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); return; }
+    var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); if (history.state && history.state.fmlog && state.tab !== "pos") { state.tab = "pos"; render(); } return; }
     var n = ""; try { n = decodeURIComponent(m[1]); } catch (e) { return; }
-    if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen())) pick(n, true);
+    if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen()) && !backToCard(n)) pick(n, true);
   });
   // The board shows only the columns that fit its box, dropping the least needed first, so no column is ever cut in half
   // at the edge of a phone or tablet: Volume, then Trend, Cheapest now, Sales, and last 24h. Item and Typical always stay.
@@ -8000,10 +8033,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   (function plogHash() {
     var m = /[#&]plog=([bs]),(\d+),(\d+),([^&]+)/.exec(location.hash); if (!m) return;
     var item = ""; try { item = decodeURIComponent(m[4]); } catch (e) { return; }
-    setTimeout(function () {
-      try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); if (+m[2]) $("pos-paid").value = (+m[2]).toLocaleString("en-US"); } catch (e) {}
-      try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
-    }, 900);
+    try { history.replaceState(null, "", location.pathname + location.search + "#positions"); } catch (e) {}
+    var n = 0, t = setInterval(function () { if (!(D && D.list && D.list.length) && ++n < 80) return; clearInterval(t); try { showForm(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); if (+m[2]) $("pos-paid").value = (+m[2]).toLocaleString("en-US"); } catch (e) {} }, 250);
   })();
   (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) { try { state.sel = decodeURIComponent(m[1]); } catch (e) { /* a damaged link opens the board without an item */ } } })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
@@ -8030,7 +8061,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!hit && DB[lk]) hit = DB[lk][0];
       if (!hit) { var h = searchItems(name, 1); if (h.length) hit = h[0].n; }
       if (hit && (hit !== state.sel || !cardOpen())) { try { pick(hit, first ? "load" : true); jumpToCard(); } catch (e) {} }
-      else if (hit) { try { jumpToCard(); } catch (e) {} }
+      else if (hit && !(history.state || {}).fmfrom) { try { jumpToCard(); } catch (e) {} }   // Back to an item from its trade form keeps the list it was opened from
       first = false;
     }, 250);
   }
