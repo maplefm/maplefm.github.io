@@ -67,7 +67,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .hint{font-size:.8rem;color:var(--muted);font-weight:600;margin:4px 0 0}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .msg{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.9rem}
-.msg.err{background:var(--bad-soft);color:var(--bad)}.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg:focus{outline:none}.msg.err{background:var(--bad-soft);color:var(--bad)}.msg.ok{background:var(--ok-soft);color:var(--ok)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.92rem}.kv dt{color:var(--muted);font-weight:600}.kv dd{margin:0;font-weight:700}
 .offers{display:grid;gap:6px}.offer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
 .offer b{font:800 1.05rem Outfit}.offer .sp{flex:1}
@@ -231,7 +231,7 @@ body{padding-bottom:70px}
     return t;
   }
   function plog(side, l, price) { return "/#positions&plog=" + side + "," + Math.round(price || l.price) + "," + (l.qty || 1) + "," + encodeURIComponent(l.item); }
-  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } }
+  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.setAttribute("role", ok ? "status" : "alert"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } }
 
   // ---- loading
   function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
@@ -520,7 +520,7 @@ body{padding-bottom:70px}
       if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
       // a listing is judged by its own world's prices, whatever world this player looks at
       if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh, news); }); return; }
-      if (fresh) msg(p, l.thread ? "Your listing is up, here and in #selling on Discord." : "Your listing is up.", true);
+      if (fresh) { msg(p, l.thread ? "Your listing is up, here and in #selling on Discord." : "Your listing is up.", true); var up = p.querySelector(".msg"); up.tabIndex = -1; up.focus({ preventScroll: true }); }
       if (news) { msg(p, news); p.querySelector(".msg").setAttribute("role", "alert"); scrollTo(0, 0); }
       var h = el("h2"), ic = icon(l.item); if (ic) h.appendChild(ic); else h.dataset.ic = l.item; h.appendChild(document.createTextNode(shown(l.item))); p.appendChild(h);
       var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(rich(el("small"), " each · " + l.qty + " for sale · " + whole(l.price * l.qty) + " for all " + l.qty)); p.appendChild(pr);
