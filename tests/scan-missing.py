@@ -24,10 +24,10 @@ class Clock(datetime.datetime):
     def now(cls, tz=None): return cls.fromtimestamp(time.time(), tz)
 inbox.datetime = types.SimpleNamespace(datetime=Clock, date=datetime.date, timedelta=datetime.timedelta, timezone=datetime.timezone)
 
-def upload(sid, world, shops, arr, read=None, browser=False, feed=False, bad=False):
-    """One signed upload, as the server stores it. shops: [(seller, how many listings)]."""
+def upload(sid, world, shops, arr, read=None, browser=False, feed=False, bad=False, **row):
+    """One signed upload, as the server stores it. shops: [(seller, how many listings)]; row: fields every listing gets."""
     t = int(read or arr - 20); seq = arr * 1000 + upload.n % 1000; upload.n += 1; key = hashlib.sha256(sid.encode()).hexdigest()
-    rows = [{"i": "Elixir", "p": 4000 + k, "q": 1, "s": s, "r": "FM1", "c": 1, "t": t, "_o": k, **({"w": world} if world != "Windia" else {})} for s, n in shops for k in range(n)]
+    rows = [{"i": "Elixir", "p": 4000 + k, "q": 1, "s": s, "r": "FM1", "c": 1, "t": t, "_o": k, **({"w": world} if world != "Windia" else {}), **row} for s, n in shops for k in range(n)]
     z = base64.b64encode(zlib.compress(json.dumps([{"at": iso(t), "src": "watcher-shop", "rows": rows}]).encode())).decode()
     sig = hmac.new(bytes.fromhex(key), ("%s|%s|0|1|%s" % (sid, seq, z)).encode(), "sha256").hexdigest()
     m = {"v": 3, "id": sid, "nm": "", "ign": "", "ver": "simple.2" if feed else "2026.12.3.1", "fp": [0, 0], "seq": seq, "k": 0, "n": 1, "z": z, "sig": "0" * 64 if bad else sig, "reg": key}
@@ -100,6 +100,22 @@ for w in WORLDS:
         told, _ = twice(lambda now: [shop(now, w, sid, browser=b)], counted=lambda x, who: x != w); ok(at + "in the list, and the prices leave them out", told == {w + " player prices": ["board"]}, told)
 other = [("winshop%d" % i, 2) for i in range(8)]
 told, _ = twice(lambda now: [upload(PLAYER, "Zenith", other, now - 3200)]); ok("Windia's shops filed under Zenith", told == {"Zenith FM Watcher scans": ["world"]}, told)
+# a scan that lost its world's name on the way: the pump keeps it out of Windia's list, and nothing went missing.
+# A scan of Windia's own that is really missing is still told, also when it is older
+lost_name = lambda now: [shop(now), upload(PLAYER, "Windia", [("own%d" % i, 2) for i in range(6)], now - 3000)]
+told, p = twice(lost_name); ok("a Zenith scan sent again without its world's name: kept out of Windia, nothing to tell", told == {} and p.r["worlds"]["Windia"]["watcher"]["newest_kept"] and not p.r["worlds"]["Windia"]["watcher"]["newest_in_file"], (told, p.r["worlds"]["Windia"]))
+real = lambda now, sid="56" * 8: upload(sid, "Windia", [("win%d" % i, 2) for i in range(6)], now - 3100)
+told, _ = twice(lambda now: lost_name(now) + [real(now)]); ok("the same, beside another player's Windia scan that is in the list", told == {}, told)
+for who in ("56" * 8, PLAYER):
+    told, _ = twice(lambda now: lost_name(now) + [real(now, who)], drop=lambda x, d: x == "Windia" and d["who"] != "Partner"); ok("the same, and %s Windia scan really is missing" % ("the same player's" if who == PLAYER else "another player's"), told == {"Windia FM Watcher scans": ["file"]}, told)
+told, _ = twice(lambda now: [shop(now, sid=BROWSER, browser=True), shop(now, "Windia")], drop=lambda x, d: x == "Windia" and d["who"] != "Partner"); ok("two scanners read the same shop in two worlds, and Windia's is missing", told == {"Windia FM Watcher scans": ["file"]}, told)
+told, _ = twice(lambda now: [upload(PLAYER, "Zenith", [("own%d" % i, 2) for i in range(6)], NOW - 3 * DAY), shop(now, "Windia")], drop=lambda x, d: x == "Windia" and d["who"] != "Partner"); ok("a shop read in the other world three days earlier explains nothing", told == {"Windia FM Watcher scans": ["file"]}, told)
+# told by the pump's own rule and nothing wider: the same title, or without one the same room, channel, item and price
+for name, zen, win, put in (("the same shop title in another room", {"sh": "pots here", "r": "FM7"}, {"sh": "pots here"}, True), ("no title, and another room and channel", {"r": "FM7", "c": 9}, {}, False),
+                            ("another shop title", {"sh": "zen shop"}, {"sh": "win shop"}, False), ("one titled, one not", {}, {"sh": "win shop"}, False), ("another price", {"p": 9999}, {}, False), ("the same title over another seller", {"s": "own2", "sh": "pots here"}, {"sh": "pots here"}, False)):
+    both = lambda now: [upload(PLAYER, "Zenith", [("own1", 1)], now - 3300, **zen), upload(PLAYER, "Windia", [("own1", 1)], now - 3000, **win)]
+    kept, p = twice(both); out = not p.r["worlds"]["Windia"]["watcher"]["newest_in_file"]; told, _ = twice(both, drop=lambda x, d: x == "Windia" and d["who"] != "Partner")
+    ok("one scanner, a shop in both worlds, %s: %s" % (name, "put in Zenith by the pump, nothing to tell" if put else "Windia's scan is in its list, and told when it is missing"), kept == {} and out == put and told == ({} if put else {"Windia FM Watcher scans": ["file"]}), (kept, out, told))
 told, _ = twice(lambda now: [], lambda now: ([], [])); ok("nothing proves the way is open: no test scan goes out", told == {"Scan uploads": ["unsent"]}, told)
 
 # ---- the main feed can't end it, only a player's own scan of that tool and world can
