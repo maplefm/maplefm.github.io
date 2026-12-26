@@ -325,7 +325,7 @@ jobs:
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
-        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-both.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
+        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-both.py && python3 tests/inbox-relisted.py --faults && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
       - name: "Every scan upload is kept with its real times, or counted with the reason it was not"
         run: python3 tests/scan-stages.py && node --experimental-sqlite tests/scan-upload.mjs
       - name: "The private scan check: switched off until its own release, each step caught, recovery only when seen, the owner told"
