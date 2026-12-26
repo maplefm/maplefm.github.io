@@ -1893,6 +1893,12 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .pin { min-height: 44px; }
   .hstat { gap: 8px 16px; }
 }
+/* a phone zoomed to 200%: price, place, seller, stock one under the other, then when it was seen beside Report sold. Three columns left the seller no room at all */
+@media (max-width: 280px) {
+  .ip .lbuy .li, .ip .lsales .li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "p p" "w w" "s s" "q q" "n a"; row-gap: 6px; }
+  .ip .lbuy.nostk .li, .ip .lsales.nostk .li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "p p" "w w" "s s" "n a"; }
+  .ip .li .lact { margin-top: 0; }
+}
 .ppx { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; width: 32px; height: 32px; margin-left: 2px; border-radius: 8px; font-size: 1.2rem; color: var(--muted); }
 .ppx:hover { background: var(--panel2); color: var(--ink); } .ppx:focus-visible { outline: 3px solid var(--focus); }
 .pinpop:not(.sheet) .ppx { display: none; }
