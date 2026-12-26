@@ -1,5 +1,5 @@
 // The form that lists an item and the one that changes a listing (Dec 2026). The seller says which world: two buttons with
-// the worlds' emblems, none chosen by the page. Nothing sticks out of its box on a computer or a folding phone, open and
+// the worlds' emblems, none chosen by the page; the chosen one gets a checkmark and the last button names it. Nothing sticks out of its box on a computer or a folding phone, open and
 // closed, and the typical price under the item is the chosen world's own.
 // Run: NODE_PATH=$(npm root -g) node tests/market-form-ux.cjs [chromium|webkit|firefox]
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = process.env.PAGE_ROOT || path.join(__dirname, "..");
@@ -37,8 +37,8 @@ const out = () => [...document.querySelectorAll("#view .panel *")].filter((e) =>
     if (w < 821) say("on a phone the form starts at the top, and the heading is still there for screen readers", (await p.locator("#view h2").boundingBox()).y < 180 && (await p.locator("h1").count()) === 1 && !(await p.locator("#who").isVisible()), await p.locator("#view h2").boundingBox());
     say("the example words can be read", await p.evaluate(() => getComputedStyle(document.querySelector("[name=price]"), "::placeholder").color === getComputedStyle(document.querySelector(".form label")).color));
     say("boxes don't make a phone zoom in", (await p.$$eval(".form input:not([type=radio]):not([type=file]),.form textarea", (a) => a.every((e) => parseFloat(getComputedStyle(e).fontSize) >= 16))));
-    await p.fill("[name=item]", "Cromi"); await p.fill("[name=price]", "5m"); say("no typical price before the world is known", (await hint()) === "", await hint());
-    await press(p.getByRole("button", { name: "Post listing" })); await p.waitForTimeout(200);
+    say("before a world is picked the button claims none", (await p.locator("#view .form .btn.go").innerText()) === "List Item"); await p.fill("[name=item]", "Cromi"); await p.fill("[name=price]", "5m"); say("no typical price before the world is known", (await hint()) === "", await hint());
+    await press(p.locator("#view .form .btn.go")); await p.waitForTimeout(200);
     say("without a world nothing is sent, and the form says so", !posted && /Pick the world you're selling on: Windia or Zenith\./.test(await p.innerText(".wpick")), posted);
     const at = await p.locator(".wpick").boundingBox(); say("the message is on the screen", at.y >= 0 && at.y + at.height <= h, at);
     await p.keyboard.press("Space"); say("the keyboard is on the worlds: Space picks the first", (await p.locator("[name=world]:checked").inputValue()) === "Windia"); await p.waitForTimeout(200);
@@ -46,15 +46,17 @@ const out = () => [...document.querySelectorAll("#view .panel *")].filter((e) =>
     await press(world("Zenith")); await p.waitForFunction(() => /3M/.test(document.querySelector("#view .form label .hint").textContent)).catch(() => {}); say("Zenith's own typical price", /3M/.test(await hint()), await hint());
     say("what was typed stays", (await p.inputValue("[name=item]")) === "Cromi" && (await p.inputValue("[name=price]")) === "5m");
     const fill = await p.evaluate(() => [...document.querySelectorAll(".wpick .wsw span")].map((e) => getComputedStyle(e).backgroundColor)); say("the chosen world is filled in, the other isn't", fill[1] === "rgb(109, 63, 209)" && fill[0] !== fill[1], fill);
+    const marks = await p.$$eval(".wpick .wsw .ck", (a) => a.map((e) => e.getClientRects().length > 0)), last = () => p.locator("#view .form .btn.go").innerText(); say("the chosen world has the checkmark, the other none", !marks[0] && marks[1], marks); say("the last button says where it goes up", (await last()) === "List on Zenith", await last());
     await p.reload(); await p.waitForSelector("[name=item]"); await p.waitForTimeout(400); say("a reload keeps the chosen world", (await p.locator("[name=world]:checked").inputValue().catch(() => "")) === "Zenith");
+    say("and so does the button after a reload", (await last()) === "List on Zenith", await last());
     await p.fill("[name=item]", "Work Gloves"); await press(world("Windia")); await p.waitForTimeout(300); await press(world("Zenith")); await p.waitForTimeout(400);
-    await press(p.getByRole("button", { name: "Post listing" })); await p.waitForTimeout(400); say("an item the other world hasn't seen yet can be listed there", posted && posted.world === "Zenith" && posted.item === "Work Gloves" && posted.price === "5m", posted);
+    await press(p.locator("#view .form .btn.go")); await p.waitForTimeout(400); say("an item the other world hasn't seen yet can be listed there", posted && posted.world === "Zenith" && posted.item === "Work Gloves" && posted.price === "5m", posted);
     // the market behind the form stays where it was until something is posted, however the worlds are pressed and whatever arrives last
     await p.evaluate(() => { localStorage.removeItem("fm-world"); sessionStorage.clear(); }); slow = 700; await open("#new"); await p.waitForSelector("[name=item]"); await press(world("Zenith")); await press(world("Windia")); await press(world("Zenith"));
     await p.evaluate(() => { location.hash = ""; }); await p.waitForSelector("#worldbar .wsw button"); await p.waitForTimeout(900); slow = 0;
     const shown = await p.evaluate(() => [document.querySelector("#worldbar [aria-pressed=true]").textContent, document.querySelector("#view").innerText]); say("picked and left: the market is still Windia's, with Windia's listings", shown[0] === "Windia" && /Windia thing/.test(shown[1]) && !/Zenith thing/.test(shown[1]), shown);
     await p.evaluate(() => { location.hash = "#new"; }); await p.waitForSelector("[name=item]", { timeout: 3000 }).catch(() => {}); say("the form opens again", (await p.locator("#view [name=price]").count()) === 1);
-    await press(world("Zenith")); await p.fill("[name=item]", "Cromi"); await p.fill("[name=price]", "7m"); await press(p.getByRole("button", { name: "Post listing" })); await p.waitForFunction(() => /^#l=/.test(location.hash)); await p.waitForTimeout(300);
+    await press(world("Zenith")); await p.fill("[name=item]", "Cromi"); await p.fill("[name=price]", "7m"); await press(p.locator("#view .form .btn.go")); await p.waitForFunction(() => /^#l=/.test(location.hash)); await p.waitForTimeout(300);
     await p.evaluate(() => { location.hash = "#new"; }); await p.waitForSelector("[name=item]", { timeout: 3000 }).catch(() => {}); say("and after posting in the other world too", (await p.locator("#view [name=price]").count()) === 1);
     await open("#l=" + MINE.id); await p.waitForSelector("#view .form textarea"); await p.waitForTimeout(300); say("nothing sticks out of the form that changes a listing", !(await p.evaluate(out)).length, await p.evaluate(out));
     await open(""); await p.waitForSelector("#worldbar .wsw button"); say("the switch above the listings is the same, on the world shown", (await p.locator("#worldbar .wsw button[aria-pressed=true]").innerText()).trim() === "Zenith");

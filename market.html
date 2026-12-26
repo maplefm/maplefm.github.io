@@ -126,6 +126,7 @@ body{padding-bottom:70px}
 .wpick b{font-size:.8rem;color:var(--muted)}
 .form .wsw label{display:block;position:relative}
 .form .wsw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.form .wsw .ck{display:none;width:14px;height:8px;flex:none;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:translateY(-2px) rotate(-45deg);box-sizing:border-box;margin-right:1px}.form .wsw input:checked+span .ck{display:block}
 .wpick.need .wsw{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
 .wpick p{flex:1 1 100%;margin:0;color:var(--bad);font-weight:700;font-size:.86rem}.wpick p:empty{display:none}
 @media (forced-colors:active){.wsw button[aria-pressed="true"],.wsw input:checked+span{forced-color-adjust:none;background:Highlight;color:HighlightText}}
@@ -346,7 +347,7 @@ body{padding-bottom:70px}
       if (!rows.length) {
         var e = el("div", "empty");
         e.appendChild(el("p", null, TAB === "mine" ? "You haven't listed anything yet." : words.length ? "Nothing listed matches that yet." : "Nothing listed yet. Be the first."));
-        if (ME) { var a = el("a", "btn go", "+ List an item"); a.href = "#new"; e.appendChild(a); } else e.appendChild(signIn());
+        if (ME) { var a = el("a", "btn go", "+ List an Item"); a.href = "#new"; e.appendChild(a); } else e.appendChild(signIn());
         g.appendChild(e); return;
       }
       rows.slice(0, 300).forEach(function (l) { g.appendChild(card(l)); });
@@ -386,8 +387,8 @@ body{padding-bottom:70px}
   function madeIt(m, sent) { return (m && m.listings || []).filter(function (l) { return sent.was.indexOf(l.id) < 0 && l.item === sent.item && l.qty === sent.qty && (l.world || "Windia") === sent.world && (l.stats || "") === shownAs(sent.stats, 60) && l.price === amount(sent.price) && (l.note || "") === shownAs(sent.note, 200); })[0] || null; }
   function newForm(pre) {
     var v = $("view"); v.textContent = "";
-    var b = el("a", "back", "← All listings"); b.href = "#"; v.appendChild(b);
-    var p = el("section", "panel"); v.appendChild(p); p.appendChild(el("h2", null, "List an item")); p.className += " sellp";
+    var b = el("a", "back", "← All Listings"); b.href = "#"; v.appendChild(b);
+    var p = el("section", "panel"); v.appendChild(p); p.appendChild(el("h2", null, "List an Item")); p.className += " sellp";
     if (!ME) { p.appendChild(el("p", null, "Sign in with Discord to list for free. Buyers reach you by Discord DM.")); p.appendChild(signIn()); return; }
     if (!ME.ok) { p.appendChild(el("p", "msg err", ME.why)); return; }
     var old = draft("new"), up = old && old.sent && madeIt(MINE, old.sent);
@@ -399,7 +400,7 @@ body{padding-bottom:70px}
     var hint = el("p", "hint"); it.parentNode.appendChild(hint);
     // a screenshot of the item's tooltip fills in the item and its stats. Only the tooltip itself, cut out of the screenshot,
     // goes on the listing and its #selling post, with every stat it shows; the rest of the screen never leaves the browser
-    var shot = el("div", "shot wide"), sbtn = el("button", "btn", "Fill in from a screenshot"), sfile = el("input"), sst = el("p", "hint");
+    var shot = el("div", "shot wide"), sbtn = el("button", "btn", "Fill In from a Screenshot"), sfile = el("input"), sst = el("p", "hint");
     var shotPic = "", shotFull = "", shotStats = "", prev = el("div", "shotprev"); prev.hidden = true;
     sbtn.type = "button"; sfile.type = "file"; sfile.accept = "image/*"; sfile.hidden = true;
     shot.appendChild(sbtn); shot.appendChild(el("span", "hint", "Or paste one. Only the item's tooltip is kept.")); shot.appendChild(sfile); shot.appendChild(sst); shot.appendChild(prev);
@@ -410,7 +411,7 @@ body{padding-bottom:70px}
       var side = el("div");
       if (shotFull) side.appendChild(el("p", "full", shotFull));
       side.appendChild(el("p", "hint", shotPic ? "This picture and these stats go on your listing and its #selling post." : "These stats go on your listing. No tooltip box found, so no picture is attached."));
-      var rm = el("button", "btn sm", "Remove picture and stats"); rm.type = "button"; rm.addEventListener("click", function () { if (shotStats && st.value === shotStats) st.value = ""; shotPic = ""; shotFull = ""; shotStats = ""; showPrev(); keep(); }); side.appendChild(rm);
+      var rm = el("button", "btn sm", "Remove Picture and Stats"); rm.type = "button"; rm.addEventListener("click", function () { if (shotStats && st.value === shotStats) st.value = ""; shotPic = ""; shotFull = ""; shotStats = ""; showPrev(); keep(); }); side.appendChild(rm);
       prev.appendChild(side);
     }
     sbtn.addEventListener("click", function () { sfile.click(); });
@@ -438,19 +439,20 @@ body{padding-bottom:70px}
       if (window.fmReadTip) go();
       else { var sc = document.createElement("script"); sc.src = "/assets/tipread.js?v=2"; sc.onload = go; sc.onerror = function () { sbtn.disabled = false; sst.className = "msg err"; sst.textContent = "Couldn't load the reader. Check your connection."; }; document.head.appendChild(sc); }
     }
-    var pr = fld("Price each (mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "text", required: "" });
-    var qt = fld("How many", "qty", { type: "number", min: "1", max: "9999", value: "1" });
-    var st = fld("Stats (equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
-    var ig = fld("Your in-game name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
-    var nt = fld("Note (optional)", "note", { tag: "textarea", maxlength: "200", placeholder: "When you're on, which channel, anything a buyer should know" }, true);
+    var pr = fld("Price Each (Mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "text", required: "" });
+    var qt = fld("How Many", "qty", { type: "number", min: "1", max: "9999", value: "1" });
+    var st = fld("Stats (Equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
+    var ig = fld("Your In-Game Name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
+    var nt = fld("Note (Optional)", "note", { tag: "textarea", maxlength: "200", placeholder: "When you're on, which channel, anything a buyer should know" }, true);
     // the world you're selling on: always the seller's own choice, never filled in
     var wf = el("div", "wpick wide"), wl = el("b", null, "World"), wg = el("div", "wsw"), we = el("p");
     wl.id = "wl"; we.id = "we"; we.setAttribute("role", "alert"); wg.setAttribute("role", "radiogroup"); wg.setAttribute("aria-labelledby", "wl"); wg.setAttribute("aria-describedby", "we"); wg.setAttribute("aria-required", "true");
-    WORLDS.forEach(function (w) { var lb = el("label"), r = el("input"), t = el("span"); r.type = "radio"; r.name = "world"; r.value = w; t.appendChild(emblem(w)); t.appendChild(document.createTextNode(w)); lb.appendChild(r); lb.appendChild(t); wg.appendChild(lb); });
+    WORLDS.forEach(function (w) { var lb = el("label"), r = el("input"), t = el("span"); r.type = "radio"; r.name = "world"; r.value = w; t.appendChild(el("i", "ck")); t.appendChild(emblem(w)); t.appendChild(document.createTextNode(w)); lb.appendChild(r); lb.appendChild(t); wg.appendChild(lb); });
     wf.appendChild(wl); wf.appendChild(wg); wf.appendChild(we);
     function world() { var w = wf.querySelector("input:checked"); return w ? w.value : ""; }
     function need(on) { wf.classList.toggle("need", on); wg.setAttribute("aria-invalid", String(on)); we.textContent = on ? "Pick the world you're selling on: Windia or Zenith." : ""; }
-    wf.addEventListener("change", function () { need(false); otherBoard(); sync(); });
+    function name() { go.textContent = world() ? "List on " + world() : "List Item"; }   // the last button says where it goes up
+    wf.addEventListener("change", function () { need(false); name(); otherBoard(); sync(); });
     // the typical price under the item is the picked world's own. The form reads that world's board for itself: the market
     // behind it stays on its world until something is posted
     var OROWS = null, ONAMES = [], asked = false;
@@ -474,7 +476,7 @@ body{padding-bottom:70px}
       draft("new", { item: it.value, price: pr.value, qty: qt.value, stats: st.value, ign: ig.value, note: nt.value, world: world(), shot: shotPic, full: shotFull, read: shotStats, sent: old && old.sent || null });
     }
     f.addEventListener("input", function () { keep(); }); f.addEventListener("change", function (e) { if (e.target !== sfile) keep(); });
-    var go = el("button", "btn go", "Post listing"); go.type = "submit";
+    var go = el("button", "btn go"); go.type = "submit"; name();
     var acts = el("div", "acts"); acts.appendChild(go); acts.appendChild(el("p", "trust", "Runs a week. Also posted in #selling on Discord.")); f.appendChild(acts);
     f.addEventListener("submit", function (e) {
       e.preventDefault(); msg(p, "");
@@ -507,7 +509,7 @@ body{padding-bottom:70px}
   // ---- one listing
   function detail(id, fresh, news) {
     var v = $("view"); v.textContent = "";
-    var b = el("a", "back", "← All listings"); b.href = "#"; v.appendChild(b);
+    var b = el("a", "back", "← All Listings"); b.href = "#"; v.appendChild(b);
     var p = el("section", "panel dt"); v.appendChild(p); p.appendChild(el("p", "hint", "Loading…"));
     api("/market/" + id).then(function (l) {
       p.textContent = "";
