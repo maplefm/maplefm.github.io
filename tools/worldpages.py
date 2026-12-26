@@ -87,10 +87,11 @@ table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:no
 table.rows td:first-child a:not(.lv)::after{content:"";position:absolute;inset:0}
 /* Safari before its spring 2026 repair ignores position:relative on a table row, so the tap area above covered the whole screen and
    any tap opened the last row's link (SA-76, Dec 22 2026). For Safari's engine only (the one that knows -webkit-hyphens) the first
-   cell holds the area, and it is as wide as the box around the table. Without container units only the first cell is the button.
+   cell holds the area, as wide as the window and cut off at the table's edge. The box around the table must never be a size container
+   (container-type): on tablets the engine then crashes on Back to the page (Dec 26 2026).
    fitline.js takes the area away while it measures names. Test: tests/row-taps.cjs */
 @supports (-webkit-hyphens:none){table.rows tr{position:static}table.rows td:first-child{position:relative}table.rows.fitting td:first-child a::after{display:none}}
-@supports (-webkit-hyphens:none) and (width:1cqw){:has(>table.rows){container-type:inline-size}table.rows td:first-child a:not(.lv)::after{right:auto;width:100cqw}}
+@supports (-webkit-hyphens:none) and (contain:paint){:has(>table.rows){contain:layout style}table.rows{contain:paint}table.rows td:first-child a:not(.lv)::after{right:auto;width:100vw}}
 table.rows tr:has(td:first-child a:not(.lv)){cursor:pointer}
 table.rows tr:has(td:first-child a:not(.lv)):hover td{background:var(--panel2,#f7f2ff)}
 table.rows tr:has(td:first-child a:not(.lv)) td:first-child{box-shadow:inset 3px 0 0 transparent}
@@ -258,7 +259,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/item/world.css?v=11"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=3">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=3">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main{' class="zoomfit"' if path.startswith(("/map/", "/monster/")) else ''}>
 {OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
 

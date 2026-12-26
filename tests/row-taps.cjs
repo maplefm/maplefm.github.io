@@ -4,6 +4,8 @@
 // like that one: rows can't be positioned, and the rules meant for Safari's engine apply. Pages come from this checkout.
 //   node tests/row-taps.cjs            Chromium as it is, and Chromium behaving like the older Safari
 //   ENGINE=webkit node tests/row-taps.cjs       the real engine, where it is installed
+// The box around a list must not be a size container (container-type): Safari's engine then crashes on Back to the page on a
+// touch screen 640 to 869 px wide (Dec 26 2026). Read from the styles in every engine; the real one also goes Back.
 const pw = require("playwright"), fs = require("fs"), path = require("path");
 const ROOT = path.resolve(process.env.SITE_ROOT || path.join(__dirname, "..")), ENGINE = process.env.ENGINE || "chromium";
 const TYPES = { html: "text/html", js: "application/javascript", css: "text/css", json: "application/json", png: "image/png", svg: "image/svg+xml", webp: "image/webp", woff2: "font/woff2" };
@@ -28,6 +30,7 @@ function look() {
       if (!h) out.none++; else if (h !== a && !tr.contains(h)) out.wrong.push(a.textContent.trim().slice(0, 20) + " opens " + h.textContent.trim().slice(0, 20));
     }
   }
+  out.boxes = [...document.querySelectorAll("main table.rows")].filter((t) => (getComputedStyle(t.parentElement).containerType || "normal") !== "normal").length;
   out.wide = document.documentElement.scrollWidth - innerWidth; return out;
 }
 (async () => {
@@ -46,9 +49,22 @@ function look() {
       const p = await ctx.newPage(); await p.goto("https://maplefm.gg" + u, { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(400); const r = await p.evaluate(look);
       ok(!r.stray, `${name}, ${u}: a tap on the first screen opens what is under it` + (r.stray ? ` (${r.stray} of ${r.points} points open ${r.to})` : ""));
       ok(r.rows > 0 && !r.wrong.length && !r.none, `${name}, ${u}: each of ${r.rows} rows opens its own link, from edge to edge` + (r.wrong.length ? ` (${r.wrong[0]})` : r.none ? ` (${r.none} points open nothing)` : ""));
-      ok(r.wide <= 0, `${name}, ${u}: no sideways scrolling` + (r.wide > 0 ? ` (${r.wide} px)` : "")); await p.close();
+      ok(r.wide <= 0, `${name}, ${u}: no sideways scrolling` + (r.wide > 0 ? ` (${r.wide} px)` : ""));
+      ok(!r.boxes, `${name}, ${u}: no list stands in a size container`); await p.close();
     }
     await ctx.close();
+  }
+  if (ENGINE === "webkit") for (const u of PAGES) {
+    const ctx = await b.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }), p = await ctx.newPage(); let crashed = false; p.on("crash", () => { crashed = true; });
+    await ctx.route("**/*", (route) => {
+      const x = new URL(route.request().url()); if (x.host !== "maplefm.gg") return route.abort();
+      const f = path.join(ROOT, decodeURIComponent(x.pathname) + (x.pathname.endsWith("/") ? "index.html" : ""));
+      if (x.pathname === "/next") return route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><meta name=viewport content='width=device-width'><p>next" });
+      return fs.existsSync(f) && fs.statSync(f).isFile() ? route.fulfill({ status: 200, contentType: TYPES[f.split(".").pop()] || "application/octet-stream", body: fs.readFileSync(f) }) : route.fulfill({ status: 404, body: "nf" });
+    });
+    await p.goto("https://maplefm.gg" + u, { waitUntil: "load", timeout: 60000 }); await p.waitForTimeout(300); await p.goto("https://maplefm.gg/next", { waitUntil: "load" });
+    await p.goBack({ waitUntil: "load", timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
+    ok(!crashed && new URL(p.url()).pathname === u, `webkit, tablet, ${u}: Back opens the page again`); await ctx.close().catch(() => {});
   }
   await b.close(); console.log(fails.length ? `\n${fails.length} of ${checks} FAILED` : `\nall ${checks} passed`); process.exit(fails.length ? 1 : 0);
 })();
