@@ -11,12 +11,12 @@ const out = () => [...document.querySelectorAll("#view .panel *")].filter((e) =>
 (async () => {
   const b = await pw[eng].launch();
   await Promise.all(SIZES.map(async ([n, w, h], k) => {
-    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 960 }), J = (r, j) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) }), errs = []; let posted = null, slow = 0, WAS = "Windia";
+    const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 960 }), J = (r, j) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) }), errs = []; let posted = null, slow = 0, hold = 0, WAS = "Windia";
     await c.route(/^https?:\/\//, (r) => {
       const u = new URL(r.request().url()), f = path.join(R, decodeURIComponent(u.pathname));
       if (u.host === "api.maplefm.gg") {
         if (u.pathname === "/market/" + MINE.id) return J(r, Object.assign({}, MINE, { world: WAS })); if (u.pathname !== "/market") return J(r, {});
-        if (r.request().method() === "POST") { posted = JSON.parse(r.request().postData()); WAS = posted.world; return J(r, { ok: true, listing: Object.assign({}, MINE, posted) }); }
+        if (r.request().method() === "POST") { posted = JSON.parse(r.request().postData()); WAS = posted.world; if (hold) return new Promise((k) => setTimeout(k, hold)).then(() => J(r, { ok: false, error: "Slow down a little." })).catch(() => {}); return J(r, { ok: true, listing: Object.assign({}, MINE, posted) }); }
         return J(r, u.searchParams.get("mine") ? { signedIn: true, me: { id: "9", name: "Tester", ign: "Maple", ok: true }, listings: [], offers: [] } : { listings: [Object.assign({}, MINE, { id: "bbbbbbbbbb", mine: false, item: (u.searchParams.get("world") || "Windia") + " thing", world: u.searchParams.get("world") || "Windia" })] });
       }
       const s = /summary-(zenith-)?public\.json/.exec(u.pathname); if (s) return new Promise((k) => setTimeout(k, s[1] ? slow : 0)).then(() => J(r, { world: s[1] ? "Zenith" : "Windia", rows: s[1] ? [{ item: "Cromi", typ: 3e6 }] : [{ item: "Cromi", typ: 1e6 }, { item: "Work Gloves", typ: 2e6, equip: 1 }].concat({ item: "Only Windia", typ: 5 }) })).catch(() => {});
@@ -51,6 +51,9 @@ const out = () => [...document.querySelectorAll("#view .panel *")].filter((e) =>
     const now = await place(); say("picking a world moves nothing", now.every((x, i) => i === 2 ? Math.abs(x[2] - was[i][2]) < 1.5 : x.every((v, j) => j === 1 || Math.abs(v - was[i][j]) < 1.5)) && now[1][1] - now[0][1] === was[1][1] - was[0][1], [was, now]);
     await p.reload(); await p.waitForSelector("[name=item]"); await p.waitForTimeout(400); say("a reload keeps the chosen world", (await p.locator("[name=world]:checked").inputValue().catch(() => "")) === "Zenith");
     say("and so does the button after a reload", (await last()) === "List on Zenith", await last());
+    hold = 700; await press(p.locator("#view .form .btn.go")); await p.waitForTimeout(150); await world("Windia").click({ force: true, timeout: 500 }).catch(() => {}); await p.waitForTimeout(60);
+    say("while it is on its way the world stands still", posted.world === "Zenith" && (await last()) === "List on Zenith" && (await p.locator("[name=world]:checked").inputValue()) === "Zenith" && (await p.locator("[name=world]:disabled").count()) === 2, await last());
+    await p.waitForTimeout(900); hold = 0; posted = null; say("refused by the server: it says so, and world and button work again", /Slow down/.test(await text()) && (await p.locator("[name=world]:disabled").count()) === 0 && (await p.locator("#view .form .btn.go").isEnabled()));
     await p.fill("[name=item]", "Work Gloves"); await press(world("Windia")); await p.waitForTimeout(300); await press(world("Zenith")); await p.waitForTimeout(400);
     await press(p.locator("#view .form .btn.go")); await p.waitForTimeout(400); say("an item the other world hasn't seen yet can be listed there", posted && posted.world === "Zenith" && posted.item === "Work Gloves" && posted.price === "5m", posted);
     // the market behind the form stays where it was until something is posted, however the worlds are pressed and whatever arrives last

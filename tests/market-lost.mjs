@@ -100,9 +100,9 @@ const CASES = {
       }
     };
     const bought = (L) => mk("buyer", "/" + L + "/buy", { ign: "SynthB" }), offered = (L) => mk("buyer", "/" + L + "/offer", { price: 700000, qty: 1 }), short = async (L) => sq.exec("UPDATE market_listings SET expires = expires - 90000 WHERE id = '" + L + "'");
-    await act("sold", "Mark sold", "Tap again: sold", "/sold", (r) => r.status === "sold"); await act("take it down", "Take it down", "Tap again to take it down", "/cancel", (r) => r.status === "cancelled");
-    await act("delete", /^Delete$/, "Tap again to delete", "/delete", (r) => r.status === "deleted"); await act("back up for sale", "Buyer backed out", null, "/release", (r) => r.status === "active", bought);
-    const exp = {}; await act("renew", "Renew for a week", null, "/renew", (r, L) => r.expires > exp[L], async (L) => { await short(L); exp[L] = row(L).expires; });
+    await act("sold", "Mark Sold", "Tap Again: Sold", "/sold", (r) => r.status === "sold"); await act("take it down", "Take It Down", "Tap Again to Take It Down", "/cancel", (r) => r.status === "cancelled");
+    await act("delete", /^Delete$/, "Tap Again to Delete", "/delete", (r) => r.status === "deleted"); await act("back up for sale", "Buyer backed out", null, "/release", (r) => r.status === "active", bought);
+    const exp = {}; await act("renew", "Renew for a Week", null, "/renew", (r, L) => r.expires > exp[L], async (L) => { await short(L); exp[L] = row(L).expires; });
     await act("accept an offer", "Accept", null, "", (r) => r.status === "pending" && r.buyer_id === "802", offered); await act("decline an offer", "Decline", null, "", (r, L) => !open1(L).length, offered);
   },
   async edit() {

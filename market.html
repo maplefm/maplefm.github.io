@@ -479,23 +479,25 @@ body{padding-bottom:70px}
     }
     f.addEventListener("input", function () { keep(); }); f.addEventListener("change", function (e) { if (e.target !== sfile) keep(); });
     var go = el("button", "btn go"); go.type = "submit"; name();
+    // while it is on its way the world stands still too, so the button never names another one than was sent
+    function busy(on) { go.disabled = on; [].forEach.call(wf.querySelectorAll("input"), function (r) { r.disabled = on; }); }
     var acts = el("div", "acts"); acts.appendChild(go); acts.appendChild(el("p", "trust", "Runs a week. Also posted in #selling on Discord.")); f.appendChild(acts);
     f.addEventListener("submit", function (e) {
       e.preventDefault(); msg(p, "");
       if (!world()) { need(true); wg.querySelector("input").focus(); return wf.scrollIntoView({ block: "center" }); }
       var n = pick(); if (!n) return msg(p, "Pick the item from the list so it matches the board.");
-      go.disabled = true; msg(p, "");
+      busy(true); msg(p, "");
       var body = { item: n, price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value, world: world() };
       if (shotFull) body.detail = shotFull; if (shotPic) body.shot = shotPic;
       var there = function (l) { draft("new", null); return refresh().then(function () { location.hash = "#l=" + l.id + "&new"; }); };
       // the last try's answer never came: is that one up? Looked at before another goes out, or there could be two
       var last = old && old.sent;
       (last ? api("/market?mine=1", undefined, 10000) : Promise.resolve(null)).then(function (m) {
-        if (last && (m._s !== 200 || !m.signedIn)) { go.disabled = false; return msg(p, LOOK); }
+        if (last && (m._s !== 200 || !m.signedIn)) { busy(false); return msg(p, LOOK); }
         if (last && madeIt(m, last)) return there(madeIt(m, last));
         var sent = { was: ids(m ? m.listings : MINE && MINE.listings), item: n, qty: body.qty, world: body.world, stats: body.stats, price: body.price, note: body.note }; keep(sent);
         return send("/market", body, "/market?mine=1", function (z) { return z.signedIn ? !!madeIt(z, sent) : null; }).then(function (j) {
-          go.disabled = false;
+          busy(false);
           if (!j.ok) { if (!j.lost) { old = null; keep(); } return msg(p, j.error || "That didn't save. Try again."); }
           if (j.found) j.listing = madeIt(j.found, sent);
           if (j.listing.world && j.listing.world !== WORLD) { WORLD = j.listing.world; try { localStorage.setItem("fm-world", WORLD.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); }
@@ -703,17 +705,17 @@ body{padding-bottom:70px}
         });
       });
       var a = el("div", "acts");
-      a.appendChild(confirmBtn("Mark sold", "ok", "Tap again: sold", "/sold"));
-      if (l.status === "active") a.appendChild(confirmBtn("Renew for a week", "", null, "/renew"));
-      a.appendChild(confirmBtn("Take it down", "bad", "Tap again to take it down", "/cancel"));
-      a.appendChild(confirmBtn("Delete", "bad", "Tap again to delete", "/delete", function () { location.hash = ""; }));
+      a.appendChild(confirmBtn("Mark Sold", "ok", "Tap Again: Sold", "/sold"));
+      if (l.status === "active") a.appendChild(confirmBtn("Renew for a Week", "", null, "/renew"));
+      a.appendChild(confirmBtn("Take It Down", "bad", "Tap Again to Take It Down", "/cancel"));
+      a.appendChild(confirmBtn("Delete", "bad", "Tap Again to Delete", "/delete", function () { location.hash = ""; }));
       p.appendChild(a);
     } else {
       p.appendChild(el("p", "hint", l.status === "sold" ? "Sold. Nice trade." + (l.confirmed === 1 ? " Your buyer confirmed it, so it counts on your record." : l.confirmed === 0 ? " Waiting on your buyer to confirm it for your record." : l.confirmed === -1 ? " Your buyer said it didn't happen; Club FM will look into it." : "") : "This listing is down. Renew it to put it back up for a week."));
       if (l.status === "sold") { var lg = el("a", "btn", "Log this sale in My positions →"); lg.href = plog("s", l, l.dealPrice); var la = el("div", "acts"); la.appendChild(lg); p.appendChild(la); }
       var a2 = el("div", "acts");
-      if (l.status !== "sold") a2.appendChild(confirmBtn("Renew for a week", "go", null, "/renew"));
-      a2.appendChild(confirmBtn("Delete", "bad", "Tap again to delete", "/delete", function () { location.hash = ""; }));
+      if (l.status !== "sold") a2.appendChild(confirmBtn("Renew for a Week", "go", null, "/renew"));
+      a2.appendChild(confirmBtn("Delete", "bad", "Tap Again to Delete", "/delete", function () { location.hash = ""; }));
       p.appendChild(a2);
     }
     var offs = l.offers || [];
@@ -756,7 +758,7 @@ body{padding-bottom:70px}
     if (!(l.reports || []).length) b.appendChild(el("p", "hint", "No reports."));
     var a = el("div", "acts");
     if (l.status === "active" || l.status === "pending") { var c = el("button", "btn bad", "Admin: take it down"); c.type = "button"; c.addEventListener("click", function () { c.disabled = true; api("/market/" + l.id + "/cancel", {}).then(function (j) { if (!j.ok) { c.disabled = false; return msg(b, j.error); } refresh().then(function () { detail(l.id); }); }); }); a.appendChild(c); }
-    var d = el("button", "btn bad", "Admin: delete"); d.type = "button"; d.addEventListener("click", function () { if (d.dataset.arm !== "1") { d.dataset.arm = "1"; d.textContent = "Tap again to delete"; return; } api("/market/" + l.id + "/delete", {}).then(function (j) { if (!j.ok) return msg(b, j.error); refresh().then(function () { location.hash = ""; }); }); }); a.appendChild(d);
+    var d = el("button", "btn bad", "Admin: delete"); d.type = "button"; d.addEventListener("click", function () { if (d.dataset.arm !== "1") { d.dataset.arm = "1"; d.textContent = "Tap Again to Delete"; return; } api("/market/" + l.id + "/delete", {}).then(function (j) { if (!j.ok) return msg(b, j.error); refresh().then(function () { location.hash = ""; }); }); }); a.appendChild(d);
     b.appendChild(a); p.appendChild(b);
   }
   function refresh() { return Promise.all([loadAll(), loadMine()]); }
