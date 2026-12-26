@@ -82,6 +82,8 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .it .nm{font-weight:700;line-height:1.2}.it .pr{font:800 1.05rem Outfit}.it .pr small{font:600 .78rem Inter;color:var(--muted)}
 .it .st{font-size:.78rem;font-weight:700;color:var(--accent)}
 .sugg{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+/* the room the button and the hint need, kept free until the script puts them there: without it the page jumps on phones */
+.later{visibility:hidden}
 .foot{margin-top:24px;font-size:.78rem;color:var(--muted)}
 @media (max-width:600px){.hero h1{font-size:1.55rem}.panel{padding:14px}.btn{padding:9px 12px}}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
@@ -93,11 +95,11 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 <nav class="crumbs" aria-label="You are here"><a href="/market.html">Market</a> <i>›</i> <span aria-current="page">Shops</span></nav>
 <section class="hero">
   <div><h1>Shops</h1><p>Look up any Free Market shop by in-game name: items, prices, room and channel, as scanners last saw it. Sign in to list your whole shop on the market in one tap.</p></div>
-  <div class="who" id="who"></div>
+  <div class="who" id="who"><span class="btn gold later">Sign in with Discord</span></div>
 </section>
 <div class="ctl" style="margin-top:14px"><input type="search" id="q" placeholder="In-game name, like Maya" maxlength="12" autocomplete="off"><button class="btn go" id="go" type="button">Look up</button></div>
 <div class="sugg" id="sugg"></div>
-<div id="view"></div>
+<div id="view"><div class="empty later">Type an in-game name to see that shop.</div></div>
 <p class="foot">Shops appear once a scanner walks past and stay 3 days. More <a class="lk" href="/contribute.html">scanning</a> means fresher shops. Not affiliated with Nexon. <a class="lk" href="/terms.html">Terms</a></p>
 </main>
 <script>
