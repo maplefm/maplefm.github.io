@@ -23,15 +23,19 @@
     if (!matchMedia("(pointer: coarse)").matches || !document.elementsFromPoint) return;
     var W = innerWidth, seen = null, busy = 0, wait = 0, run = 0;
     function bar() { var b = 0; [].forEach.call(document.querySelectorAll(".sitenav.sn-pin,#hsearch,.top"), function (e) { var c = getComputedStyle(e), r = e.getBoundingClientRect(); if (/sticky|fixed/.test(c.position) && r.top <= 2 && r.height) b = Math.max(b, r.bottom); }); return b; }
+    // where the bars at the bottom begin: the menu, the sales bar, the bar about unsaved changes
+    function foot() { var g = innerHeight; [.3, .5].forEach(function (x) { var f = innerHeight; for (var y = innerHeight - 4; y > innerHeight * .35; y -= 6) if (pinned(document.elementFromPoint(innerWidth * x, y))) f = y - 6; g = Math.min(g, f); }); return g; }
     function shown(e) { return e && e.isConnected && e.getClientRects().length > 0; }
+    function pinned(e) { for (; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed") return true; return false; }   // it doesn't move with the page
     // the first thing under the top row that holds words: the finest one, and what is around it in case it goes away
     function note() {
-      seen = null; if (scrollY < 60 || cardOpen()) return;
+      seen = null; if (cardOpen()) return;
       var b = bar(), a = document.activeElement;
-      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { var q = a.getBoundingClientRect(); if (q.height && q.top >= b && q.bottom < innerHeight) { seen = { e: a, y: q.top }; return; } }
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !pinned(a)) { var q = a.getBoundingClientRect(); if (q.height && q.top >= b && q.bottom < innerHeight) { seen = { e: a, y: q.top }; return; } }
+      if (scrollY < 60) return;
       for (var y = b + 6; y < innerHeight * .8; y += 12) for (var i = 0; i < 3; i++) {
         var e = document.elementFromPoint(innerWidth * [.5, .25, .75][i], y);
-        if (!e || e === document.body || e === document.documentElement || e.closest(".sitenav,.sn-top,.playbar,.ptabs") || !(e.textContent || "").trim()) continue;
+        if (!e || e === document.body || e === document.documentElement || e.closest(".sitenav,.sn-top,.playbar,.ptabs") || !(e.textContent || "").trim() || pinned(e)) continue;
         var r = e.getBoundingClientRect(); if (r.height > innerHeight || r.top < b - 4) continue;
         seen = { e: e, y: r.top }; return;
       }
@@ -40,10 +44,11 @@
       if (!seen || cardOpen() || window.fmKeepsPlace) return;   // a page that redraws its own list keeps the place by itself
       var e = seen.e; while (e && !shown(e)) e = e.parentElement;
       if (!e || e === document.body) return;
-      var d = e.getBoundingClientRect().top - Math.max(bar() + 6, Math.min(seen.y, innerHeight * .6));
+      var q = e.getBoundingClientRect(), d = q.top - Math.max(bar() + 6, Math.min(seen.y, innerHeight * .6, foot() - Math.min(q.height, 90) - 10));
       if (Math.abs(d) > 1) { busy = Date.now(); window.scrollBy({ top: d, behavior: "instant" }); }
     }
-    addEventListener("scroll", function () { if (Date.now() - busy < 400 || run) return; clearTimeout(wait); wait = setTimeout(function () { if (innerWidth === W) note(); }, 140); }, { passive: true });
+    function later() { if (Date.now() - busy < 400 || run) return; clearTimeout(wait); wait = setTimeout(function () { if (innerWidth === W) note(); }, 140); }
+    addEventListener("scroll", later, { passive: true }); addEventListener("focusin", later);
     ["touchstart", "wheel", "keydown"].forEach(function (n) { addEventListener(n, function () { clearTimeout(run); run = 0; busy = 0; }, { passive: true }); });
     addEventListener("resize", function () {
       if (innerWidth === W) return;   // a keyboard or a bar of the browser: nothing was laid out anew
