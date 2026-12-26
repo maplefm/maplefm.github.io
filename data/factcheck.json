@@ -1,5 +1,5 @@
 {
- "at": 1798285039,
+ "at": 1798306545,
  "checked": {
   "quests": 430,
   "monsters": 108,
@@ -163,30 +163,30 @@
  ],
  "partial": true,
  "failed": [
-  "wiki login",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quests&fields=_pageName%3Dpage%2Cid%2Cname_en%2Crequired_level%2Crepeatable%2Cexp_reward%2Cmeso_reward%2Cfame_reward%2Cavailable_until%2Cgame_version",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quest_required_items&fields=quest_id%2Citem_id%2Cquantity",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quest_rewards&fields=quest_id%2Citem_id%2Cquantity%2Creward_type%2Cchoice_group%2Cjob%2Cgender%2Cchance",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=quest_enemies&fields=quest_id%2Cmonster_id%2Cquantity",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=items&fields=id%2Cname_en",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monsters&fields=_pageName%3Dpage%2Cid%2Cname_en%2Clevel%2Chp%2Cexp%2Caccuracy%2Cavoidability%2Cphysical_defense%2Cmagic_defense%2Celement_weak%2Celement_resist%2Cvariant%2Creleased",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=maps&fields=_pageName%3Dpage%2Cid%2Cname_en",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
+  "https://mapleclassic.wiki/api.php?action=query&meta=siteinfo&format=json&maxlag=5",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=quests&fields=_pageName%3Dpage%2Cid%2Cname_en%2Crequired_level%2Crepeatable%2Cexp_reward%2Cmeso_reward%2Cfame_reward%2Cavailable_until%2Cgame_version",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=quest_required_items&fields=quest_id%2Citem_id%2Cquantity",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=quest_rewards&fields=quest_id%2Citem_id%2Cquantity%2Creward_type%2Cchoice_group%2Cjob%2Cgender%2Cchance",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=quest_enemies&fields=quest_id%2Cmonster_id%2Cquantity",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=items&fields=id%2Cname_en",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=monsters&fields=_pageName%3Dpage%2Cid%2Cname_en%2Clevel%2Chp%2Cexp%2Caccuracy%2Cavoidability%2Cphysical_defense%2Cmagic_defense%2Celement_weak%2Celement_resist%2Cvariant%2Creleased",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=maps&fields=_pageName%3Dpage%2Cid%2Cname_en",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
  ],
- "seconds": 544,
+ "seconds": 288,
  "parts": {
   "game": {
    "name": "Quests, monsters and maps against the game files",
    "checked": true,
    "why": "",
    "since": null,
-   "last": 1798285039
+   "last": 1798306545
   },
   "wiki": {
    "name": "Givers, repeatable quests, released maps, spawns and portals against the wiki",
    "checked": false,
-   "why": "mapleclassic.wiki could not be reached (9 requests failed)",
+   "why": "mapleclassic.wiki could not be reached: its own server did not answer its Cloudflare front (HTTP 522); Club FM last read the wiki on 2026-11-29",
    "since": 1798050449,
    "last": null
   },
@@ -195,7 +195,7 @@
    "checked": true,
    "why": "",
    "since": null,
-   "last": 1798285039
+   "last": 1798306545
   }
  },
  "sources": [
