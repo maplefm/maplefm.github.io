@@ -58,6 +58,8 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const live = await p.evaluate(() => { const a = document.getElementById("alert"); return { h: Math.round(a.getBoundingClientRect().height * 10) / 10, hidden: a.hidden, text: document.getElementById("alert-count").textContent.slice(0, 60), rows: a.querySelectorAll(".alert-row[data-k]").length }; });
   // on a phone, no deal means no box: a refresh that finds none (the live market often has none) has to take it away
   if (PHONE && !live.rows) ok("after a live refresh with no deal the box is gone", live.h === 0 && /^No flips/.test(live.text), JSON.stringify(live));
+  // on a computer, no deal is the one short line measured above, never a missing or a tall empty box
+  else if (!live.rows) ok("after a live refresh with no deal the box is still up, as its one line", !live.hidden && live.h === got[0].h && /^No flips/.test(live.text), JSON.stringify(live));
   else ok("after a live refresh the box is still up and the same height", !live.hidden && live.h === hs[0], JSON.stringify(live));
   ok("at most " + (PHONE ? 2 : 3) + " deals shown", live.rows <= (PHONE ? 2 : 3));
   ok("no page errors", !errs.length, errs.join(" | "));
