@@ -36,6 +36,7 @@ h2{font-size:1.05rem;margin:0 0 4px}
 .btn:disabled{opacity:.5;cursor:default}
 .btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,.go:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;min-width:0}
+.card.wait{border-style:dashed;color:var(--mut)}.card.gone,.msg.gone{border-color:var(--bad)}.card.gone h2,.msg.gone b{color:var(--bad)}.msg.gone .row3{margin-top:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font:inherit;color:var(--fg);text-align:left;cursor:pointer}
 .tile:hover{border-color:var(--acc)}
@@ -116,6 +117,7 @@ details.more>summary::-webkit-details-marker{display:none}
 </head>
 <body>
 <div id="gate" class="msg" hidden><h2>Club FM admin</h2><p class="sub">This page is for the site owner. Sign in with the owner's Discord account to open it.</p><a class="btn pri" href="https://api.maplefm.gg/login?back=hub">Sign in with Discord</a></div>
+<p id="wait" class="msg" role="status">Opening the admin page</p>
 <div class="shell" id="app" hidden>
   <nav class="side" id="side" aria-label="Admin sections"></nav>
   <main class="main">
@@ -126,7 +128,7 @@ details.more>summary::-webkit-details-marker{display:none}
 <div class="toast" id="toast" role="status" hidden></div>
 <script>
 (function () {
-  var API = "https://api.maplefm.gg", O = null, HUB = null, CUR = "home", SKIP = [], FILTER = "all", QUERY = "";
+  var API = "https://api.maplefm.gg", O = null, OERR = "", HUB = null, CUR = "home", SKIP = [], FILTER = "all", QUERY = "";
   function $(id) { return document.getElementById(id); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function add(p) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) p.appendChild(arguments[i]); return p; }
@@ -136,8 +138,12 @@ details.more>summary::-webkit-details-marker{display:none}
   // every call carries the sign-in; the server decides who the owner is, this page never does
   function call(path, body) {
     var h = {}; if (TOK) h.Authorization = "Bearer " + TOK; if (body) h["Content-Type"] = "application/json";
-    return fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined })
-      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); return r.text().then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { j = t; } if (!r.ok) throw new Error((j && j.error) || "HTTP " + r.status); return j; }); });
+    // a question the server never answers is given up after three minutes and can be asked again; something being saved never is
+    var c = !body && window.AbortController ? new AbortController() : null, stop = c && setTimeout(function () { c.abort(); }, 18e4), end = function () { clearTimeout(stop); };
+    var p = fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined, signal: c ? c.signal : undefined })
+      .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); return r.text().then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { j = t; } if (!r.ok) throw new Error((j && j.error) || "error " + r.status); return j; }); })
+      .catch(function (e) { throw e.name === "AbortError" ? new Error("nothing came for three minutes") : e.name === "TypeError" ? new Error("no connection") : e; });
+    p.then(end, end); return p;
   }
   var tt = 0; function toast(m) { var t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2800); }
   function N(n) { return Math.round(n || 0).toLocaleString("en-US"); }
@@ -173,6 +179,9 @@ details.more>summary::-webkit-details-marker{display:none}
     if (!O.needs.length) n.appendChild(add(el("div", "calm"), el("span", null, "Nothing is waiting on you.")));
     else { var ul = el("ul", "needs"); O.needs.forEach(function (x) { var li = el("li"), b = el("button", "btn sm", "Open"); b.type = "button"; b.onclick = function () { go(x.tab); }; add(li, el("span", "dot"), el("span", "tx", x.text), b); ul.appendChild(li); }); n.appendChild(ul); }
     v.appendChild(n);
+    vGo(v);
+  }
+  function vGo(v) {
     var q = card("Go to", null), g = el("div", "tools");
     [["pay", "Pay", "Send claimed mesos, see Friday's payday and the pay log."], ["scanners", "Scanners", "Who is set up, who is stuck, and this week's credits."]].concat((HUB.tabs || []).map(function (t) { return [t.id, t.title, t.blurb]; })).forEach(function (x) {
       var b = el("button", "go"); b.type = "button"; add(b, el("b", null, x[1]), el("small", null, x[2])); b.onclick = function () { go(x[0]); }; g.appendChild(b); });
@@ -289,10 +298,10 @@ details.more>summary::-webkit-details-marker{display:none}
     reps.forEach(function (it) { var c = card(it.name, it.what), holder = el("div"), b = el("button", "btn sm", "Refresh"); b.type = "button"; b.onclick = function () { report(holder, it.report); }; add(c, b, holder); v.appendChild(c); report(holder, it.report); });
   }
   // ---------------------------------------------------------------- Inbox: every message the server has for the owner
-  var FEED = null, FEEDERR = "", FKIND = "", RUNS = null;
+  var FEED = null, FEEDAT = 0, FMISS = false, FEEDERR = "", FEEDON = false, FKIND = "", RUNS = null;
   function seenId() { try { return Number(localStorage.getItem("adm-feed-seen")) || 0; } catch (e) { return 0; } }
   function newCount() { if (!FEED || FKIND) return 0; var s = seenId(); return FEED.items.filter(function (x) { return x.id > s; }).length; }
-  function whoIs(id) { var r = (O.scanners || []).filter(function (x) { return String(x.acct) === String(id); })[0]; return r ? "@" + r.who : "a Discord user"; }
+  function whoIs(id) { var r = ((O && O.scanners) || []).filter(function (x) { return String(x.acct) === String(id); })[0]; return r ? "@" + r.who : "a Discord user"; }
   // Discord's markup as page text: bold, times, mentions and links; anything else stays as written
   function md(holder, text) {
     String(text || "").split("\n").forEach(function (line, i) {
@@ -302,7 +311,7 @@ details.more>summary::-webkit-details-marker{display:none}
         if (m.index > last) holder.appendChild(document.createTextNode(line.slice(last, m.index)));
         if (m[1]) holder.appendChild(el("b", null, m[1]));
         else if (m[2]) holder.appendChild(document.createTextNode(when(Number(m[2]))));
-        else if (m[3]) holder.appendChild(document.createTextNode(whoIs(m[3])));
+        else if (m[3]) { var at = el("span", null, whoIs(m[3])); at.setAttribute("data-who", m[3]); holder.appendChild(at); }
         else { var a = el("a", "btn sm", m[4] || "Open link"); a.href = m[5] || m[6]; a.target = "_blank"; a.rel = "noopener"; holder.appendChild(a); }
         last = m.index + m[0].length;
       }
@@ -333,10 +342,14 @@ details.more>summary::-webkit-details-marker{display:none}
     })).then(function () { if (Object.keys(RUNS).length) { try { sessionStorage.setItem("adm-runs", JSON.stringify({ at: Date.now(), runs: RUNS })); } catch (e) {} } done(); });
   }
   function vInbox(v) {
-    if (!FEED) { var c0 = card("Inbox"); c0.appendChild(el("p", "sub", FEEDERR ? "The inbox could not load: " + FEEDERR + ". It needs the latest server update." : "Loading.")); v.appendChild(c0); if (!FEEDERR) call(feedPath()).then(function (j) { FEED = j; render(); }).catch(function (e) { FEEDERR = e.message; render(); }); return; }
+    if (!FEED) {
+      if (FEEDERR) v.appendChild(gone("The server did not answer: " + FEEDERR + ".", function () { FEEDERR = ""; render(); }));
+      else { v.appendChild(waits("The newest messages are on their way.")); if (!FEEDON) { FEEDON = true; feed().then(function (j) { FEEDON = false; if (j) { FEED = j; FEEDAT = Date.now(); } if (CUR === "inbox") render(); else side(); }).catch(gate); } }
+      return;
+    }
     var top = FEED.items[0]; if (top && !FKIND && top.id > seenId()) { var was = seenId(); try { localStorage.setItem("adm-feed-seen", String(top.id)); } catch (e) {} }
     var c = card("Messages", "Everything the site would tell you, newest first. Each one says whether it also went to your Discord."), fl = el("div", "filters nowrap"), list = el("div");
-    function chip(id, name) { var b = el("button", "chip", name); b.type = "button"; b.setAttribute("aria-pressed", String(FKIND === id)); b.onclick = function () { FKIND = id; call(feedPath()).then(function (j) { FEED = j; render(); }).catch(function (e) { toast("Could not load: " + e.message); }); }; return b; }
+    function chip(id, name) { var b = el("button", "chip", name); b.type = "button"; b.setAttribute("aria-pressed", String(FKIND === id)); b.onclick = function () { FKIND = id; call(feedPath()).then(function (j) { FEED = j; FEEDAT = Date.now(); FMISS = false; render(); }).catch(function (e) { toast("Could not load: " + e.message); }); }; return b; }
     fl.appendChild(chip("", "All")); FEED.kinds.forEach(function (k) { fl.appendChild(chip(k.id, k.name)); });
     if (!FEED.items.length) list.appendChild(el("p", "sub", FKIND ? "No messages of this kind yet." : "No messages yet. They start collecting from the first one the site sends."));
     FEED.items.forEach(function (x) { if (was != null && x.id > was && was > 0) { var n = note(x); n.querySelector("header").insertBefore(pill("New", "warn"), n.querySelector("header").children[1]); list.appendChild(n); } else list.appendChild(note(x)); });
@@ -415,26 +428,71 @@ details.more>summary::-webkit-details-marker{display:none}
   // ---------------------------------------------------------------- shell
   function tabs() { return [{ id: "home", title: "Home" }, { id: "inbox", title: "Inbox" }, { id: "pay", title: "Pay" }, { id: "scanners", title: "Scanners" }].concat(HUB.tabs || []); }
   function side() {
-    var S = $("side"); S.textContent = ""; add(S, add(el("div", "brand", "Club FM"), el("small", null, "Admin")));
-    var nb = { pay: O.needs.filter(function (x) { return x.tab === "pay"; }).length, scanners: O.needs.filter(function (x) { return x.tab === "scanners"; }).length, home: 0, inbox: newCount() };
-    tabs().forEach(function (t) { var b = el("button", "tab"); b.type = "button"; b.appendChild(el("span", null, t.title)); if (nb[t.id]) b.appendChild(el("span", "badge", String(nb[t.id]))); if (t.id === CUR) b.setAttribute("aria-current", "page"); b.onclick = function () { go(t.id); }; S.appendChild(b); });
+    var S = $("side"), had = S.contains(document.activeElement); S.textContent = ""; add(S, add(el("div", "brand", "Club FM"), el("small", null, "Admin")));
+    var needs = O ? O.needs : [], nb = { pay: needs.filter(function (x) { return x.tab === "pay"; }).length, scanners: needs.filter(function (x) { return x.tab === "scanners"; }).length, home: 0, inbox: newCount() };
+    tabs().forEach(function (t) { var b = el("button", "tab"); b.type = "button"; b.appendChild(el("span", null, t.title)); if (nb[t.id]) b.appendChild(el("span", "badge", String(nb[t.id]))); if (t.id === CUR) b.setAttribute("aria-current", "page"); b.onclick = function () { go(t.id); }; S.appendChild(b); if (had && t.id === CUR) b.focus({ preventScroll: true }); });
   }
+  // Home, Pay and Scanners need the overview, which adds up every account. The other tabs don't wait for it.
+  function needsO(id) { return id === "home" || id === "pay" || id === "scanners"; }
+  function waits(why) { var c = card("Loading", why); c.className += " wait"; return c; }
+  function gone(why, again) { var c = card("Not available", why), b = el("button", "btn", "Try again"); c.className += " gone"; b.type = "button"; b.onclick = again; c.appendChild(b); return c; }
+  function vWait(v, id) {
+    v.appendChild(OERR ? gone(OERR, load) : waits("Adding up every account and this week's credits. The other tabs already work.")); if (id === "home") vGo(v);
+  }
+  // Loading, up to date, old, or not there: beside the title, each with its own word and color. Numbers are old when they are
+  // over ten minutes old or a Refresh failed. A tab with neither overview nor inbox in it says nothing.
+  var OAT = 0, OMISS = false, BUSY = 0, SEQ = 0;
+  function stamp() {
+    var f = $("fresh"), inb = CUR === "inbox", at = inb ? FEEDAT : OAT, miss = inb ? FMISS : OMISS, old = at && Date.now() - at > 6e5; f.textContent = "";
+    if (!inb && !needsO(CUR)) return;
+    if (!at) { if (inb ? FEEDERR : OERR) f.appendChild(pill("Not available", "bad")); else f.textContent = "Loading"; return; }
+    var a = ago(at / 1000);
+    if (BUSY) f.textContent = "Refreshing. These numbers are from " + a; else if (miss || old) f.appendChild(pill((miss ? "Could not refresh. " : "") + "Old numbers, from " + a, "warn")); else f.textContent = "Updated " + a;
+  }
+  setInterval(stamp, 3e4); document.addEventListener("visibilitychange", function () { if (!document.hidden) stamp(); });
   function render() {
     var t = tabs().filter(function (x) { return x.id === CUR; })[0] || tabs()[0]; CUR = t.id;
-    side(); $("title").textContent = t.id === "home" ? "Today at Club FM" : t.title; $("fresh").textContent = "Updated " + ago(O.at);
+    side(); $("title").textContent = t.id === "home" ? "Today at Club FM" : t.title; stamp();
     var v = $("view"); v.textContent = "";
-    if (t.id === "home") vHome(v); else if (t.id === "inbox") vInbox(v); else if (t.id === "pay") vPay(v); else if (t.id === "scanners") vScanners(v); else { if (t.blurb) v.appendChild(el("p", "sub", t.blurb)); vTools(v, t); }
+    if (!O && needsO(t.id)) vWait(v, t.id); else if (t.id === "home") vHome(v); else if (t.id === "inbox") vInbox(v); else if (t.id === "pay") vPay(v); else if (t.id === "scanners") vScanners(v); else { if (t.blurb) v.appendChild(el("p", "sub", t.blurb)); vTools(v, t); }
   }
   function go(id) { CUR = id; try { history.replaceState(null, "", "#" + id); } catch (e) {} render(); window.scrollTo(0, 0); }
-  function load() {
-    return Promise.all([call("/admin/overview"), HUB ? Promise.resolve(HUB) : call("/admin/hub"), call(feedPath()).then(function (j) { FEEDERR = ""; return j; }).catch(function (e) { if (e.message === "gate") throw e; FEEDERR = e.message; return null; })]).then(function (r) {
-      O = r[0]; HUB = r[1]; FEED = r[2]; $("gate").hidden = true; $("app").hidden = false;
-      var h = (location.hash || "").replace("#", ""); if (/^[a-z]+$/.test(h) && tabs().some(function (x) { return x.id === h; })) CUR = h;
-      render();
-    }).catch(function (e) { if (!O) { $("gate").hidden = false; $("app").hidden = true; } else toast(e.message === "gate" ? "Your sign-in ran out. Reload and sign in again." : "Could not refresh: " + e.message); });
+  function fromHash() { var h = (location.hash || "").replace("#", ""); if (/^[a-z]+$/.test(h) && tabs().some(function (x) { return x.id === h; })) CUR = h; }
+  // the server didn't answer the first question, so nobody knows yet who is asking: that is not a refused sign-in
+  function away(e) {
+    if (e.message === "gate") return gate();
+    var w = $("wait"), b = el("button", "btn", "Try again"), a = el("a", "btn", "Sign in again"); w.textContent = ""; w.className = "msg gone"; b.type = "button"; a.href = $("gate").querySelector("a").href;
+    b.onclick = function () { w.className = "msg"; w.textContent = "Opening the admin page"; load(); };
+    add(w, el("b", null, "Not available. "), document.createTextNode("The server did not answer: " + e.message + "."), add(el("span", "row3"), b, a));
   }
-  $("reload").onclick = function () { $("fresh").textContent = "Refreshing"; load(); };
-  window.addEventListener("hashchange", function () { var h = (location.hash || "").replace("#", ""); if (O && h && h !== CUR && tabs().some(function (x) { return x.id === h; })) { CUR = h; render(); } });
+  function gate() { $("wait").hidden = true; $("gate").hidden = false; $("app").hidden = true; }
+  function feed() { return call(feedPath()).then(function (j) { FEEDERR = ""; return j; }).catch(function (e) { if (e.message === "gate") throw e; FEEDERR = e.message; return null; }); }
+  // the first time, every part is drawn as soon as its own answer is in
+  function first() {
+    OERR = ""; FEEDON = !FEED; $("reload").disabled = true;
+    var over = call("/admin/overview"), fd = FEED ? Promise.resolve(FEED) : feed(), hub = HUB ? Promise.resolve(HUB) : call("/admin/hub");
+    over.catch(function () {}); fd.catch(function () {});
+    return hub.then(function (j) {
+      HUB = j; $("wait").hidden = $("gate").hidden = true; $("app").hidden = false; fromHash(); render();
+      fd.then(function (j) { FEEDON = false; if (j && j !== FEED) { FEED = j; FEEDAT = Date.now(); } if (CUR === "inbox") render(); else side(); }).catch(gate);
+      return over.then(function (j) {
+        O = j; OAT = Date.now(); $("reload").disabled = false;
+        if (needsO(CUR)) return render();
+        side(); stamp();   // the tab being read stays as it is; only the names in it are filled in
+        document.querySelectorAll("[data-who]").forEach(function (x) { x.textContent = whoIs(x.getAttribute("data-who")); });
+      }).catch(function (e) { if (e.message === "gate") return gate(); OERR = "The server did not answer: " + e.message + "."; $("reload").disabled = false; if (needsO(CUR)) render(); });
+    }).catch(away);
+  }
+  function load() {
+    if (!O) return first();
+    // each answer is kept on its own; the part that didn't come keeps its last numbers and says that they are old
+    BUSY++; stamp(); var my = ++SEQ, out = "", bad = function (e) { out = out || (e.message === "gate" ? "Your sign-in ran out. Reload and sign in again." : "Could not refresh: " + e.message); };
+    return Promise.all([call("/admin/overview").then(function (j) { if (my !== SEQ) return; O = j; OAT = Date.now(); OMISS = false; }, function (e) { if (my !== SEQ) return; OMISS = true; bad(e); }),
+      call(feedPath()).then(function (j) { if (my !== SEQ) return; FEED = j; FEEDAT = Date.now(); FMISS = false; FEEDERR = ""; }, function (e) { if (my !== SEQ) return; if (FEED) FMISS = true; else FEEDERR = e.message === "gate" ? "your sign-in ran out" : e.message; bad(e); })])
+      .then(function () { BUSY--; if (my !== SEQ) return; fromHash(); render(); if (out) toast(out); });   // a newer Refresh has the last word
+  }
+  $("reload").onclick = function () { if (!BUSY) load(); };
+  window.addEventListener("hashchange", function () { var h = (location.hash || "").replace("#", ""); if (HUB && h && h !== CUR && tabs().some(function (x) { return x.id === h; })) { CUR = h; render(); } });
   load();
 })();
 </script>
