@@ -12,21 +12,22 @@ fails = 0
 def ok(n, c, x=""):
     global fails
     print(("ok   " if c else "FAIL ") + n + ("" if c else " | " + str(x)[:400])); fails += 0 if c else 1
-G, E = "Work Gloves", "Emerald Earrings"
+G, E, H = "Work Gloves", "Emerald Earrings", "Black Knucklevest Pants"
 gl = lambda a, **k: dict({"ATT": a, "CRIT": 1, "SLOTS": 0, "UP": 5, "_ex": 1, "_ok": 1}, **k)
 ee = {"CRITDMG": 2, "MDEF": 27, "SLOTS": 5, "UP": 0, "_ex": 1, "_ok": 1}
+hp = lambda n, **k: dict({"LUK": 3, "HP": n, "WDEF": 20, "SLOTS": 7, "UP": 0, "_ex": 1, "_ok": 1}, **k)      # comes with 5 HP; a drop rolls a little either way
 def base(now):
     """two weeks of sales: cheap +2 ATT gloves, dear +4 ones, and one line of earrings"""
     out = []
     def sold(s, i, p, h, x): t = now - int(h * 3600); out.append({"s": s, "i": i, "p": p, "q": 1, "t": t - 600, "fs": t - 600, "ss": t, "so": True, "r": "FM4", "c": 3, **({"x": x} if x else {})})
     for k in range(13): sold("GlLo%d" % k, G, 900000 + k * 5000, 2 + k * 4, gl(2))
-    for k in range(10): sold("GlHi%d" % k, G, 3000000 + k * 20000, 3 + k * 6, gl(4)); sold("EqB%d" % k, E, 60000 + k * 300, 2 + k * 7, ee)
+    for k in range(10): sold("GlHi%d" % k, G, 3000000 + k * 20000, 3 + k * 6, gl(4)); sold("EqB%d" % k, E, 60000 + k * 300, 2 + k * 7, ee); sold("PaB%d" % k, H, 90000 + k * 300, 2 + k * 7, hp(4 + k % 3))
     for k in range(150): sold("Ore%s%d" % ("Bo" if k % 2 else "Br", k), "Bronze Ore", 5000 + k * 10, 1 + k, None)      # enough sales that both scanners count
     out.append({"s": "Anchor", "i": "Bronze Ore", "p": 5000, "q": 1, "t": now - 20, "fs": now - 20, "r": "FM2", "c": 1})
     return out
-NEW = ("NewGlove", "NewEar", "FairGlove", "LowGlove")      # caught by Bo; Brann saw the equipment sales
+NEW = ("NewGlove", "NewEar", "FairGlove", "LowGlove", "NewPants")      # caught by Bo; Brann saw the equipment sales
 def new(now): return [{"s": s, "i": i, "p": p, "q": 1, "t": now - 40, "fs": now - 40, "r": "FM9", "c": 2, "x": x} for s, i, p, x in
-                      (("NewGlove", G, 2010007, gl(4)), ("NewEar", E, 36133, ee), ("FairGlove", G, 2990000, gl(4)), ("LowGlove", G, 600000, gl(2)))]
+                      (("NewGlove", G, 2010007, gl(4)), ("NewEar", E, 36133, ee), ("FairGlove", G, 2990000, gl(4)), ("LowGlove", G, 600000, gl(2)), ("NewPants", H, 51234, hp(6)))]
 def docs(rows, now, world, fast=False):
     at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now - 10)); rows = [dict(r, w="Zenith") if world else r for r in rows]
     return [{"at": at, "src": "watcher-shop", "who": w, "inbox": t, "day": "x", "u": 1, "rows": [r for r in rows if (w == "Bo") == (r["s"] in NEW or r["s"].startswith("OreBo"))]} for w, t in (("Brann", "aaaa"), ("Bo", "bbbb"))]
@@ -49,13 +50,21 @@ def load(world):
         else: os.environ.pop(k, None)
     spec = importlib.util.spec_from_file_location("dq%d" % len(sys.modules), PY); D = importlib.util.module_from_spec(spec); spec.loader.exec_module(D); D.icon_url = lambda n: ""; return D
 OUT = ""; FEEDS = {}
+# the wobble rule stands in two places, the page's (assets/board.js wobble) and the quick check's (at_base): the same answer
+# for every stat, base and roll a copy can have
+js = open(ROOT + "/assets/board.js", encoding="utf-8").read(); w = js[js.index("  function wobble(name, k, bv, dv) {"):]; w = w[:w.index("\n  }") + 4]
+STATS = ["HP", "MP", "AVOID", "ACC", "ATT", "MATT", "STR", "DEX", "INT", "LUK", "CRIT", "CRITDMG", "SPEED", "JUMP"]
+o = subprocess.run(["node", "-e", "function subKind() { return ''; }\n" + w + "\nvar o = []; %s.forEach(function (k) { for (var b = 0; b <= 400; b++) for (var d = -b; d <= 60; d++) o.push(wobble('', k, b, d) ? 1 : 0); }); process.stdout.write(o.join(''));" % json.dumps(STATS)], capture_output=True, text=True)
+D = load(""); mine = "".join("1" if d and D.at_base(k, {k: b + d}, b) == b else "0" for k in STATS for b in range(401) for d in range(-b, 61))
+page = "".join(c if d else "0" for c, d in zip(o.stdout, (d for k in STATS for b in range(401) for d in range(-b, 61))))
+ok("the quick check and the page agree on what a wobble is", len(page) == len(mine) > 1000000 and "1" in mine and page == mine, (len(page), len(mine), o.stderr[-300:]))
 for world in ("", "Zenith"):
     name, z = world or "Windia", "z" if world else "w"; sfx = "-zenith" if world else ""
     J = lambda k: {r["item"]: r for r in json.load(open(BO + "/%s%d/data/summary%s.json" % (z, k, sfx)))["rows"]}
     before, after = J(0), J(1); D = load(world); rows = new(NOW)
     quick = lambda *rs, who="Bo", exact=True, sold={}: [q for r in rs for q in D.quick_rolls(before[r["i"]], [(who, r, exact)], sold, NOW)]
     deals = {q["s"]: q for q in quick(*rows) if 1 - q["p"] / q["typ"] >= 0.25}; real = {d["s"]: d for r in after.values() for d in r.get("rd") or []}
-    ok(f"{name}: the new board lists the new deals (so the listings were really in it)", set(real) == {"NewGlove", "NewEar", "LowGlove"}, sorted(real))
+    ok(f"{name}: the new board lists the new deals (so the listings were really in it)", set(real) == {"NewGlove", "NewEar", "LowGlove", "NewPants"}, sorted(real))
     ok(f"{name}: the quick check finds the same ones from the board before, and not the fair one", set(deals) == set(real), sorted(deals))
     # the listings changed nothing in their lines' own sales, so every figure must be the same
     show = lambda d: {k: d.get(k) for k in ("p", "g", "slots", "typ", "n", "who", "grade", "line")}
@@ -69,6 +78,12 @@ for world in ("", "Zenith"):
     # ... also where another line is a copy that lost that stat: a missed read must not pass for one
     lost = dict(before[E], hl=before[E]["hl"] + [[90000, 5, 0, {"CRITDMG": 0}, {"k": "0|0|CRITDMG-2", "who": ["brann"]}]])
     ok(f"{name}: a missed stat is never taken for a copy that lost it", not D.quick_rolls(lost, [("Bo", dict(e, x={k: b for k, b in e["x"].items() if k != "CRITDMG"}), True)], {}, NOW))
+    # a drop's own small wobble on HP is no line of its own (the board's rule); a scroll's HP, a lost line or another base is
+    h = rows[4]; hq = lambda **k: quick(dict(h, x={a: b for a, b in dict(h["x"], **k).items() if b is not None}))
+    ok(f"{name}: one HP over or under the item's usual is the same line", [len(hq(HP=n)) for n in (4, 5, 6)] == [1, 1, 1], [hq(HP=n) for n in (4, 5, 6)])
+    ok(f"{name}: more HP than a drop's wobble: waits for the board", not any(hq(HP=n) for n in (3, 7, 15)), [hq(HP=n) for n in (3, 7, 15)])
+    ok(f"{name}: no HP line on an item that comes with HP, or another base read: waits", not hq(HP=None) and not hq(HP=6, HP_b=6), (hq(HP=None), hq(HP=6, HP_b=6)))
+    ok(f"{name}: only HP, MP and avoid wobble: one LUK over is another line", not hq(LUK=4), hq(LUK=4))
     # the whole job: found from the fast lane with the old board, then the new board and its scans arrive
     d = tempfile.mkdtemp(); os.makedirs(d + "/data"); OUT = d + "/data/discord_zenith_out.json"; D = load(world); posts = []
     def urlopen(req, timeout=0):
@@ -132,6 +147,9 @@ if not fails and not os.environ.get("DISCORD_PY"):
     plant("slots aren't compared", 'e[1] == x["SLOTS"] and ', "", "other slots left")
     plant("passed scrolls aren't compared", 'and e[2] == x["UP"]', "", "other scrolls passed")
     plant("other stats aren't compared", ".get(k, b) for k, b in base.items())]", ".get(k, b) for k, b in base.items() if k == 'ATT')]", "another stat on it")
+    plant("HP has to be the item's usual exactly", "at_base(k, x, b) ==", "x.get(k, 0) ==", "is the same line")
+    plant("any HP counts as the item's usual", "at_base(k, x, b) ==", "(b if k == 'HP' else x.get(k, 0)) ==", "than a drop's wobble")
+    plant("every stat may wobble", 'k in ("HP", "MP", "AVOID") and ', "", "one LUK over", True)
     plant("an unsure read counts", "if not exact or ", "if ", "aren't sure")
     plant("a missed stat counts as the item's usual", "None if b else 0", "0", "copy that lost it")
     plant("a sold listing counts", " or sold.get((s, r.get(\"i\"), u), 0) >= t - 60", "", "already sold")

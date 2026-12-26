@@ -1246,13 +1246,20 @@ def line_held(it, d):
     return bool(best and best[1] >= 3 and best[0] > 0 and float(d.get("typ") or 0) > 1.5 * best[0])
 
 
+def at_base(k, x, b):
+    """A copy's stat as its price line has it: a drop's own small wobble on HP, MP or avoid (20 HP rolling 22) is no line of
+    its own, so it counts as the base. The same rule as wobble() in assets/board.js; tests/quick-deals.py holds them together."""
+    v = x.get(k, 0)
+    return b if k in ("HP", "MP", "AVOID") and b > 0 and x.get(k + "_b", b) == b and abs(v - b) <= max(1, math.ceil(b * 0.12)) else v
+
+
 def quick_rolls(it, rows, sold, now):
     """Equipment deals the board hasn't been rebuilt for yet (Dec 22 2026). The board prices each copy's own line and
     lists the deals on it (rd), but only when it is rebuilt, so an equipment deal reached members 6 minutes after its scan
     on average. This holds a new listing against the same lines, saved with the last board (hl: price, slots left, scrolls
     passed, stats), and gives back entries in rd's shape for the same checks. It answers only when there is no doubt: an
     exact read by the partner or a checked FM Watcher read, slots and passed scrolls read, and every stat that can tell
-    this item's lines apart (hb, with its base) equal to exactly one line. Anything else waits for the board, as before.
+    this item's lines apart (hb, with its base; at_base) equal to exactly one line. Anything else waits for the board, as before.
     rows: this item's fresh open shop rows as (scanner, row, exact)."""
     base, out = it.get("hb"), []
     if not isinstance(base, dict): return out
@@ -1268,7 +1275,7 @@ def quick_rolls(it, rows, sold, now):
         # a stat with no line in the popup is 0 where the item doesn't come with it, and a missed read where it does
         if any(not isinstance(x.get(k, None if b else 0), int) for k, b in base.items()): continue
         fit = [e for e in it.get("hl") or [] if len(e) > 4 and e[1] == x["SLOTS"] and e[2] == x["UP"]
-               and all(x.get(k, 0) == (e[3] or {}).get(k, b) for k, b in base.items())]
+               and all(at_base(k, x, b) == (e[3] or {}).get(k, b) for k, b in base.items())]
         if len(fit) != 1: continue
         price, left, up, _, m = fit[0]
         out.append({"s": r.get("s"), "p": u, "q": 1, "g": m.get("g"), "slots": left, "up": up, "line": m.get("k"), "typ": price, "n": m.get("n"),
