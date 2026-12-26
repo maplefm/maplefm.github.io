@@ -160,7 +160,7 @@
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2026-12-26T00:12:30Z",
+  "at": "2026-12-26T02:21:04Z",
   "obs": {
    "newest": "3.1",
    "patch": "3.1.0",
@@ -173,40 +173,8 @@
    ]
   }
  },
- "rev": 135,
+ "rev": 136,
  "runs": [
-  {
-   "attempt": 1,
-   "commit": "0fbb439bcee8",
-   "duration_ms": 780,
-   "error": null,
-   "events": [],
-   "evidence": {
-    "changes": [],
-    "found": [],
-    "newest": "1.2",
-    "patch": "3.0.0",
-    "probes": 15,
-    "requests": 17,
-    "unknown": [],
-    "versions": [
-     "1",
-     "1.2"
-    ]
-   },
-   "finished": "2026-12-20T22:53:11Z",
-   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
-   "intervention": false,
-   "job": "gamefiles",
-   "partial": false,
-   "retries": 0,
-   "run_id": "gamefiles:2026-12-20T22:1",
-   "shadow": true,
-   "slot": "2026-12-20T22",
-   "started": "2026-12-20T22:53:11Z",
-   "status": "succeeded",
-   "verified": "version list and every probe read"
-  },
   {
    "attempt": 1,
    "commit": "828b1b0c3cfb",
@@ -2311,8 +2279,42 @@
    "started": "2026-12-26T00:12:30Z",
    "status": "succeeded",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "901d9d20c0d3",
+   "duration_ms": 137,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "3.1",
+    "patch": "3.1.0",
+    "probes": 0,
+    "requests": 2,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2",
+     "3.0",
+     "3.1"
+    ]
+   },
+   "finished": "2026-12-26T02:21:04Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2026-12-26T02:1",
+   "shadow": true,
+   "slot": "2026-12-26T02",
+   "started": "2026-12-26T02:21:04Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2026-12-26T00:12:30Z"
+ "updated": "2026-12-26T02:21:04Z"
 }
