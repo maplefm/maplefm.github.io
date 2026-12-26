@@ -6472,7 +6472,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // was: per trade a sum of what both sides had, or 1 when only its id is known
     var same = function (t) { return was[t.id] === sumOf(J(t)); }, known = function (t) { return typeof was[t.id] === "string"; };
     // nothing but the world is new in it: the answer is given for all trades at once, and doesn't bring back one deleted elsewhere
-    var world = function (t) { var o = Object.assign({}, t); delete o.w; return known(t) && ["", "Windia", "Zenith"].some(function (w) { return was[t.id] === sumOf(J(w ? Object.assign({}, o, { w: w }) : o)); }); };
+    var world = function (t) { var o = Object.assign({}, t); delete o.w; return same(t) || known(t) && [o, Object.assign({}, t, { w: "Windia" }), Object.assign({}, t, { w: "Zenith" })].some(function (x) { return was[t.id] === sumOf(J(x)); }); };
     var l = mine.map(function (t) {
       var a = there[t.id];
       if (!a) {   // deleted there, or new here

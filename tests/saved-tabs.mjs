@@ -74,7 +74,7 @@ const OLDER = [["o1", A], ["o2", B], ["o3", C]].map(([id, i], k) => ({ id, i, si
 const answer = (p, v) => p.evaluate((v) => [...document.querySelectorAll("#pos-world button")].find((x) => x.textContent === v).click(), v), asks = (p) => p.evaluate(() => { const e = document.getElementById("pos-world"); return e && !e.hidden ? e.innerText.replace(/\s+/g, " ") : ""; });
 const mine = async (p) => worlds(await p.evaluate(() => JSON.parse(localStorage.getItem("fm-trades") || "[]"))), theirs = async (rig) => worlds(JSON.parse((await read(rig)).settings["fm-trades"]));
 const back = async (st, p, want) => { st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); for (let i = 0; i < 100 && (await mine(p)) !== want; i++) await wait(250); await wait(1000); };
-async function older() { const rig = await rigOf(), s1 = { who: "member" }, s2 = { who: "member" }, c1 = await browser(rig, s1), c2 = await browser(rig, s2); await put(rig, { "fm-trades": J(OLDER) }); return { rig, s1, s2, p1: await open(c1), p2: await open(c2) }; }
+async function older(list = OLDER) { const rig = await rigOf(), s1 = { who: "member" }, s2 = { who: "member" }, c1 = await browser(rig, s1), c2 = await browser(rig, s2); await put(rig, { "fm-trades": J(list) }); return { rig, s1, s2, p1: await open(c1), p2: await open(c2) }; }
 
 const CASES = {
   // two devices give two answers: one counts for all trades, and no page goes on naming the other
@@ -92,6 +92,9 @@ const CASES = {
       ok("answered on a list that still had a trade deleted elsewhere: it stays deleted", (await mine(p1)) === want && (await mine(p2)) === want && (await theirs(rig)) === want, [await mine(p1), await mine(p2), await theirs(rig)]); }
     { const { rig, s1, p1, p2 } = await older(); s1.mode = "off"; await untrade(p1, C); await wait(500); await answer(p2, "Windia"); await wait(PUSH); s1.mode = ""; await again(p1); await again(p2);
       ok("deleted without a connection while the other device answers: it stays deleted", (await mine(p1)) === want && (await mine(p2)) === want && (await theirs(rig)) === want, [await mine(p1), await mine(p2), await theirs(rig)]); }
+    // My Items writes a sale's purchases after its world
+    { const L = OLDER.map((t) => ({ ...t, w: "Windia", x: { str: 1 } })), { rig, s2, p1, p2 } = await older(L); s2.mode = "off"; await untrade(p1, C); await wait(PUSH); await trade(p2, "Dark Shadow"); await wait(500); const w2 = "Dark Shadow:Windia," + want; await back(s2, p2, w2); await again(p1);
+      ok("a trade that was not changed at all stays deleted, wherever its world stands in it", (await mine(p1)) === w2 && (await mine(p2)) === w2 && (await theirs(rig)) === w2, [await mine(p1), await mine(p2), await theirs(rig)]); }
   },
   // the reviewer's case in one browser: a tab from before the update, still showing the old lists, then used
   async oldtab() {
