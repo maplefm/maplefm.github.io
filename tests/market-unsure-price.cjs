@@ -50,7 +50,7 @@ const phone = Object.assign({ viewport: { width: 390, height: 844 }, hasTouch: t
     const g = await text(p, "#l=00000000a4", "main"); ok(n + "the gloves' own page sets no typical price beside them and doesn't judge", /Work Gloves/.test(g) && !/Typical/.test(g) && !JUDGED.test(g), g);
     const one = await text(p, "#l=00000000a1", "main"); if (SHOTS) await p.screenshot({ path: SHOTS + "/listing-" + vn + (marked ? "-marked" : "") + ".png" });
     ok(n + "the listing says so", marked ? /unclear right now/.test(one) && !/50% under/.test(one) : /50% under/.test(one) && !/unclear/.test(one), one);
-    await p.goto("about:blank"); await p.goto("https://maplefm.gg/market.html#new=Power%20Elixir"); await p.waitForTimeout(1300);
+    await p.goto("about:blank"); await p.goto("https://maplefm.gg/market.html#new=Power%20Elixir"); await p.waitForTimeout(1300); await p.click(".wsw label:has-text('Windia')"); await p.waitForTimeout(200);
     const form = await p.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
     ok(n + "the sell form", marked ? /typical price is unclear right now/.test(form) && !/Typical on the board/.test(form) : /Typical on the board: 1M/.test(form), form);
     ok(n + "no script errors", !p.errs.length, p.errs); await p.context().close();
