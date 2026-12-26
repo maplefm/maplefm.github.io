@@ -23,7 +23,9 @@ const missed = [];
 // data/ files that are part of the site itself (shipped in this repository, not recorded market data). The equipment card
 // (assets/equip-view.js, PR 969) loads the registry from here; without this a pack made before it could not answer.
 // files the site serves from this checkout (newer than any recorded pack): the B1 equipment card and what it reads
-const SITE_FILES = ["data/equip-registry.json", "data/equip-rolls.public.json", "assets/equip-b1.js", "assets/equip-b1.css", "assets/equip-roll.js"];
+// data/sitesearch.json: the site search index (names, levels, maps and drops, no prices), built with the pages; a pointer
+// that rests over a search box loads it, so any page test may ask for it
+const SITE_FILES = ["data/equip-registry.json", "data/equip-rolls.public.json", "data/sitesearch.json", "assets/equip-b1.js", "assets/equip-b1.css", "assets/equip-roll.js"];
 const SITE_TYPE = { json: "application/json", js: "text/javascript", css: "text/css" };
 // data files the page started reading after a pack was recorded. Replaying a pack made before that day, the faithful answer
 // is the one the live site gave then: the file did not exist (404), which the page must handle. Not counted as a miss.
