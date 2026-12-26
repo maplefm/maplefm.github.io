@@ -526,6 +526,12 @@
     var v = NPCID[id]; if (!(v > 1)) return 0;
     return (DBIDS[String(name).toLowerCase()] || []).some(function (o) { return NPCID[o] > 1 && NPCID[o] !== v; }) ? 0 : v;
   }
+  // The lowest that is certain for a name when nobody can tell which of its items it is, 0 when one of them has no price.
+  function vendorLow(name) {
+    var ids = DBIDS[String(name).toLowerCase()] || [], low = ids.length ? Infinity : 0;
+    ids.forEach(function (o) { low = Math.min(low, NPCID[o] > 1 ? NPCID[o] : 0); });
+    return low;
+  }
   function vendor(name) { return VEND[String(name).toLowerCase()] || 0; }
   // Cash Shop prices in NX (data/nx_prices.json, from Nexon's shop update). With the typical meso sale of the same
   // items this gives the going rate: how many mesos a thousand NX fetches on the Free Market.
@@ -1707,6 +1713,15 @@
       if (!fit) return false;
       l.p *= fit; l.u *= fit; l.scaled = fit; return true;
     });
+    // Far under what an NPC pays (Dec 2026: "Sells for 1" on a Blue-Ribboned Giftbox that an NPC buys for 75). Most
+    // prices like that are a misread, a stack read as one, or a joke; a few are real sales, and those go too.
+    // NPC_FLOOR 0.5 leaves sales and asks strictly under half the NPC price out of every price (exactly half
+    // still counts); an item left with none has no price. It runs after trade chat's k/m scaling above, on the price of
+    // one (a stack by its price each, stars and bullets by the set), and only on what the board shows: the scans
+    // themselves are kept as they came in. When two items share a name (Maplemas Wreath: an ornament, and a Cash Shop hat
+    // no NPC buys) nobody can tell which was sold, so the lowest price counts, and none if one of them has none.
+    var NPC_FLOOR = 0.5;
+    if (NPC_FLOOR) L = L.filter(function (l) { var v = vendorLow(l.i); return !(v && l.u < v * NPC_FLOOR); });
     // One shop, two spellings: the reader sometimes adds or drops a letter at the start or end of a name
     // ("sDububelly" for "Dububelly"). Two names that differ by one edge letter and were seen with the same
     // item at the same price within 6 hours are the same seller, so the rarer spelling joins the commoner one.
