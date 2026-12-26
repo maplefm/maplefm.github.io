@@ -34,7 +34,7 @@ h2{font-size:1.05rem;margin:0 0 4px}
 .btn.pri:hover{background:var(--acc2)}
 .btn.sm{padding:5px 12px;min-height:32px;font-size:.88rem}
 .btn:disabled{opacity:.5;cursor:default}
-.btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,.go:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,.go:focus-visible,h1:focus-visible,.note h3:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px;min-width:0}
 .card.wait{border-style:dashed;color:var(--mut)}.card.gone,.msg.gone{border-color:var(--bad)}.card.gone h2,.msg.gone b{color:var(--bad)}.msg.gone .row3{margin-top:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
@@ -48,6 +48,19 @@ h2{font-size:1.05rem;margin:0 0 4px}
 .needs li:first-child{border-top:0}
 .needs .tx{flex:1;min-width:0}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+.ico{flex:none;width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:.72rem;font-weight:800;line-height:1}
+.ico.ok{background:var(--okbg);color:var(--ok)}.ico.warn{background:var(--warnbg);color:var(--warn)}.ico.bad{background:var(--badbg);color:var(--bad)}.ico.mut{background:var(--bg);color:var(--mut)}
+.state{display:flex;gap:14px;align-items:center}.state .ico{width:36px;height:36px;font-size:1.1rem}
+.state b{display:block;font-size:1.22rem;line-height:1.25;text-wrap:balance}.state .sub{margin:2px 0 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr));gap:16px;margin-bottom:16px}.two>.card{margin:0}
+.health{list-style:none;margin:6px 0 0;padding:0}.health li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.health li:first-child{border-top:0}
+.health b{font-weight:600}.health .t{flex:1 1 auto;min-width:0;text-align:right;color:var(--mut);font-size:.9rem}.health .n{flex:1 0 100%;padding-left:30px;color:var(--mut);font-size:.88rem;overflow-wrap:anywhere}.health .n.w{color:var(--fg);font-size:.94rem;margin-top:2px}
+.sect{font-size:.95rem;margin:20px 0 10px;padding-top:14px;border-top:2px solid var(--line)}.sect:first-child{margin-top:4px;padding-top:0;border-top:0}
+.earlier .note{margin-left:14px}
+.health .way{margin:6px 0 2px 30px}.note{scroll-margin-top:72px}
+summary.sect{cursor:pointer;color:var(--fg);font-size:.95rem}.note .btn{max-width:100%}
+@media (max-width:820px){.tiles{grid-template-columns:1fr 1fr}.tile{padding:12px 13px;display:flex;flex-direction:column}.tile b{font-size:1.35rem}.tile span,.tile small{overflow-wrap:anywhere}}@media (max-width:300px){.tiles{grid-template-columns:1fr}}
+@media (min-width:640px) and (max-width:820px){.goto{display:none}}@media (max-width:820px){.note summary,details.shut>summary{padding:12px 0}details.shut>summary.sect{margin:12px 0 0}.health .way,.needs .btn,.note .btn{min-height:44px}}
 .calm{display:flex;gap:10px;align-items:center;color:var(--ok);font-weight:650}
 .scroll{overflow-x:auto;margin:0 -4px}
 table{border-collapse:collapse;width:100%;font-size:.92rem}
@@ -121,7 +134,7 @@ details.more>summary::-webkit-details-marker{display:none}
 <div class="shell" id="app" hidden>
   <nav class="side" id="side" aria-label="Admin sections"></nav>
   <main class="main">
-    <div class="top"><h1 id="title"></h1><span class="sub" id="fresh" style="margin:0"></span><button class="btn" id="reload" type="button">Refresh</button><a class="btn" href="/">Back to the site</a></div>
+    <div class="top"><h1 id="title"></h1><span class="sub" id="fresh" style="margin:0"></span><button class="btn" id="reload" type="button">Refresh</button><a class="btn" href="/">Back to the Site</a></div>
     <div id="view"></div>
   </main>
 </div>
@@ -165,25 +178,85 @@ details.more>summary::-webkit-details-marker{display:none}
   }
   function card(title, sub) { var c = el("section", "card"); if (title) c.appendChild(el("h2", null, title)); if (sub) c.appendChild(el("p", "sub", sub)); return c; }
 
+  // ---------------------------------------------------------------- Health: the site's own health check, read from its public file
+  var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/watchdog.json", W = null, WERR = "", WON = false;
+  var ICO = { ok: ["ok", "\u2713", "Fine"], warn: ["warn", "!", "Look"], bad: ["bad", "!", "Urgent"], info: ["mut", "i", "For Information"], off: ["mut", "\u2013", "Not Known"] };
+  function ico(k) { var x = ICO[k], i = el("span", "ico " + x[0], x[1]); i.setAttribute("role", "img"); i.setAttribute("aria-label", x[2]); return i; }
+  var AREAS = ["Prices", "Website and Sign-In", "Mega Deals and Discord", "Backups", "Automatic Jobs"];
+  // check: [area, bad = urgent, warn = look, info = nothing to do; what is wrong, what players notice]. A check with no line here is still shown, never dropped
+  var CHECKS = {
+    "fresh prices": [0, "bad", "Prices are late", "Players see older prices, with their age."], "price data": [0, "bad", "The price data can't be read", "Some prices may be old or missing."],
+    "windia listings": [0, "warn", "No new listings from Windia", "Windia prices get older."], "zenith listings": [0, "warn", "No new listings from Zenith", "Zenith prices get older."],
+    "price board": [1, "bad", "The price board won't load", "Players can't open the main page."], "!price (api.maplefm.gg)": [1, "bad", "The server isn't answering", "Sign-in, saves and !price may not work."],
+    "board on a phone": [1, "bad", "The board isn't working on phones", "Players on a phone may not see prices."], "board on a desktop": [1, "bad", "The board isn't working on computers", "Players on a computer may not see prices."],
+    "board in a browser": [1, "bad", "The board isn't working in a browser", "Players may not see prices."], "server-built board": [1, "warn", "The board is slow to open", "The main page opens more slowly."], "visitors' browsers": [1, "warn", "Pages crash for some visitors", "Some visitors see a broken page."],
+    "mega deals list": [2, "warn", "The Mega Deals list has a problem", "Members may miss a deal."], "discord feeds": [2, "warn", "Discord posts are late or refused", "Posts may be missing in Discord."], "discord feeds: posts": [2, "warn", "Discord refused some posts", "Some posts are missing in Discord."],
+    "accounts backup": [3, "bad", "The account backup is late or damaged", "Nothing."], "private archive": [3, "warn", "The private archive has a problem", "Nothing."], "ledger vs backup": [3, "warn", "The sales record and its backup don't match", "Nothing."],
+    "scanner health": [4, "info", "A scanner is quiet or reads badly", "Nothing. Doubtful reads are held back."],
+    "jobs still failing": [4, "warn", "A job keeps failing", "Nothing so far."], "jobs on schedule": [4, "warn", "A job is late", "Nothing so far."], "weekly fact check": [4, "warn", "The weekly fact check couldn't finish", "Nothing."],
+    "scheduled jobs": [4, "info", "A test or job needed a second try", "Nothing."], "search basics": [4, "info", "The search check found something", "Nothing."] };
+  function about(c) { return CHECKS[String(c.name).toLowerCase()] || (/^status \d+|missing '|^loads/.test(c.detail || "") ? [1, "warn", c.name + " doesn't open", "Players can't open that page."] : [4, "warn", "Check failing: " + c.name, ""]); }
+  function staleW() { return !W || Date.now() / 1000 - W.at > 10800; }   // it runs about every 15 minutes; after 3 hours nobody knows
+  function areas() { return AREAS.map(function (n, i) { var o = { name: n, level: "off", bad: [] }; W.checks.forEach(function (c) { var a = about(c); if (a[0] !== i) return; if (o.level === "off") o.level = "ok"; if (c.ok || a[1] === "info") return; o.bad.push([a[2], a[3], c.detail || "", String(c.name).toLowerCase()]); if (o.level !== "bad") o.level = a[1]; }); return o; }); }
+  function health() {
+    WON = true; var c = window.AbortController ? new AbortController() : null, stop = c && setTimeout(function () { c.abort(); }, 2e4);
+    return fetch(LIVE + "?b=" + Math.floor(Date.now() / 6e4), { cache: "no-store", signal: c ? c.signal : undefined }).then(function (r) { if (!r.ok) throw new Error("error " + r.status); return r.json(); })
+      .then(function (j) { if (!j || typeof j.at !== "number" || !Array.isArray(j.checks) || !j.checks.length || !j.checks.every(function (c) { return c && c.name && typeof c.ok === "boolean"; })) throw new Error("its report can't be read"); if (j.at > Date.now() / 1000 + 600) throw new Error("its report has a time that can't be right"); W = j; WERR = ""; }).catch(function (e) { WERR = e.name === "AbortError" ? "no answer" : e.name === "TypeError" ? "no connection" : e.message; })
+      .then(function () { clearTimeout(stop); WON = false; });
+  }
+  function healthIn() { if ($("app").hidden) return; if (CUR === "home" || (CUR === "inbox" && FEED && !document.querySelector("#view details[open]"))) render(); }
+  // the newest message about a trouble holds what happens next: one press away
+  function told(a) {
+    var m = FEED.items.filter(function (x) { return (names(x) || []).some(function (n) { return a.bad.some(function (b) { return b[3] === n; }); }); })[0];
+    if (!m) return el("span", "n", "None of the newest messages is about this yet.");
+    var b = el("button", "btn sm way", "See the Message"); b.type = "button"; b.setAttribute("aria-label", "See the Message: " + a.bad[0][0]);
+    b.onclick = function () { go("inbox"); var h = document.querySelector('#view [data-m~="' + m.id + '"] h3'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); h.closest(".note").scrollIntoView({ block: "start" }); } }; return b;
+  }
+  function healthCard() {
+    var c = card("Health"); if (!W && !WERR) { c.className += " wait"; c.appendChild(el("p", "sub", "Loading")); return c; }
+    if (!W) { c.className += " gone"; c.appendChild(el("p", "sub", "Not available: " + WERR + ". This doesn't say whether something is wrong.")); var b = el("button", "btn sm", "Try Again"); b.type = "button"; b.onclick = function () { b.disabled = true; b.textContent = "Trying"; health().then(healthIn); }; c.appendChild(b); return c; }
+    var old = staleW(), u = el("ul", "health"); c.appendChild(el("p", "sub", (old ? "Not known now. The last check was " : "Checked ") + ago(W.at) + (WERR ? ". It could not be read again just now." : "")));
+    var l = areas(), good = l.filter(function (a) { return a.level === "ok"; }), dim = l.filter(function (a) { return a.level === "off"; });
+    if (!old) l.filter(function (a) { return a.bad.length; }).sort(function (a, b) { return (b.level === "bad") - (a.level === "bad"); }).forEach(function (a) {
+      var li = el("li"); add(li, ico(a.level), el("b", null, a.name), el("span", "t", a.bad.length > 1 ? a.bad.length + " problems" : ""));
+      a.bad.forEach(function (x) { add(li, el("span", "n w", x[0]), el("span", "n", (x[1] ? x[1].replace(/^Nothing/, "Players notice nothing") + " " : "") + "The check says: " + x[2])); });
+      if (FEED) li.appendChild(told(a)); u.appendChild(li); });
+    if (old || good.length) u.appendChild(add(el("li"), ico(old ? "off" : "ok"), el("b", null, old ? "Not Known" : good.length === l.length ? "Everything Works" : "Working"), el("span", "n", (old ? l : good).map(function (a) { return a.name; }).join(", "))));
+    if (!old && dim.length) u.appendChild(add(el("li"), ico("off"), el("b", null, "Not Known"), el("span", "n", dim.map(function (a) { return a.name; }).join(", ") + ". The last check didn't look at " + (dim.length === 1 ? "it." : "them."))));
+    var info = old ? [] : W.checks.filter(function (c) { return !c.ok && about(c)[1] === "info"; });
+    if (info.length) u.appendChild(add(el("li"), ico("info"), el("b", null, "Nothing to Do"), el("span", "n", info.map(function (c) { return about(c)[2]; }).join(". ") + ".")));
+    c.appendChild(u); return c;
+  }
+  // player reports that came since the inbox was last opened on this device
+  function reports() { if (!FEED || FKIND) return 0; var s = seenId(); return FEED.items.filter(function (x) { return x.kind === "report" && x.id > s; }).length; }
+  // one line that answers "is all well, and does anything need me". It never says "all is well" about a part it couldn't read
+  function stateBar() {
+    var known = W && !staleW(), l = known ? areas() : [], bad = l.filter(function (a) { return a.level === "bad"; }), warn = l.filter(function (a) { return a.level === "warn"; }), dim = l.filter(function (a) { return a.level === "off"; }), n = O ? O.needs.length + (reports() ? 1 : 0) : -1;
+    var need = n < 0 ? (OERR ? "What needs you can't be read." : "What needs you is on its way.") : (n ? n + (n === 1 ? " thing needs" : " things need") + " you." : bad.length || warn.length ? "" : "Nothing needs you.") + (OMISS && (n || !(bad.length || warn.length)) ? " That was " + ago(OAT / 1000) + "." : "") + (FEEDERR && !FEED ? " The inbox can't be read." : "");
+    var say = known ? (bad.length ? "Something is wrong." : warn.length ? "The site works, with " + (warn.length === 1 ? "one thing" : warn.length + " things") + " to look at." : dim.length ? "What was checked works, but not everything was checked." : "Everything works.") : !W && !WERR ? "Checking the site." : "The site's health isn't known right now.";
+    var s = el("section", "card state"); s.setAttribute("role", "status"); return add(s, ico(bad.length ? "bad" : known && !warn.length && !dim.length && !n && !OMISS && !FEEDERR ? "ok" : known || W || WERR ? "warn" : "off"), add(el("div"), el("b", null, (say + " " + need).replace(/ +/g, " ").trim()), bad.length || warn.length ? el("p", "sub", bad.concat(warn).map(function (a) { return a.name; }).join(", ")) : null));
+  }
+
   // ---------------------------------------------------------------- Home
   function vHome(v) {
+    v.appendChild(stateBar()); var two = el("div", "two"); v.appendChild(two);
+    if (!O) { two.appendChild(OERR ? gone(OERR, load) : waits("Adding up every account and this week's credits. The other tabs already work.")); two.appendChild(healthCard()); vGo(v); return; }
     var c = O.counts, pv = O.preview, tiles = el("div", "tiles");
     function tile(label, big, small, tab) { var t = el("button", "tile"); t.type = "button"; add(t, el("small", null, label), el("b", null, big), el("span", null, small)); t.onclick = function () { go(tab); }; tiles.appendChild(t); }
-    tile("To send in game now", String(c.toSend), c.toSend ? M(c.toSendMesos) + " mesos claimed" : "No claimed pay waiting", "pay");
+    tile("To Send in Game Now", String(c.toSend), c.toSend ? M(c.toSendMesos) + " mesos claimed" : "No claimed pay waiting", "pay");
     var pvN = pv.rows.filter(function (r) { return r.status !== "rolled"; });
-    tile("Next payday", O.nextPayday ? new Date(O.nextPayday * 1000).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "Friday", pv.rows.length ? pvN.length + " claims, " + M(pvN.reduce(function (t, r) { return t + r.mesos; }, 0)) + " mesos" : (pv.note || "Nothing to pay yet"), "pay");
-    tile("Scanners set up", c.ready + " of " + c.linked, "finished all 3 setup steps", "scanners");
-    tile("This week's credits", N(O.week ? O.week.credits : 0), O.week ? "week of " + wk(O.week.start) : "", "scanners");
-    v.appendChild(tiles);
-    var n = card("Needs you", O.needs.length ? null : null);
-    if (!O.needs.length) n.appendChild(add(el("div", "calm"), el("span", null, "Nothing is waiting on you.")));
-    else { var ul = el("ul", "needs"); O.needs.forEach(function (x) { var li = el("li"), b = el("button", "btn sm", "Open"); b.type = "button"; b.onclick = function () { go(x.tab); }; add(li, el("span", "dot"), el("span", "tx", x.text), b); ul.appendChild(li); }); n.appendChild(ul); }
-    v.appendChild(n);
+    tile("Next Payday", O.nextPayday ? new Date(O.nextPayday * 1000).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "Friday", pv.rows.length ? pvN.length + " claims, " + M(pvN.reduce(function (t, r) { return t + r.mesos; }, 0)) + " mesos" : (pv.note || "Nothing to pay yet"), "pay");
+    tile("Scanners Set Up", c.ready + " of " + c.linked, "finished all 3 setup steps", "scanners");
+    tile("This Week's Credits", N(O.week ? O.week.credits : 0), O.week ? "week of " + wk(O.week.start) : "", "scanners");
+    var n = card("Needs You", null), R = reports(), list = O.needs.concat(R ? [{ tab: "inbox", text: R + (R === 1 ? " new player report" : " new player reports") }] : []);
+    if (!list.length) n.appendChild(add(el("div", "calm"), el("span", null, FEED ? "No claims, scanners or new reports are waiting." : "No claims or scanners are waiting." + (FEEDERR ? " The inbox can't be read." : ""))));
+    else { var ul = el("ul", "needs"); list.forEach(function (x) { var li = el("li"), b = el("button", "btn sm", "Open"); b.type = "button"; b.setAttribute("aria-label", "Open: " + x.text); b.onclick = function () { go(x.tab); }; add(li, el("span", "dot"), el("span", "tx", x.text), b); ul.appendChild(li); }); n.appendChild(ul); }
+    add(two, n, healthCard()); v.appendChild(tiles);
     vGo(v);
   }
   function vGo(v) {
-    var q = card("Go to", null), g = el("div", "tools");
-    [["pay", "Pay", "Send claimed mesos, see Friday's payday and the pay log."], ["scanners", "Scanners", "Who is set up, who is stuck, and this week's credits."]].concat((HUB.tabs || []).map(function (t) { return [t.id, t.title, t.blurb]; })).forEach(function (x) {
+    var q = card("Go To", null), g = el("div", "tools"); q.className += " goto";
+    [["pay", "Pay", "Send claimed mesos, see Friday's payday and the pay log."], ["scanners", "Scanners", "Who is set up, who is stuck, and this week's credits."]].concat((HUB.tabs || []).map(function (t) { return [t.id, tc(t.title), t.blurb]; })).forEach(function (x) {
       var b = el("button", "go"); b.type = "button"; add(b, el("b", null, x[1]), el("small", null, x[2])); b.onclick = function () { go(x[0]); }; g.appendChild(b); });
     q.appendChild(g); v.appendChild(q);
   }
@@ -298,7 +371,7 @@ details.more>summary::-webkit-details-marker{display:none}
     reps.forEach(function (it) { var c = card(it.name, it.what), holder = el("div"), b = el("button", "btn sm", "Refresh"); b.type = "button"; b.onclick = function () { report(holder, it.report); }; add(c, b, holder); v.appendChild(c); report(holder, it.report); });
   }
   // ---------------------------------------------------------------- Inbox: every message the server has for the owner
-  var FEED = null, FEEDAT = 0, FMISS = false, FEEDERR = "", FEEDON = false, FKIND = "", RUNS = null;
+  var FEED = null, FEEDAT = 0, FMISS = false, FEEDERR = "", FEEDON = false, FKIND = "", RUNS = null, WAS = null, ALL = null;   // WAS: the newest message seen before this visit
   function seenId() { try { return Number(localStorage.getItem("adm-feed-seen")) || 0; } catch (e) { return 0; } }
   function newCount() { if (!FEED || FKIND) return 0; var s = seenId(); return FEED.items.filter(function (x) { return x.id > s; }).length; }
   function whoIs(id) { var r = ((O && O.scanners) || []).filter(function (x) { return String(x.acct) === String(id); })[0]; return r ? "@" + r.who : "a Discord user"; }
@@ -319,18 +392,27 @@ details.more>summary::-webkit-details-marker{display:none}
     });
     return holder;
   }
-  function kindName(id) { var k = ((FEED && FEED.kinds) || []).filter(function (x) { return x.id === id; })[0]; return k ? k.name : id; }
+  function tc(t) { return String(t).replace(/[A-Za-z][^\s]*/g, function (w, i) { return i && /^(a|an|and|at|by|for|in|of|on|or|the|to|with)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1); }); }
+  function kindName(id) { var k = ((FEED && FEED.kinds) || []).filter(function (x) { return x.id === id; })[0]; return k ? tc(k.name) : id; }
   function note(x) {
     var n = el("article", "note"), h = el("header");
-    add(h, el("h3", null, x.title || kindName(x.kind)), pill(kindName(x.kind)), pill(x.pinged ? "Sent to Discord" : "Admin only", x.pinged ? "ok" : "mut"), el("time", null, when(x.t)));
+    add(h, el("h3", null, x.title || kindName(x.kind)), pill(kindName(x.kind)), pill(x.pinged ? "Sent to Discord" : "Admin Only", x.pinged ? "ok" : "mut"), el("time", null, when(x.t)));
     n.appendChild(h);
     if (x.description) n.appendChild(md(el("p"), x.description));
     var box = n;
-    if (x.fields.length > 2) { box = el("details"); box.appendChild(el("summary", null, "Show all " + x.fields.length + " sections")); n.appendChild(box); }
+    if (x.fields.length > 2) { box = el("details"); box.appendChild(el("summary", null, "Show All " + x.fields.length + " Sections")); n.appendChild(box); }
     x.fields.forEach(function (f) { var d = el("div", "f"); add(d, el("b", null, f.name), md(el("p"), f.value)); box.appendChild(d); });
     if (x.url) { var a = el("a", "btn sm", "Open"); a.href = x.url; a.target = "_blank"; a.rel = "noopener"; n.appendChild(a); }
     return n;
   }
+  // Repeats of one trouble stand together, the newest on top. The health check's own messages name the checks that fail
+  function names(x) { var f = x.footer === "Watchdog" && x.fields.filter(function (f) { return f.name === "What's wrong"; })[0]; return f ? (f.value.match(/\*\*[^*]+\*\*(?=:)/g) || []).map(function (s) { return s.slice(2, -2).toLowerCase(); }).sort() : null; }
+  function wrongs(x) { var f = x.fields.filter(function (f) { return f.name === "What's wrong"; })[0]; return f.value.split("\n").map(function (l) { var m = /^\*\*([^*]+)\*\*: ?(.*)$/.exec(l); return m && about({ name: m[1], detail: m[2] })[2]; }).filter(Boolean); }
+  function key(x) { var n = names(x); return n && n.length ? "check:" + n.join("|") : /^(alert|morning|morning-flag|scanners|weekly)$/.test(x.kind) ? x.kind + ":" + x.title : x.kind + ":" + x.id; }
+  // still a problem? A failing check is over once the newest health check, made after the message, passes it by name. Without one it stays up
+  function over(x) { var n = names(x); if (!n || !n.length || staleW() || W.at < x.t) return false; return n.every(function (m) { return W.checks.some(function (c) { return c.ok && String(c.name).toLowerCase() === m; }) && !W.checks.some(function (c) { return !c.ok && String(c.name).toLowerCase() === m; }); }); }
+  function plain(x) { return !/^(alert|report|morning-flag)$/.test(x.kind) || (x.kind === "morning-flag" && FEED.items.some(function (y) { return y.id > x.id && /^morning/.test(y.kind); })) || (x.kind === "alert" && x.footer === "Watchdog" && (!names(x) || (names(x).length > 0 && names(x).every(function (n) { return (CHECKS[n] || [])[1] === "info"; })))); }
+  function groups(items) { var by = {}, out = []; items.forEach(function (x) { var k = "k" + key(x); if (by[k]) by[k].push(x); else out.push(by[k] = [x]); }); return out; }
   function feedPath(before) { var q = []; if (FKIND) q.push("kind=" + encodeURIComponent(FKIND)); if (before) q.push("before=" + before); return "/admin/feed" + (q.length ? "?" + q.join("&") : ""); }
   function runsFor(jobs, done) {
     var files = []; jobs.forEach(function (g) { g.items.forEach(function (i) { if (i.file) files.push(i.file); }); });
@@ -341,41 +423,51 @@ details.more>summary::-webkit-details-marker{display:none}
         .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { var w = j && j.workflow_runs && j.workflow_runs[0]; if (w) RUNS[f] = { at: Math.floor(Date.parse(w.created_at) / 1000), state: w.status === "completed" ? w.conclusion : "running" }; }).catch(function () {});
     })).then(function () { if (Object.keys(RUNS).length) { try { sessionStorage.setItem("adm-runs", JSON.stringify({ at: Date.now(), runs: RUNS })); } catch (e) {} } done(); });
   }
+  function hold(sel) { var b = document.querySelector("#view " + sel); if (!b) return; b.scrollIntoView({ block: "nearest", inline: "nearest" }); if (document.activeElement === document.body) b.focus({ preventScroll: true }); }
   function vInbox(v) {
     if (!FEED) {
       if (FEEDERR) v.appendChild(gone("The server did not answer: " + FEEDERR + ".", function () { FEEDERR = ""; render(); }));
       else { v.appendChild(waits("The newest messages are on their way.")); if (!FEEDON) { FEEDON = true; feed().then(function (j) { FEEDON = false; if (j) { FEED = j; FEEDAT = Date.now(); } if (CUR === "inbox") render(); else side(); }).catch(gate); } }
       return;
     }
-    var top = FEED.items[0]; if (top && !FKIND && top.id > seenId()) { var was = seenId(); try { localStorage.setItem("adm-feed-seen", String(top.id)); } catch (e) {} }
-    var c = card("Messages", "Everything the site would tell you, newest first. Each one says whether it also went to your Discord."), fl = el("div", "filters nowrap"), list = el("div");
-    function chip(id, name) { var b = el("button", "chip", name); b.type = "button"; b.setAttribute("aria-pressed", String(FKIND === id)); b.onclick = function () { FKIND = id; call(feedPath()).then(function (j) { FEED = j; FEEDAT = Date.now(); FMISS = false; render(); }).catch(function (e) { toast("Could not load: " + e.message); }); }; return b; }
-    fl.appendChild(chip("", "All")); FEED.kinds.forEach(function (k) { fl.appendChild(chip(k.id, k.name)); });
+    if (WAS == null) WAS = seenId(); if (!FKIND) ALL = FEED;
+    var top = FEED.items[0]; if (top && !FKIND && top.id > seenId()) { try { localStorage.setItem("adm-feed-seen", String(top.id)); } catch (e) {} }
+    var c = card("Messages", "Problems and reports first, then plain updates. The same message again stands under the newest one. Each says whether it also went to your Discord."), fl = el("div", "filters nowrap"), list = el("div");
+    function chip(id, name) { var b = el("button", "chip", name); b.type = "button"; b.setAttribute("aria-pressed", String(FKIND === id)); b.onclick = function () { FKIND = id; call(feedPath()).then(function (j) { if (FKIND !== id) return; FEED = j; FEEDAT = Date.now(); FMISS = false; render(); hold('.chip[aria-pressed="true"]'); }).catch(function (e) { toast("Could not load: " + e.message); }); }; return b; }
+    fl.appendChild(chip("", "All")); FEED.kinds.forEach(function (k) { fl.appendChild(chip(k.id, kindName(k.id))); });
     if (!FEED.items.length) list.appendChild(el("p", "sub", FKIND ? "No messages of this kind yet." : "No messages yet. They start collecting from the first one the site sends."));
-    FEED.items.forEach(function (x) { if (was != null && x.id > was && was > 0) { var n = note(x); n.querySelector("header").insertBefore(pill("New", "warn"), n.querySelector("header").children[1]); list.appendChild(n); } else list.appendChild(note(x)); });
+    var G = groups(FEED.items), now = [], done = [], upd = []; G.forEach(function (g) { (plain(g[0]) ? upd : over(g[0]) ? done : now).push(g); });
+    function part(name, l, none, shut) {
+      if (!l.length && !none) return; var to = list; if (shut) { to = el("details", "shut"); to.appendChild(el("summary", "sect", name)); list.appendChild(to); } else list.appendChild(el("h3", "sect", name)); if (!l.length) list.appendChild(el("p", "sub", none));
+      l.forEach(function (g) {
+        var n = note(g[0]); n.setAttribute("data-m", g.map(function (x) { return x.id; }).join(" ")); var h = n.querySelector("header"), w = names(g[0]) ? wrongs(g[0]) : [], t = h.querySelector("time"); if (w.length) h.querySelector("h3").textContent = w.slice(0, 2).join(". ") + (w.length > 2 ? ". And " + (w.length - 2) + " more" : ""); if (WAS > 0 && g[0].id > WAS) h.insertBefore(pill("New", "warn"), h.children[1]);
+        if (g.length > 1) { h.insertBefore(pill(g.length + " Times", "mut"), t); var d = el("details", "earlier"), sm = el("summary", null, g.length === 2 ? "Show the Earlier One" : "Show the " + (g.length - 1) + " Earlier Ones"); d.appendChild(sm); d.ontoggle = function () { if (d.open && d.children.length === 1) g.slice(1).forEach(function (x) { d.appendChild(note(x)); }); }; n.appendChild(d); }
+        to.appendChild(n); });
+    }
+    if (FEED.items.length) { part("Problems and Reports", now, FKIND ? "" : "None among these messages."); part("Over: " + (done.length === 1 ? "1 problem" : done.length + " problems") + " that the newest health check passes", done, "", true); part("Updates", upd); }
     add(c, fl, list);
-    if (FEED.more) { var mb = el("button", "btn sm", "Show older"); mb.type = "button"; mb.onclick = function () { mb.disabled = true; var last = FEED.items[FEED.items.length - 1]; call(feedPath(last.id)).then(function (j) { FEED.items = FEED.items.concat(j.items); FEED.more = j.more; render(); }).catch(function (e) { mb.disabled = false; toast("Could not load: " + e.message); }); }; c.appendChild(mb); }
+    if (FEED.more) { var mb = el("button", "btn sm older", "Show Older"); mb.type = "button"; mb.onclick = function () { mb.disabled = true; var f = FEED, last = f.items[f.items.length - 1]; call(feedPath(last.id)).then(function (j) { f.items = f.items.concat(j.items); f.more = j.more; if (CUR !== "inbox" || FEED !== f) return; var y = window.scrollY; render(); window.scrollTo(0, y); if (document.activeElement === document.body) { var n = document.querySelector('#view [data-m~="' + (j.items[0] || last).id + '"] h3'); if (n && n.offsetParent) { n.tabIndex = -1; n.focus({ preventScroll: true }); } else hold(".older"); } }).catch(function (e) { mb.disabled = false; toast("Could not load: " + e.message); }); }; c.appendChild(mb); }
     v.appendChild(c);
 
-    var p = card("Discord pings", "Pick what still DMs you. Anything set to Admin only is kept here and stays out of Discord.");
+    var p = card("Discord Pings", "Pick what still DMs you. Anything set to Admin Only is kept here and stays out of Discord.");
     FEED.kinds.forEach(function (k) {
-      var row = el("div", "prow"), d = el("div"), b = el("button", "btn sm" + (k.quiet ? "" : " pri"), k.quiet ? "Admin only" : "Pings you");
-      add(d, el("b", null, k.name), el("small", null, k.what)); b.type = "button"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", String(!k.quiet)); b.setAttribute("aria-label", k.name + ": ping me on Discord");
-      b.onclick = function () { b.disabled = true; call("/admin/feed/quiet", { kind: k.id, quiet: !k.quiet }).then(function (j) { k.quiet = j.quiet; toast(k.name + (k.quiet ? " now stays in the admin page" : " now pings you on Discord")); render(); }).catch(function (e) { b.disabled = false; toast("Could not save: " + e.message); }); };
+      var row = el("div", "prow"), d = el("div"), b = el("button", "btn sm" + (k.quiet ? "" : " pri"), k.quiet ? "Admin Only" : "Pings You");
+      add(d, el("b", null, kindName(k.id)), el("small", null, k.what)); b.type = "button"; b.setAttribute("data-k", k.id); b.setAttribute("role", "switch"); b.setAttribute("aria-checked", String(!k.quiet)); b.setAttribute("aria-label", kindName(k.id) + ": ping me on Discord");
+      b.onclick = function () { b.disabled = true; call("/admin/feed/quiet", { kind: k.id, quiet: !k.quiet }).then(function (j) { k.quiet = j.quiet; toast(kindName(k.id) + (k.quiet ? " now stays in the admin page" : " now pings you on Discord")); render(); hold('[data-k="' + k.id + '"]'); }).catch(function (e) { b.disabled = false; toast("Could not save: " + e.message); }); };
       add(row, d, b); p.appendChild(row);
     });
     v.appendChild(p);
 
-    var j = card("What runs on its own", "Every scheduled job, and when each last ran."), holder = el("div", "jobs"); j.appendChild(holder); v.appendChild(j);
+    var j = card("What Runs on Its Own", "Every scheduled job, and when each last ran."), holder = el("div", "jobs"); j.appendChild(holder); v.appendChild(j);
     function drawJobs() {
       holder.textContent = "";
       FEED.jobs.forEach(function (g) {
         holder.appendChild(el("h3", null, g.group));
         holder.appendChild(table([
-          { name: "Job", get: function (i) { return el("b", null, i.name); } }, { name: "When", get: function (i) { return i.when; } }, { name: "What it does", wrap: true, get: function (i) { return i.what; } },
-          { name: "Last run", get: function (i) {
+          { name: "Job", get: function (i) { return el("b", null, i.name); } }, { name: "When", get: function (i) { return i.when; } }, { name: "What It Does", wrap: true, get: function (i) { return i.what; } },
+          { name: "Last Run", get: function (i) {
             var r = i.file && RUNS && RUNS[i.file], last = el("span");
-            if (r) add(last, pill(r.state === "success" ? "Ran fine" : r.state === "running" ? "Running" : r.state === "failure" ? "Failed" : r.state === "cancelled" ? "Stopped" : r.state, r.state === "success" ? "ok" : r.state === "failure" ? "bad" : "mut"), document.createTextNode(" " + ago(r.at)));
+            if (r) add(last, pill(r.state === "success" ? "Ran Fine" : r.state === "running" ? "Running" : r.state === "failure" ? "Failed" : r.state === "cancelled" ? "Stopped" : r.state, r.state === "success" ? "ok" : r.state === "failure" ? "bad" : "mut"), document.createTextNode(" " + ago(r.at)));
             else last.textContent = i.file ? (RUNS ? "Could not check" : "Checking") : "";
             return last; } }], g.items));
       });
@@ -426,7 +518,7 @@ details.more>summary::-webkit-details-marker{display:none}
   }
 
   // ---------------------------------------------------------------- shell
-  function tabs() { return [{ id: "home", title: "Home" }, { id: "inbox", title: "Inbox" }, { id: "pay", title: "Pay" }, { id: "scanners", title: "Scanners" }].concat(HUB.tabs || []); }
+  function tabs() { return [{ id: "home", title: "Home" }, { id: "inbox", title: "Inbox" }, { id: "pay", title: "Pay" }, { id: "scanners", title: "Scanners" }].concat((HUB.tabs || []).map(function (t) { return Object.assign({}, t, { title: tc(t.title) }); })); }
   function side() {
     var S = $("side"), had = S.contains(document.activeElement); S.textContent = ""; add(S, add(el("div", "brand", "Club FM"), el("small", null, "Admin")));
     var needs = O ? O.needs : [], nb = { pay: needs.filter(function (x) { return x.tab === "pay"; }).length, scanners: needs.filter(function (x) { return x.tab === "scanners"; }).length, home: 0, inbox: newCount() };
@@ -435,9 +527,9 @@ details.more>summary::-webkit-details-marker{display:none}
   // Home, Pay and Scanners need the overview, which adds up every account. The other tabs don't wait for it.
   function needsO(id) { return id === "home" || id === "pay" || id === "scanners"; }
   function waits(why) { var c = card("Loading", why); c.className += " wait"; return c; }
-  function gone(why, again) { var c = card("Not available", why), b = el("button", "btn", "Try again"); c.className += " gone"; b.type = "button"; b.onclick = again; c.appendChild(b); return c; }
-  function vWait(v, id) {
-    v.appendChild(OERR ? gone(OERR, load) : waits("Adding up every account and this week's credits. The other tabs already work.")); if (id === "home") vGo(v);
+  function gone(why, again) { var c = card("Not Available", why), b = el("button", "btn", "Try Again"); c.className += " gone"; b.type = "button"; b.onclick = again; c.appendChild(b); return c; }
+  function vWait(v) {
+    v.appendChild(OERR ? gone(OERR, load) : waits("Adding up every account and this week's credits. The other tabs already work."));
   }
   // Loading, up to date, old, or not there: beside the title, each with its own word and color. Numbers are old when they are
   // over ten minutes old or a Refresh failed. A tab with neither overview nor inbox in it says nothing.
@@ -445,7 +537,7 @@ details.more>summary::-webkit-details-marker{display:none}
   function stamp() {
     var f = $("fresh"), inb = CUR === "inbox", at = inb ? FEEDAT : OAT, miss = inb ? FMISS : OMISS, old = at && Date.now() - at > 6e5; f.textContent = "";
     if (!inb && !needsO(CUR)) return;
-    if (!at) { if (inb ? FEEDERR : OERR) f.appendChild(pill("Not available", "bad")); else f.textContent = "Loading"; return; }
+    if (!at) { if (inb ? FEEDERR : OERR) f.appendChild(pill("Not Available", "bad")); else f.textContent = "Loading"; return; }
     var a = ago(at / 1000);
     if (BUSY) f.textContent = "Refreshing. These numbers are from " + a; else if (miss || old) f.appendChild(pill((miss ? "Could not refresh. " : "") + "Old numbers, from " + a, "warn")); else f.textContent = "Updated " + a;
   }
@@ -454,14 +546,19 @@ details.more>summary::-webkit-details-marker{display:none}
     var t = tabs().filter(function (x) { return x.id === CUR; })[0] || tabs()[0]; CUR = t.id;
     side(); $("title").textContent = t.id === "home" ? "Today at Club FM" : t.title; stamp();
     var v = $("view"); v.textContent = "";
-    if (!O && needsO(t.id)) vWait(v, t.id); else if (t.id === "home") vHome(v); else if (t.id === "inbox") vInbox(v); else if (t.id === "pay") vPay(v); else if (t.id === "scanners") vScanners(v); else { if (t.blurb) v.appendChild(el("p", "sub", t.blurb)); vTools(v, t); }
+    if (t.id === "home") vHome(v); else if (!O && needsO(t.id)) vWait(v); else if (t.id === "inbox") vInbox(v); else if (t.id === "pay") vPay(v); else if (t.id === "scanners") vScanners(v); else { if (t.blurb) v.appendChild(el("p", "sub", t.blurb)); vTools(v, t); }
   }
-  function go(id) { CUR = id; try { history.replaceState(null, "", "#" + id); } catch (e) {} render(); window.scrollTo(0, 0); }
+  // each tab is a step of its own, so the browser's Back goes to the tab before, not out of the page
+  function go(id) { if (id !== CUR) try { history.pushState(null, "", "#" + id); } catch (e) {} turn(id); window.scrollTo(0, 0); }
+  function turn(id) {
+    if (id !== "inbox" && FKIND) { FKIND = ""; FEED = ALL; }   // Home counts all messages, never only the kind picked in the inbox
+    CUR = id; render(); if (document.activeElement === document.body) { $("title").tabIndex = -1; $("title").focus({ preventScroll: true }); }   // the button that was pressed is gone: go on from the title
+  }
   function fromHash() { var h = (location.hash || "").replace("#", ""); if (/^[a-z]+$/.test(h) && tabs().some(function (x) { return x.id === h; })) CUR = h; }
   // the server didn't answer the first question, so nobody knows yet who is asking: that is not a refused sign-in
   function away(e) {
     if (e.message === "gate") return gate();
-    var w = $("wait"), b = el("button", "btn", "Try again"), a = el("a", "btn", "Sign in again"); w.textContent = ""; w.className = "msg gone"; b.type = "button"; a.href = $("gate").querySelector("a").href;
+    var w = $("wait"), b = el("button", "btn", "Try Again"), a = el("a", "btn", "Sign In Again"); w.textContent = ""; w.className = "msg gone"; b.type = "button"; a.href = $("gate").querySelector("a").href;
     b.onclick = function () { w.className = "msg"; w.textContent = "Opening the admin page"; load(); };
     add(w, el("b", null, "Not available. "), document.createTextNode("The server did not answer: " + e.message + "."), add(el("span", "row3"), b, a));
   }
@@ -470,11 +567,12 @@ details.more>summary::-webkit-details-marker{display:none}
   // the first time, every part is drawn as soon as its own answer is in
   function first() {
     OERR = ""; FEEDON = !FEED; $("reload").disabled = true;
+    if (!W && !WON) health().then(healthIn);   // on its own: it never holds back the menu or the rest
     var over = call("/admin/overview"), fd = FEED ? Promise.resolve(FEED) : feed(), hub = HUB ? Promise.resolve(HUB) : call("/admin/hub");
     over.catch(function () {}); fd.catch(function () {});
     return hub.then(function (j) {
       HUB = j; $("wait").hidden = $("gate").hidden = true; $("app").hidden = false; fromHash(); render();
-      fd.then(function (j) { FEEDON = false; if (j && j !== FEED) { FEED = j; FEEDAT = Date.now(); } if (CUR === "inbox") render(); else side(); }).catch(gate);
+      fd.then(function (j) { FEEDON = false; if (j && j !== FEED) { FEED = j; FEEDAT = Date.now(); } if (CUR === "inbox" || (CUR === "home" && O)) render(); else side(); }).catch(gate);
       return over.then(function (j) {
         O = j; OAT = Date.now(); $("reload").disabled = false;
         if (needsO(CUR)) return render();
@@ -487,12 +585,12 @@ details.more>summary::-webkit-details-marker{display:none}
     if (!O) return first();
     // each answer is kept on its own; the part that didn't come keeps its last numbers and says that they are old
     BUSY++; stamp(); var my = ++SEQ, out = "", bad = function (e) { out = out || (e.message === "gate" ? "Your sign-in ran out. Reload and sign in again." : "Could not refresh: " + e.message); };
-    return Promise.all([call("/admin/overview").then(function (j) { if (my !== SEQ) return; O = j; OAT = Date.now(); OMISS = false; }, function (e) { if (my !== SEQ) return; OMISS = true; bad(e); }),
+    return Promise.all([health(), call("/admin/overview").then(function (j) { if (my !== SEQ) return; O = j; OAT = Date.now(); OMISS = false; }, function (e) { if (my !== SEQ) return; OMISS = true; bad(e); }),
       call(feedPath()).then(function (j) { if (my !== SEQ) return; FEED = j; FEEDAT = Date.now(); FMISS = false; FEEDERR = ""; }, function (e) { if (my !== SEQ) return; if (FEED) FMISS = true; else FEEDERR = e.message === "gate" ? "your sign-in ran out" : e.message; bad(e); })])
       .then(function () { BUSY--; if (my !== SEQ) return; fromHash(); render(); if (out) toast(out); });   // a newer Refresh has the last word
   }
   $("reload").onclick = function () { if (!BUSY) load(); };
-  window.addEventListener("hashchange", function () { var h = (location.hash || "").replace("#", ""); if (HUB && h && h !== CUR && tabs().some(function (x) { return x.id === h; })) { CUR = h; render(); } });
+  window.addEventListener("hashchange", function () { var h = (location.hash || "").replace("#", "") || "home"; if (HUB && h !== CUR && tabs().some(function (x) { return x.id === h; })) turn(h); });
   load();
 })();
 </script>

@@ -31,12 +31,14 @@ function local(u) {
 }
 async function start(opts) {
   opts = opts || {};
-  const browser = await pw.chromium.launch(); const outside = {}, missing = [], notInPack = new Set();
+  // ENGINE=webkit|firefox: Safari's and Firefox's engines
+  const engine = process.env.ENGINE || "chromium", browser = await pw[engine].launch(); const outside = {}, missing = [], notInPack = new Set();
   async function context(view) {
-    const ctx = await browser.newContext(Object.assign({ serviceWorkers: "block", reducedMotion: process.env.QA_MOTION ? "no-preference" : "reduce", locale: "en-US", timezoneId: "America/New_York" }, VIEWS[view] || VIEWS.desktop));
+    const ctx = await browser.newContext(Object.assign({ serviceWorkers: "block", reducedMotion: process.env.QA_MOTION ? "no-preference" : "reduce", locale: "en-US", timezoneId: "America/New_York" }, VIEWS[view] || VIEWS.desktop, engine === "firefox" ? { isMobile: undefined, hasTouch: false } : {}));   // Firefox has no phone emulation
     // order matters: Playwright tries the last route first, so the catch-all goes in before the fixture's data routes
     await ctx.route("**/*", (r) => {
       const u = r.request().url(), h = new URL(u).host;
+      if (/^blob:/.test(u)) return r.continue();   // the page's own background worker: Safari's engine asks for it here
       if (h === "fonts.googleapis.com") return r.fulfill({ status: 200, contentType: "text/css", body: "" });
       if (h === "maplefm.gg" || h === "www.maplefm.gg") { const f = local(u); if (!f) { missing.push(new URL(u).pathname); return r.fulfill({ status: 404, contentType: "text/html", body: fs.existsSync(path.join(R, "404.html")) ? fs.readFileSync(path.join(R, "404.html")) : "" }); }
         return r.fulfill({ status: 200, contentType: TYPES[path.extname(f).slice(1)] || "application/octet-stream", body: fs.readFileSync(f) }); }

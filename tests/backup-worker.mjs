@@ -6,7 +6,7 @@ import { fakeEnv, fill, A, trades, ODD } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
 import { makeRecoveryKey, unlock, pubOf, fingerprint } from "../worker-backup/src/seal.js";
-import { leftOut, openCopy, testKey, putBack, oneAccount, sealKept } from "../worker-backup/src/open.js";
+import { leftOut, openCopy, testKey, putBack, oneAccount, savedLists, sealKept } from "../worker-backup/src/open.js";
 import { toDelete, makeId, idTime, V1, STATUS, stored } from "../worker-backup/src/copy.js";
 import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
@@ -69,6 +69,12 @@ const s6 = JSON.parse(e.env.ACCOUNTS.m.get("settings:" + A(6)).v); ok("a player'
 await putBack(oneAccount(prior, A(6)).mine, e.env, { now: T0 + 200, apply: true, keep: async () => {} }); ok("what was kept can be put back: the restore is undone", e.env.ACCOUNTS.m.get("settings:" + A(6)).v === kv6 && JSON.stringify(q("SELECT * FROM settings WHERE id = ?", A(6))) === JSON.stringify(was6));
 const kv7 = JSON.stringify({ settings: newer, updated: T0 + 260, v: T0 + 260 }); rep = await putBack(one.mine, e.env, { now: T0 + 250, apply: true, fresh: T0 + 250, keep: async () => { await e.env.ACCOUNTS.put("settings:" + A(6), kv7); } });
 ok("a save that lands while a restore is running is left alone and counted", e.env.ACCOUNTS.m.get("settings:" + A(6)).v === kv7 && rep.moved === 1, rep);
+// one player's lists go back without the rest of the account. Since the copy: a claim was paid, a listing sold, a pay name corrected
+{ const id = A(6), sold = { t: "market_listings", row: { id: "LX", seller_id: id, seller_name: "Synthetic 6", item: "Work Gloves", status: "open", price: 5 } }, all = [...recs, sold], mine = oneAccount(all, id).mine;
+  const l = savedLists(mine), z = fakeEnv(r.clock), s = z.env.INBOX_DB.sq; await putBack(all, z.env, { now: T0, apply: true }); const named = "{\"pay\":{\"ign\":\"Corrected\"}}";
+  s.prepare("UPDATE claims SET status = 'paid' WHERE acct = ?").run(id); s.exec("UPDATE market_listings SET status = 'sold' WHERE id = 'LX'"); await z.env.ACCOUNTS.put("acct:" + id, named); await z.env.ACCOUNTS.put("settings:" + id, "{}");
+  const q = await putBack(l.lists, z.env, { now: T0, apply: true, keep: async () => {} }); ok("one player's lists go back alone: a paid claim stays paid, a sold listing sold, a corrected pay name corrected", q.wrote > 0 && z.env.ACCOUNTS.m.get("settings:" + id).v !== "{}" && s.prepare("SELECT status FROM claims WHERE acct = ?").get(id).status === "paid" && z.env.ACCOUNTS.m.get("acct:" + id).v === named && s.prepare("SELECT status FROM market_listings WHERE id = 'LX'").get().status === "sold", q);
+  ok("  and what was left alone is named, nothing is dropped in silence", [...l.rest.keys()].sort().join() === "acct:,claims,market_listings,paylog" && l.lists.length + [...l.rest.values()].flat().length === mine.length, [...l.rest.keys()]); }
 { const z = fakeEnv(r.clock); z.env.INBOX_DB.sq.exec("CREATE TABLE market_listings (id TEXT PRIMARY KEY, slot TEXT UNIQUE, price INTEGER); INSERT INTO market_listings VALUES ('new', 's1', 7)"); let got = []; await putBack([{ t: "market_listings", row: { id: "old", slot: "s1", price: 5 } }], z.env, { now: T0, apply: true, keep: async (x) => { got = x; } });
   ok("a row that would go because it shares another unique column is kept too", got.length === 1 && got[0].row.id === "new", got); }
 
@@ -99,6 +105,13 @@ ok("  a newest copy whose list can't be read, or names no proper key: no early c
 r = await rig({ n: 10, big: [] }); for (let i = 0; i < 40; i++) { await r.go(); r.clock.t += 6 * 3600; } const victim = r.copies()[17]; r.b.delete(V1 + victim + "/part-0001"); r.clock.t -= 5 * 3600; let hours = 0; const noticed = () => r.marks().includes(victim + ".damaged"); for (; hours < 30 && !noticed(); hours++) { await r.go(); r.clock.t += 3600; } ok("any one of 40 stored copies is re-read within a day (this one: " + hours + " hours)", noticed() && hours <= 24);
 
 const small = { n: 30, big: [] };
+// a list where only OPEN entries have to differ: closed ones that share a name all come back, and an open one replaces only an open one
+{ const p = await rig(small), T = "CREATE TABLE market_reports (id INTEGER PRIMARY KEY, k TEXT, state TEXT)", U = "CREATE UNIQUE INDEX one_open ON market_reports (k) WHERE state = 'open'", D = p.env.INBOX_DB.sq; D.exec(T); D.exec(U);
+  for (let i = 1; i <= 40; i++) D.prepare("INSERT INTO market_reports VALUES (?, ?, ?)").run(i, "k" + i % 4, i > 36 ? "open" : "over");
+  const c = await p.go(), list = await openCopy(c, p.get(c.id), owner.key), to = fakeEnv(p.clock), rows = (d) => JSON.stringify(d.sq.prepare("SELECT * FROM market_reports ORDER BY id").all());
+  let q = await putBack(list, to.env, { now: T0, apply: true }); ok("entries that may share a name once they are closed all come back", rows(to.env.INBOX_DB) === rows(p.env.INBOX_DB) && !q.moved, q);
+  const g = to.env.INBOX_DB.sq; g.exec("DELETE FROM market_reports WHERE id = 37"); g.exec("INSERT INTO market_reports VALUES (99, 'k1', 'open')"); g.exec("INSERT INTO market_reports VALUES (98, 'k1', 'over')"); const kept = [];
+  q = await putBack(list, to.env, { now: T0, apply: true, keep: async (x) => { kept.push(...x); } }); ok("  a newer open one that has to make room is kept first, a closed one stays", q.over === 1 && kept.length === 1 && kept[0].row.id === 99 && !!g.prepare("SELECT 1 FROM market_reports WHERE id = 98").get() && !!g.prepare("SELECT 1 FROM market_reports WHERE id = 37").get() && !g.prepare("SELECT 1 FROM market_reports WHERE id = 99").get(), [q, kept]); }
 for (const [what, set, why] of [["the accounts store is down", (q) => { q.fail.get = 99; }, "kv_get"], ["its listing is down", (q) => { q.fail.list = 99; }, "kv_list"], ["the database is down", (q) => { q.fail.db = 99; }, "db_list"], ["the bucket refuses parts", (q) => { q.fail.put = 99; }, "save"]]) {
   r = await rig(small); set(r); x = await r.go(); ok(what + ": no copy is listed, the marker and the page file say failed", x.state === "failed" && x.why === why && !r.copies().length && r.marks().some((k) => k.endsWith(".failed-" + why)) && r.last().state === "failed", [x, r.marks()]);
   ok("  and no error text gets out", !/90000|acct:9/.test([...r.b.keys()].join() + r.logs.join()));
