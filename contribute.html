@@ -238,7 +238,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .ask .askw img { width: 24px; height: 24px; flex: none; }
 .ask .askw button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #a3 .btnx { min-height: 44px; } #a3 .btnx + .btnx { margin-left: 4px; } #a3 .btnx.ok { color: var(--panel); }
-.err, .track li p.err { color: var(--no); font-weight: 800; margin: 6px 0 0; }
+.err, .track li p.err { color: var(--no); font-weight: 800; margin: 6px 0 0; scroll-margin: 80px 0 calc(var(--bbh, 0px) + 12px); }   /* clear of the menu at the top, and at the bottom on phones */
 .party { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ok-soft); color: var(--ok); font: 700 1.05rem var(--display); }
 .mine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
 .mine div { background: var(--panel2); border-radius: 14px; padding: 10px 12px; }
@@ -497,6 +497,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         else if (j.lost) j = { error: "Club FM didn't answer. Reload to see if it went through before you try again." };
         WRONG[k] = j; draw(); mzify(document.body);
         var b = document.querySelector('[data-k="' + k + '"]'); if (b) b.focus({ preventScroll: true });   // the redraw made a new button: the keyboard stays where it was
+        var e = b && b.parentNode.querySelector(".err"); if (e) e.scrollIntoView({ block: "nearest" });   // the words can land below the window; in view already, nothing moves
       });
     });
   }

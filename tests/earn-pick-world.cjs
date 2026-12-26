@@ -10,7 +10,7 @@ const status = (pending, chars) => ({ signedIn: true, name: "Lab", avatar: "", s
 (async () => {
   const b = await chromium.launch();
   async function open(names, o) {
-    o = o || {}; let asked = 0; const c = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: o.dark ? "dark" : "light" }), p = await c.newPage(); let pend = names.slice(), chars = []; p.sent = []; p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
+    o = o || {}; let asked = 0; const c = await b.newContext({ viewport: o.size || { width: 390, height: 844 }, colorScheme: o.dark ? "dark" : "light" }), p = await c.newPage(); let pend = names.slice(), chars = []; p.sent = []; p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
     await c.addInitScript((w) => { try { if (w) localStorage.setItem("fm-world", w); } catch (e) {} }, o.world);
     await c.route("**/*", async (r) => { const q = r.request(), u = new URL(q.url()), js = (s, x) => r.fulfill({ status: s, headers: H, contentType: "application/json", body: JSON.stringify(x) });
       if (u.host === "maplefm.gg") { const f = path.join(R, decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: T[path.extname(f).slice(1)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); }
@@ -69,5 +69,13 @@ const status = (pending, chars) => ({ signedIn: true, name: "Lab", avatar: "", s
   { // each world button shows its world's mark
     const p = await open([{ ign: "SynOne", world: "Windia" }]), m = await p.evaluate(() => [].map.call(document.querySelectorAll("#a3 [role=radio]"), (b) => { const i = b.querySelector("img"); return [b.textContent, i && i.getAttribute("src"), i && i.alt, i ? i.naturalWidth > 0 : false]; }));
     ok("each world button shows its own mark", JSON.stringify(m) === JSON.stringify([["Windia", "/assets/world-windia.png", "", true], ["Zenith", "/assets/world-zenith.png", "", true]]), m); await p.context().close(); }
+  // when it doesn't save, the words are in view: under the button when that is at the window's edge, and where they are already seen nothing moves
+  for (const [n, size] of [["phone", { width: 390, height: 844 }], ["computer", { width: 1280, height: 760 }]]) for (const edge of [true, false]) {
+    const p = await open([{ ign: "SynOne", world: "Zenith" }], { refuse: 1, size }); await world(p, "Zenith").click();
+    const at = await p.evaluate((low) => { const y = [...document.querySelectorAll("#a3 .btnx")][0].getBoundingClientRect(), bar = document.querySelector(".sn-links"), end = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight; scrollBy({ top: low ? y.bottom - end + 2 : y.bottom - innerHeight / 2, behavior: "instant" }); return new Promise((r) => setTimeout(() => r(scrollY), 400)); }, edge);
+    await p.evaluate(() => [...document.querySelectorAll("#a3 .btnx")][0].click()); await p.waitForFunction(() => { const e = document.querySelector("#a3 .err"); return e && !e.hidden && e.textContent.trim(); }); await p.waitForTimeout(500);
+    const s = await p.evaluate(() => { const r = document.querySelector("#a3 .err").getBoundingClientRect(), x = document.elementFromPoint(r.left + 20, r.top + r.height / 2); return { y: scrollY, top: r.top, bottom: r.bottom, on: r.top >= 0 && r.bottom <= innerHeight && !!x && !!x.closest(".err") }; });
+    ok(n + (edge ? ", the button at the window's edge: what went wrong comes into view" : ", already in view: the page doesn't move"), s.on && (edge ? s.y > at : Math.abs(s.y - at) < 2), [at, s]); await p.context().close();
+  }
   await b.close(); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); console.log("CRASHED"); process.exit(3); });
