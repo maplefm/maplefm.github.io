@@ -285,7 +285,11 @@ jobs:
       - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
         env:
           FIXTURE: market-a
-        run: node --experimental-sqlite tests/saved-quests.mjs
+        # the two halves side by side: one after the other they'd take the job over its limit. Each one's result counts
+        run: |
+          PART=builds node --experimental-sqlite tests/saved-quests.mjs > "$RUNNER_TEMP/builds.txt" 2>&1 & p=$!
+          a=0; PART=marks node --experimental-sqlite tests/saved-quests.mjs || a=$?
+          b=0; wait $p || b=$?; cat "$RUNNER_TEMP/builds.txt"; exit $((a | b))
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed
