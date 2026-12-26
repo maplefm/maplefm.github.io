@@ -40,9 +40,13 @@ const L = (id, item, world) => ({ id, item, qty: 1, price: 100000, stats: "", no
       ok("with no switch", (await p.$$("#worldbar button")).length === 0);
       await p.goto("https://maplefm.gg/market.html#new"); await p.waitForTimeout(1500);
       const radios = await p.$$eval("input[name=world]", (a) => a.map((x) => x.value + ":" + x.checked));
-      ok("the new listing form asks for the world, starting on Zenith", radios.join(",") === "Windia:false,Zenith:true", radios);
+      ok("the new listing form asks for the world and picks none itself", radios.join(",") === "Windia:false,Zenith:false", radios);
       await p.fill("input[name=item], #f-item, input[list]", "Pan Lid").catch(() => {});
       await p.fill("input[name=price]", "90k").catch(() => {});
+      await p.click("button.btn.go"); await p.waitForTimeout(800);
+      ok("without a world nothing is posted, and the form says so", !posted && /Pick the world you're selling on: Windia or Zenith\./.test(await txt()), posted);
+      await p.click(".wsw label:has-text('Zenith')");
+      ok("the message goes once a world is picked", !/Pick the world/.test(await txt()));
       await p.click("button.btn.go"); await p.waitForTimeout(800);
       ok("a posted listing carries its world", posted && posted.world === "Zenith", posted);
     }
