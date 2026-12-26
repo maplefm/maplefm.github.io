@@ -73,7 +73,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   ok("no script errors", !errs.length, errs.slice(0, 2).join("; "));
   // 5. the item list arriving late (a slow phone connection): no shop-window crop stands in for a known item's icon
   const p2 = await ctx.newPage();
-  let listUrl = ""; await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); listUrl = listUrl || r.request().url(); r.continue(); });
+  let listUrl = ""; await p2.route(/data\/itemdb\.json/, async (r) => { await new Promise((z) => setTimeout(z, 6000)); listUrl = listUrl || r.request().url(); r.fallback(); });   // fallback: the recorded market answers, not the internet
   await p2.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p2.waitForFunction(() => document.querySelectorAll("#rows tr[data-item]").length > 0, null, { timeout: 60000 }).catch(() => {});
   // wait for the late list itself, not only a fixed time. Its address comes from the request: the browser's own record of
