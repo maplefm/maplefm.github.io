@@ -26,7 +26,8 @@
   function solid(c) { var m = /rgba?\(([^)]+)\)/.exec(c || ""); if (!m) return c && c !== "transparent" ? c : null; var p = m[1].split(","); return p.length < 4 || +p[3] >= 0.85 ? "rgb(" + p.slice(0, 3).join(",") + ")" : null; }
   function bgOf(el) { for (var x = el; x && x.nodeType === 1; x = x.parentElement) { var c = solid(getComputedStyle(x).backgroundColor); if (c) return c; } return "#fff"; }
   function setup(el) {
-    var flex = /flex/.test(getComputedStyle(el).display);
+    // a row that is hidden for a moment (the phone menu while an item is open) reports no display at all: keep what it was
+    var flex = el.__hs ? el.classList.contains("hsf") : /flex/.test(getComputedStyle(el).display);
     var head = !flex && el.querySelector("thead th, thead tr, thead"); el.style.setProperty("--hsbg", (head && solid(getComputedStyle(head).backgroundColor)) || bgOf(el));
     // a sticky arrow stops at the row's padding; push it out to the real edge so no text peeks out beyond it
     var ecs = getComputedStyle(el); el.style.setProperty("--hspl", ecs.paddingLeft); el.style.setProperty("--hspr", ecs.paddingRight);

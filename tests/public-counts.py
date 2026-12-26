@@ -51,6 +51,11 @@ ok("the documents that came in are not changed", len(docs[0]["rows"]) == len(BAS
 d = world(False, BASE); json.dump([{"asof": now - 3600, "gaps": []}], open(d + "/discord_dealfeed.json", "w"))
 left = hold.public_docs([{"at": iso(now), "rows": [row("Sixteen", 61500, 16 * 60)]}], d, "", now)[0]["rows"]
 ok("16 minutes old and the record of posts is an hour old: still left out", not left, left)
+# two copies at one price, and only the second is a deal, by its stats: nothing is written down yet, and neither counts
+d = world(False, BASE); summ = json.load(open(d + "/summary.json")); summ["rows"].append({"item": "Work Gloves", "typ": 1000, "hl": [[3000, 5, 0, {"ATT": 4}]]}); json.dump(summ, open(d + "/summary.json", "w"))
+twin = lambda s, a, p=2000: row(s, p, 60, i="Work Gloves", x={"SLOTS": 5, "UP": 0, "ATT": a})
+left = hold.public_docs([{"at": iso(now), "rows": [twin("Twin", 2), twin("Twin", 4), twin("Other", 2)]}], d, "", now)[0]["rows"]
+ok("two copies at one price, one of them a deal by its stats: neither counts yet, another seller's does", [r["s"] for r in left] == ["Other"], left)
 # the logs
 import discord as D, zflush as Z
 import contextlib, io, urllib.error

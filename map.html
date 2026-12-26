@@ -54,6 +54,7 @@ main{max-width:1600px;margin:0 auto;padding:14px 16px 40px}
 .mob b{font-size:.86rem}.mob small{display:block;color:var(--muted)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0}
 .stat{background:var(--bg);border-radius:12px;padding:8px 10px}.stat.hi{outline:2px solid var(--accent,#6d3fd1)}
+#routes{scroll-margin-top:72px}
 .seg{scroll-margin-top:150px;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.seg button{border:1.5px solid var(--line,#ddd3f7);background:var(--card,#fff);color:inherit;border-radius:999px;padding:7px 14px;font:700 .9rem inherit;cursor:pointer}.seg button.on{background:#6d3fd1;border-color:#6d3fd1;color:#fff}
 .stat b{display:block;font:800 1.1rem Outfit,sans-serif}.stat small{color:var(--muted);font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .why{margin:6px 0 0;font-size:.9rem}
@@ -152,6 +153,7 @@ main{max-width:1600px;margin:0 auto;padding:14px 16px 40px}
   .mode button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   .est { display: inline-block; font-size: .74rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--gold-soft); color: var(--warn); }
   .est.me2 { background: var(--ok-soft); color: var(--ok); }
+  .est.bad { background: var(--gold-soft); color: var(--warn); }
   .why2 { font-size: .86rem; font-weight: 600; margin: 4px 0 0; }
   .math { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
   .math li { margin: 2px 0; }
@@ -202,13 +204,28 @@ table.tw{border-collapse:collapse;width:100%}
  .tw-bar{width:64px;margin-left:auto}
  .tw-x,.tw-more{display:block}.tw-x td,.tw-more td{display:block}.tw-x td{border-radius:0 0 10px 10px}
 }
-</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><main>
-<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html" aria-current="page"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Training and maps"><a href="/map.html" aria-current="page">Where to train</a><a href="/training/">Training guides</a><a href="/maps/">Maps</a><a href="/monsters/">Monsters</a></nav><script src="/assets/hscroll.js?v=6" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
+/* a build in this browser that nobody can say whose it is: the player is asked */
+.whose{margin:0 0 10px;padding:12px 14px;border:1.5px solid var(--gold);background:var(--gold-soft);color:var(--ink);border-radius:14px;font-size:.92rem;line-height:1.45}
+.whose[hidden]{display:none}.whose p{margin:0 0 6px}.whose .wh-n{font-weight:700;overflow-wrap:anywhere}
+.wh-b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.wh-b:first-child{margin-top:0}
+.wh-b button{font:700 .92rem Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--muted);background:var(--card);color:var(--ink);cursor:pointer}
+.wh-b button.yes{background:#6d3fd1;border-color:#6d3fd1;color:#fff}.wh-b button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* a build that isn't in the account yet: the same strip the price board and the quest page have (.savebar in board.css) */
+.savebar{position:fixed;left:0;right:0;bottom:var(--bbh,0px);z-index:57;display:flex;align-items:center;justify-content:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:#8f2416;color:#fff;border-top:3px solid #ffb4a6;box-shadow:0 -6px 18px rgba(40,10,0,.28);font-size:.95rem}
+.savebar.ok{background:#13521f;border-color:#8fdca4}
+.savebar[hidden]{display:none}.savebar p{margin:0;line-height:1.35}.savebar b{font-weight:800;margin-right:8px}
+.savebar .sbtn{flex:none;min-height:40px;padding:8px 16px;border-radius:999px;border:2px solid #fff;background:#fff;color:#7a1c10;font:800 .95rem Inter,sans-serif;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
+.savebar :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.srsay{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
+body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar,0px))}
+@media (max-width:700px){.savebar{align-items:flex-end;justify-content:flex-start;font-size:.92rem}.savebar.ok{align-items:center}.savebar p{flex:1 1 180px;min-width:0}.savebar b{display:block;padding-bottom:2px}}
+</style><link rel="stylesheet" href="/assets/nav.css?v=13"></head><body><div class="savebar" id="savebar" role="region" aria-label="Saving" hidden></div><p class="srsay" id="savesay" role="alert"></p><main>
+<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html" aria-current="page"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><nav class="playbar" aria-label="Training and maps"><a href="/map.html" aria-current="page">Where to train</a><a href="/training/">Training guides</a><a href="/maps/">Maps</a><a href="/monsters/">Monsters</a></nav><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
 
 <section class="hero">
   <div><h1>Training and maps</h1><p><b>Where to train</b> at your level, <b>what it costs</b> in potions, and <b>how to get there</b>.</p></div>
   <div class="me">
-    <label>Level <input type="number" id="lv" min="1" max="200" placeholder="?"> <select id="cls" aria-label="Job"><option value="">Job</option><option>Beginner</option><optgroup label="Warrior"><option>Warrior</option><option>Fighter</option><option>Page</option><option>Spearman</option></optgroup><optgroup label="Magician"><option>Magician</option><option>Fire Poison Wizard</option><option>Ice Lightning Wizard</option><option>Cleric</option></optgroup><optgroup label="Bowman"><option>Bowman</option><option>Hunter</option><option>Crossbowman</option></optgroup><optgroup label="Thief"><option>Thief</option><option>Assassin</option><option>Bandit</option></optgroup></select></label>
+    <label>Level <input type="number" inputmode="numeric" id="lv" min="1" max="200" placeholder="?"> <select id="cls" aria-label="Job"><option value="">Job</option><option>Beginner</option><optgroup label="Warrior"><option>Warrior</option><option>Fighter</option><option>Page</option><option>Spearman</option></optgroup><optgroup label="Magician"><option>Magician</option><option>Fire Poison Wizard</option><option>Ice Lightning Wizard</option><option>Cleric</option></optgroup><optgroup label="Bowman"><option>Bowman</option><option>Hunter</option><option>Crossbowman</option></optgroup><optgroup label="Thief"><option>Thief</option><option>Assassin</option><option>Bandit</option></optgroup></select></label>
     <label>IGN <input type="text" id="ign" maxlength="16" placeholder="fills your level" autocomplete="off"></label>
     <small id="lvsrc">Your level and job come from classicrank.com when you enter your character name.</small>
   </div>
@@ -258,11 +275,13 @@ table.tw{border-collapse:collapse;width:100%}
 <p class="foot" id="credit"></p>
 </main>
 <script src="/assets/classic-dmg.js?v=7"></script>
+<script src="/assets/fmprice.js?v=4"></script>
 <script>
 (function () {
   "use strict";
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/", IO = "https://maplestory.io/api/MCW/1/";
   var $ = function (id) { return document.getElementById(id); };
+  var FREEM = window.fmWorld + " Free Market";   // the world the prices are from (assets/fmprice.js)
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) { if (typeof txt === "string" && txt.indexOf("\uE000") >= 0) rich(e, txt); else e.textContent = txt; } return e; }
   // M(n) / MF(n) mark a meso amount in a sentence; el() and rich() draw it as the number plus the in-game meso coin (.mz in nav.css)
   function rich(e, t) { e.textContent = ""; String(t).split(/(\uE000[^\uE001]*\uE001)/).forEach(function (p) { if (!p) return; if (p.charCodeAt(0) === 0xE000) { var z = document.createElement("span"); z.className = "mz"; z.textContent = p.slice(1, -1); e.appendChild(z); } else e.appendChild(document.createTextNode(p)); }); return e; }
@@ -345,8 +364,8 @@ table.tw{border-collapse:collapse;width:100%}
   // The damage engine (assets/classic-dmg.js) works out how hard a build hits each monster, how often it lands and how
   // fast it kills, from the game files' skills and weapons. "Typical gear" is a clean weapon for the level and the usual
   // skill order; "My build" is what the player types (or, later, reads from a screenshot of the Stats and Skills windows).
-  var CD = window.ClassicDmg, ENG = null, BUILD = null, MODE = "typical";
-  try { BUILD = JSON.parse(localStorage.getItem("fm-build") || "null"); MODE = localStorage.getItem("fm-build-mode") || (BUILD ? "mine" : "typical"); } catch (e) {}
+  var CD = window.ClassicDmg, ENG = null, BUILD = null, MODE = "typical", BOLD = false, NEWB = false, LEFT = null;   // BOLD: the build was here before this page opened. NEWB: changed on this very page before its account answered
+  try { BUILD = JSON.parse(localStorage.getItem("fm-build") || "null"); MODE = localStorage.getItem("fm-build-mode") || (BUILD ? "mine" : "typical"); BOLD = !!BUILD; } catch (e) {}
   // a build type the site no longer offers (STR Bandit) falls back to its plain job build
   if (BUILD && BUILD.type && window.CD && CD.BUILDS && !CD.BUILDS[BUILD.type]) BUILD.type = /bandit/i.test(BUILD.type) ? "bandit" : "pure";
   var BTYPE = "", SWAP = 0; try { var bt0 = JSON.parse(localStorage.getItem("fm-build-type") || "{}"); BTYPE = bt0.type || ""; SWAP = bt0.swap || 0; } catch (e) {}
@@ -366,40 +385,273 @@ table.tw{border-collapse:collapse;width:100%}
     return ENG.typical(job, L, buildType(job), SWAP || null);
   }
   function saveBuild(b) {
-    BUILD = b; try { localStorage.setItem("fm-build", JSON.stringify(b)); localStorage.setItem("fm-build-mode", MODE); } catch (e) {}
-    mark("fm-build-wait", Date.now()); sendBuild();
+    if (turned()) { ACCT.signedIn = false; ACCT.out = true; NEWB = false; }   // made after someone signed in or out: asked about
+    if (ACCT.signedIn && !ours()) { BUILD = b; EDITED = NEWER = true; BHERE = false; return someoneElse(); }
+    // the sign-in in this browser is still the one this page opened with, and it is this build's player: nothing to doubt, also
+    // while the account can't be reached
+    var sure = !ACCT.out && !!holder() && holder() === (ACCT.signedIn ? BID : marked("fm-build-out") ? "" : marked("fm-build-acct"));
+    BUILD = b; EDITED = NEWER = true; if (ACCT.signedIn ? marked("fm-build-out") && !aside("?" + Date.now()) : !sure && !unnamed()) { BHERE = false; return sendBuild(); }
+    if (ACCT.signedIn) mark("fm-build-out", "");   // another tab changed it signed out: that one is kept for the question
+    if (sure) { MEM = ""; mark("fm-build-dbt", ""); }
+    else if (ACCT.signedIn && BID) { var d = doubt(); MEM = JSON.stringify({ was: d ? d.was : snap(), t: Date.now() }); mark("fm-build-dbt", MEM); if (marked("fm-build-dbt") === MEM) MEM = ""; }
+    try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; } catch (e) { BHERE = false; } mark("fm-build-mode", MODE); var now = Date.now(); mark("fm-build-wait", now);
+    MADE = TOK && !turned() ? { b: JSON.stringify(b), t: now, at: marked("fm-build-acct") === holder() ? marked("fm-build-at") : "", first: !BID } : null;
+    if (!turn()) sendBuild();
   }
   // Which build is newer, this device's or the account's? fm-build-at: when the account last had this very build.
   // fm-build-wait: when it was changed here since, until the account says yes. fm-build-acct: whose account that is.
   function mark(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
   function marked(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
-  // one save at a time, so an older one can't arrive last
-  var SENDB = false;
+  // Where the build is, in words: under the form, and in short beside "My build". Only the account's own yes makes it
+  // "saved to your account". A change the account doesn't have yet is sent again by itself, soon at first, then slower.
+  var SENDB = false, BFAIL = false, BTRY = 0, BTIMER = 0, BHERE = true, EDITED = false;
+  function known() { return !!(marked("fm-build-acct") || marked("fm-build-at")); }   // this browser's build has been on an account
+  function buildSaid(tried) {
+    var s = $("bsave"), c = document.querySelector(".est.me2"), w = marked("fm-build-wait"), k = "", t = ["saved on this device", "Saved on this device"];
+    if (ACCT.synced) t = ["saved to your account", BHERE ? "Saved on this device and to your Discord account" : "Saved to your Discord account"];
+    else if (!BHERE) { k = "gone"; t = ["not saved", "Not saved"]; }
+    else if (w && known() && (ACCT.out || BFAIL)) { k = ACCT.out ? "out" : "late"; t = ["not in your account yet", "Saved on this device, not in your account yet"]; }
+    if (c) { c.textContent = "Your build · " + t[0]; c.classList.toggle("bad", !!k); }
+    if (s) s.textContent = t[1];
+    saveBar(k, tried);
+  }
+  // the strip at the foot of the window, where it's seen wherever the page is scrolled to
+  var WAITING = 0 /* since when a build waits; FROM is the map a route starts at */, SAID = 0, SAVED = 0;
+  function saveLine(k) {
+    if (k === "gone") return "Your last change is lost if you close this page."; if (k === "ok") return ""; var d = new Date(WAITING);
+    return "Your training build is " + (k === "out" ? "only in this browser." : "kept in this browser. We keep trying.") + (Date.now() - WAITING < 6e5 ? "" : " Waiting since " + d.toLocaleString([], d.toDateString() === new Date().toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }) + ".");
+  }
+  function tall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
+  function saveBar(k, tried) {
+    var b = $("savebar"), was = b.dataset.k || "", old = +marked("fm-bwait-at");
+    if (k) { WAITING = Math.min(old || WAITING || Date.now(), Date.now()); if (!old) mark("fm-bwait-at", WAITING); } else if (ACCT.synced) { WAITING = 0; mark("fm-bwait-at", ""); }
+    if (k === was && k && !tried) { var x = b.querySelector("span"), l = saveLine(k); if (x && x.textContent !== l) { x.textContent = l; tall(); } return; }
+    if (!k && (!was || was === "ok" || !ACCT.synced)) return;   // a new try on its way: what the strip says is still true
+    if (!k) k = "ok";   // it was not saved, and now the account has confirmed it
+    var head = tried && k !== "ok" && k !== "out" ? "Still not saved" : { late: "Not saved to your account yet", out: "You're signed out", gone: "This browser is out of space", ok: "Saved to your account" }[k], line = saveLine(k), at = b.contains(document.activeElement);
+    b.dataset.k = k; b.hidden = false; b.className = "savebar" + (k === "ok" ? " ok" : ""); b.textContent = ""; clearTimeout(SAVED);
+    var p = el("p"); p.appendChild(el("b", null, head)); if (line) p.appendChild(el("span", null, line)); b.appendChild(p);
+    if (k === "out") { var i = el("a", "sbtn", "Sign in"); i.href = window.FM_API + "/login?back=home"; b.appendChild(i); }
+    else if (k !== "ok") { var g = el("button", "sbtn", "Try again"); g.type = "button"; g.addEventListener("click", function () { g.disabled = true; g.textContent = "Trying"; PRESSED = true; again(); }); b.appendChild(g); if (at) g.focus({ preventScroll: true }); }
+    else SAVED = setTimeout(function () { b.hidden = true; b.dataset.k = ""; tall(); }, 4000);
+    tall(); var say = $("savesay"); clearTimeout(SAID); say.textContent = ""; SAID = setTimeout(function () { say.textContent = head + ". " + line; }, 80);
+  }
+  var PRESSED = false;   // "Try again" was pressed, so a failure is told as one
+  function again() {
+    clearTimeout(BTIMER); if (!BHERE && BUILD && (ACCT.signedIn ? ours() : unnamed())) try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); BHERE = true; } catch (e) {}
+    if (ACCT.signedIn) sendBuild(); else loadAccountBuild();
+  }
+  function failed() {
+    ACCT.synced = false; BFAIL = true; buildSaid(PRESSED); PRESSED = false;
+    clearTimeout(BTIMER); BTIMER = setTimeout(again, Math.min(300, 15 * Math.pow(2, BTRY++)) * 1000);
+  }
+  window.addEventListener("online", function () { if (BFAIL) again(); });
+  // an answer, or none within 30 seconds
+  function ask(o) {
+    var stop = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (stop) stop.abort(); }, 30000); if (stop) o.signal = stop.signal;
+    var end = function (x) { clearTimeout(t); return x; }; return fetch(window.FM_API + "/me/build", Object.assign({ credentials: "include" }, o)).then(end, function (e) { end(); throw e; });
+  }
+  // Every sign-in leaves its own token in this browser (assets/api.js), with the account in it, and signing out takes it away.
+  // TOK: the one this page opened with. Another one now: someone has signed in or out since, also when that was the same player
+  function tok() { try { return localStorage.getItem("fm-tok") || ""; } catch (e) { return ""; } }
+  var TOK = tok();
+  function turned() { return tok() !== TOK; }
+  // the page opens again for whoever it is now. All it holds is in the browser; without room for that, or without a connection to open
+  // it with, it stays and counts as signed out
+  var LATER = false;
+  function turn() {
+    if (!turned()) return false; var off = navigator.onLine === false; if (BHERE && !off) { location.reload(); return true; }
+    LATER = off; TOK = tok(); ACCT.signedIn = false; ACCT.out = true; ACCT.synced = false; NEWB = false; buildSaid(); return true;
+  }
+  window.addEventListener("online", function () { if (LATER && BHERE) location.reload(); });
+  window.addEventListener("storage", function (e) { if (e.key === "fm-tok" || e.key === null) turn(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) turn(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) turn(); });
+  // A save is sent with this page's own token and without the cookie, which can be someone else's by now: it can only reach the account this page met.
+  // null: the token here is damaged or another account's, so nothing is sent. A browser whose sign-in left no token has the cookie only
+  function holder() { try { return atob(TOK.split(".")[0]).split("|")[0]; } catch (e) { return ""; } }
+  function as(id, o) {
+    if (!TOK) return o; var t = holder(); if (!t || id && t !== String(id)) return null;
+    o.credentials = "omit"; o.headers.Authorization = "Bearer " + TOK; return o;
+  }
+  // A save goes to whoever is signed in by now, and that can have changed in another tab: the page asks first. BID: the
+  // account this page met. NEWER: changed on this page since the account last said that it is still this player.
+  // fm-build-dbt: the same in the browser, for every tab: what was kept here before such changes, and when the last one was
+  var BID = "", NEWER = false, MEM = "";   // MEM: the same here, when the browser had no room for it
+  function snap() { var o = {}; BK.forEach(function (k) { o[k] = marked(k); }); return o; }
+  function doubt() { try { var d = JSON.parse(marked("fm-build-dbt") || "null"); return d && d.was ? d : null; } catch (e) { return null; } }
+  function ours() { var w = marked("fm-build-acct"); return !BID || !w || w === BID; }   // false: another tab has met someone else, and what is kept here is theirs
+  function mine(again) {
+    if (!BID) return Promise.resolve(true); var t = Date.now();
+    return Promise.race([fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }), new Promise(function (y, n) { setTimeout(n, 15000); })]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (m) { return !m.signedIn ? null : String(m.account && m.account.id) === BID; }).then(function (yes) { return yes && !again && Date.now() - t > 2000 ? mine(true) : yes; });   // a yes that took this long is an old one: asked once more
+  }
+  // a build nobody can tell the maker of is kept without a name, once, and asked about. false: no room
+  function keep(b) {
+    if (!b || keptBuilds().some(function (x) { return x.o["fm-build"] === b; })) return true;
+    try { localStorage.setItem("fm-build-of-?" + Date.now(), JSON.stringify({ "fm-build": b, "fm-build-mode": "mine" })); return true; } catch (e) { return false; }
+  }
+  // Someone else is signed in. A change made since the last answer may be theirs or the first player's: it is kept without a
+  // name, and what was here before it is the first player's again. false: no room, so everything stays as it is
+  function unsure(o) {
+    var d = null; try { d = JSON.parse(o["fm-build-dbt"] || "null"); } catch (e) {} if (!d || !d.was) return o;
+    return o["fm-build"] === d.was["fm-build"] || keep(o["fm-build"]) ? d.was : null;
+  }
+  // The page then opens again as the new player's. No room: nothing is sent, and the page says so
+  function someoneElse() {
+    var s = snap(); if (NEWER && MEM && !s["fm-build-dbt"]) s["fm-build-dbt"] = MEM;
+    var o = ours() ? unsure(s) : NEWER && !keep(JSON.stringify(BUILD)) ? null : 1;
+    if (!o || NEWER && !BHERE && !keep(JSON.stringify(BUILD))) { BHERE = false; ACCT.synced = false; return buildSaid(); }
+    if (o !== 1) BK.forEach(function (k) { mark(k, o[k]); });
+    location.reload();
+  }
+  // closed without a connection: nobody could be asked, and a change made here stays with the player this page knew
+  var TRIED = 0, AGAIN = 0;
+  function sure(t) { var d = doubt(); if (d && d.t <= t) mark("fm-build-dbt", ""); }
+  window.addEventListener("pagehide", function () { if (TRIED && !turned() && ours()) sure(TRIED); });
+  // MADE: the last change made on this page. Two tabs that open at the same moment can each write their own view of the browser's
+  // build, and one of them hasn't seen the other's change yet: the page that made it puts it back, unless a later change was
+  // made or saved elsewhere, or it is kept for the question. first: made before this page's account answered. Another tab can have
+  // kept that one for the question already, but this page's sign-in says whose it is, unless the player has answered "Not mine".
+  // at: fm-build-at when the change was made. It goes back too, so that a build saved since on another device is still seen as
+  // the later one. fm-build-last: when the last change that is on the account was made
+  var MADE = null;
+  function putBack(id) {
+    if (!MADE || !BHERE) return; var m = MADE, s = marked("fm-build"), w = +marked("fm-build-wait"), same = s === m.b, first = m.first; m.first = false;
+    if (!TOK || turned() || holder() !== String(id) || w > m.t || +marked("fm-build-last") >= m.t || !same && keptBuilds().some(function (x) { return x.o["fm-build"] === m.b && (!first || marked("fm-build-nope").split(" ").indexOf(x.k + "|" + id) >= 0); })) { MADE = null; return; }
+    if (same && w === m.t) return;
+    BUILD = JSON.parse(m.b); MODE = "mine"; EDITED = NEWER = true; mark("fm-build", m.b); mark("fm-build-mode", MODE); mark("fm-build-wait", m.t); mark("fm-build-at", m.at);
+    if (TAB === "train") renderTrain();
+  }
+  // goes on from what the browser has now, not from what it had when this page opened
+  function latest() {
+    var s = marked("fm-build"); if (!BHERE || s === (BUILD ? JSON.stringify(BUILD) : "")) return;
+    try { BUILD = JSON.parse(s || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); NEWER = false; if (TAB === "train") renderTrain();
+  }
+  // one save at a time, so an older one can't arrive last. It sends the build as it was when the page asked who is signed in
   function sendBuild() {
-    var w = marked("fm-build-wait"), said = function (ok) { ACCT.synced = ok; var s = $("bsave"); if (s) s.textContent = ok ? "Saved on this device and to your Discord account" : "Saved on this device"; };
-    if (!ACCT.signedIn || SENDB) return; SENDB = true;
-    fetch(window.FM_API + "/me/build", { method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(BUILD) })
-      .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-        SENDB = false; if (!j) return said(false);
-        if (j.build) mark("fm-build-at", j.build.updated);
-        if (marked("fm-build-wait") !== w) return sendBuild();   // changed again meanwhile
-        mark("fm-build-wait", ""); said(true);
-      }).catch(function () { SENDB = false; said(false); });
+    ACCT.synced = false; buildSaid();
+    if (!ACCT.signedIn || SENDB) return; if (ours()) putBack(BID); var s = marked("fm-build");   // another tab may have changed it later
+    if (s && ours()) latest();
+    if (BHERE && s && !marked("fm-build-wait")) return loadAccountBuild();   // nothing waits: another tab has put the account's build here since. That one is never sent, the account is read again
+    SENDB = true; var at = Date.now(), b = JSON.stringify(BUILD), w = marked("fm-build-wait"), here = marked("fm-build");
+    mine().then(function (yes) {
+      TRIED = 0; if (turned()) { SENDB = false; return turn(); }
+      if (yes && ours()) {
+        sure(at); if (BHERE && (marked("fm-build") !== here || marked("fm-build-wait") !== w) && AGAIN++ < 3) { SENDB = false; return sendBuild(); }   // changed or saved in another tab while this one asked: the older one isn't sent after it
+        AGAIN = 0;
+        if (JSON.stringify(BUILD) === b) NEWER = false;
+        return postBuild(b, w);
+      }
+      SENDB = false; if (yes !== null) return someoneElse(); ACCT.signedIn = false; ACCT.out = true; failed();
+    }, function () { TRIED = at; SENDB = false; failed(); });
+  }
+  function postBuild(b, w) {
+    var o = as(BID, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: b }); if (!o) { SENDB = false; ACCT.signedIn = false; ACCT.out = true; return failed(); }
+    var rest = function () { return unanswered().filter(function (x) { return x !== b; }); }; mark("fm-build-sent", JSON.stringify(rest().concat(b).slice(-5))); mark("fm-build-yes", "");
+    ask(o)
+      .then(function (r) { if (r.status === 401) { ACCT.signedIn = false; ACCT.out = true; } return r.ok ? r.json() : null; }).then(function (j) {
+        SENDB = false; if (!j) return failed();
+        BFAIL = false; BTRY = 0; clearTimeout(BTIMER);
+        var asked = TOK ? keptBuilds().filter(function (x) { return x.o["fm-build"] === b; }) : []; asked.forEach(function (x) { mark(x.k, ""); }); if (asked.length && TAB === "train") renderTrain();   // another tab set this very change aside meanwhile: it is on its account now, nothing to ask
+        if (!ours()) return;   // what is kept here is someone else's by now
+        if (+w > +marked("fm-build-last")) mark("fm-build-last", w);
+        if (j.build && (!BHERE || marked("fm-build-wait") || marked("fm-build") === b)) mark("fm-build-at", j.build.updated);   // not for an older build another tab put here
+        // an older build than the one here stays noted: it can have reached the account after the newer one from another tab
+        if (!BHERE || marked("fm-build") === b) { var a = rest(); mark("fm-build-sent", a.length ? JSON.stringify(a) : ""); mark("fm-build-yes", a.length ? b : ""); }
+        if (marked("fm-build-wait") !== w) return sendBuild();   // changed again meanwhile, or the account's older build was put here
+        mark("fm-build-wait", ""); ACCT.synced = true; buildSaid();
+      }).catch(function () { SENDB = false; failed(); });
   }
   // the build from the Discord account, when this device has none or another device has saved a newer one
+  // Someone else signed in on this browser (a shared computer): the last person's build never goes to this account. One that
+  // hasn't reached its own account yet is set aside here until they sign in again, and this person's comes back the same way.
+  // false: there is no room to set it aside, so everything stays as it was and nothing is sent.
+  var BK = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at", "fm-build-out", "fm-build-dbt", "fm-build-sent", "fm-build-yes", "fm-build-last"];
+  // fm-build-sent: what this browser sent and got no answer for. Such a save can still have reached the account, or reach it
+  // later than one sent after it: the build found there is then no other device's. fm-build-yes: the one sent after it, once the
+  // account has said yes to that one. A build here that only came from the account is neither
+  function unanswered() { try { var a = JSON.parse(marked("fm-build-sent") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function within(a, b) { a = a || {}; b = b || {}; return Object.keys(a).every(function (k) { return k === "updated" || (a[k] && typeof a[k] === "object" ? within(a[k], b[k]) : !b[k] && (!a[k] || a[k] <= 6) || String(a[k]) === String(b[k])); }); }   // an empty field has the lowest number there
+  function alike(there, b) { try { b = typeof b === "string" ? JSON.parse(b) : b; } catch (e) { return false; } return !!b && within(there, b) && within(b.skills, there.skills); }   // the account keeps fewer fields than the page
+  function aside(whose) { try { var o = {}; BK.forEach(function (k) { o[k] = marked(k); }); localStorage.setItem("fm-build-of-" + whose, JSON.stringify(o)); return true; } catch (e) { return false; } }
+  function mineNow(id) {
+    var whose = marked("fm-build-acct"), K = BK, back = null; if (!id || !whose || whose === id) return true;
+    var was = unsure(snap()); if (!was) return false; K.forEach(function (k) { mark(k, was[k]); });
+    if (was["fm-build"] && (was["fm-build-wait"] || was["fm-build-out"]) && !aside(whose)) return false;
+    try { back = JSON.parse(localStorage.getItem("fm-build-of-" + id) || "null"); localStorage.removeItem("fm-build-of-" + id); K.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    if (back) K.forEach(function (k) { mark(k, back[k] || ""); });
+    try { BUILD = JSON.parse(marked("fm-build") || "null"); } catch (e) { BUILD = null; } MODE = marked("fm-build-mode") || (BUILD ? "mine" : "typical"); EDITED = false; WAITING = 0; mark("fm-build-acct", id);
+    if (TAB === "train") renderTrain(); return true;
+  }
+  // fm-build-out: the build here was changed while the page didn't know who was signed in. The change that waited before it
+  // is set aside first. false: there is no room for that, so the browser keeps the earlier one and not this change
+  function unnamed() {
+    var w = marked("fm-build-acct"), out = marked("fm-build-out"), first = !ACCT.out && !NEWB; if (out && !first) return true;
+    if ((BOLD || w) && marked("fm-build") && (marked("fm-build-wait") || !known()) && !aside(out || !w ? "?" + Date.now() : w)) return false;
+    NEWB = NEWB || first; mark("fm-build-out", "1"); mark("fm-build-dbt", ""); return true;
+  }
+  // Whose build is it? One changed on this very page moments ago is this player's. One that names no account, or was changed
+  // while nobody could say who was signed in, goes to no account by itself, on a browser of one's own too: it is set aside
+  // without a name and the player is asked. One that was already on an account has nothing to ask about
+  function whoseBuild(j) {
+    var w = marked("fm-build-acct"), id = j.id || "!"; if (!BUILD || !marked("fm-build")) return;
+    if (marked("fm-build-out")) {
+      if (!NEWB) return mark("fm-build-acct", "?" + Date.now());
+      mark("fm-build-of-" + id, ""); mark("fm-build-out", ""); if (w !== id) { mark("fm-build-at", ""); mark("fm-build-sent", ""); mark("fm-build-yes", ""); mark("fm-build-last", ""); } mark("fm-build-acct", id);
+    } else if (!w && BOLD) { if (!known() && !marked("fm-build-wait")) mark("fm-build-wait", BUILD.updated > 1e12 ? BUILD.updated : Date.now()); mark("fm-build-acct", "?" + Date.now()); }
+  }
+  // builds set aside with a change in them that no answer had confirmed, and now it is someone else: that change isn't kept under the first player's name
+  function left(id) {
+    var a = []; try { a = Object.keys(localStorage).filter(function (k) { return k.indexOf("fm-build-of-") === 0 && k.indexOf("fm-build-of-?") < 0 && k !== "fm-build-of-" + id; }); } catch (e) {}
+    a.forEach(function (k) {
+      var o = null, u = null; try { o = JSON.parse(marked(k)); } catch (e) {} u = o && unsure(o);
+      if (u && u !== o) try { if (u["fm-build"] && u["fm-build-wait"]) localStorage.setItem(k, JSON.stringify(u)); else localStorage.removeItem(k); } catch (e) {}
+    });
+  }
+  function keptBuilds() {
+    var a = []; try { a = Object.keys(localStorage).filter(function (k) { return k.indexOf("fm-build-of-?") === 0; }).sort().map(function (k) { var o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch (e) {} return { k: k, o: o }; }); } catch (e) {}
+    return a.filter(function (x) { return x.o && x.o["fm-build"]; });
+  }
+  // nobody can tell whose it is, so the player is asked. Nothing is sent before they say so
+  function whose() {
+    var no = marked("fm-build-nope").split(" "), id = marked("fm-build-acct"), x = ACCT.signedIn && (LEFT || keptBuilds().filter(function (y) { return no.indexOf(y.k + "|" + id) < 0 && !(marked("fm-build-wait") && y.o["fm-build"] === marked("fm-build")); })[0]), b = null; if (!x) return null;
+    try { b = JSON.parse(x.o["fm-build"]); } catch (e) {} if (!b) return null;
+    var c = el("div", "whose"), r = el("div", "wh-b"); c.setAttribute("role", "region"); c.setAttribute("aria-label", "A build kept in this browser");
+    if (LEFT) {
+      var u = el("button", null, "Undo"); u.type = "button"; r.appendChild(el("span", null, "Not used. It stays in this browser.")); r.appendChild(u); c.appendChild(r);
+      u.addEventListener("click", function () { LEFT = null; mark("fm-build-nope", no.filter(function (k) { return k !== x.k + "|" + id; }).join(" ")); renderTrain(); }); return c;
+    }
+    var p = el("p"); p.appendChild(el("b", null, "Is this your training build?")); p.appendChild(document.createTextNode(" It's in this browser but not in your account, and we can't tell who made it." + (BUILD ? " Using it replaces the build you have now." : ""))); c.appendChild(p);
+    c.appendChild(el("p", "wh-n", [(b.lv ? "Level " + b.lv + " " : "") + (b.job || "Beginner")].concat(["str", "dex", "int", "luk"].filter(function (k) { return b[k] > 4; }).map(function (k) { return k.toUpperCase() + " " + b[k]; })).join(" · ")));
+    var y = el("button", "yes", "Use this build"), n = el("button", null, "Not mine"); y.type = n.type = "button"; r.appendChild(y); r.appendChild(n); c.appendChild(r);
+    y.addEventListener("click", function () { if (marked(x.k)) { MODE = "mine"; saveBuild(b); if (BHERE) mark(x.k, ""); } renderTrain(); });
+    n.addEventListener("click", function () { LEFT = x; mark("fm-build-nope", no.concat(x.k + "|" + id).filter(Boolean).join(" ")); renderTrain(); });
+    return c;
+  }
   function loadAccountBuild() {
     if (!window.FM_API) return;
-    fetch(window.FM_API + "/me/build", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.signedIn) return; ACCT.signedIn = true;
-      var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct"), other = !!(whose && j.id && whose !== j.id);
+    ask({ cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) {
+      if (!j.signedIn || j.id) return j;   // whose account it is, for an answer that doesn't say so itself
+      return Promise.race([fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }), new Promise(function (y, n) { setTimeout(n, 15000); })]).then(function (r) { return r.json(); }).then(function (m) { if (m.signedIn && m.account) j.id = String(m.account.id); return j; }).catch(function (e) { if (marked("fm-build-acct")) throw e; return j; });
+    }).then(function (j) {
+      if (!j.signedIn) { ACCT.out = true; NEWB = false; buildSaid(); return; }
+      latest(); left(j.id || "!"); whoseBuild(j); if (!mineNow(j.id || "!")) return;
+      mark("fm-build-out", ""); BOLD = NEWB = false; if (!j.id) mark("fm-build-acct", "");
+      ACCT.signedIn = true; ACCT.out = false; BFAIL = false; BID = String(j.id || ""); NEWER = false; mark("fm-build-dbt", ""); putBack(BID);
+      var there = j.build && j.build.job ? j.build : null, t = there ? j.build.updated || 0 : 0, w = +marked("fm-build-wait") / 1000, at = +marked("fm-build-at"), whose = marked("fm-build-acct");
       var edited = BUILD && BUILD.updated > 1e12 ? BUILD.updated / 1000 : 0, stale = !whose && !w && edited && t > edited;   // a build from before these marks were kept: its own time decides
       if (w && j.now) w += j.now - Date.now() / 1000;   // by the server's clock: this device's may be wrong
       if (j.id) mark("fm-build-acct", j.id);
-      if (other) { mark("fm-build-wait", ""); mark("fm-build-at", ""); }   // someone else's build on a shared computer never goes to this account
-      if (BUILD && !there && !other) saveBuild(BUILD);
-      else if (BUILD && there && !other && whose && w && (t <= at || w >= t)) sendBuild();   // changed here and not there yet; if both changed, the later one stays
-      else if (there && (!BUILD || other || stale || (whose && t > at))) { mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} if (TAB === "train") renderTrain(); }
-    }).catch(function () {});
+      // the account's is an earlier save of this browser, and the build here was made after it
+      if (BUILD && there && whose && t >= at && (w || t - at < 600 && marked("fm-build-yes") === marked("fm-build")) && !alike(there, BUILD) && unanswered().some(function (x) { return alike(there, x); })) { at = t; mark("fm-build-at", t); if (!w) { w = Date.now() / 1000; mark("fm-build-wait", Date.now()); } }
+      if (BUILD && !there) saveBuild(BUILD);
+      else if (BUILD && there && (whose || EDITED) && w && (t <= at || w >= t)) sendBuild();   // changed here and not there yet; if both changed, the later one stays
+      else if (there && BUILD && w && whose && t > at && !alike(there, BUILD) && !keep(marked("fm-build"))) return buildSaid();   // a change that waited here isn't dropped for the account's: it is asked about
+      else if (there && (!BUILD || stale || (whose && t > at))) { MADE = null; mark("fm-build-at", t); mark("fm-build-wait", ""); BUILD = there; MODE = "mine"; try { localStorage.setItem("fm-build", JSON.stringify(BUILD)); } catch (e) {} ACCT.synced = true; if (TAB === "train") renderTrain(); }
+      else if (BUILD && there && !w && at && t === at) ACCT.synced = true;   // the account has this very build
+      if (TAB === "train" && keptBuilds().length) renderTrain();
+      buildSaid();
+    }).catch(function () { if (known() || EDITED && ACCT.signedIn) failed(); });
   }
   // for the screenshot reader later: hand it the numbers it read and the form fills in
   window.fmFillBuild = function (o) { if (!o || !ENG) return; var b = BUILD && BUILD.job === CD.jobName(ME.cls) ? BUILD : current(); Object.keys(o).forEach(function (k) { if (k === "skills") Object.assign(b.skills, o.skills); else b[k] = o[k]; }); MODE = "mine"; saveBuild(b); renderTrain(); };
@@ -430,8 +682,9 @@ table.tw{border-collapse:collapse;width:100%}
       md.appendChild(bt);
     });
     top.appendChild(md);
-    top.appendChild(el("span", "est" + (b.generic ? "" : " me2"), b.generic ? "Typical gear estimate" : ACCT.synced ? "Your build · saved to your account" : "Your build · saved on this device"));
+    top.appendChild(el("span", "est" + (b.generic ? "" : " me2"), b.generic ? "Typical gear estimate" : "Your build"));
     c.appendChild(top);
+    if (!b.generic) setTimeout(buildSaid, 0);
     var tt = jobTypes(job);
     if (tt.length > 1) {
       var r = el("div", "grid"); r.style.gridTemplateColumns = "repeat(auto-fill,minmax(230px,1fr))";
@@ -469,9 +722,10 @@ table.tw{border-collapse:collapse;width:100%}
   }
   function bestAtk(b) { var a = ENG.attacks(b).filter(function (o) { return !o.undeadOnly; }); a.sort(function (x, y) { return y.avgHit * y.lines / y.ms - x.avgHit * x.lines / x.ms; }); return a[0]; }
   function fillGear(b) { [b.w, b.w2].forEach(function (cl) { if (cl && !(b.gear || {})[cl]) { var t = ENG.typical(b.job, b.lv, b.type, b.swap); b.gear = b.gear || {}; b.gear[cl] = (t.gear || {})[cl] || { watk: 0, spd: 6 }; } }); }
+  var FOPEN = null;   // opened or folded by hand: a change to one number redraws the form, and it stays as it was
   // the editable build. Every field has data-build so the screenshot reader can fill it.
   function buildForm(b) {
-    var f = el("details", "tmore"); f.open = !BUILD || !BUILD.updated; var sm = el("summary", null, "Edit my build"); f.appendChild(sm);
+    var f = el("details", "tmore"); f.open = FOPEN == null ? !BUILD || !BUILD.updated : FOPEN; f.addEventListener("toggle", function () { FOPEN = f.open; }); var sm = el("summary", null, "Edit my build"); f.appendChild(sm);
     var fam = famOf(b.job), J = CD.JOBS[b.job] || CD.JOBS.Beginner, set = function (k) { return function (v) { b[k] = v; b.updated = Date.now(); saveBuild(b); renderTrain(); }; };
     f.appendChild(el("h3", null, "Stats"));
     var g1 = el("div", "grid");
@@ -510,16 +764,15 @@ table.tw{border-collapse:collapse;width:100%}
     var bar = el("div", "row"); bar.style.marginTop = "8px";
     var rs = el("button", "btn", "Start over from typical"); rs.type = "button";
     rs.addEventListener("click", function () { var t = ENG.typical(b.job, ME.lv, buildType(b.job), SWAP || null); t.generic = false; delete t.notes; t.updated = Date.now(); saveBuild(t); renderTrain(); });
-    bar.appendChild(rs); bar.appendChild(el("small", "note", "")).id = "bsave";
+    bar.appendChild(rs); var bs = el("small", "note", ""); bs.id = "bsave"; bar.appendChild(bs);
     f.appendChild(bar);
-    setTimeout(function () { var s = $("bsave"); if (s) s.textContent = ACCT.synced ? "Saved on this device and to your Discord account" : "Saved on this device"; }, 0);
     return f;
   }
 
   // ---------------------------------------------------------------- where to train
   function bracket(L) { var b = null; (NOTES && NOTES.brackets || []).forEach(function (x) { if (L >= x.lo && L < x.hi + (x.hi >= 100 ? 1 : 0)) b = x; }); return b || (NOTES && NOTES.brackets ? NOTES.brackets[NOTES.brackets.length - 1] : null); }
   function renderTrain() {
-    var v = $("v-train"); v.textContent = "";
+    var v = $("v-train"), ask = whose(); v.textContent = ""; if (ask) v.appendChild(ask);
     var L = ME.lv;
     if (!L) { var c0 = el("div", "card"); c0.appendChild(el("h2", null, "Set your level")); c0.appendChild(el("p", "note", "Type your level and job at the top, or your character name and it fills in from classicrank.com.")); v.appendChild(c0); return; }
     if (!ENG) { v.appendChild(el("div", "card note", "Loading the damage numbers…")); return; }
@@ -572,6 +825,7 @@ table.tw{border-collapse:collapse;width:100%}
       ib.addEventListener("click", function () { ISLAND = !ISLAND; try { localStorage.setItem("fm-train-island", ISLAND ? "1" : ""); } catch (e) {} renderTrain(); });
       fr.appendChild(ib);
     }
+    fr.appendChild(el("span", "note tw-world", Object.keys(PRICE).length ? "Mesos at " + window.fmWorld + " prices" : window.fmWorld + "'s prices didn't load"));
     var hn = el("span", "note tw-hid");
     if (hidB + hidO) { hn.appendChild(el("b", null, (hidB + hidO) + " " + (hidB + hidO === 1 ? "map" : "maps") + " hidden: ")); hn.appendChild(document.createTextNode([hidB ? hidB + " around Sleepywood" : "", hidO ? hidO + " where most monsters take 2 hits or more" : ""].filter(Boolean).join(", "))); }
     fr.appendChild(hn); box.appendChild(fr);
@@ -614,7 +868,7 @@ table.tw{border-collapse:collapse;width:100%}
         var te = el("td", "tw-num e" + (SORT === "exp" ? " on" : "")); te.appendChild(el("b", null, short(c.eph))); te.appendChild(bar(c.eph, mx.e, "e")); tr.appendChild(te);
         tr.appendChild(el("td", "tw-pot" + (SORT === "safe" ? " on" : ""), c.potHr < 0.5 ? "under 1" : fmt(c.potHr)));
         var gt = el("td", "tw-go"), gb = el("button", "btn", "Directions"); gb.type = "button";
-        gb.addEventListener("click", function (e) { e.stopPropagation(); TO = c.pg; showTab("route"); $("to").value = c.pg; if (FROM) findRoute(); else $("from").focus(); });
+        gb.addEventListener("click", function (e) { e.stopPropagation(); directions(c.pg); });
         gt.appendChild(gb); tr.appendChild(gt);
         function tog() { OPEN = OPEN === c.pg ? "-" : c.pg; rows(); }
         tr.addEventListener("click", tog); tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tog(); } });
@@ -623,7 +877,7 @@ table.tw{border-collapse:collapse;width:100%}
           var xr = el("tr", "tw-x"), xd = el("td"); xd.colSpan = 7;
           // the way there first, on phones too (the row's own Directions button is a desktop column)
           var xb = el("div", "tw-xb"), d1 = el("button", "btn pri", "Directions"); d1.type = "button";
-          d1.addEventListener("click", function () { TO = c.pg; showTab("route"); $("to").value = c.pg; if (FROM) findRoute(); else $("from").focus(); });
+          d1.addEventListener("click", function () { directions(c.pg); });
           var d2 = el("a", "btn", "Map page"); d2.href = "/map/" + String(c.pg).toLowerCase().replace(/'/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + "/";
           xb.appendChild(d1); xb.appendChild(d2); xd.appendChild(xb);
           xd.appendChild(trainCard(c, i, L, hpPot, b)); xr.appendChild(xd); body.appendChild(xr);
@@ -633,7 +887,7 @@ table.tw{border-collapse:collapse;width:100%}
     }
     rows();
     if (list.length) { wrap.appendChild(tb); box.appendChild(wrap); }
-    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + hpPot.per.toFixed(2) + " mesos per HP" + (hpPot.fm ? " on the Free Market" : " at the NPC") + ". Tap a map for why, quests and the math."));
+    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + hpPot.per.toFixed(2) + " mesos per HP" + (hpPot.fm ? " on the " + FREEM : " at the NPC") + (Object.keys(PRICE).length ? ". Monster drops count at " + FREEM + " prices" : ". Today's " + FREEM + " prices didn't load, so monster drops aren't counted") + ". Tap a map for why, quests and the math."));
     v.appendChild(box);
     if (onIsl) v.appendChild(el("div", "card note", "Maple Island maps only. When you sail from Southperry to Lith Harbor you can't come back: turn off Still on Maple Island to see Victoria Island."));
     if (!cand.length) v.appendChild(el("div", "card note", "No map near level " + L + " passes the bar for this build yet: every one has a common monster you'd hit under " + Math.round(ENG.HIT_BAR * 100) + "% of the time or take over " + ENG.KILL_BAR + " s to kill. More attack, accuracy or a higher skill level opens them up."));
@@ -652,7 +906,7 @@ table.tw{border-collapse:collapse;width:100%}
     var pl = el("ul", "list");
     ["Red Potion", "Meat", "Orange Potion", "White Potion", "Unagi", "Elixir", "Lemon", "Blue Potion", "Pure Water", "Mana Elixir"].forEach(function (n) {
       var p = W.pots[n]; if (!p) return; var li = el("li"); var a = el("span"); a.appendChild(el("b", null, n)); a.appendChild(document.createTextNode(" " + (p.hp ? p.hp + (p.pct ? "% HP" : " HP") : "") + (p.hp && p.mp ? " · " : "") + (p.mp && !(p.hp && p.pct) ? p.mp + (p.pct ? "% MP" : " MP") : "")));
-      li.appendChild(a); li.appendChild(el("span", "note", (p.npc ? "NPC " + MF(p.npc) : "no NPC") + (PRICE[n] ? " · FM " + MF(PRICE[n]) : ""))); pl.appendChild(li);
+      li.appendChild(a); li.appendChild(el("span", "note", (p.npc ? "NPC " + MF(p.npc) : "no NPC") + (PRICE[n] ? " · " + window.fmWorld + " FM " + MF(PRICE[n]) : ""))); pl.appendChild(li);
     });
     side.appendChild(pl);
     if (NOTES && NOTES.party) { side.appendChild(el("h3", null, "Party play")); side.lastChild.style.marginTop = "10px"; var pu = el("ul", "list"); NOTES.party.forEach(function (t) { pu.appendChild(el("li", null, t)); }); side.appendChild(pu); }
@@ -756,12 +1010,12 @@ table.tw{border-collapse:collapse;width:100%}
     nl.appendChild(el("li", null, "Kills an hour: " + (h.capped ? "respawn-limited at " + fmt(h.kph) : "3,600 ÷ (" + h.ks.toFixed(1) + " s a kill + " + h.walk.toFixed(1) + " s walking) = " + fmt(h.kph))));
     nl.appendChild(el("li", null, "EXP an hour: " + fmt(h.kph) + " × " + fmt(h.exp) + " EXP a kill = " + fmt(h.eph)));
     nl.appendChild(el("li", null, "Touch from " + st.worst.name + ": ~" + fmt(c.t.dmg) + " HP, lands " + Math.round(c.t.hit * 100) + "%" + (c.killsPerPot >= 1.5 ? " · 1 " + pn + " per " + fmt(c.killsPerPot) + " kills" : c.killsPerPot > 0 ? " · about 1 " + pn + " a kill" : "") + " · typical gear for your class"));
-    nl.appendChild(el("li", null, "Mesos a kill: " + MF(c.mesoKill) + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (c.dropKill >= 1 ? " + " + MF(c.dropKill) + " etc and potions" : "") + " · equips not counted"));
+    nl.appendChild(el("li", null, "Mesos a kill: " + MF(c.mesoKill) + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (c.dropKill >= 1 ? " + " + MF(c.dropKill) + " etc and potions at " + FREEM + " prices" : "") + " · equips not counted"));
     nl.appendChild(el("li", null, "Formulas: Classic models from the game files and the MapleStory Classic Wiki, not yet checked against in-game numbers. Area attacks counted on one monster."));
     det.appendChild(nl);
     var bb = el("div", "row"); bb.style.marginTop = "6px";
-    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { TO = c.pg; showTab("route"); $("to").value = c.pg; if (FROM) findRoute(); else $("from").focus(); });
-    var o = el("button", "btn", "Open map"); o.type = "button"; o.addEventListener("click", function () { showMap(c.pg); });
+    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { directions(c.pg); });
+    var o = el("button", "btn", "Open map"); o.type = "button"; o.addEventListener("click", function () { showMap(c.pg, true); });
     bb.appendChild(r1); bb.appendChild(o); det.appendChild(bb);
     det.addEventListener("toggle", function () { if (det.open && !det.dataset.mm) { det.dataset.mm = 1; det.appendChild(minimap(m, { size: 260, maxh: 280 })); } });
     left.appendChild(det);
@@ -812,12 +1066,23 @@ table.tw{border-collapse:collapse;width:100%}
   }
   window.fmMapQA = { route: function (a, b, mode) { return route(a, b, mode); }, maps: function () { return MAPS; }, setLevel: function (l) { ME.lv = l; } };
   var ROUTES = null, RMODE = "fast";
-  function findRoute() {
+  // where the page stands in the browser's history. step: the visitor chose this, so Back can return from it, to the
+  // same place in the list. Anything the page does by itself only corrects the address.
+  function setPlace(want, step) {
+    try {
+      if (!step || location.hash === want) return history.replaceState(history.state, "", want);
+      history.replaceState(Object.assign({}, history.state, { y: Math.round(scrollY) }), ""); history.pushState({}, "", want);
+    } catch (e) {}
+  }
+  function directions(pg) {
+    TO = pg; setPlace(FROM ? "#route=" + encodeURIComponent(FROM) + "|" + encodeURIComponent(pg) : "#route", true); showTab("route"); $("to").value = pg; if (FROM) findRoute(); else $("from").focus();
+  }
+  function findRoute(step) {
     var a = resolve($("from").value), b = resolve($("to").value), box = $("routes"); box.textContent = "";
     if (!a || !b) { box.appendChild(el("div", "card note", !a ? "Pick where you are from the list." : "Pick where you're going from the list.")); return; }
     $("from").value = a; $("to").value = b; FROM = a; TO = b; try { localStorage.setItem("fm-map-from", a); } catch (e) {}
     if (WM) drawWM();
-    try { history.replaceState(null, "", "#route=" + encodeURIComponent(a) + "|" + encodeURIComponent(b)); } catch (e) {}
+    setPlace("#route=" + encodeURIComponent(a) + "|" + encodeURIComponent(b), step === true);
     if (a === b) { box.appendChild(el("div", "card note", "You're already there.")); return; }
     ROUTES = { fast: route(a, b, "fast"), value: route(a, b, "value"), free: route(a, b, "free") };
     // a map entered through an NPC, a quest or a jump quest: the way to the map it starts from, and say so
@@ -888,14 +1153,15 @@ table.tw{border-collapse:collapse;width:100%}
     try { k.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
     [].slice.call(document.querySelectorAll("#mapview li")).forEach(function (li) { if (li.textContent.indexOf(door || name) === 0) li.classList.add("npchl"); });
   }
-  function showMap(pg) { showTab("maps"); $("mapq").value = pg; renderMap(pg); }
-  function renderMap(pg) {
+  function showMap(pg, step) { if (step) setPlace("#map=" + encodeURIComponent(pg), true); showTab("maps"); $("mapq").value = pg; renderMap(pg); }
+  // Dec 22 2026: Back from a second map left the maps page. Opening from the address, or coming back, changes no history.
+  function renderMap(pg, step) {
     var v = $("mapview"); v.textContent = ""; var m = MAPS[pg]; if (!m) return;
-    try { history.replaceState(null, "", "#map=" + encodeURIComponent(pg)); } catch (e) {}
+    setPlace("#map=" + encodeURIComponent(pg), step);
     var c = el("div", "card"), g = el("div", "grid2"), left = el("div"), right = el("div");
     var h = el("div", "row"); h.appendChild(el("h2", null, pg)); if (m.type) h.appendChild(el("span", "chip", m.type)); if (m.region) h.appendChild(el("span", "chip", m.region)); if (m.lv[0]) h.appendChild(el("span", "chip gold", "Level " + m.lv[0] + (m.lv[1] ? "–" + m.lv[1] : "+")));
     left.appendChild(h);
-    left.appendChild(minimap(m, { size: 640, maxh: 520, onPortal: function (to) { $("mapq").value = to; renderMap(to); } }));
+    left.appendChild(minimap(m, { size: 640, maxh: 520, onPortal: function (to) { $("mapq").value = to; renderMap(to, true); } }));
     left.appendChild(legend());
     left.appendChild(el("p", "note", "Click a portal on the minimap to jump to that map."));
     var st = mapStats(m);
@@ -905,12 +1171,12 @@ table.tw{border-collapse:collapse;width:100%}
       left.appendChild(el("h3", null, "Monsters")); left.appendChild(ms);
     }
     var pl = el("ul", "list");
-    m.portals.forEach(function (p) { var li = el("li"); var a = el("a", null, p[0]); a.href = "#map=" + encodeURIComponent(p[0]); a.addEventListener("click", function (e) { e.preventDefault(); if (MAPS[p[0]]) { $("mapq").value = p[0]; renderMap(p[0]); } }); li.appendChild(a); var tg = el("span", "chip" + (p[1] === "hidden" ? " hid" : ""), p[1] === "hidden" ? "Hidden portal" : p[1] === "door" ? "Door" : "Portal"); if (p[5]) tg.textContent += " · Lv " + p[5] + "+"; li.appendChild(tg); pl.appendChild(li); });
+    m.portals.forEach(function (p) { var li = el("li"); var a = el("a", null, p[0]); a.href = "#map=" + encodeURIComponent(p[0]); a.addEventListener("click", function (e) { e.preventDefault(); if (MAPS[p[0]]) { $("mapq").value = p[0]; renderMap(p[0], true); } }); li.appendChild(a); var tg = el("span", "chip" + (p[1] === "hidden" ? " hid" : ""), p[1] === "hidden" ? "Hidden portal" : p[1] === "door" ? "Door" : "Portal"); if (p[5]) tg.textContent += " · Lv " + p[5] + "+"; li.appendChild(tg); pl.appendChild(li); });
     right.appendChild(el("h3", null, "Exits")); right.appendChild(pl);
     if (m.npcs.length) { right.appendChild(el("h3", null, "NPCs")); right.lastChild.style.marginTop = "10px"; var nl = el("ul", "list"); m.npcs.forEach(function (n) { nl.appendChild(el("li", null, n[0] + (n[3] ? " · " + n[3] : ""))); }); right.appendChild(nl); }
     if (m.shops.length) right.appendChild(el("p", "note", "Shops: " + m.shops.join(", ")));
     var b = el("div", "row"); b.style.marginTop = "10px";
-    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { showTab("route"); $("to").value = pg; if (FROM) findRoute(); else $("from").focus(); });
+    var r1 = el("button", "btn pri", "Route here"); r1.type = "button"; r1.addEventListener("click", function () { directions(pg); });
     var r2 = el("button", "btn", "I'm here"); r2.type = "button"; r2.addEventListener("click", function () { FROM = pg; try { localStorage.setItem("fm-map-from", pg); } catch (e) {} $("from").value = pg; r2.textContent = "Saved as your spot"; });
     b.appendChild(r1); b.appendChild(r2); right.appendChild(b);
     if (m.since) right.appendChild(el("p", "note", "In our map data since " + m.since + "."));
@@ -974,7 +1240,7 @@ table.tw{border-collapse:collapse;width:100%}
     if (WMODE === "from") { $("from").value = pg; FROM = pg; try { localStorage.setItem("fm-map-from", pg); } catch (e) {} setMode("to"); }
     else $("to").value = pg;
     WOPEN = -1; drawWM();
-    if ($("from").value && $("to").value) findRoute();
+    if ($("from").value && $("to").value) findRoute(true);
   }
   function drawWM() {
     if (!WM) return;
@@ -1016,19 +1282,18 @@ table.tw{border-collapse:collapse;width:100%}
   function showTab(t) {
     TAB = t; if (t === "route") setTimeout(centerWM, 0); [].forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.setAttribute("aria-pressed", b.dataset.t === t); });
     $("v-train").hidden = t !== "train"; $("v-route").hidden = t !== "route"; $("v-maps").hidden = t !== "maps";
-    if (t === "train") try { history.replaceState(null, "", "#train"); } catch (e) {}
   }
-  [].forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.addEventListener("click", function () { showTab(b.dataset.t); }); });
-  $("swap").addEventListener("click", function () { var a = $("from").value; $("from").value = $("to").value; $("to").value = a; findRoute(); });
-  $("go").addEventListener("click", findRoute);
+  [].forEach.call(document.querySelectorAll(".tabs button"), function (b) { b.addEventListener("click", function () { if (b.dataset.t !== TAB) setPlace("#" + b.dataset.t, true); showTab(b.dataset.t); }); });
+  $("swap").addEventListener("click", function () { var a = $("from").value; $("from").value = $("to").value; $("to").value = a; findRoute(true); });
+  $("go").addEventListener("click", function () { findRoute(true); });
 
   var meIgn = fetch(window.FM_API + "/me", { credentials: "include", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { return m && m.signedIn && m.account ? m.account.ign || "" : ""; }).catch(function () { return ""; });
   Promise.all([
     fetch(LIVE + "data/world.json?h=" + Math.floor(Date.now() / 36e5)).then(function (r) { return r.json(); }),
     fetch("/assets/training-notes.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch(LIVE + "data/summary-public.json?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+    (window.fmPrices ? window.fmPrices() : Promise.reject()).catch(function () { return {}; }),
     fetch("/data/mobs.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
-    fetch("/assets/classic-skills.json?v=3").then(function (r) { return r.json(); }),
+    fetch("/assets/classic-skills.json?v=4").then(function (r) { return r.json(); }),
     fetch("/data/trainruns.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
   ]).then(function (res) {
     MOBX = res[3] || {};
@@ -1045,16 +1310,27 @@ table.tw{border-collapse:collapse;width:100%}
     $("newmaps").textContent = PAGES.length + " maps" + (recent.length ? " · new lately: " + recent.slice(0, 6).join(", ") : "") + ". Updated " + W.built + ".";
     var dn = Object.keys(W.mobs).filter(function (k) { return W.mobs[k].defnew && !W.mobs[k].base && !W.mobs[k].region; }).sort();
     if (dn.length) { var dd = defDay(W.mobs[dn[0]].defnew); $("defnote").textContent = "The " + dd + " update changed defense on " + dn.length + " monsters (" + dn.join(", ") + ") without publishing the new numbers. Hits and kill times on their maps use the old defense until the new game data is out."; $("defnote").hidden = false; }
-    suggest($("from"), function (p) { if (p) { FROM = p; if ($("to").value) findRoute(); else $("to").focus(); } });
-    suggest($("to"), function (p) { if (p && $("from").value) findRoute(); });
-    suggest($("mapq"), function (p) { if (p) renderMap(p); });
+    suggest($("from"), function (p) { if (p) { FROM = p; if ($("to").value) findRoute(true); else $("to").focus(); } });
+    suggest($("to"), function (p) { if (p && $("from").value) findRoute(true); });
+    suggest($("mapq"), function (p) { if (p) renderMap(p, true); });
     worldMap();
     if (FROM) $("from").value = FROM;
     if (ME.lv) $("lv").value = ME.lv; if (ME.cls) $("cls").value = ME.cls;
     renderTrain();
     var h = location.hash, mr = /^#route=([^|]*)\|(.+)$/.exec(h), mm = /^#map=([^&]+)((?:&[a-z]+=[^&]*)*)$/.exec(h);
-    if (mr) { showTab("route"); $("from").value = decodeURIComponent(mr[1]) || FROM; $("to").value = decodeURIComponent(mr[2]); findRoute(); }
+    if (mr) { showTab("route"); $("from").value = decodeURIComponent(mr[1]) || FROM; $("to").value = decodeURIComponent(mr[2]); findRoute();
+      // a shared route opens at its directions, not at the empty form above them
+      setTimeout(function () { var r = $("routes"); if (r && r.firstChild) try { r.scrollIntoView({ block: "start" }); } catch (e) {} }, 60); }
     else if (mm) { showMap(decodeURIComponent(mm[1])); var q = {}; (mm[2] || "").split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) q[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); }); if (q.npc || q.door) flashNpc(q.npc, q.door); }
+    else if (h === "#route" || h === "#maps") showTab(h.slice(1));
+    window.addEventListener("popstate", function (e) {
+      var h = location.hash, m2 = /^#map=([^&]+)/.exec(h), r2 = /^#route=([^|]*)\|(.+)$/.exec(h), y = e.state && e.state.y, un = function (x) { try { return decodeURIComponent(x); } catch (e) { return ""; } };
+      if (m2 && MAPS[un(m2[1])]) showMap(un(m2[1]));
+      else if (r2) { showTab("route"); $("from").value = un(r2[1]); $("to").value = un(r2[2]); findRoute(); }
+      else if (h === "#route" || h === "#maps") showTab(h.slice(1));
+      else if (h === "#train" || !h) showTab("train");
+      if (y >= 0) requestAnimationFrame(function () { scrollTo(0, y); });
+    });
     loadAccountBuild();
     meIgn.then(function (ign) { var saved = ""; try { saved = localStorage.getItem("fm-me") || ""; } catch (e) {} if (ign || saved) { $("ign").value = ign || saved; pullLevel(ign || saved); } });
   }).catch(function (e) { $("v-train").appendChild(el("div", "card note", "Couldn't load the map data. Try again in a minute.")); console.error(e); });

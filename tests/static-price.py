@@ -15,7 +15,7 @@ n = bad = 0; ex = []
 for r in j.get("rows") or []:
     p = os.path.join(d, "item", slug(r["item"]), "index.html")
     if not r.get("typ") or not os.path.exists(p): continue
-    t = re.search(r"<title>[^<]*price: ([0-9.,]+[KMB]?)", open(p, encoding="utf-8").read())
+    t = re.search(r"<title>[^<]*price(?: in Windia)?: ([0-9.,]+[KMB]?)", open(p, encoding="utf-8").read())
     if not t: continue
     n += 1
     if t.group(1).rstrip(",") != meso(r["typ"]): bad += 1; ex.append((r["item"], t.group(1), meso(r["typ"])))

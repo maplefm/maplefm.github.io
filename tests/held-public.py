@@ -11,7 +11,7 @@ scanned 16 minutes ago and never posted. The last two must be public.
 The Worker's rule (worker/src/hold.js) is asked about the same listings with the summary the build saved, so the two
 can't drift apart. Run: python3 tests/held-public.py [repo root] [out dir]
 Planted faults: tests/held-public-faults.py."""
-import json, os, subprocess, sys, tempfile, time
+import json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 root = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.abspath(__file__))); outd = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp()
 ITEM, EQ, ROLL, HEAD = "Steel Plate", "Emerald Earrings", "Work Gloves", "Skull Shield"
@@ -90,12 +90,12 @@ def ok(n, c, d=""):
     global P, F
     if c: P += 1; print("ok  ", n)
     else: F += 1; print("FAIL", n, "|", str(d)[:700])
-PUBLIC = ["snap.json", "summary-public.json", "cheap-windia.json", "hoverwanted.json", "names.json"]
+PUBLIC = ["snap.json", "summary-public.json", "prices-windia.json", "cheap-windia.json", "hoverwanted.json", "names.json"]
 NOWS, LOGS = {}, {}
 def scrub(o, t0, path=""):
     """Two runs are built seconds apart, so clock readings are made comparable and nothing else is touched: a time is
-    kept as its distance from that run's own start, and the three fields that are the build's own stopwatch are dropped."""
-    if isinstance(o, dict): return {k: scrub(v, t0, path + "/" + k) for k, v in o.items() if k not in ("at", "bestAt")}
+    kept as its distance from that run's own start, and the fields that are the build's own stopwatch (at, bestAt, and names.json's made, the time the names were worked out) are dropped."""
+    if isinstance(o, dict): return {k: scrub(v, t0, path + "/" + k) for k, v in o.items() if k not in ("at", "bestAt", "made")}
     if isinstance(o, list): return [scrub(v, t0, path) for v in o]
     # (a time on an exact hour is a calendar day's own label, the same in every run, and is left as it is)
     if isinstance(o, (int, float)) and not isinstance(o, bool) and t0 - 40 * 86400e3 < o < t0 + 86400e3 and o % 3600000: return round((o - t0) / 1000)
@@ -156,15 +156,20 @@ CASES = [
     {"why": "one copy sold, the same seller still has another at that price", "i": ITEM, "looks": [(1, None, True), (1, None, False)], "begun": (6, 5), "feed": {"sent": 4}, "show": False},
     {"why": "sold out inside its 10 minutes: the sale is news", "i": ITEM, "looks": [(5, None, False), (1, None, True)], "begun": (6, 5), "feed": {"sent": 4}, "show": True},
 ]
-for n, c in enumerate(CASES): c.update(s="Case%sXq" % "ABCDEFGHJKMNPQRSU"[n], p=(2700000 if c["i"] == ROLL else 91000) + 101 * n + 7, room="FM%d" % (n % 9 + 9), ch=21 + n)
-for attempt in (1, 2):
+for n, c in enumerate(CASES): c.update(s="Case%sXq" % "ABCDEFGHJKMNPQRSU"[n], p=(2700000 if c["i"] == ROLL else 91000) + 101 * n + n * n + 7, room="FM%d" % (n % 9 + 9), ch=21 + n)
+# A day's price is the middle of what was seen that day, so the average of two public prices is a public number. No protected
+# price may equal one (Dec 23 2026: 92522 lay between 92421 and 92623, and the test failed from 03:00 to 03:10 UTC)
+OPEN_P = [c["p"] for c in CASES if c["show"]] + [r["p"] for r in base_rows(int(time.time()))]
+SAME = [c["p"] for c in CASES if not c["show"] and any(abs((a + b) / 2 - c["p"]) < 1 for a in OPEN_P for b in OPEN_P)]
+if SAME: print("a protected made-up price is also the middle of two public ones, so finding it would prove nothing: not run", SAME); sys.exit(2)
+for attempt in (1, 2, 3, 4):      # base sales cross an hour at :00:00, :00:20 and :10:00, so three tries in a row can each meet one
     with ThreadPoolExecutor(3) as ex:
         S, S0, ZS, ZS0, A, B, C, E, G, R, ZA, ZB, ZC = [f.result() for f in [ex.submit(run, *a) for a in (("cases", None, None, "", None, CASES), ("cases-public", None, None, "", None, [c for c in CASES if c["show"]]), ("zenith-cases", None, None, "-zenith", None, CASES), ("zenith-cases-public", None, None, "-zenith", None, [c for c in CASES if c["show"]]), ("without", None), ("with-held", 120), ("after-hold", 690, 660), ("edge-just-inside", 690, 540), ("never-posted", 960), ("seen-again", 60, None, "", SEEN),
                                                                                         ("zenith-without", None, None, "-zenith"), ("zenith-held", 690, 540, "-zenith"), ("zenith-after", 690, 660, "-zenith"))]]
     if len({str(buckets(n // 1000)) for n in NOWS.values()}) == 1: break
     print("note: the builds straddled an hour boundary for a base sale; building them again (attempt %d)" % attempt)
 else:
-    print("could not build the runs inside one hour twice in a row: not run"); sys.exit(2)
+    print("could not build the runs inside one hour four times in a row: not run"); sys.exit(2)
 report = {}
 for f in PUBLIC:
     pa, pb = os.path.join(A, f), os.path.join(B, f)
@@ -203,11 +208,13 @@ at = lambda s, i, p: round((NOWS[R] / 1000 - (hr.get(key(s, i, p)) or [0])[0]) /
 ok("when each protection began is carried to the next build unchanged, and a new one is written down", (at(HELD_S, ITEM, HELD_P), at(EQ_S, EQ, EQ_P), at(ROLL_S, ROLL, ROLL_P)) == (16, 14, 1), hr)
 ok("no public file carries the protections", not any(('"%s"' % k) in open(os.path.join(x, f)).read() for x in (B, R, S, ZS) for f in PUBLIC + ["summary-zenith-public.json", "cheap-zenith.json"] for k in ("held", "heldNames", "heldOld", "t0") if os.path.isfile(os.path.join(x, f))), None)
 # the owner's list, one situation at a time and then all together
-for w, d, d0, files in (("Windia", S, S0, PUBLIC), ("Zenith", ZS, ZS0, ["snap.json", "summary-zenith-public.json", "cheap-zenith.json", "names.json"])):
+for w, d, d0, files in (("Windia", S, S0, PUBLIC), ("Zenith", ZS, ZS0, ["snap.json", "summary-zenith-public.json", "prices-zenith.json", "cheap-zenith.json", "names.json"])):
     texts = {f: open(os.path.join(d, f)).read() for f in files if os.path.isfile(os.path.join(d, f))}
     snap = texts["snap.json"]
     for c in CASES:
-        where = [f for f, x in texts.items() if c["s"] in x or any(str(v) in x for v in ([c["p"]] if c["p"] > 10000 else []))]
+        # (the price as a number of its own: the same digits inside a longer one are not a price. A board built at the very
+        # millisecond 1797999092522 "had" the price 92522 in its build time, Dec 23)
+        where = [f for f, x in texts.items() if c["s"] in x or (c["p"] > 10000 and re.search(r"(?<![\d.])%d(?!\d)" % c["p"], x))]
         ok(f"{w}: {c['why']}: " + ("public" if c["show"] else "in no public file"), (c["s"] in snap) if c["show"] else not where, where)
     for f in texts:
         df = diffs(load(d0, f), load(d, f)); ok(f"{w}, {f}: no count, cheapest price, typical or flag tells that the protected ones exist", not df, df[:6])
@@ -217,7 +224,7 @@ ok("nine minutes after the post, the public prices file is the same as if they h
 spc = json.load(open(os.path.join(C, "summary-public.json"))); spa = json.load(open(os.path.join(A, "summary-public.json")))
 ok("eleven minutes after the post, the public prices count it like any other listing", [r["n"] for r in spc["rows"] if r["item"] == ITEM] > [r["n"] for r in spa["rows"] if r["item"] == ITEM], ([r["n"] for r in spc["rows"]], [r["n"] for r in spa["rows"]]))
 # Zenith's board has its own scans, posts and public files
-for f in ("snap.json", "summary-zenith-public.json", "cheap-zenith.json"):
+for f in ("snap.json", "summary-zenith-public.json", "prices-zenith.json", "cheap-zenith.json"):
     d = diffs(load(ZA, f), load(ZB, f)); marks = exact(json.load(open(os.path.join(ZB, f))))
     ok(f"Zenith, {f}: nine minutes after the post, the file is the same as if the deals had never been seen", not d and not marks, (marks[:4], d[:4]))
 xz = exact(json.load(open(os.path.join(ZC, "snap.json")))); qz = quoted(ZB)

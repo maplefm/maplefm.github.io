@@ -8,7 +8,9 @@ W = [  # (name, file, from, to)
  ("hold ignored", "index.js", "held = isHeld(rec.sold", "held = false && isHeld(rec.sold"),
  ("a locked member sees a held deal", "index.js", "open = !!(acct && !acct.locked && await", "open = !!(acct && await"),
  ("any signed-in visitor sees a held deal", "index.js", "!acct.locked && await (D.isClub || isClub)(acct, env));", "!acct.locked);"),
- ("hold measured one minute short", "index.js", ": row, R.table, R.posts, nowS)", ": row, R.table, R.posts, nowS + 60)"),
+ ("hold measured one minute short", "index.js", ": row, R.table, R.posts, nowS, looks ? looks.came : 0, looks)", ": row, R.table, R.posts, nowS + 60, looks ? looks.came : 0, looks)"),
+ ("another copy of the listing forgotten", "index.js", ": row, R.table, R.posts, nowS, looks ? looks.came : 0, looks)", ": row, R.table, R.posts, nowS)"),
+ ("the link keeps its own clock", "hold.js", "Math.max(r.t || nowS, looks.last)", "r.t || nowS"),
  ("only sold links are checked", "index.js", "held = isHeld(rec.sold", "held = !!rec.sold && isHeld(rec.sold"),
  ("a link marked sold always opens", "index.js", "held = isHeld(rec.sold", "held = !rec.sold && isHeld(rec.sold"),
  ("a sold link is held like an open one", "index.js", "isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R", "isHeld(row, R"),
@@ -25,7 +27,7 @@ W = [  # (name, file, from, to)
  ("answer can be cached", "index.js", 'const H = { "Cache-Control": "no-store" };', "const H = {};"),
  ("codes kept forever", "index.js", "x: linkStats(rec.x) }), { expirationTtl: 30 * DAY });", "x: linkStats(rec.x) }), {});"),
  ("watch DM link names seller and price", "index.js", 'o.code ? "&L=" + o.code : (', '(o.code ? "&L=" + o.code : "") + ('),
- ("watch DM built from seller and price", "index.js", 'url: siteLink("watch", d.world || "Windia", { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world || "Windia", s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) })', 'url: siteLink("watch", d.world || "Windia", { item: d.item, s: d.s, p: d.p, t: d.t })'),
+ ("watch DM built from seller and price", "index.js", 'url: siteLink("watch", d.world, { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world, s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) })', 'url: siteLink("watch", d.world, { item: d.item, s: d.s, p: d.p, t: d.t })'),
  ("stat alert link names seller and price", "alerts.js", 'code ? "&L=" + code : (', '(code ? "&L=" + code : "") + ('),
 ]
 P = [

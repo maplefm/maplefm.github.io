@@ -4,6 +4,7 @@
 // were read with full confidence (the board's own x, never a set-aside read) and a match gets a Discord DM from the
 // Club FM bot. Only exact reads (x._ok: every line read pixel for pixel and checked against the item) can match. 25 alerts per account, one DM per listing, 20 DMs a day. Losing access pauses alerts, nothing is
 // deleted. Someone without access can never save one or be sent one.
+import { etDay } from "./fast.js";
 export const ALERT_MAX = 25, ALERT_DM_DAY = 20;
 export const ALERT_STATS = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "HP", "MP", "WDEF", "MDEF", "ACC", "AVOID", "SPEED", "JUMP", "CRIT", "CRITDMG"];
 const FRESH_S = 30 * 60;           // only listings seen in the last 30 minutes can trigger
@@ -75,14 +76,16 @@ export function alertLabel(al) {
   return al.item + (p.length ? " with " + p.join(", ") : "") + (al.max ? " under " + al.max.toLocaleString("en-US") : "");
 }
 
-// run every alert against one board upload. ctx: { hasMega(acct), dm(id, embed) -> status, base(item) -> clean stats, meso(n) }
-export async function runAlerts(env, snap, ctx) {
+// run every alert against one world's board upload, for the members of that world. ctx: { hasMega(acct), worlds(acct) ->
+// names, dm(id, embed, key) -> dm.js answer, base(item) -> clean stats, meso(n) }
+export async function runAlerts(env, snap, ctx, world) {
+  world = world || "Windia"; const sinceKey = "alerts:since" + (world === "Windia" ? "" : ":" + world);
   const idx = (await env.ACCOUNTS.get("alerts:index", "json")) || {};   // item (lower case) -> [account ids]
   if (!Object.keys(idx).length) return { checked: 0, sent: 0 };
-  const since = Number(await env.ACCOUNTS.get("alerts:since") || 0) || Math.floor(Date.now() / 1000) - FRESH_S;
+  const since = Number(await env.ACCOUNTS.get(sinceKey) || 0) || Math.floor(Date.now() / 1000) - FRESH_S;
   const rows = freshRows(snap, since).filter((r) => idx[r.item.toLowerCase()]);
   let newest = since, sent = 0;
-  const day = new Date().toISOString().slice(0, 10), accts = {}, lists = {};
+  const day = etDay(Date.now()), accts = {}, lists = {};
   for (const r of rows) {
     newest = Math.max(newest, r.t);
     const base = await ctx.base(r.item);
@@ -90,24 +93,25 @@ export async function runAlerts(env, snap, ctx) {
       if (!(id in lists)) lists[id] = ((await env.ACCOUNTS.get("alerts:" + id, "json")) || []).filter((a) => a && a.on);
       const hit = lists[id].find((al) => matches(al, r, base));
       if (!hit) continue;
-      if (!(id in accts)) { const a = await env.ACCOUNTS.get("acct:" + id, "json"); accts[id] = !!(await ctx.hasMega(a)); }
-      if (!accts[id]) continue;                                              // access lost: paused, kept
-      const key = "alertdm:" + id + ":" + [r.s, r.item, r.u, statLine(r.x)].join("|").toLowerCase().replace(/[^a-z0-9|.]/g, "").slice(0, 300);
+      if (!(id in accts)) { const a = await env.ACCOUNTS.get("acct:" + id, "json"); accts[id] = !!(await ctx.hasMega(a)) && (await ctx.worlds(a)).includes(world); }
+      if (!accts[id]) continue;                                              // access lost, or another world's player: paused, kept
+      const key = "alertdm:" + id + ":" + (world === "Windia" ? "" : world + "|") + [r.s, r.item, r.u, statLine(r.x)].join("|").toLowerCase().replace(/[^a-z0-9|.]/g, "").slice(0, 300);
       if (await env.ACCOUNTS.get(key)) continue;                             // one DM per listing
       const dk = "alertday:" + id + ":" + day, n = Number(await env.ACCOUNTS.get(dk) || 0);
       if (n >= ALERT_DM_DAY) continue;
       const where = [r.c ? "CH " + r.c + (r.ci ? " (likely)" : "") : "", /^FM\d+$/.test(r.r || "") ? "Free Market " + r.r.slice(2) : ""].filter(Boolean).join(", ") || "spot not read";
-      const emb = { title: "Stat alert: " + r.item.slice(0, 80), color: 0x6d3fd1, url: alertLink(r, ctx.linkCode ? await ctx.linkCode({ item: r.item, w: r.w || "Windia", s: r.s, p: r.u, ask: r.p || r.u * r.q, q: r.q, x: r.x, t: r.t }) : ""),
-        description: "**" + statLine(r.x) + "**\nListed at **" + ctx.meso(r.u) + "**" + (r.q > 1 ? " each ×" + r.q : ""),
+      const emb = { title: "Stat alert: " + r.item.slice(0, 80), color: 0x6d3fd1, url: alertLink(Object.assign({ w: world }, r), ctx.linkCode ? await ctx.linkCode({ item: r.item, w: world, s: r.s, p: r.u, ask: r.p || r.u * r.q, q: r.q, x: r.x, t: r.t }) : ""),
+        description: "**" + statLine(r.x) + "**\nListed at **" + ctx.meso(r.u) + "**" + (r.q > 1 ? " each ×" + r.q : "") + " in " + world,
         fields: [{ name: "Seller", value: String(r.s).slice(0, 24), inline: true }, { name: "Spot", value: where.slice(0, 40), inline: true }, { name: "Seen", value: "<t:" + r.t + ":R>", inline: true }],
         footer: { text: "Your alert: " + alertLabel(hit).slice(0, 180) + ". It may already be gone." } };
-      const st = await ctx.dm(id, emb);
-      if (st === 403) continue;                                              // DMs closed
-      if (st >= 200 && st < 300) { await env.ACCOUNTS.put(key, "1", { expirationTtl: 3 * DAY }); await env.ACCOUNTS.put(dk, String(n + 1), { expirationTtl: 2 * DAY }); sent++; }
+      const st = (await ctx.dm(id, emb, key)).status;
+      // taken, or no clear answer (it may have arrived): never twice. Anything else: the next board tries again while it's fresh
+      if (st === "sent" || st === "unclear") await env.ACCOUNTS.put(key, "1", { expirationTtl: 3 * DAY });
+      if (st === "sent") { await env.ACCOUNTS.put(dk, String(n + 1), { expirationTtl: 2 * DAY }); sent++; }
     }
   }
   // a 20 minute overlap: rows from a watcher can land late; repeats are already stopped by the one-DM-per-listing key
-  await env.ACCOUNTS.put("alerts:since", String(Math.max(since, newest - 1200)));
+  await env.ACCOUNTS.put(sinceKey, String(Math.max(since, newest - 1200)));
   return { checked: rows.length, sent };
 }
 

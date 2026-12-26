@@ -41,7 +41,7 @@ const KINDS = [
   ["api", /^\/public\/scanners$/, "scanners"], ["api", /^\/public\/kofi-income$/, "kofi"], ["api", /^\/public\/popular$/, "popular"],
   ["api", /^\/public\/gone$/, "gone"], ["api", /^\/me$/, "me"], ["api", /^\/data\/snap-status$/, "snapstatus"],
   ["api", /^\/data\/snap$/, "snap"], ["api", /^\/data\/fast$/, "fast"],
-  ["raw", /^\/data\/summary-public\.json$/, "summary"], ["raw", /^\/data\/ranks\.json$/, "ranks"], ["raw", /^\/data\/lifetime-public\.json$/, "lifetime"], ["raw", /^\/data\/stream-worlds-public\.json$/, "streamworlds"],
+  ["raw", /^\/data\/(summary-public|prices-windia|prices-zenith)\.json$/, "summary"], ["raw", /^\/data\/ranks\.json$/, "ranks"], ["raw", /^\/data\/lifetime-public\.json$/, "lifetime"], ["raw", /^\/data\/stream-worlds-public\.json$/, "streamworlds"],
   ["raw", /^\/data\/(itemdb|names|abbr|mapnames|itemguide|nx_prices|maintenance)\.json$/, "game"],
   ["site", /^\/data\/(mobs|mapnames|abbr|names|itemdb|itemguide|nx_prices|maintenance)\.json$/, "game"], ["site", /^\/i\/missing\.json$/, "game"],
   ["site", /^\/data\/sprite\/\d{1,3}\.gif$/, "sprite"], ["raw", /^\/data\/sprite\/\d{1,3}\.gif$/, "sprite"], ["site", /^\/download\/version\.json$/, "version"],

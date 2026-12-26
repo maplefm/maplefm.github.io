@@ -11,9 +11,10 @@ import sys, os, json, time
 from playwright.sync_api import sync_playwright
 
 SITE, LIVE, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
-# SNAP_WORLD=zenith: the same board run on Zenith's scans alone (inbox-zenith.json), writing Zenith's own prices to
-# OUT and its public copy beside it as summary-zenith-public.json. Nothing of Windia's goes in, and the Windia-only
-# extras (the first-visit board upload, hover nudges, spelling list) are skipped.
+# SNAP_WORLD=zenith: the same board run on Zenith's scans (inbox-zenith.json) and the stream reads, writing Zenith's own
+# prices to OUT and its public copy beside it as summary-zenith-public.json. The board keeps of the stream reads only
+# those placed in Zenith (board.js streamWorld, owner decision S1): Windia's and unplaced ones never count. Nothing of
+# Windia's goes in, and the Windia-only extras (the first-visit board upload, hover nudges, spelling list) are skipped.
 WORLD = (os.environ.get("SNAP_WORLD") or "").strip().lower()
 ALT = WORLD == "zenith"
 RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/"
@@ -43,7 +44,7 @@ def answer(route, req):
         # the board's signed-in data comes from the Worker; here it is answered from the plain files just built
         if url[len(WORKER):] == "data/live":
             out = {}
-            for f in (("inbox-zenith.json",) if ALT else ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json")):
+            for f in (("inbox-zenith.json", "streams.json", "streams-vods.json") if ALT else ("watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json", "streams-vods.json", "inbox.json")):
                 p = os.path.join(LIVE, "data", f)
                 if os.path.isfile(p):
                     try: out["data/" + f] = trim(json.load(open(p, encoding="utf-8")))
@@ -116,7 +117,7 @@ with sync_playwright() as p:
         ch = pg.evaluate("window.fmCheap ? JSON.stringify(window.fmCheap()) : null") if PUBLIC_OK else None
         if ch: open(os.path.join(os.path.dirname(OUT) or ".", "cheap-" + ("zenith" if ALT else "windia") + ".json"), "w", encoding="utf-8").write(ch)
     except Exception as e: print("cheap", e)
-    names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, cl:cl, out:out});})()")
+    names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, db:m.db||0, made:m.made||0, cl:cl, out:out});})()")
     b.close()
     if not s:
         print("no summary built"); sys.exit(1)
@@ -126,11 +127,12 @@ with sync_playwright() as p:
     if ALT and j.get("world") != "Zenith":
         print("not a Zenith board, not saved"); sys.exit(1)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from vault import public_summary, private_summary
+    from vault import public_summary, private_summary, public_prices
     if not notes: notes = {"held": before["held"]}
     json.dump(dict(private_summary(j, jp if PUBLIC_OK else None), **notes), open(OUT, "w", encoding="utf-8"), separators=(",", ":"))
     if ALT:
         if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+        if PUBLIC_OK: json.dump(public_prices(public_summary(jp)), open(os.path.join(os.path.dirname(OUT) or ".", "prices-zenith.json"), "w", encoding="utf-8"), separators=(",", ":"))
         key = os.environ.get("INBOX_PULL_KEY") or ""
         if snap and key:
             import urllib.request
@@ -145,6 +147,7 @@ with sync_playwright() as p:
         sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
     if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
+    if PUBLIC_OK: json.dump(public_prices(public_summary(jp)), open(os.path.join(os.path.dirname(OUT) or ".", "prices-windia.json"), "w", encoding="utf-8"), separators=(",", ":"))
     # equips that need a hover, for FM Watcher's "hover these" nudge: item names and typical prices only
     hw = jp.get("hw") or []
     if PUBLIC_OK: json.dump({"at": int(time.time()), "items": hw}, open(os.path.join(os.path.dirname(OUT) or ".", "hoverwanted.json"), "w", encoding="utf-8"), separators=(",", ":"))

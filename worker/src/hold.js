@@ -28,6 +28,9 @@
 //    sent it: it becomes a real deal (25% under), or its stats are read and it is a real deal on its own line.
 // 5. A copy that sold is public at once, unless the same seller still has another at the same price under protection.
 // 6. When in doubt it holds: no prices to judge by, a name the board doesn't know yet, or stats read only in part.
+// 7. The server judges a listing by prices it knows were the newest when the listing reached us (SURE below). While it
+//    can't know (GitHub doesn't answer, the prices stopped coming), a new listing waits, whatever it looks like, until
+//    newer prices or an answer arrive, and never longer than 25 minutes after it first reached us.
 
 /* HOLD CORE: copied into assets/board.js by tools/bust.py. Plain old JavaScript, no imports. */
 var HOLD_S = 600;                // members have a posted deal to themselves this long
@@ -131,8 +134,9 @@ export function itemOf(name, table) {
   const n = String(name || "").toLowerCase();
   return table.items.get(n) || (table.names[n] && table.items.get(table.names[n])) || null;
 }
-// everything the policy knows about one row, or null when it has nothing to do with it
-function look(r, table, rec, nowS) {
+// everything the policy knows about one row, or null when it has nothing to do with it. looks: what every open row of the
+// same listing tells (listings below)
+function look(r, table, rec, nowS, looks) {
   const names = nameKeys(r.i), n0 = String(r.i || "").toLowerCase(), e = table ? itemOf(r.i, table) : null;
   if (table && table.names[n0]) names.push(table.names[n0]);
   let seen = null, post = null;
@@ -142,33 +146,112 @@ function look(r, table, rec, nowS) {
     if (!post && rec && rec.posts[k]) post = rec.posts[k];
   }
   if (!post && rec && !e) post = rec.byPrice[holdKey(r.s, "", r.p)] || null;      // a name nobody knows: any post of this seller at this price
-  const t = Math.min(r.t || nowS, nowS), bits = holdBits(e, (r.p || 0) / Math.max(1, r.q || 1), r.x), start = holdStart(seen, post, bits, t, rec);
+  const u = (r.p || 0) / Math.max(1, r.q || 1), plain = holdBits(e, u, null), bits = holdBits(e, u, r.x), last = seenLast(r, looks, nowS);
+  // The clock of something the prices' own build hasn't written down runs from the first look that showed it, not from the
+  // newest scan: when the listing first reached us, or, if its stats make it more of a deal, when they were first read
+  const more = bits & ~plain & (plain & B_ITEM ? 0 : plain ? B_LINE : B_LINE | B_COULD);
+  let since = looks.came;
+  if (more) since = Math.max(since, Math.min(...[...looks.stats.values()].filter((v) => (holdBits(e, u, v.x) & more) === more).map((v) => v.at)));
+  let t = last;
+  if (table && since) t = Math.min(last, Math.max(Math.floor(since / 1000), seen ? holdEnd(seen[0], null, rec) : 0));
+  const start = holdStart(seen, post, bits, t, rec);
   return start ? { start, seen, end: holdEnd(start, post, rec) } : null;
 }
+// the newest scan that showed the listing, whichever look it was (s)
+const seenLast = (r, looks, nowS) => Math.min(Math.max(r.t || nowS, looks.last), nowS);
+// a row without its own time has its upload's
+const ownTime = (r, d, nowS) => (r && !r.t ? Object.assign({}, r, { t: Math.floor((Date.parse(d.at) || nowS * 1000) / 1000) }) : r);
+// The open rows of upload documents, by listing: when it first reached us (ms, by any scanner), when it was last scanned (s) and every reading of its
+// stats { at, x } with the first moment we had it. One listing can be several copies with stats of their own, and the same
+// copy can be read differently: what one reading protects is protected for all of them (rule 2).
+// more: what listings() found in other documents
+export function listings(docs, nowS, more) {
+  const m = new Map();
+  for (const d of docs) if (d && Array.isArray(d.rows)) for (const r of d.rows) {
+    if (!r || r.so || r.k === "b" || nowS - ownTime(r, d, nowS).t >= 2 * MAX_S) continue;      // (older looks change nothing)
+    const k = holdKey(r.s, r.i, r.p), t = ownTime(r, d, nowS).t, came = r.came || t * 1000; let o = m.get(k);
+    if (!o) { const e = more && more.get(k); m.set(k, o = { came, last: 0, stats: new Map() }); if (e) Object.assign(o, e, { stats: new Map(e.stats) }); }
+    o.came = Math.min(o.came, came); o.last = Math.max(o.last, t);
+    addReads(o.stats, r, came);
+  }
+  return m;
+}
+function addReads(stats, r, came) {
+  const put = (at, x) => { const j = JSON.stringify(x), was = stats.get(j); if (!was || at < was.at) stats.set(j, { at, x }); };
+  let own = r.x && JSON.stringify(r.x);
+  for (const [at, x] of r.reads || []) { put(at, x); if (JSON.stringify(x) === own) own = null; }
+  if (own) put(came, r.x);
+  return stats;
+}
+// what listings() found about this row
+export const looksOf = (all, r) => (all && nameKeys(r.i).map((n) => all.get(holdKey(r.s, n, r.p))).find(Boolean)) || undefined;
+const alone = (r) => ({ came: r.came || 0, last: 0, stats: addReads(new Map(), r, r.came || 0) });
+// the row once for each way it was read
+const readings = (r, looks) => [r.x ? r : null, ...[...looks.stats.values()].map((v) => v.x)].map((x) => (x === r ? r : Object.assign({}, r, { x })));
 // when a listing goes public (epoch seconds), 0 for "it was never protected"
-export function heldUntil(r, table, rec, nowS) { const h = look(r, table, rec, nowS); return h ? h.end : 0; }
+export function heldUntil(r, table, rec, nowS, looks) {
+  looks = looks || alone(r);
+  const end = Math.max(0, ...readings(r, looks).map((y) => (look(y, table, rec, nowS, looks) || { end: 0 }).end));
+  return end || (unsure(r, table, nowS) ? nowS + 60 : 0);      // unsure: ask again in a minute
+}
 // may the public not see this row yet? table: holdTable(...), rec: holdPosts(...), both of the row's own world
-export function isHeld(r, table, rec, nowS) {
+export function isHeld(r, table, rec, nowS, came, looks) {
   if (!r || r.k === "b") return false;
+  looks = looks || alone(r);
+  return readings(r, looks).some((y) => held(y, r, table, rec, nowS, came, looks));
+}
+// r: the row with one reading of its stats, own: as it came
+function held(r, own, table, rec, nowS, came, looks) {
   // a row this old with nothing written down is public, whatever it looks like
-  if (nowS - (r.t || nowS) >= MAX_S && !(table && table.old.has(r.s))) return false;
-  const h = look(r, table, rec, nowS);
-  if (!h || nowS >= h.end) return false;
+  if (nowS - seenLast(r, looks, nowS) >= MAX_S && !(table && table.old.has(r.s))) return false;
+  const h = look(r, table, rec, nowS, looks), first = own.came || came, from = looks.came ? Math.min(first, looks.came) : first;
+  // nor is one that came 25 minutes ago while nobody could be sure of the prices, however often it is scanned again. Only
+  // stats read after that, which make it a deal, protect it anew (rule 4)
+  if (first && (!table || first > table.sure) && nowS * 1000 - from >= MAX_S * 1000 && !(table && h && h.start * 1000 >= from + MAX_S * 1000)) return false;
+  if (!h) return unsure(own, table, nowS, came);
+  if (nowS >= h.end) return false;
   return !r.so || !!(h.seen && h.seen[2] > 0);
 }
+// Rule 7. table.sure: the moment (ms) up to which these prices are known to have been the newest. Without it (the pump,
+// which makes the prices itself) every listing is judged as it looks.
+// named: when GitHub named the commit these prices were read at (0: it didn't). was: the table used until now.
+const STALE_MS = 30 * 60e3;            // builds come every 6 to 9 minutes. Older prices than this prove nothing
+export function holdSure(table, was, named, nowMs) {
+  const made = table.at > 0 && table.at <= nowMs + 60e3 ? Math.min(table.at, nowMs) : 0;      // a date in the future is no date
+  table.sure = Math.max((was && was.sure) || 0, made, named && made ? Math.min(named, made + STALE_MS) : 0);
+  return table;
+}
+// r.came: when the listing first reached us (ms, fast.js), r.reads: every reading of its stats, [when, stats]; came: when its document did; with neither, its scan's own time
+function unsure(r, table, nowS, came) {
+  if (!table || table.sure == null || r.so) return false;
+  const at = r.came || came || (r.t || nowS) * 1000;
+  return at > table.sure;
+}
 // takes the held rows out of a list of upload documents, in place
-export function holdDeals(docs, table, rec, nowMs) {
+export function holdDeals(docs, table, rec, nowMs, more) {
   if (!Array.isArray(docs)) return docs;
   const nowS = Math.floor((nowMs || Date.now()) / 1000), open = new Map();
-  const own = (r, d) => (r && !r.t ? Object.assign({}, r, { t: Math.floor((Date.parse(d.at) || nowS * 1000) / 1000) }) : r);   // a row without its own time has its upload's
+  const own = (r, d) => ownTime(r, d, nowS), all = listings(docs, nowS, more);
   for (const d of docs) if (d && Array.isArray(d.rows)) d.rows = d.rows.filter((r) => {
     if (!r || r.so) return true;
-    const o = own(r, d), h = isHeld(o, table, rec, nowS), k = holdKey(r.s, r.i, r.p); if (h) open.set(k, Math.max(open.get(k) || 0, o.t));
+    const o = own(r, d), k = holdKey(r.s, r.i, r.p), h = isHeld(o, table, rec, nowS, Math.max(Date.parse(d.at) || 0, (d.u || 0) * 1000), all.get(k)); if (h) open.set(k, Math.max(open.get(k) || 0, o.t));
     return !h;
   });
   // the same seller sold one at that price and still has another under protection: seen open in the same look, or later
   for (const d of docs) if (d && Array.isArray(d.rows)) d.rows = d.rows.filter((r) => !r || !r.so || !(open.get(holdKey(r.s, r.i, r.p)) >= own(r, d).t || isHeld(own(r, d), table, rec, nowS)));
   return docs;
+}
+// Stream reads don't say their world and come with Windia's scans. Windia's rule has been applied to doc already; this is
+// Zenith's, for every row of a channel that isn't known as Windia's, and for one that Zenith knows as a listing of its own.
+// windia: the channels placed in Windia (the archive's stream-worlds.json), null when nobody can say. Without Zenith's
+// prices (table null) nobody can say what Zenith knows either: every row is asked. In place
+export function holdStreams(doc, windia, table, rec, nowMs, more) {
+  if (!doc || !Array.isArray(doc.rows)) return doc;
+  const known = (r) => looksOf(more, r) || nameKeys(r.i).some((n) => { const k = holdKey(r.s, n, r.p); return (table && table.held[k]) || (rec && rec.posts[k]); });
+  const all = table && windia && windia.has(doc.by) ? doc.rows.filter((r) => r && known(r)) : doc.rows, asked = new Set(all);
+  const left = new Set(holdDeals([Object.assign({}, doc, { rows: all })], table, rec, nowMs, more)[0].rows);
+  doc.rows = doc.rows.filter((r) => !asked.has(r) || left.has(r));
+  return doc;
 }
 // may an upload document hold a protected row? at: its newest row's time in ms. Spares reading every old day
 const SELLER_RE = /"s":"((?:[^"\\]|\\.)*)"/g;
@@ -188,7 +271,7 @@ export function markHeld(k, firstMs, worlds, nowMs) {
   return worlds.some(({ table, posts }) => {
     if (table && [...marked(table, posts, nowS)].some((x) => x.startsWith(pre))) return true;
     if (nowMs - firstMs >= MAX_S * 1000) return false;
-    if (!table) return true;
+    if (!table || firstMs > table.sure) return true;      // (no sure, as in the pump: never)
     const e = itemOf(i, table);
     return !!e && u < Math.max(e.typ, e.top, ...(e.hl || []).map((l) => l[0])) * HOLD_CUT;
   });

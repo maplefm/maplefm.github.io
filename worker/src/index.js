@@ -10,7 +10,7 @@
 //   GET  /twitch/login     connect a Twitch channel to the signed-in account (verified streamers earn)
 //   GET  /twitch/callback  Twitch sends the person back here
 //   POST /twitch/unlink
-//   GET  /public/links     scanner tag -> in-game name, for the earn page's ranking (no other data)
+//   GET  /public/links     scanner tag -> in-game name, for the pump only (its key; Dec 22 2026)
 //   GET  /admin            owner only: every account, for review and the weekly statement
 //   POST /admin/note       owner only: set a note or lock on an account
 //
@@ -20,8 +20,9 @@
 import { setupWorlds, syncWorldRoles, worldIds, worldChannel, channelWorld, memberWorlds } from "./worlds.js";
 import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
-import { fastPut, fastPulled, fastDocs, LASTW } from "./fast.js";
-import { holdTable, holdDeals, holdPosts, heldUntil, isHeld, itemOf, markHeld, mayHold } from "./hold.js";
+import { fastPut, fastPulled, fastDocs, LASTW, etDay, KEEP_PUB_S } from "./fast.js";
+import { dmSend } from "./dm.js";
+import { holdTable, holdSure, holdDeals, holdPosts, holdStreams, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
 import { earnRoute, earnInteraction, earnCron, hudSeen, crewJoin, crewCommand, crewSettings } from "./earn.js";
@@ -38,7 +39,7 @@ export default {
     // Reddit watch runs on its own trigger so it gets its own budget of outside requests
     if (ev.cron === REDDIT_CRON) { if (!REDDIT_ON) return; ctx.waitUntil(redditWatch(env).catch((e) => env.ACCOUNTS.put("reddit:err", String(e && e.stack || e).slice(0, 500)))); return; }
     // every 5 minutes: watchlist DMs; on the hourly run: the role sync too
-    ctx.waitUntil(notifyWatchers(env));
+    ctx.waitUntil(notifyWatchers(env).catch((e) => env.ACCOUNTS.put("dm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(surpriseDMs(env).catch((e) => env.ACCOUNTS.put("sdm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
@@ -166,7 +167,7 @@ async function route(req, env, url) {
   if (p === "/twitchbot/eventsub" && req.method === "POST") return tbEventsub(req, env);
   if (p === "/admin/twitchbot" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await tbStatus(env), 200, { "Cache-Control": "no-store" }); }
   if (p === "/admin/refs" && req.method === "GET") { const me = await whoami(req, env); if (!isAdmin(me, env)) return json({ error: "admin only" }, 403); return json(await refStats(env, url), 200, { "Cache-Control": "no-store" }); }
-  if (p === "/public/links") return publicLinks(env);
+  if (p === "/public/links") return publicLinks(req, env);
   if (p === "/public/supporters") return publicSupporters(env);
   if (p === "/public/stats") return publicStats(env);
   if (p === "/public/scanners") return publicScanners(env);
@@ -430,8 +431,11 @@ async function newCode(env, id, old) {
   return code;
 }
 
-async function publicLinks(env) {
-  // scanner tag (first 4 of the hashed watcher id) -> in-game name the person chose to show
+async function publicLinks(req, env) {
+  // scanner tag (first 4 of the hashed watcher id) -> in-game name the person chose to show. Only the pump reads it,
+  // with its key (INBOX_PULL_KEY, Dec 22 2026); no key set, or a wrong one: refused.
+  const want = env.INBOX_PULL_KEY || "", got = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  if (!want || got.length !== want.length || !(await same(got, want))) return json({ error: "no" }, 403, { "Cache-Control": "no-store" });
   const out = {};
   let cursor;
   do {
@@ -447,7 +451,7 @@ async function publicLinks(env) {
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  return json(out, 200, { "Cache-Control": "public, max-age=300" });
+  return json(out, 200, { "Cache-Control": "private, no-store" });
 }
 
 // Who supports Club FM on Ko-fi, by in-game name: the highest tier role each account holds in the Discord, plus
@@ -532,18 +536,24 @@ const LIVE_RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/li
 // one cached copy per file for ttl seconds, shared by every member on this Cloudflare location
 // The archive's newest commit, checked at most every 10 seconds. Files are then read at that exact commit, so a
 // watcher's upload reaches the site within seconds instead of waiting out GitHub's 5-minute raw file cache.
-async function archSig(env) {
-  const key = new Request("https://archive.cache/sig?b=" + Math.floor(Date.now() / 10000));
-  const cache = caches.default;
-  const hit = await cache.match(key);
-  if (hit) return (await hit.text()) || null;
+// When GitHub doesn't say, the last commit it named still stands for 5 minutes: the branch's own address can be a copy that
+// old. at: when GitHub was asked, for whoever must know how old the answer is (holdRule). Asking with the commit we have
+// costs nothing of GitHub's hourly allowance while it is still the newest.
+async function archNamed(env) {
+  const kept = new Request("https://archive.cache/named-last"), key = new Request("https://archive.cache/named?b=" + Math.floor(Date.now() / 10000));
+  const cache = caches.default, get = async (k) => { const r = await cache.match(k), [sha, at] = r ? (await r.text()).split("|") : []; return sha ? { sha, at: Number(at) } : null; };
+  const hit = await get(key);
+  if (hit) return hit;
   if (!env.ARCHIVE_READ) return null;
-  const r = await fetch("https://api.github.com/repos/maplefm/clubfm-archive/commits/live", { headers: { Authorization: "token " + env.ARCHIVE_READ, Accept: "application/vnd.github.sha", "User-Agent": "clubfm-worker" } }).catch(() => null);
-  const sha = r && r.ok ? (await r.text()).trim().slice(0, 40) : "";
-  if (!/^[0-9a-f]{40}$/.test(sha)) return null;
-  await cache.put(key, new Response(sha, { headers: { "Cache-Control": "public, max-age=10" } }));
-  return sha;
+  const last = await get(kept), at = Date.now();
+  const r = await fetch("https://api.github.com/repos/maplefm/clubfm-archive/commits/live", { headers: { Authorization: "token " + env.ARCHIVE_READ, Accept: "application/vnd.github.sha", "User-Agent": "clubfm-worker", ...(last ? { "If-None-Match": '"' + last.sha + '"' } : {}) } }).catch(() => null);
+  const sha = r && r.status === 304 && last ? last.sha : r && r.ok ? (await r.text()).trim().slice(0, 40) : "";
+  if (!/^[0-9a-f]{40}$/.test(sha)) return last && at - last.at < 300e3 ? last : null;
+  await cache.put(key, new Response(sha + "|" + at, { headers: { "Cache-Control": "public, max-age=10" } }));
+  await cache.put(kept, new Response(sha + "|" + at, { headers: { "Cache-Control": "public, max-age=300" } }));
+  return { sha, at };
 }
+async function archSig(env) { const n = await archNamed(env); return n && n.sha; }
 async function dataSig(env) {
   const sha = await archSig(env).catch(() => null);
   // the fast lane's newest row moves the stamp too, so open boards fetch a new deal as soon as it lands
@@ -617,7 +627,9 @@ async function inboxPost(req, env) {
   if (!m || ![1, 2, 3].includes(m.v) || !/^[0-9a-f]{16}$/.test(String(m.id || "")) || typeof m.z !== "string") { await inboxReject(env, "bad post", { tool: TOOL(), id: m && /^[0-9a-f]{16}$/.test(String(m.id || "")) ? m.id : "", nm: m && (m.nm || m.ign) }); return json({ error: "bad post" }, 400); }
   const viaB = new URL(req.url).searchParams.get("via") === "browser";
   if (viaB) { m.via = "b"; msg = JSON.stringify(m); }   // the browser scanner: kept with the post for the admin feed (not signed, never trusted)
-  await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run();
+  // not stored: counted, and the scanner is told, so it sends the same listings again
+  try { await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run(); }
+  catch (e) { await inboxReject(env, "not stored", { tool: TOOL(), id: m.id, nm: m.nm || m.ign }); return json({ error: "not stored" }, 503, { "Retry-After": "120" }); }
   // new shop rows also go to the fast lane, so a deal reaches the board in seconds instead of at the next pump pass
   const blocked = await blockedIds(env);
   await fastPut(env, msg, blocked);
@@ -1491,13 +1503,14 @@ async function snapPut(req, env) {
   const gz = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
   if (gz.byteLength > 24e6) { await note({ error: "size", bytes: body.length, gz: gz.byteLength }); return json({ error: "size" }, 400); }
   await env.ACCOUNTS.put("snap:board" + w + ".gz", gz);
-  // Zenith's board is only for showing: shops, Seen in game and stat alerts stay Windia's
-  if (w) { await note({ ok: true, bytes: body.length }); return json({ ok: true, bytes: body.length, world: "Zenith" }); }
+  // Zenith's board is for showing and for its own members' stat alerts: shops and Seen in game stay Windia's
+  const alertsRun = (world) => runAlerts(env, sj, alertCtx(env), world).catch((e) => env.ACCOUNTS.put("alerts:err", String(e && e.stack || e).slice(0, 500)));
+  if (w) { await alertsRun("Zenith"); await note({ ok: true, bytes: body.length }); return json({ ok: true, bytes: body.length, world: "Zenith" }); }
   await env.ACCOUNTS.delete("snap:board").catch(() => {});
   // shops by owner for the shop pages, and "Seen in game" on market listings
   const shopsN = await snapShops(env, sj).catch((e) => "error " + (e && e.message || e));
   // stat alerts: new listings with read stats against members' alerts
-  await runAlerts(env, sj, alertCtx(env)).catch((e) => env.ACCOUNTS.put("alerts:err", String(e && e.stack || e).slice(0, 500)));
+  await alertsRun("Windia");
   await note({ ok: true, bytes: body.length, seen: shopsN });
   return json({ ok: true, bytes: body.length });
 }
@@ -1564,7 +1577,7 @@ async function dataCard(env, url) {
 // Mega Deals holders see a deal first; everyone else gets it 10 minutes later. The board hides those listings on
 // the page too, but the raw data leaves them out as well, so nobody can read them out of the download. What counts as
 // a deal and when it goes public is worker/src/hold.js, for every route here.
-// GET /data/fast: shop listings that came in during the last 20 minutes and aren't in the board yet (the fast lane),
+// GET /data/fast: shop listings that came in during the last 40 minutes and aren't in the board yet (the fast lane),
 // for visitors on the server-built board, which only refreshes after a pump pass. Listings that could be a
 // deal are held back (hold.js), as on the board, so Club and Mega Deals keep their head start. Shop rows only,
 // Windia only (the fast lane's own rule). One read of the fast lane per 10 seconds, whoever asks.
@@ -1575,12 +1588,20 @@ async function publicFast(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
   const c = FAST_PUB[world];
   if (!c || Date.now() - c.at > 10e3) {
-    const docs = ((await fastDocs(env, world, { publicKeys: true })).docs || []).filter((d) => d && d.src === "watcher-shop");   // no install tag for visitors (Dec 20 2026)
+    const docs = ((await fastDocs(env, world, { publicKeys: true, keepS: KEEP_PUB_S })).docs || []).filter((d) => d && d.src === "watcher-shop");   // no install tag for visitors (Dec 20 2026)
     const h = await holdRule(env, world);
     holdDeals(docs, h.table, h.posts);
     FAST_PUB[world] = { at: Date.now(), body: JSON.stringify({ at: Date.now(), docs: docs.filter((d) => d.rows && d.rows.length) }) };
   }
   return new Response(FAST_PUB[world].body, { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10", "Access-Control-Allow-Origin": "*" } });
+}
+// what the fast lane knows about every listing (hold.js, listings), for a listing asked about by itself. Read once per 10 seconds
+const FAST_LOOKS = {};
+async function fastLooks(env, world) {
+  world = world === "Zenith" ? "Zenith" : "Windia";
+  const c = FAST_LOOKS[world], at = Date.now();
+  if (c && at - c.at <= 10e3 && at >= c.at) return c.m;
+  return (FAST_LOOKS[world] = { at, m: listings((await fastDocs(env, world, { keepS: KEEP_PUB_S })).docs, Math.floor(at / 1000)) }).m;
 }
 // Club and Mega Deals: the same fast lane without the 10-minute deal hold, for the signed-in board's live updates
 // (Nov 28 2026: /data/live?after= ran out of CPU on the grown inbox, so members get new listings this way, like
@@ -1602,20 +1623,26 @@ async function clubFast(req, env) {
 // and the members' own record of posted deals, both read at the archive's newest commit. Prices that can't be read are
 // the last ones that could; with none at all, table is null and hold.js holds everything fresh. The posting job says which
 // board it judged by (its report's "board"): when that is newer than ours, ours is read again at once.
+// How sure it is that these are the newest prices goes with them (hold.js, rule 7): they are read again whenever the
+// archive has a newer commit, and never replaced by older ones.
 const HOLD_T = {};
+const dated = (t) => (t.at <= Date.now() + 60e3 ? t.at : 0);
 export async function holdRule(env, world) {
   world = world === "Zenith" ? "Zenith" : "Windia";
-  const z = world === "Zenith" ? "-zenith" : "", ref = await archSig(env).catch(() => null);
+  const z = world === "Zenith" ? "-zenith" : "", named = await archNamed(env).catch(() => null), ref = named && named.sha;
   const read = (f, ttl) => archFetch(env, "data/" + f + ".json", ttl, ref).then((r) => (r ? r.json() : null)).catch(() => null);
   const feed = await read("discord_dealfeed" + z.replace("-", "_"), 30);
-  const job = Array.isArray(feed) ? feed.find((d) => d && !d.item && d.asof) : null, c = HOLD_T[world];
-  if (!c || Date.now() - c.at > 60e3 || (job && job.board > c.table.at)) {
-    const v = await read("summary" + z, 60), t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v) : null;
-    if (t) HOLD_T[world] = { at: Date.now(), table: t };
-  }
-  return { table: HOLD_T[world] ? HOLD_T[world].table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)), feed };
+  const job = Array.isArray(feed) ? feed.find((d) => d && !d.item && d.asof) : null; let c = HOLD_T[world];
+  if (!c || Date.now() - c.at > 60e3 || (ref && ref !== c.ref) || (job && job.board > c.table.at)) {
+    const v = await read("summary" + z, 60), t = v && (world === "Windia" || v.world === "Zenith") ? holdTable(v) : null, was = HOLD_T[world];
+    if (t) {
+      const older = was && dated(was.table) > t.at, use = older ? was.table : t;
+      c = HOLD_T[world] = { at: Date.now(), ref: ref && !older ? ref : null, table: holdSure(use, was && was.table, ref && !older ? named.at : 0, Date.now()) };
+    } else c = was;
+  } else if (ref) holdSure(c.table, c.table, named.at, Date.now());      // still the newest
+  return { table: c ? c.table : null, posts: holdPosts(feed, Math.floor(Date.now() / 1000)), feed };
 }
-export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; }   // tests
+export function holdForget() { delete HOLD_T.Windia; delete HOLD_T.Zenith; delete FAST_PUB.Windia; delete FAST_PUB.Zenith; delete FAST_LOOKS.Windia; delete FAST_LOOKS.Zenith; }   // tests
 
 // One archive file (a JSON array of upload docs) a doc at a time, straight off the network: inbox.json is past 45 MB and
 // reading it whole (text, parse, stringify, marks) ran the Worker out of memory, which cut the full bundle off
@@ -1649,7 +1676,9 @@ export async function pipeFile(resp, w, enc, hp, mk, ak = 0, ib = null) {
   await eachDoc(resp, async (t) => {
     if (ak && !(docAt(t) > ak || docU(t) > ak)) return;
     // a document that should be read and can't be is left out: it could hold a deal
-    if (hp && mayHold(t, docAt(t), hp.table, Date.now())) { try { const d = JSON.parse(t); holdDeals([d], hp.table, hp.posts); t = JSON.stringify(d); } catch (e) { return; } }
+    // hp.zenith: for the stream reads, Zenith's rule as well
+    const z = hp && hp.zenith ? await hp.zenith() : null, one = hp && mayHold(t, docAt(t), hp.table, Date.now()), two = z && mayHold(t, docAt(t), z.table, Date.now());
+    if (one || two) { try { const d = JSON.parse(t); if (one) holdDeals([d], hp.table, hp.posts, 0, hp.looks); if (two) holdStreams(d, z.windia, z.table, z.posts, 0, z.looks); t = JSON.stringify(d); } catch (e) { return; } }
     if (ib) t = await ib(t);
     out += (first ? "" : ",") + (mk === null ? t : markTimes(t, mk)); first = false;
     if (out.length > 1 << 16) { await w.write(enc.encode(out)); out = ""; }
@@ -1677,6 +1706,12 @@ export function inboxMasker(secret) {
 // (48 MB) ran the Worker out of resources, error 1102 on about half of all calls (Dec 8 2026).
 function docU(t) { const i = t.lastIndexOf('],"who"'), m = i < 0 ? null : /"u":(\d+)/.exec(t.slice(i)); return m ? Number(m[1]) * 1000 : 0; }
 
+// Zenith's side of the stream reads (hold.js, holdStreams): its rule, what its fast lane knows, and the channels known as
+// Windia's. The list says when it was made: one that is 12 hours old counts for nothing, as on the board
+async function streamRule(env, ref) {
+  const [h, looks, v] = await Promise.all([holdRule(env, "Zenith"), fastLooks(env, "Zenith"), archFetch(env, "data/stream-worlds.json", 300, ref).then((r) => (r ? r.json() : null)).catch(() => null)]);
+  return { table: h.table, posts: h.posts, looks, windia: v && Array.isArray(v.windia) && Date.now() - Date.parse(v.at) < 12 * 3600e3 ? new Set(v.windia) : null };
+}
 async function dataLive(req, env) {
   // Open to everyone: the board shows every listing without signing in. Discord sign-in is for contributing and
   // earning. Bulk pulling is still held back per address (and per account when signed in), and every copy carries
@@ -1698,7 +1733,11 @@ async function dataLive(req, env) {
   const after = Number(new URL(req.url).searchParams.get("after")) || 0;
   // streamed a doc at a time like the full bundle: built whole in memory (parse, cache, parse, stringify, mark) it ran
   // the Worker out, error 1102, on most calls while the full bundle kept working (Dec 8 2026)
-  const hp = club ? null : await holdRule(env, WORLD_FILES[world] ? "Zenith" : "Windia");
+  const hp = club ? null : Object.assign({}, await holdRule(env, WORLD_FILES[world] ? "Zenith" : "Windia"));
+  // the fast lane is read first: what it knows about a listing counts for the archive's rows of it too
+  const fd = hp || !WORLD_FILES[world] ? (await fastDocs(env, WORLD_FILES[world] ? "Zenith" : undefined, { publicKeys: true, keepS: hp ? KEEP_PUB_S : 0 })).docs : [];
+  if (hp) hp.looks = listings(fd, Math.floor(Date.now() / 1000));
+  let zr = null; const zenith = () => zr || (zr = streamRule(env, ref));
   const ib = inboxMasker(env.SESSION_SECRET);
   const { readable, writable } = new TransformStream();
   (async () => {
@@ -1709,11 +1748,11 @@ async function dataLive(req, env) {
       if (!parts[i]) continue;
       await w.write(enc.encode((first ? "" : ",") + JSON.stringify("data/" + FILES[i]) + ":")); first = false;
       // everyone but deal holders: fresh deals stay out for their first 10 minutes (hp)
-      try { await pipeFile(parts[i], w, enc, hp, mk, after, ib); } catch (e) { await w.write(enc.encode("]")); }
+      try { await pipeFile(parts[i], w, enc, hp && /^streams/.test(FILES[i]) ? Object.assign({ zenith }, hp) : hp, mk, after, ib); } catch (e) { await w.write(enc.encode("]")); }
     }
     // the fast lane: new rows the pump hasn't folded in yet (Windia's board only), with the public keys (no tag)
     if (!WORLD_FILES[world]) {
-      const fd = (await fastDocs(env, undefined, { publicKeys: true })).docs; if (hp) holdDeals(fd, hp.table, hp.posts);
+      if (hp) holdDeals(fd, hp.table, hp.posts);
       const ft = JSON.stringify(fd);
       await w.write(enc.encode((first ? "" : ",") + '"data/fast.json":' + (mk === null ? ft : markTimes(ft, mk))));
     }
@@ -2046,6 +2085,7 @@ async function summaryRows(env) {
 // that holds Mega Deals (Club or Mega Deals role, Ko-fi Mega Deals, admins). The board's Mega Deals tab reads it.
 // Read from the notifier's own record (data/discord_dealfeed.json in the private archive), so the tab shows exactly
 // what the channel got. Nothing for anyone else: 401 signed out, 403 without Mega Deals.
+const MEGA_ROWS = 400;
 export async function megaFeed(req, env, opts) {
   opts = opts || {};
   const H = { "Cache-Control": "private, no-store" };
@@ -2056,10 +2096,15 @@ export async function megaFeed(req, env, opts) {
   const zen = String(new URL(req.url).searchParams.get("world") || "").toLowerCase() === "zenith";
   const feed = opts.feed || await vaultJSON(env, "data/discord_dealfeed" + (zen ? "_zenith" : "") + ".json", 30).catch(() => null);
   const t = opts.now || now();
-  const deals = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400)
-    .sort((a, b) => b.t - a.t).slice(0, 400)
+  // A busy Windia day has about 1,300, most of them small ones Discord never pinged (ping false). Today's tab draws every
+  // row at once, which froze a slow phone for 3 seconds at that many, so it gets MEGA_ROWS: every deal posted to members
+  // first, then the newest small ones. ?all=1 is the whole day, for a page that draws them a part at a time.
+  const had = new Set(), once = (x) => { const k = [x.t, x.s, x.item, x.p].join("|"); return !had.has(k) && !!had.add(k); };
+  const day = (Array.isArray(feed) ? feed : []).filter((x) => x && x.item && x.t && t - x.t <= 86400 && once(x)).sort((a, b) => b.t - a.t);
+  const all = new URL(req.url).searchParams.get("all") === "1", small = (x) => x.ping === false;
+  const deals = (all ? day.slice(0, 5000) : day.filter((x) => !small(x)).concat(day.filter(small)).slice(0, MEGA_ROWS).sort((a, b) => b.t - a.t))
     .map((x) => ({ t: x.t, item: x.item, s: x.s, p: x.p, q: x.q || 1, where: x.where || "", flip: x.flip || 0, off: x.off || 0, typ: x.typ || 0, roll: x.roll || "" }));
-  return json({ world: zen ? "Zenith" : "Windia", deals }, 200, H);
+  return json({ world: zen ? "Zenith" : "Windia", total: day.length, deals }, 200, H);
 }
 const HUNT = {};
 // Defaults agreed with the partner (Nov 30 2026): seen in the last hour (an older one has likely closed; this list only,
@@ -2168,7 +2213,9 @@ export async function linkOpen(req, env, code, deps) {
   // a sold copy is public (hold.js, rule 5), unless the same seller still has another at that price under protection, or
   // there are no records to tell by
   const row = { s: rec.s, i: rec.item, p: rec.ask || rec.p, q: rec.q || 1, t, x: rec.x };
-  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS);
+  // another copy of the same listing, or another look at it, can be what protects it (hold.js, listings)
+  const looks = looksOf(await (D.fastLooks || fastLooks)(env, rec.w), row);
+  const held = isHeld(rec.sold && R.table ? Object.assign({ so: true }, row) : row, R.table, R.posts, nowS, looks ? looks.came : 0, looks);
   let open = !held;
   if (held) {
     const id = await (D.sessionId || sessionId)(req, env);
@@ -2176,7 +2223,7 @@ export async function linkOpen(req, env, code, deps) {
     open = !!(acct && !acct.locked && await (D.isClub || isClub)(acct, env));
   }
   const out = { item: rec.item, w: rec.w || "Windia", t, sold: open && !!rec.sold };
-  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS); }      // until: when to ask again
+  if (open) { out.s = rec.s || ""; out.p = rec.p || 0; } else { out.held = true; out.until = heldUntil(row, R.table, R.posts, nowS, looks); }      // until: when to ask again
   return json(out, 200, H);
 }
 // Every bot link carries its world and a ref tag by post type and world (Nov 29 2026). A deal or sale link names the
@@ -2249,7 +2296,7 @@ async function interactions(req, env) {
   if (!(await verifyDiscord(req, env, body))) return new Response("bad signature", { status: 401 });
   const it = JSON.parse(body);
   if (it.type === 1) return json({ type: 1 });
-  if (it.type === 3 && it.data && /^fm(claim|usual):/.test(String(it.data.custom_id || ""))) return json(await earnInteraction(env, it));
+  if (it.type === 3 && it.data && /^fm(claim|usual|paid|unpaid):/.test(String(it.data.custom_id || ""))) return json(await earnInteraction(env, it));
   if (it.type === 2 && it.data && it.data.name === "crew") return json(await crewCommand(env, it));
   const opt = ((it.data && it.data.options) || []).find((o) => o.name === "item");
   const q = opt ? String(opt.value || "") : "";
@@ -3715,6 +3762,8 @@ export async function zenithOutbox(env, opts) {
   if (!feed) return { skipped: "no Zenith channel" };
   const t = opts.now || now(), t0 = Date.now(); let n = 0;
   const at = () => t + Math.floor((Date.now() - t0) / 1000);      // the moment Discord answered, not the moment this began
+  // true: done with it. false: stop here (rate limited, or the channel itself refuses). null: Discord won't take this one
+  // post (400), so the ones after it go on (Dec 22 2026: one such post held up all the others for 3 hours)
   const one = async (k, ch, title, embeds) => {
     if (await env.ACCOUNTS.get(k)) return true;
     // one shared record for the fast and 5-minute paths: a claim in D1 (one copy, unlike KV, so two Workers can't
@@ -3731,7 +3780,7 @@ export async function zenithOutbox(env, opts) {
     // no clear answer (Discord failing part way, or none at all): it may have arrived, so it is never sent twice, and
     // the minus keeps its time from counting as sent
     if (!r || !r.status || r.status >= 500) { await env.ACCOUNTS.put(k, "-" + at(), { expirationTtl: 2 * DAY }); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return true; }
-    if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return false; }
+    if (!r.ok) { if (claimed) await zUnclaim(env, k); await env.ACCOUNTS.put("zout:err", JSON.stringify({ t, k, status: r && r.status })); return r.status === 400 ? null : false; }
     await env.ACCOUNTS.put(k, String(at()), { expirationTtl: 2 * DAY }); n++; return true;
   };
   for (const e of box.slice().sort((a, b) => a.t - b.t)) {
@@ -3740,12 +3789,14 @@ export async function zenithOutbox(env, opts) {
     const deal = e.kind === "mega_deals";
     // a deal goes to Zenith's mega-deals forum at once (Mega Deals members), and to market-feed 30 minutes later
     // not after the listing's 12 minutes (until): it is about to be public, and a late post would only disappoint
-    if (deal && megaId && !(e.until && t > e.until) && !(await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))))) break;
+    const m = deal && megaId && !(e.until && t > e.until) ? await one("zout:m:" + e.id, megaId + "|forum", e.thread || "Zenith deal", (e.embeds || []).map((m) => Object.assign({}, m, { title: "Mega deal" }))) : true;
+    if (m === false) break;
+    if (m === null) continue;
     if (deal && (opts.megaOnly || t - e.t < 30 * 60)) continue;
     if (opts.megaOnly) continue;
     const embeds = (e.embeds || []).map((m) => deal ? Object.assign({}, m, { title: "Zenith deal", url: m.url ? String(m.url).replace("ref=dc-mega-", "ref=dc-feed-") : m.url, footer: { text: "Mega Deals members saw this 30 minutes ago, so it may be gone." } })
       : m);   // sales and the daily wrap keep their own titles (surprise kind, "Zenith daily wrap")
-    if (!(await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds))) break;
+    if ((await one(feedId ? "zout:f:" + e.id : "zout:" + e.id, feed, e.thread || "Zenith", embeds)) === false) break;
   }
   return { posted: n };
 }
@@ -3867,6 +3918,7 @@ const ADMIN_JOBS = [
     { name: "Server jobs", when: "Every 5 minutes", what: "Watchlist DMs, deal feed, Earn name reads, role sync on the hour." } ] },
   { group: "Every day", items: [
     { name: "Morning summary", when: "8:30 AM Eastern", what: "Yesterday's visitors, coverage, flags and the stat check. Lands in this inbox." },
+    { name: "Claims to pay", when: "10 AM Eastern", what: "A Discord message with every Earn claim still to pay, each with a Paid button. Nothing is sent when none is waiting." },
     { name: "Scanners today", when: "Just before midnight Eastern", what: "Each scanner's day and credits. Lands in this inbox." },
     { name: "Market report", when: "Nightly, about 11:55 PM Eastern", what: "The market close and coverage posts in Discord.", file: "report.yml" },
     { name: "Nightly site check", when: "Overnight", what: "Opens every kind of page and checks it.", file: "sitecheck.yml" },
@@ -3957,9 +4009,9 @@ async function watchdogTest(me, env) {
 
 // ---------------------------------------------------------------- watchlist DMs
 // Mega Deals holders get a Discord DM when a deal lands on an item they star on the board. The board's notifier
-// writes the deals it posted to data/discord_dealfeed.json on the live branch; every account's watchlist is in
-// its synced settings (fm-watch). At most 10 DMs an account a day, one per deal.
-const FEED = "data/discord_dealfeed.json";
+// writes the deals it posted to data/discord_dealfeed.json on the live branch (another world's to its own file); every
+// account's watchlist is in its synced settings (fm-watch). At most 10 DMs an account a day, one per deal.
+const FEED = "data/discord_dealfeed.json", WATCH_FEEDS = { Windia: FEED, Zenith: "data/discord_dealfeed_zenith.json" };
 async function hasMega(a, env) {
   if (!a) return false;
   if ((a.kofiTotal || 0) >= KOFI_MEGA || isAdmin(a, env)) return true;
@@ -3978,9 +4030,8 @@ export async function surpriseDMs(env, opts) {
   const t = opts.now || now();
   const fresh = (Array.isArray(box) ? box : []).filter((x) => x && x.item && x.key && t - (x.t || 0) < 30 * 60);
   if (!fresh.length) return { sent: 0 };
-  const w = await worldIds(env).catch(() => null);
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  let cursor, sent = 0;
+  const w = await worldIds(env).catch(() => null), chans = {};
+  let cursor, sent = 0, stop = false;
   do {
     const page = await env.ACCOUNTS.list({ prefix: "settings:", cursor });
     for (const k of page.keys) {
@@ -3995,38 +4046,47 @@ export async function surpriseDMs(env, opts) {
       const worlds = memberWorlds(w, ((a && a.roles) || []).map(String));
       const hits = fresh.filter((x) => names.includes(String(x.item).toLowerCase()) && worlds.includes(x.world || "Windia"));
       if (!hits.length) continue;
-      const dayKey = "sdm-day:" + id + ":" + new Date(t * 1000).toISOString().slice(0, 10);
-      let n = Number(await env.ACCOUNTS.get(dayKey) || 0), dm = null;
+      const dayKey = "sdm-day:" + id + ":" + etDay(t * 1000);
+      const had = Number(await env.ACCOUNTS.get(dayKey) || 0); let n = had;
       for (const x of hits) {
         if (n >= 5) break;
         const seenKey = "sdm:" + id + ":" + x.key;
         if (await env.ACCOUNTS.get(seenKey)) continue;
-        if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
         const why = x.why === "above" ? "well above its usual price" : x.why === "record" ? "a new record" + (x.was ? " (the highest before was " + meso(x.was) + ")" : "") : "the first sale of it our scanners have seen";
         const emb = { title: (SUR_DM[x.why] || "Surprise sale") + ": " + shown(x.item).slice(0, 80), color: 0xf5c542, url: siteLink("sdm", x.world || "Windia", { item: x.item, s: x.s, p: x.p, sold: true }),
           description: "**" + shown(x.item).slice(0, 64) + "**" + (x.cw ? " (" + String(x.cw).slice(0, 40) + ")" : "") + (x.q > 1 ? " ×" + x.q : "") + " sold for **" + meso(x.p) + "** in " + (x.world || "Windia") + ", " + why + ".",
           fields: [{ name: "Seller", value: String(x.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(x.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(x.by || "?").slice(0, 24), inline: true }],
           footer: { text: "You star this item on maplefm.gg. Unstar it on the board to stop these." } };
-        const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb], allowed_mentions: { parse: [] } }) });
-        if (r.status === 403) break;   // DMs closed
-        if (!r.ok) continue;
-        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); n++; sent++;
+        const r = await dmSend(env, id, { embeds: [emb], allowed_mentions: { parse: [] } }, { key: seenKey, rest: true, chans, sleep: opts.sleep });
+        if (r.all) stop = true;
+        if (r.status === "closed" || r.status === "later") break;
+        if (r.status === "refused") continue;      // the next run tries again while the sale is fresh
+        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY });
+        if (r.status === "sent") { n++; sent++; }
       }
-      await env.ACCOUNTS.put(dayKey, String(n), { expirationTtl: 2 * DAY });
+      if (n > had) await env.ACCOUNTS.put(dayKey, String(n), { expirationTtl: 2 * DAY });
+      if (stop) return { sent, stopped: "rate limited" };
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
   return { sent };
 }
 
-async function notifyWatchers(env) {
-  if (!env.DISCORD_BOT_TOKEN) return;
-  const feed = await vaultJSON(env, FEED, 60).catch(() => null);
-  if (!Array.isArray(feed) || !feed.length) return;
-  const since = now() - 20 * 60, fresh = feed.filter((d) => d && d.t >= since && d.item);
-  if (!fresh.length) return;
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" };
-  let cursor;
+// Dec 22 2026: only deals of the member's own world(s), as with the surprise DMs (it read Windia's deals alone and sent
+// them to everyone, never saying which world); only deals members already have ("sent", tools/discord.py), so a DM never
+// comes before their post; and a DM counts as sent only when Discord took it (a refused one was never tried again).
+// opts (tests): feeds { world: [deals] }, now.
+export async function notifyWatchers(env, opts) {
+  opts = opts || {};
+  if (!env.DISCORD_BOT_TOKEN) return { skipped: "no bot" };
+  const t = opts.now || now(), fresh = []; let total = 0;
+  for (const world of Object.keys(WATCH_FEEDS)) {
+    const feed = opts.feeds ? opts.feeds[world] : await vaultJSON(env, WATCH_FEEDS[world], 60).catch(() => null);
+    if (Array.isArray(feed)) feed.forEach((d) => { if (d && d.t >= t - 20 * 60 && d.item && d.sent) fresh.push(Object.assign({}, d, { world })); });
+  }
+  if (!fresh.length) return { sent: 0 };
+  const w = await worldIds(env).catch(() => null), chans = {};
+  let cursor, stop = false;
   do {
     const page = await env.ACCOUNTS.list({ prefix: "settings:", cursor });
     for (const k of page.keys) {
@@ -4035,30 +4095,35 @@ async function notifyWatchers(env) {
       let watch = {}; try { watch = JSON.parse((st && st.settings && st.settings["fm-watch"]) || "{}"); } catch (e) {}
       const names = Object.keys(watch || {}).map((n) => n.toLowerCase());
       if (!names.length) continue;
-      const hits = fresh.filter((d) => names.includes(String(d.item).toLowerCase()));
-      if (!hits.length) continue;
+      const starred = fresh.filter((d) => names.includes(String(d.item).toLowerCase()));
+      if (!starred.length) continue;
       const a = await env.ACCOUNTS.get("acct:" + id, "json");
-      if (!(await hasMega(a, env))) continue;
-      const dayKey = "dm-day:" + id + ":" + new Date().toISOString().slice(0, 10);
-      let sent = Number(await env.ACCOUNTS.get(dayKey) || 0);
-      let dm = null;
+      // their world: their Discord world role (Windia, Zenith or Both; none = Windia)
+      const worlds = memberWorlds(w, ((a && a.roles) || []).map(String)), hits = starred.filter((d) => worlds.includes(d.world));
+      if (!hits.length || !(await hasMega(a, env))) continue;
+      const dayKey = "dm-day:" + id + ":" + etDay(t * 1000), had = Number(await env.ACCOUNTS.get(dayKey) || 0);
+      let sent = had;
       for (const d of hits) {
         if (sent >= 10) break;
-        const seenKey = "dm:" + id + ":" + d.key;
+        const seenKey = "dm:" + id + ":" + (d.world === "Windia" ? "" : d.world + "|") + d.key;
         if (await env.ACCOUNTS.get(seenKey)) continue;
-        if (!dm) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); dm = c && c.id; if (!dm) break; }
         const emb = { title: "Watchlist deal: " + shown(d.item).slice(0, 80), color: 0x2ecc71,
-          description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
+          description: "**" + shown(d.item).slice(0, 64) + "** listed at **" + meso(d.p) + "**" + (d.q > 1 ? " each ×" + d.q : "") + " in " + d.world + "\n**+" + meso(d.flip) + "** to flip · " + Math.round(d.off * 100) + "% under typical " + meso(d.typ) + (d.roll ? " · " + d.roll : ""),
           fields: [{ name: "Seller", value: String(d.s || "?").slice(0, 24), inline: true }, { name: "Spot", value: String(d.where || "?").slice(0, 40), inline: true }, { name: "Caught by", value: String(d.by || "?").slice(0, 24), inline: true }],
-          url: siteLink("watch", d.world || "Windia", { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world || "Windia", s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
-        const r = await fetch(DISCORD + "/channels/" + dm + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) });
-        if (r.status === 403) break;   // DMs closed; try again another day
-        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY }); sent++;
+          url: siteLink("watch", d.world, { item: d.item, t: d.t, code: await linkCode(env, { item: d.item, w: d.world, s: d.s, p: d.p, ask: d.ask, q: d.q, t: d.start || d.t }) }), footer: { text: "You star this item on maplefm.gg. Listed in the last 20 minutes; it may already be gone." } };
+        const r = await dmSend(env, id, { embeds: [emb] }, { key: seenKey, rest: true, chans, sleep: opts.sleep });
+        if (r.all) stop = true;
+        if (r.status === "closed" || r.status === "later") break;      // closed: asked again tomorrow; later: the next run, while the deal is fresh
+        if (r.status === "refused") continue;                           // the next run tries again
+        await env.ACCOUNTS.put(seenKey, "1", { expirationTtl: 2 * DAY });   // taken, or no clear answer: it may have arrived, so never twice
+        if (r.status === "sent") { sent++; total++; }
       }
-      await env.ACCOUNTS.put(dayKey, String(sent), { expirationTtl: 2 * DAY });
+      if (sent > had) await env.ACCOUNTS.put(dayKey, String(sent), { expirationTtl: 2 * DAY });
+      if (stop) return { sent: total, stopped: "rate limited" };
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
+  return { sent: total };
 }
 
 // stat alerts (alerts.js): saved per account, only for Mega Deals holders
@@ -4081,16 +4146,12 @@ async function alertsPut(req, env) {
   return json({ ok: true, alerts: out });
 }
 function alertCtx(env) {
-  const H = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" }, chans = {};
+  const chans = {}; let w;
   return {
     hasMega: (acct) => hasMega(acct, env), meso, linkCode: (rec) => linkCode(env, rec),
+    worlds: async (acct) => { if (w === undefined) w = await worldIds(env).catch(() => null); return memberWorlds(w, ((acct && acct.roles) || []).map(String)); },
     base: async (item) => { const d = await itemdb(env); return (d[String(item).toLowerCase()] || {}).base || null; },
-    dm: async (id, emb) => {
-      if (!env.DISCORD_BOT_TOKEN) return 0;
-      if (!chans[id]) { const c = await (await fetch(DISCORD + "/users/@me/channels", { method: "POST", headers: H, body: JSON.stringify({ recipient_id: id }) })).json().catch(() => null); chans[id] = c && c.id; }
-      if (!chans[id]) return 403;
-      return (await fetch(DISCORD + "/channels/" + chans[id] + "/messages", { method: "POST", headers: H, body: JSON.stringify({ embeds: [emb] }) })).status;
-    },
+    dm: (id, emb, key) => dmSend(env, id, { embeds: [emb] }, { key, rest: true, chans }),
   };
 }
 
