@@ -70,8 +70,11 @@ const status = (pending, chars) => ({ signedIn: true, name: "Lab", avatar: "", s
     const p = await open([{ ign: "SynOne", world: "Windia" }]), m = await p.evaluate(() => [].map.call(document.querySelectorAll("#a3 [role=radio]"), (b) => { const i = b.querySelector("img"); return [b.textContent, i && i.getAttribute("src"), i && i.alt, i ? i.naturalWidth > 0 : false]; }));
     ok("each world button shows its own mark", JSON.stringify(m) === JSON.stringify([["Windia", "/assets/world-windia.png", "", true], ["Zenith", "/assets/world-zenith.png", "", true]]), m); await p.context().close(); }
   // when it doesn't save, the words are in view: under the button when that is at the window's edge, and where they are already seen nothing moves
-  for (const [n, size] of [["phone", { width: 390, height: 844 }], ["computer", { width: 1280, height: 760 }]]) for (const edge of [true, false]) {
-    const p = await open([{ ign: "SynOne", world: "Zenith" }], { refuse: 1, size }); await world(p, "Zenith").click();
+  // "older": a browser whose scrollIntoView leaves words alone that are in the window but behind the bottom menu
+  for (const [n, size, older] of [["phone", { width: 390, height: 844 }], ["phone, older browser", { width: 390, height: 844 }, true], ["computer", { width: 1280, height: 760 }]]) for (const edge of [true, false]) {
+    const p = await open([{ ign: "SynOne", world: "Zenith" }], { refuse: 1, size });
+    if (older) await p.evaluate(() => { const go = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { const r = this.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) go.call(this, o); }; });
+    await world(p, "Zenith").click();
     const at = await p.evaluate((low) => { const y = [...document.querySelectorAll("#a3 .btnx")][0].getBoundingClientRect(), bar = document.querySelector(".sn-links"), end = bar && getComputedStyle(bar).position === "fixed" ? bar.getBoundingClientRect().top : innerHeight; scrollBy({ top: low ? y.bottom - end + 2 : y.bottom - innerHeight / 2, behavior: "instant" }); return new Promise((r) => setTimeout(() => r(scrollY), 400)); }, edge);
     await p.evaluate(() => [...document.querySelectorAll("#a3 .btnx")][0].click()); await p.waitForFunction(() => { const e = document.querySelector("#a3 .err"); return e && !e.hidden && e.textContent.trim(); }); await p.waitForTimeout(500);
     const s = await p.evaluate(() => { const r = document.querySelector("#a3 .err").getBoundingClientRect(), x = document.elementFromPoint(r.left + 20, r.top + r.height / 2); return { y: scrollY, top: r.top, bottom: r.bottom, on: r.top >= 0 && r.bottom <= innerHeight && !!x && !!x.closest(".err") }; });

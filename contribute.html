@@ -477,6 +477,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     var e = el("p", "err"), w = WRONG[k]; e.setAttribute("role", "alert"); e.hidden = !w; box.appendChild(e);
     if (w) { e.textContent = w.error + " "; if (w.out) e.appendChild(Object.assign(el("a", null, "Sign in"), { href: API + "/login?back=earn" })); }
   }
+  // the words can land below the window or behind the menus: scroll just enough to clear both (.err's scroll-margin); in view already, nothing moves.
+  // Worked out here because scrollIntoView can leave words where they are when they're in the window but behind the bottom menu (Chromium 130)
+  function intoView(e) {
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e), top = r.top - (parseFloat(s.scrollMarginTop) || 0), low = r.bottom + (parseFloat(s.scrollMarginBottom) || 0) - window.innerHeight;
+    if (top < 0) window.scrollBy(0, top); else if (low > 0) window.scrollBy(0, Math.min(low, top));
+  }
   // press: say nothing while it's on its way, then either the page's news or what went wrong. did(status): is it done?
   // Asked whenever the answer wasn't a yes. A save whose answer got lost is done, and pressed again the server refuses it
   // ("You're already in a crew"), which is no failure either. still(status): what holds instead, in words.
@@ -490,7 +496,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         else if (j.lost) j = { error: "Club FM didn't answer. Reload to see if it went through before you try again." };
         WRONG[k] = j; draw(); mzify(document.body);
         var b = document.querySelector('[data-k="' + k + '"]'); if (b) b.focus({ preventScroll: true });   // the redraw made a new button: the keyboard stays where it was
-        var e = b && b.parentNode.querySelector(".err"); if (e) e.scrollIntoView({ block: "nearest" });   // the words can land below the window; in view already, nothing moves
+        var e = b && b.parentNode.querySelector(".err"); if (e) intoView(e);
       });
     });
   }
