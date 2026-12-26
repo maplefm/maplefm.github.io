@@ -229,6 +229,8 @@ jobs:
       # after the steps above install Pillow and numpy, which the watcher imports
       - name: The partner's feed sends no counts, so its 1 never overrules a player's count
         run: python3 tests/partner-count.py
+      - name: An ask of a billion mesos or more never prices an item
+        run: python3 tests/not-for-sale.py
       # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
