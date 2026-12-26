@@ -1,0 +1,24 @@
+{
+  "about": "What a player can do in each main part of the site. A redesign may move or rename an action, but may not lose one by accident: tests/feature-list.cjs fails when one is no longer there. To take one out on purpose, change its line to {\"action\": ..., \"gone\": \"who agreed, when and why\"}. To rename one, change the pattern.",
+  "places": [
+    { "name": "Front page", "open": "/", "actions": ["Windia prices", "Zenith prices", "^Menu$", "(Search by stats|By stats)", "Browse all items", "about [\\d.,]+[KMB]? mesos", "Scan from this tab", "^(Board|Prices)", "Best deals", "Sell my items", "My positions", "^All, [\\d,]+ items", "^Scrolls, ", "^Weapons, ", "^Equips, ", "^Cash Shop, ", "Watchlist", "^Filters", "^Watch ", "Scanner Ranks", "Search any item|Free Market search|Try GFA"] },
+    { "name": "Front page menu", "open": "/", "press": ["#menubtn"], "actions": ["Night mode", "sales and activity panel", "market close|Market report", "Chat shortcuts", "Send feedback", "About", "Where prices come from", "Support Club FM", "Discord"] },
+    { "name": "Front page menu", "who": "club", "open": "/", "press": ["#menubtn"], "actions": ["Signed in as", "Sound on new deals", "Smallest profit"] },
+    { "name": "Front page tabs", "who": "club", "open": "/", "actions": ["Mega Deals"] },
+    { "name": "Front page filters", "open": "/", "press": ["#fbtn"], "actions": ["Low-data items", "Spot holders", "Only items with sales", "Only items people are buying", "Reset filters"] },
+    { "name": "Search by stats", "open": "/", "press": ["#advbtn"], "actions": ["Level from", "Level to", "Clean only", "Slots left", "Price max", "^Clear$"] },
+    { "name": "My positions", "open": "/#positions", "actions": ["Add trade", "Export CSV"] },
+    { "name": "Sell my items", "open": "/#sell", "actions": ["^Add$", "item (you|to)"] },
+    { "name": "Item window, ordinary item", "open": "/#item=Safety%20Charm", "root": "#side", "actions": ["Where .* shop is", "as sold", "Recent sales", "PRICE|Sort Where to buy", "Price history", "Full price history", "More stats"] },
+    { "name": "Item window, ordinary item, More stats", "open": "/#item=Safety%20Charm", "root": "#side", "press": ["#side >> text=/^More stats/"], "actions": ["Watch", "Sell list", "Log a trade", "Sell yours", "Report a wrong price"] },
+    { "name": "Item window, equipment", "open": "/#item=Work%20Gloves", "root": "#side", "actions": ["^ATT$", "^Clean$", "^Scrolled$", "base \\d+", "^Cheapest$", "^Most recent$", "^Filters", "Full price history", "Sell yours", "Report a wrong price",
+      { "action": "Watch$", "missing": "since Dec 21 2026, comes back with PR 1107" }, { "action": "Sell list", "missing": "since Dec 21 2026, comes back with PR 1107" }, { "action": "Log a trade", "missing": "since Dec 21 2026, comes back with PR 1107" },
+      { "action": "as sold", "missing": "since Dec 21 2026, repair being made" }, { "action": "Where .* shop is", "missing": "since Dec 21 2026, repair being made" }, { "action": "Recent sales", "missing": "since Dec 21 2026, repair being made" }] },
+    { "name": "Item window, equipment", "who": "club", "open": "/#item=Work%20Gloves", "root": "#side", "actions": [{ "action": "Stat alert", "missing": "since Dec 21 2026, a member benefit, comes back with PR 1107" }] },
+    { "name": "Quest log", "open": "/quests.html", "actions": ["^Open", "^Started", "Search quests", "All towns", "Any class", "Lowest level first", "Quest route", "Crafting"] },
+    { "name": "Training and maps", "open": "/map.html", "actions": ["Where to train", "Get somewhere", "Map browser", "Level", "Job"] },
+    { "name": "Earn", "open": "/contribute.html", "actions": ["Start earning", "FM Watcher", "Scan in your browser", "Sign in with Discord"] },
+    { "name": "Scan page", "view": "desktop", "open": "/scan/", "actions": ["Start scanning", "World", "Sounds", "Display name", "Discord"] },
+    { "name": "Shops", "open": "/shop.html", "actions": ["Look up", "In-game name|in-game name", "Sign in with Discord"] }
+  ]
+}
