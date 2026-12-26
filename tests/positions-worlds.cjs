@@ -44,6 +44,8 @@ const A = "Steely Throwing Knives", B = "Work Gloves";
     await log(p, "sell", A, 1, "12m"); say("a sale in Windia uses Windia's purchase: 2M made", /\+2M/.test(await txt(p, "#psum")) && /1 of 1 sales made money/.test(await txt(p, "#psum")), await txt(p, "#psum"));
     await log(p, "buy", B, 1, "5m"); await to(p, "Zenith"); await log(p, "buy", A, 1, "7m"); await to(p, "Windia"); await p.reload(); await ready(p, "Windia");
     say("the same after a reload, with a purchase in each world", /\+2M/.test(await txt(p, "#psum")) && /2 items/.test(await txt(p, "#psum")) && (await saved(p, "fm-trades")).length === 5, await txt(p, "#psum"));
+    const kinds = async () => p.evaluate(() => [...document.querySelectorAll("#trade-rows tr")].map((r) => (/Sold/.test(r.textContent) ? "sold" : "bought") + " " + (r.textContent.match(/Steely Throwing Knives|Work Gloves/) || ["?"])[0]).sort().join()), kw = await kinds(); await to(p, "Zenith"); const kz = await kinds(); await to(p, "Windia");
+    say("Trades lists only the world on screen", kw === `bought ${A},bought ${B},sold ${A}` && kz === `bought ${A},sold ${A}`, [kw, kz]);
     const [dl] = await Promise.all([p.waitForEvent("download"), p.evaluate(() => document.getElementById("pf-csv").click())]), csv = fs.readFileSync(await dl.path(), "utf8").split("\n");
     say("the file names each trade's world", csv[0] === "date,item,side,qty,price each,profit,world" && csv.length === 6 && csv.slice(1).every((l) => /,(Windia|Zenith)$/.test(l)) && csv.filter((l) => /,2000000,Windia$/.test(l)).length === 1, csv);
     say("no script errors", !p.errs.length, p.errs); await p.context().close();
@@ -91,6 +93,15 @@ const A = "Steely Throwing Knives", B = "Work Gloves";
     await p.fill("#watch-rows .under-in", ""); await p.evaluate(() => document.querySelector("#watch-rows .under-in").dispatchEvent(new Event("change", { bubbles: true }))); await p.waitForTimeout(300);
     say("clearing it leaves nothing behind", J(Object.keys(await entry())) === '["t"]' && !/only|Both worlds/.test(await box()), await entry());
     say("no script errors with alerts", !p.errs.length, p.errs); await p.context().close();
+
+    // ---- "moved more than 15% in a day"
+    p = await open({ "fm-watch": J({ [A]: { t: 1.79e12 } }) }); const move = (p) => p.evaluate((n) => { fmD().byName[n].mv = [0.5, 0.5, 0.5]; document.getElementById("tab-sell").click(); document.getElementById("tab-pos").click(); }, A), up = (p) => p.evaluate(() => !document.getElementById("walert").hidden && document.getElementById("walert-list").innerText.includes("Steely"));
+    await move(p); const m0 = await up(p); await p.evaluate(() => document.getElementById("walert-x").click()); await move(p); const m1 = await up(p); await to(p, "Zenith"); await move(p); const m2 = await up(p);
+    say("a move cleared in Windia is cleared there, and still told in Zenith", m0 && !m1 && m2, [m0, m1, m2]); await p.context().close();
+    // a trade logged in Zenith in another tab: this one, in Windia, takes it in and doesn't count it as held here
+    p = await open(); const p2 = await p.context().newPage(); p2.setDefaultTimeout(15000); await p2.goto("https://maplefm.gg/#positions"); await ready(p2, "Windia"); await to(p2, "Zenith"); await log(p2, "buy", A, 1, "7m"); await p.bringToFront(); await p.waitForTimeout(800);
+    await move(p); const m3 = await up(p), other = await txt(p, "#pos-world"); await to(p, "Zenith"); await move(p);
+    say("a trade from another tab counts as held in its own world only", other === "1 trade is in Zenith." && !m3 && await up(p), [other, m3, await up(p)]); await p.context().close();
   }
   await site.browser.close(); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.log("FAIL " + e.stack); process.exit(1); });
