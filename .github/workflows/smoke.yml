@@ -204,6 +204,8 @@ jobs:
       # Nov 28 to Dec 22 2026: the button opened nothing on ordinary items, and no test pressed it
       - name: Report a wrong price opens, keeps the note when sending fails and sends once
         run: node tests/wrong-price-report.cjs
+      - name: Market Close names exactly the days its totals count
+        run: node tests/report-days-named.cjs
       - name: Buttons that used to do nothing do what they say
         run: node tests/quiet-buttons.cjs
       - run: node tools/smoke.cjs
