@@ -264,16 +264,16 @@ def noicon(text):
     if not _NOICON: return text
     return re.sub(r'<img ([^>]*?)src="https://maplefm\.gg/i/(\d+)\.png"[^>]*>', lambda m: '<span class="gi"></span>' if m.group(2) in _NOICON else m.group(0), text)
 
-def page(title, desc, canon, body, ld=None, og=None, active="items", crumbs=None, robots=None):
+def page(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=None, robots=None):
     return noicon(page0(title, desc, canon, body, ld, og, active, crumbs, robots))
 
-def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=None, robots=None):
+def page0(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=None, robots=None):
     t, d = html.escape(title), html.escape(desc)
     if robots: ld = f'<meta name="robots" content="{robots}">' + (ld or "")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{fit_named(t)}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
@@ -1105,7 +1105,7 @@ def main():
     if os.path.exists(ip):
         h = open(ip, encoding="utf-8").read()
         # each world's market page from the front page, the site's strongest page (Dec 5 2026)
-        block = (f'<!--toplinks--><nav class="toplinks" aria-label="Most traded items"><h2>Most traded today</h2>{links}<a href="/items/">All item prices →</a>'
+        block = (f'<!--toplinks--><nav class="toplinks" aria-label="Most traded items"><h2>Most mesos traded recently</h2>{links}<a href="/items/">All item prices →</a>'
                  '<a href="/windia/">Windia market prices →</a><a href="/zenith/">Zenith market prices →</a></nav><!--/toplinks-->')
         h2 = re.sub(r"<!--toplinks-->.*?<!--/toplinks-->", lambda m: block, h, flags=re.S)
         h2 = noicon(h2)

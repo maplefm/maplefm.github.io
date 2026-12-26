@@ -229,13 +229,15 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
     // and Back leaves the list where it was: the browser's Back and the item's own Back button, after reading halfway down the item
     for (const dev of ["desktop", "phone"]) for (const w of ["Windia", "Zenith"]) {
       const c = await context(dev), p = await c.newPage(), off = [];
+      // how far down the list is: the page, and the box the list scrolls in on a computer
+      const at = () => p.evaluate(() => { let y = scrollY; for (let e = document.querySelector("#rows").parentElement; e && e !== document.documentElement; e = e.parentElement) y += e.scrollTop; return Math.round(y); });
       await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview && document.querySelectorAll("#rows tr[data-item]").length > 25, null, { timeout: 60000 }); await p.waitForTimeout(800);
       for (const how of ["the browser's Back", "its own Back button"]) {
         const n = await p.evaluate(() => { const r = [...document.querySelectorAll("#rows tr[data-item]")][20]; r.scrollIntoView({ block: "center" }); return r.dataset.item; }); await p.waitForTimeout(500);
-        const was = await p.evaluate(() => scrollY); await p.locator("#rows tr[data-item]").nth(20).click({ position: { x: 60, y: 12 } }); await p.waitForFunction(() => /item=/.test(location.hash) && document.getElementById("side").offsetHeight > 200); await p.waitForTimeout(700);
+        const was = await at(); await p.locator("#rows tr[data-item]").nth(20).click({ position: { x: 60, y: 12 } }); await p.waitForFunction(() => /item=/.test(location.hash) && document.getElementById("side").offsetHeight > 200); await p.waitForTimeout(700);
         await p.evaluate(() => { document.getElementById("side").scrollTop = 300; }); await p.waitForTimeout(100);
         if (how[0] === "t") await p.goBack(); else await p.evaluate(() => { const b = [...document.querySelectorAll("#side button, #side a")].find((e) => e.offsetHeight && /back|close/i.test(e.textContent + (e.getAttribute("aria-label") || ""))); if (!b) throw new Error("no Back button"); b.click(); });
-        await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(700); const now = await p.evaluate(() => scrollY); if (was < 200 || Math.abs(now - was) > 3) off.push(how + " after " + n + ": " + was + " to " + now);
+        await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(700); const now = await at(); if (was < 200 || Math.abs(now - was) > 3) off.push(how + " after " + n + ": " + was + " to " + now);
       }
       ok(dev + " " + w + ": Back from an item leaves the list where it was", !off.length, off.join(", ")); await c.close();
     }
@@ -254,6 +256,9 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const p = await c.newPage(); await p.setViewportSize({ width: w, height: 640 }); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector(".signpill.in", { state: "attached", timeout: 20000 }).catch(() => {}); await p.waitForTimeout(400);
       const r = await p.evaluate((w) => { const e = document.querySelector(".signpill.in"), b = e && e.getBoundingClientRect(), t = e && e.querySelector(".clubtag").getBoundingClientRect(); return { wide: document.documentElement.scrollWidth - w, in: !!b && b.right <= w && t.right <= b.right, name: e ? e.querySelector("#signtxt").textContent.length : 0 }; }, w);
       ok("a member's 32-letter name fits a screen " + w + " px wide", r.wide <= 0 && r.in && r.name === 32, JSON.stringify(r));
+      await p.evaluate(() => document.getElementById("menubtn").click()); await p.waitForTimeout(300);
+      const m = await p.evaluate((w) => [...document.querySelectorAll(".menu, .menu :is(a, b, small, button, label)")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > w); }).map((e) => e.id || e.textContent.trim().slice(0, 30)), w);
+      ok("and the whole menu with that name stands inside a screen " + w + " px wide", !m.length, m.join(", "));
       await c.close();
     }
     // every share picture the quest route names exists in this checkout

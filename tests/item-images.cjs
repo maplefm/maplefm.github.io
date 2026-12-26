@@ -44,12 +44,13 @@ const ITEM = "Steely Throwing Knives", ITEM_ID = 2070005;   // a popular item, t
       ok(`${name}: ${where}: ${l.length} pictures inside their space`, l.length && !bad.length, JSON.stringify(bad.slice(0, 3)));
       if (needCrop) ok(`${name}: ${where}: the crop was really drawn`, l.some((x) => x.crop), "");
     };
-    await p.evaluate(() => document.getElementById("tab-mega").click()); await p.waitForFunction((n) => document.querySelectorAll("#mega-rows tr").length >= n, deals.length, { timeout: 20000 }).catch(() => {});
-    await p.waitForFunction((s) => [...document.querySelectorAll("#mega-rows img")].some((i) => i.src === s && i.complete), CROP, { timeout: 15000 }).catch(() => {});
-    judge("Mega Deals", await look("#mega-rows td.it img", "tr"), 32, true);
+    await p.evaluate(() => document.getElementById("tab-mega").click()); await p.waitForFunction((n) => document.querySelectorAll("#mega-list tr[data-item]").length >= n, deals.length, { timeout: 20000 }).catch(() => {});
+    await p.waitForFunction((s) => [...document.querySelectorAll("#mega-list img")].some((i) => i.src === s && i.complete), CROP, { timeout: 15000 }).catch(() => {});
+    judge("Mega Deals", await look("#mega-list tr[data-item] img", "tr"), 40, true);
     await p.evaluate(() => document.getElementById("tab-prices").click()); await p.waitForTimeout(400);
     judge("price board", (await look("#rows td img", ".itc")).slice(0, 80), 40, false);
-    judge("quick picks", await look("#picks .pk img", ".pk"), 40, false);
+    if (/^desktop|sideways/.test(name)) judge("best deals", await look("#fdl .fd img", ".itc"), 44, false);   // beside the list: a computer, or a phone that opens
+    else ok(`${name}: the prices have the screen to themselves, the best deals are on the Deals page`, await p.evaluate(() => ![...document.querySelectorAll(".fd")].some((e) => e.offsetHeight)), "");
     await p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, ITEM); await p.waitForFunction((s) => [...document.querySelectorAll("#ip .ih img")].some((i) => i.src === s), CROP, { timeout: 15000 }).catch(() => {});
     judge("item card", await look("#ip .ih .itc img", ".itc"), 64, true);
     ok(name + ": no script errors", !errs.length, errs[0]); await c.close();

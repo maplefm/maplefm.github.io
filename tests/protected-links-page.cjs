@@ -28,7 +28,7 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
   // inside the hold: no seller, no price
   P = await page({ body: { item: ITEM, w: "Windia", t: now - 60, held: true } }, now - 60);
   let txt = await note(P.p);
-  ok("inside the hold: the note says it's new for members", /This listing is new: Mega Deals members see it/.test(txt), txt);
+  ok("inside the hold: the note says it's new for members", /This listing is new\. New deals usually reach everyone 10 to 25 minutes after/.test(txt), txt);
   ok("inside the hold: nothing on the page names the seller or price", !(await P.p.evaluate((L) => document.body.innerText.includes(L.s + "'s") || /12,345|12\.3K/.test(document.body.innerText), L)), txt);
   ok("inside the hold: no listing is lit up as the linked one", !(await P.p.$("#side .li.linkhit")));
   await P.ctx.close();
@@ -50,7 +50,7 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
   const tLate = now - 14 * 60;
   P = await page((n) => n === 1 ? { body: { item: ITEM, w: "Windia", t: tLate, held: true, until: now + 14 } } : { body: { item: ITEM, w: "Windia", t: tLate, s: L.s, p: L.p } }, tLate);
   txt = await note(P.p);
-  ok("held past 11 minutes: the note still says it's new for members, never that it sold", /This listing is new: Mega Deals members see it/.test(txt), txt);
+  ok("held past 11 minutes: the note still says it's new for members, never that it sold", /This listing is new\. New deals usually reach everyone 10 to 25 minutes after/.test(txt), txt);
   ok("the note's sign-in link carries no code, seller or price", await P.p.evaluate((c) => { const a = document.querySelector("#side .lbuy .dealgone a"); return !!a && !a.href.includes(c) && !/[?&](L|s|p)=/.test(a.href); }, CODE));
   const late2 = await P.p.waitForFunction(() => document.querySelector("#side .li.linkhit"), null, { timeout: 60000 }).then(() => true, () => false);
   ok("and it lands on the listing once the server's time is up", late2 && P.asked() === 2, P.asked());

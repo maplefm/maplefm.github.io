@@ -1,4 +1,4 @@
-// A pressed deal opens the item on its own shop: first in the list, marked "This deal" and on the screen, with a finger, a
+// A pressed deal opens the item on its own shop: first in the list, marked "This deal" once and on the screen, with a finger, a
 // mouse or the Enter key. Found Dec 25 2026 on the recorded market: a deal at 110 opened on a shop asking 250, and only 43
 // of 143 deals had their own shop first; 40 of them weren't in the opened list at all. An item opened from anywhere else
 // keeps its usual order, and an order the visitor picks is kept as picked. A deal that sold out or left since says so, and one
@@ -27,33 +27,43 @@ async function open(b, s, o = {}) {
 }
 async function pressing(b, s) {
   const p = await open(b, s);
-  for (const [k, q] of [["deals", "#deal-rows"], ["mega", "#mega-rows"]]) {
-    const go = () => p.evaluate((k) => { const v = document.getElementById(k === "mega" ? "mega-rows" : "deal-rows"); if (!v.offsetHeight) document.getElementById("tab-" + k).click(); }, k);
-    await p.waitForFunction((k) => !document.getElementById("tab-" + k).hidden, k); await go(); await p.waitForSelector(q + " tr[data-item]"); await p.waitForTimeout(400);
-    const all = await p.evaluate((q) => [...document.querySelectorAll(q + " tr[data-item]")].map((e) => [e.dataset.item, !!fmD().byName[e.dataset.item].equip]), q);
+  for (const [k, q] of [["deals", "#deal-list"], ["mega", "#mega-list"]]) {
+    const go = () => p.evaluate((k) => { const v = document.getElementById(k === "mega" ? "mega-list" : "deal-list"); if (!v.offsetHeight) document.getElementById("tab-" + k).click(); }, k);
+    await p.waitForFunction((k) => !document.getElementById("tab-" + k).hidden, k); await go(); await p.waitForSelector(q + " [data-item]"); await p.waitForTimeout(400);
+    const all = await p.evaluate((q) => [...document.querySelectorAll(q + " [data-item]")].map((e) => [e.dataset.item, !!fmD().byName[e.dataset.item].equip]), q);
     const some = (g) => { const x = all.filter((r) => r[1] === g), n = process.env.ALL ? x.length : 5; return x.filter((r, i) => i % Math.max(1, Math.floor(x.length / n)) === 0).slice(0, n); }, T = some(false).concat(some(true)), bad = []; let left = 0;
     for (let i = 0; i < T.length; i++) {
-      const row = p.locator(q + " tr").and(p.locator('[data-item="' + T[i][0].replace(/["\\]/g, "\\$&") + '"]')).first(); if (!await row.count()) { left++; continue; }   // a listing turned a day old meanwhile
-      const key = i % 3 === 1; await row.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForFunction(() => !document.documentElement.classList.contains("fm-scrolling")); if (key) { await row.focus(); await p.keyboard.press("Enter"); } else await row.locator("td").first().click({ position: { x: 14, y: 8 } });
-      const on = await p.waitForFunction(() => { const x = document.querySelector("#ip .came, #ip .b2-came"), r = x && x.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 && [.1, .5, .9].every((a) => [.06, .3, .5].every((w) => x.contains(document.elementFromPoint(r.x + r.width * w, r.y + r.height * a)))) && ![...document.querySelectorAll(".sn-top")].some((e) => e.getClientRects().length) && x === x.parentNode.querySelector(".li:not(.ncnote), .b2-shop"); }, null, { timeout: 7000 }).then(() => true, () => false);
-      if (!on) bad.push([T[i][0], key ? "Enter" : "press", await p.evaluate(() => { const x = document.querySelector("#ip .came, #ip .b2-came"); return x ? [[...x.parentNode.children].indexOf(x), Math.round(x.getBoundingClientRect().top), innerHeight] : "no mark"; })]);
+      const row = p.locator(q + ' [data-item="' + T[i][0].replace(/["\\]/g, "\\$&") + '"]').first(); if (!await row.count()) { left++; continue; }   // a listing turned a day old meanwhile
+      const key = i % 3 === 1; await row.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForFunction(() => !document.documentElement.classList.contains("fm-scrolling")); if (key) { await row.focus(); await p.keyboard.press("Enter"); } else await row.click({ position: { x: 14, y: 8 } });
+      const on = await p.waitForFunction(() => { const x = document.querySelector("#ip .came, #ip .b2-came"), r = x && x.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 && [.1, .5, .9].every((a) => [.06, .3, .5].every((w) => x.contains(document.elementFromPoint(r.x + r.width * w, r.y + r.height * a)))) && ![...document.querySelectorAll(".sn-top")].some((e) => e.getClientRects().length) && x.innerText.split(/This deal/i).length === 2 && x === x.parentNode.querySelector(".li:not(.ncnote), .b2-shop"); }, null, { timeout: 7000 }).then(() => true, () => false);
+      if (!on) bad.push([T[i][0], key ? "Enter" : "press", await p.evaluate(() => { const x = document.querySelector("#ip .came, #ip .b2-came"); return x ? [x.innerText.split(/This deal/i).length - 1 + " times", [...x.parentNode.children].indexOf(x), Math.round(x.getBoundingClientRect().top), innerHeight] : "no mark"; })]);
       await p.goBack(); await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(450); await go();   // the page goes back to the place it had
     }
-    ok(s, (k === "mega" ? "Mega Deals" : "Best deals") + ": each pressed deal opens on its own shop, first, marked and on the screen (" + (T.length - left) + ", " + T.filter((r) => r[1]).length + " of them equipment)", T.length - left > 3 && left < 3 && !bad.length, [bad.length, left, bad.slice(0, 6)]);
+    ok(s, (k === "mega" ? "Mega Deals" : "Best deals") + ": each pressed deal opens on its own shop, first, marked once and on the screen (" + (T.length - left) + ", " + T.filter((r) => r[1]).length + " of them equipment)", T.length - left > 3 && left < 3 && !bad.length, [bad.length, left, bad.slice(0, 6)]);
     if (k !== "deals") continue;
-    const x = some(false)[0][0]; const y = p.locator(q + ' tr[data-item="' + x + '"] td').first(); await y.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForFunction(() => !document.documentElement.classList.contains("fm-scrolling")); await y.click({ position: { x: 14, y: 8 } }); await p.waitForSelector("#ip .came"); const v = () => p.evaluate(() => [...document.querySelectorAll("#ip .lbuy .li")].filter((e) => e.offsetHeight && !e.matches(".ncnote, .lmore")).map((e) => e.matches(".came")));
+    const x = some(false)[0][0]; const y = p.locator(q + ' [data-item="' + x + '"]').first(); await y.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForFunction(() => !document.documentElement.classList.contains("fm-scrolling")); await y.click({ position: { x: 14, y: 8 } }); await p.waitForSelector("#ip .came"); const v = () => p.evaluate(() => [...document.querySelectorAll("#ip .lbuy .li")].filter((e) => e.offsetHeight && !e.matches(".ncnote, .lmore")).map((e) => e.matches(".came")));
     await p.evaluate(() => { const e = document.querySelector("#ip .lsortm select"); e.value = "-price"; e.dispatchEvent(new Event("change")); }); await p.waitForTimeout(300); let L = await v(); ok(s, "an order the visitor picks is kept as picked", L.length < 3 || !L[0], L.length);
     await p.goBack(); await p.waitForTimeout(300); await p.evaluate((x) => { location.hash = "#item=" + encodeURIComponent(x); }, x); await p.waitForSelector("#ip .lbuy .li"); await p.waitForTimeout(400); L = await v(); ok(s, "the same item opened another way marks no shop", L.length > 0 && !L.includes(true), L.length); await p.goBack(); await p.waitForTimeout(300);
   }
   ok(s, "no script errors", !p.errs.length, p.errs); await p.context().close();
 }
+// a shop whose channel or room wasn't read is still that shop: marked once, and never said to be gone
+async function noplace(b, s) {
+  const p = await open(b, s), q = "#deal-list"; const cut = await p.evaluate(() => { let n = 0; fmD().list.forEach((i) => { const L = new Set((i.buy || []).concat(i.bestL || [], (i.rd || []).map((r) => r.l).filter(Boolean))); L.forEach((x) => { n++; if (n % 2) x.c = 0; else { x.c = 0; x.r = ""; } }); }); return n; });
+  await p.evaluate(() => document.getElementById("tab-deals").click()); await p.waitForSelector(q + " [data-item]"); await p.waitForTimeout(400);
+  const all = await p.evaluate((q) => [...new Set([...document.querySelectorAll(q + " tr[data-item]")].map((e) => e.dataset.item))].map((n) => [n, !!fmD().byName[n].equip]), q), T = all.filter((x) => !x[1]).slice(0, 5).concat(all.filter((x) => x[1]).slice(0, 5)), bad = [];
+  for (const [n, eq] of T) { const e = p.locator(q + ' tr[data-item="' + n.replace(/["\\]/g, "\\$&") + '"]').first(); await e.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForFunction(() => !document.documentElement.classList.contains("fm-scrolling")); await e.click({ position: { x: 14, y: 8 } });
+    const on = await p.waitForFunction(() => { const x = document.querySelector("#ip .came, #ip .b2-came"); return x && x.offsetHeight && x.innerText.split(/This deal/i).length === 2 && !document.querySelector("#ip .camegone, #ip .b2-gone"); }, null, { timeout: 7000 }).then(() => true, () => false);
+    if (!on) bad.push([n, eq ? "equipment" : "plain", await p.evaluate(() => { const g = document.querySelector("#ip .camegone, #ip .b2-gone"); return g ? g.textContent : "no mark"; })]); await p.goBack(); await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(450); }
+  ok(s, "a deal whose channel or room wasn't read is marked too, never called gone (" + T.length + ")", cut > 1000 && T.length > 6 && !bad.length, [cut, T.length, bad]); ok(s, "no script errors", !p.errs.length, p.errs); await p.context().close();
+}
 // Sold out or gone since: the item says so in words, on the screen, and no other shop carries the mark. And the members'
 // head start: a visitor's page that is handed a deal still held shows it nowhere, not as a deal, not as the marked shop, not
 // in the count and not in the address
 async function gone(b, s) {
-  const p = await open(b, s, { member: false }), q = "#deal-rows"; await p.evaluate(() => document.getElementById("tab-deals").click()); await p.waitForSelector(q + " tr[data-item]"); await p.waitForTimeout(400);
-  const T = await p.evaluate((q) => { const r = [...document.querySelectorAll(q + " tr[data-item]")].map((e) => e.dataset.item); return [r.find((n) => !fmD().byName[n].equip && fmD().byName[n].buy.length > 3), r.find((n) => fmD().byName[n].equip && fmD().byName[n].rd[0].l && fmD().byName[n].buy.length > 3)]; }, q);
-  const press = async (n) => { const e = p.locator(q + ' tr[data-item="' + n + '"] td').first(); await e.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForFunction(() => !document.documentElement.classList.contains("fm-scrolling")); await e.click({ position: { x: 14, y: 8 } }); await p.waitForSelector("#ip .lbuy .li, #ip .b2-shop, #ip .b2-gone"); await p.waitForTimeout(1300); };
+  const p = await open(b, s, { member: false }), q = "#deal-list"; await p.evaluate(() => document.getElementById("tab-deals").click()); await p.waitForSelector(q + " [data-item]"); await p.waitForTimeout(400);
+  const T = await p.evaluate((q) => { const r = [...document.querySelectorAll(q + " [data-item]")].map((e) => e.dataset.item); return [r.find((n) => !fmD().byName[n].equip && fmD().byName[n].buy.length > 3), r.find((n) => fmD().byName[n].equip && fmD().byName[n].rd[0].l && fmD().byName[n].buy.length > 3)]; }, q);
+  const press = async (n) => { const e = p.locator(q + ' [data-item="' + n + '"]').first(); await e.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForFunction(() => !document.documentElement.classList.contains("fm-scrolling")); await e.click({ position: { x: 14, y: 8 } }); await p.waitForSelector("#ip .lbuy .li, #ip .b2-shop, #ip .b2-gone"); await p.waitForTimeout(1300); };
   const see = () => p.evaluate(() => { const n = document.querySelector("#ip .camegone, #ip .b2-gone"), r = n && n.getBoundingClientRect(), m = document.querySelector("#ip .came, #ip .b2-came"); return { ink: n ? getComputedStyle(n.querySelector("small") || n).color === getComputedStyle(document.querySelector("#ip")).color : false, note: n && n.offsetHeight ? n.textContent : "", on: !!r && r.top >= 0 && r.bottom <= innerHeight && r.height < 70,   /* across the list, not squeezed into its price column */ mark: m ? m.innerText.replace(/\s+/g, " ") : "", shops: document.querySelectorAll("#ip .lbuy .li:not(.dealgone), #ip .b2-shop").length }; });
   const back = async () => { await p.goBack(); await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(450); };
   for (const [k, n] of T.entries()) for (const how of ["left the list", "seen gone", "was the only one"]) {
@@ -63,7 +73,7 @@ async function gone(b, s) {
     await p.evaluate(() => window.__put()); await back();
   }
   // a deal for the members' first 10 minutes arrives on a visitor's page
-  const n = await p.evaluate((q) => [...document.querySelectorAll(q + " tr[data-item]")].map((e) => fmD().byName[e.dataset.item]).filter((i) => !i.equip).sort((a, b) => b.typ - a.typ)[0].item, q), h = await p.evaluate((n) => { const i = fmD().byName[n]; return { u: Math.floor(i.bestL.u * .7), dear: Math.round(i.typ * 1.7), was: i.buy.length }; }, n); const at = Math.floor(await p.evaluate(() => Date.now()) / 1000);
+  const n = await p.evaluate((q) => [...document.querySelectorAll(q + " [data-item]")].map((e) => fmD().byName[e.dataset.item]).filter((i) => !i.equip).sort((a, b) => b.typ - a.typ)[0].item, q), h = await p.evaluate((n) => { const i = fmD().byName[n]; return { u: Math.floor(i.bestL.u * .7), dear: Math.round(i.typ * 1.7), was: i.buy.length }; }, n); const at = Math.floor(await p.evaluate(() => Date.now()) / 1000);
   p.context().fast = [{ at: new Date(at * 1000).toISOString(), src: "watcher-shop", who: "Guest", rows: [{ s: "HeldSample", i: n, p: h.u, q: 1, t: at - 5, r: "FM7", c: 3 }, { s: "OpenSample", i: n, p: h.dear, q: 1, t: at - 5, r: "FM7", c: 3 }] }];
   await p.evaluate(() => { const real = Date.now; Date.now = () => real() + 4e4; document.dispatchEvent(new Event("visibilitychange")); });
   const came = await p.waitForFunction((n) => fmD().byName[n].buy.some((x) => x.s === "OpenSample"), n, { timeout: 60000 }).then(() => true, () => false); ok(s, "the page took the newer listings in (so the next lines test something)", came);
@@ -74,6 +84,6 @@ async function gone(b, s) {
 }
 (async () => {
   const b = await pw[ENG].launch();
-  for (const s of (process.argv[2] || "phone,desk").split(",")) for (const f of [pressing, gone]) if (!process.env.PART || process.env.PART === f.name) await f(b, s).catch((e) => ok(s, "crashed", false, e.message.slice(0, 600)));
+  for (const s of (process.argv[2] || "phone,desk").split(",")) for (const f of [pressing, noplace, gone]) if (!process.env.PART || process.env.PART === f.name) await f(b, s).catch((e) => ok(s, "crashed", false, e.message.slice(0, 600)));
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log("FAIL crashed: " + e.message); process.exit(1); });
