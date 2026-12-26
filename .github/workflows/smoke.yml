@@ -146,6 +146,8 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/nav-place.cjs /tmp/world.json
+      - name: Build guides state Rage as the game data gives it, with no unconfirmed percentage
+        run: python3 tests/guide-rage-claims.py && python3 tests/guide-rage-claims.py faults
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
