@@ -1,5 +1,5 @@
 {
- "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest sampled page of that kind when it was set. Raise one only in a reviewed pull request that says why.",
+ "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages also the ten with the most pictures or the largest files. Raise one only in a reviewed pull request that says why.",
  "at": "2026-12-22",
  "kinds": {
   "/": {
@@ -259,12 +259,12 @@
    "elements": 768
   },
   "item": {
-   "requests": 22,
-   "script": 71561,
-   "stylesheet": 59694,
-   "image": 3914,
-   "data": 1524371,
-   "elements": 1211
+   "requests": 76,
+   "script": 90957,
+   "stylesheet": 61548,
+   "image": 23520,
+   "data": 1524366,
+   "elements": 1163
   },
   "items": {
    "requests": 209,
@@ -283,20 +283,20 @@
    "elements": 650
   },
   "monster": {
-   "requests": 50,
-   "script": 62806,
-   "stylesheet": 72172,
-   "image": 52614,
+   "requests": 72,
+   "script": 74033,
+   "stylesheet": 75000,
+   "image": 50980,
    "data": 0,
-   "elements": 966
+   "elements": 977
   },
   "quest": {
    "requests": 48,
-   "script": 69141,
-   "stylesheet": 72172,
-   "image": 43550,
+   "script": 83916,
+   "stylesheet": 75000,
+   "image": 28248,
    "data": 0,
-   "elements": 543
+   "elements": 555
   },
   "quests": {
    "requests": 18,
@@ -338,5 +338,6 @@
    "data": 0,
    "elements": 950
   }
- }
+ },
+ "heaviest_from": "2026-12-26: item, monster and quest"
 }

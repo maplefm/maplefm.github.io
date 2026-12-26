@@ -208,9 +208,18 @@ if (require.main === module) (async () => {
   if (process.env.AXE !== "0" && !axeSrc) { console.log("FAIL axe-core is not installed (npm i --no-save axe-core@4.14.1), or set AXE=0"); process.exit(1); }
   if (process.argv.includes("--selftest")) return selftest(axeSrc);
   if (process.argv.includes("--budgets")) {
-    const { res } = await sweep(pages(), ["phone"], null), kinds = {};
+    // the day's sample changes as pages are added, so for the big kinds the limit also comes from their heaviest pages:
+    // the five with the most pictures and the five largest files of each (pictures drive requests, size drives elements)
+    const heavy = [];
+    ["item", "monster", "quest"].forEach((k) => {
+      const fl = cp.execFileSync("git", ["-C", ROOT, "ls-files", k + "/*/index.html"], { encoding: "utf8" }).split("\n").filter(Boolean);
+      const info = fl.map((f) => { const t = fs.readFileSync(path.join(ROOT, f), "utf8"); return { f, img: (t.match(/<img\b/g) || []).length, size: t.length }; });
+      const top = (key) => info.slice().sort((x, y) => y[key] - x[key] || (x.f < y.f ? -1 : 1)).slice(0, 5).map((x) => x.f);
+      new Set([...top("img"), ...top("size")]).forEach((f) => heavy.push("/" + f.replace(/index\.html$/, "")));
+    });
+    const { res } = await sweep([...new Set([...pages(), ...heavy])], ["phone"], null), kinds = {};
     res.filter((r) => r.load).forEach((r) => { const k = budgetKey(kindOf(r.page)), b = kinds[k] || (kinds[k] = {}); LOAD.forEach((x) => { b[x] = Math.max(b[x] || 0, Math.ceil(r.load[x] * 1.2)); }); });
-    console.log(JSON.stringify({ about: "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest sampled page of that kind when it was set. Raise one only in a reviewed pull request that says why.", at: new Date().toISOString().slice(0, 10), kinds: Object.fromEntries(Object.entries(kinds).sort()) }, null, 1));
+    console.log(JSON.stringify({ about: "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages also the ten with the most pictures or the largest files. Raise one only in a reviewed pull request that says why.", at: new Date().toISOString().slice(0, 10), kinds: Object.fromEntries(Object.entries(kinds).sort()) }, null, 1));
     return;
   }
   if (!KNOWN || typeof KNOWN.problems !== "object") { console.log("FAIL SITESWEEP_KNOWN is not a readable list: " + process.env.SITESWEEP_KNOWN); process.exit(2); }
