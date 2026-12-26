@@ -3306,7 +3306,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (under) why.push("that is below what it normally sells for, so the quick price stays at the low end of sales instead of matching it");
     var sellers = {}; (i.buy || []).forEach(function (x) { sellers[x.s] = 1; });
     var bids = i.bids.map(function (x) { return x.u; }).filter(function (v) { return !fair || v <= fair * 2.5; });
-    return { quick: low && !under ? Math.min(nice(quick), low) : nice(quick) /* rounding must not lift it over the cheapest */, fair: nice(fair), patient: nice(patient), low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, why: why.join("; ") };
+    // no sale, listing or asking price to go by: nothing is suggested. It used to say 1 meso
+    return { quick: !fair ? 0 : low && !under ? Math.min(nice(quick), low) : nice(quick) /* rounding must not lift it over the cheapest */, fair: fair ? nice(fair) : 0, patient: fair ? nice(patient) : 0, low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, why: why.join("; ") };
   }
   // removed game items remember when they were removed; hovering the item in game again brings it back
   var GAME = [], HOVER = false, HIDE = loadLS("fm-sell-hide", {});
@@ -3352,7 +3353,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (s.g) { var tag = el("span", "tg ask", "From game " + ago(s.g.t * 1000)); nc.querySelector(".t").appendChild(tag); var ch = statChip(i.item, s.g.x, s.g.xj); if (ch) nc.querySelector("b").appendChild(ch); }
         tr.appendChild(nc);
         tr.appendChild(el("td", null, fmt(s.q)));
-        [[fast, "pick", ""], [a.quick, "", "col-opt"], [a.fair, "", "col-opt"]].forEach(function (v) { var td = el("td", v[2]); td.appendChild(money(v[0], "rec " + v[1])); tr.appendChild(td); });
+        [[fast, "pick", ""], [a.quick, "", "col-opt"], [a.fair, "", "col-opt"]].forEach(function (v) { var td = el("td", v[2]); if (v[0]) td.appendChild(money(v[0], "rec " + v[1])); else td.textContent = "None"; tr.appendChild(td); });
         var up = el("td", "col-opt"); if (a.low) { up.appendChild(money(a.low)); up.appendChild(el("small", null, " " + a.ups + (a.ups === 1 ? " seller" : " sellers"))); } else up.textContent = "None"; tr.appendChild(up);
         var tot = el("td"); tot.appendChild(money(fast * s.q)); tr.appendChild(tot); total += fast * s.q;
       }
@@ -3361,7 +3362,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (i && !D.preview) {
         var ad = advice(i), why = ad.why;
         why += "; sell fast at " + FASTPCT + "% under typical " + M(i.typ) + (ad.low && ad.low < i.typ * (1 - FASTPCT / 100) ? " (someone is listed cheaper, at " + M(ad.low) + ")" : "");
-        why += "; patient price " + M(ad.patient) + (ad.bid ? "; a buyer offered " + M(ad.bid) + " in chat" : "");
+        why += (ad.patient ? "; patient price " + M(ad.patient) : "") + (ad.bid ? "; a buyer offered " + M(ad.bid) + " in chat" : "");
         var vpw = vendor(i.item); if (vpw) why += "; an NPC pays " + M(vpw) + (i.typ * (1 - FASTPCT / 100) < vpw ? ", so sell fast is held at the vendor price" : "");
         if (s.g && s.g.x) {
           var ks = keyStat(i.item, s.g.x, s.g.xj), v = s.g.x[ks];

@@ -25,6 +25,8 @@ ok("13,888,888 is suggested as 13.9M, not 13M", nice(13888888) === 13899999, nic
     const near = (a, b) => Math.abs(a - b) <= b * 0.011 + 1.5, wrong = (f) => R.filter((r) => !f(r)).map((r) => r); const sales = R.filter((r) => r.lo);
     ok(`${world}, ${view}: ${n} items with a price are asked, ${sales.length} of them with sales`, R.length === n && n > 200 && sales.length > 50, [n, R.length, sales.length]);
     let w = wrong((r) => near(r.fast, Math.max(r.typ * (1 - pct / 100), r.npc))); ok(`  Sell fast is ${pct}% under typical, as the page says`, !w.length, [w.length, w.slice(0, 3)]);
+    w = R.filter((r) => !r.lo && [r.under, r.fair, r.pat].some((v) => v !== null && v <= 1)); ok("  no suggestion of 1 meso where no sales say so", !w.length, [w.length, w.slice(0, 3)]);
+    w = R.filter((r) => r.fair === null && (r.under !== null || r.pat !== null || r.lo)); ok("  with nothing to go by there is no suggestion at all", !w.length, [w.length, w.slice(0, 3)]);
     w = sales.filter((r) => r.fair < r.lo * 0.985 || r.fair > r.hi * 1.015); ok("  Fair lies inside what it usually sells for", !w.length, [w.length, w.slice(0, 3)]);
     w = sales.filter((r) => r.pat < r.hi * 0.989); ok("  Patient is never under the top of usual sales", !w.length, [w.length, w.slice(0, 3)]);
     // where the cheapest listing is below the low end of sales the page says so and stays with the sales; everywhere else it goes no higher
