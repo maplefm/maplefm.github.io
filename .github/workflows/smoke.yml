@@ -205,6 +205,9 @@ jobs:
       - name: Buttons that used to do nothing do what they say
         run: node tests/quiet-buttons.cjs
       - run: node tools/smoke.cjs
+      # Dec 26 2026: with eight places the menu was wider than its bar on seven pages, and older built pages lost its names
+      - name: The menu fits its bar on every page, with every name, on computers
+        run: node tests/menu-fits.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
         run: python3 tests/together.py "node tests/quickcard-ux.cjs" "node tests/quickcard-world.cjs"   # and in the right world (Dec 22 2026)

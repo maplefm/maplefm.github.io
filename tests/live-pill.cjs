@@ -56,7 +56,7 @@ async function open(s, o) {
   // every word the pill ever shows, and whether it was green
   await p.addInitScript((saved) => {
     window.__said = []; if (saved) try { localStorage.setItem("fm-summary", saved); } catch (e) {}
-    const see = () => { const l = document.getElementById("livetxt"); if (!l) return; const s = l.textContent + (document.getElementById("livepill").classList.contains("stale") ? "" : " green"), a = window.__said; if (a[a.length - 1] !== s) { a.push(s); window.__at = Date.now(); } };
+    const see = () => { const l = document.getElementById("livetxt"); if (!l || (!l.textContent && document.readyState === "loading")) return; /* the browser can stop reading the page between the tag and its word: not something it says */ const s = l.textContent + (document.getElementById("livepill").classList.contains("stale") ? "" : " green"), a = window.__said; if (a[a.length - 1] !== s) { a.push(s); window.__at = Date.now(); } };
     new MutationObserver(see).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
   }, o.saved ? JSON.stringify(early(o.saved, clk, { built: o.saved, old: o.oldSum })) : "");
   if (s === "slow" && !process.env.ENGINE) await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 4 });

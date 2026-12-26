@@ -176,7 +176,7 @@
   .fr #deals-view > .fmega { margin: 10px 12px 10px; padding: 0 2px; font: 500 13px/1.4 var(--body); color: var(--muted); } .fr .fmega button { position: relative; } .fr .fmega button::after { content: ""; position: absolute; inset: -13px -8px; } .fr #mega-ask:not([hidden]) + .fmega { display: none !important; }
   .fr .ftags { padding: 0 12px 8px; } .fr .ftag { min-height: 44px; }
   .fr .wrap > #scanpill, .fr .wrap > #walert { margin: 0 12px 8px; max-width: calc(100% - 24px); width: auto; } .fr body:not([data-tab="prices"]) .ftags { display: none; } .fr .b2-phone .b2-th { font-size: 12px; letter-spacing: 0; }
-  .fr .fnow i { font-style: normal; } .fr .fnow { gap: 8px; } .fr:not(.tx) .fnow > :last-child { flex: none; } .fr .fnow > :last-child::first-letter { text-transform: uppercase; }
+  .fr .fnow i { font-style: normal; } .fr .fnow b { display: none; font-weight: inherit; } .fr .fnow { gap: 8px; } .fr:not(.tx) .fnow > :last-child { flex: none; }
   .fr .foot .fsold { display: none; }
   .fr .fnow { display: flex; justify-content: space-between; margin: 0; padding: 2px 14px 5px; font: 500 13px/1.3 var(--body); color: var(--muted); }
 
@@ -207,7 +207,7 @@
   .fr body[data-tab="prices"] .tools { padding-top: 4px; } }
 /* 360 px phones: the line under the name and the world buttons give way, so both worlds and the deal's place fit */
 @media (max-width: 379px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand p { font-size: 11px !important; } .fr .worldsw button { width: 44px; } .fr .worldsw button[aria-pressed="true"] { padding: 0 8px !important; } }
-@media (max-width: 359px) { .fr:not(.tx) .fnow i { display: none; } .fr body[data-tab="prices"]:not(.sheet) .top .brand p { display: none !important; } .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 10px; } .fr .tools { padding-left: 8px; padding-right: 8px; } .fr .cchip .kl, .fr .fbl { font-size: 13px; } .fr .worldsw button { width: 44px; } }
+@media (max-width: 359px) { .fr:not(.tx) .fnow i { display: none; } .fr:not(.tx) .fnow b { display: inline; } .fr body[data-tab="prices"]:not(.sheet) .top .brand p { display: none !important; } .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 10px; } .fr .tools { padding-left: 8px; padding-right: 8px; } .fr .cchip .kl, .fr .fbl { font-size: 13px; } .fr .worldsw button { width: 44px; } }
 /* a phone zoomed to 200%: the logo alone, the worlds as pictures, and prices straight after the kinds */
 @media (max-width: 319px) { .fr :is(#rows, .rowg) .cnt { white-space: normal; } }   /* a phone zoomed to 200%: "seen sold in 7 days" takes a second line there */
 /* where the period could run into the change beside it, it takes a second line instead: real dates on a narrow phone, any period on one zoomed further */
@@ -370,7 +370,7 @@
 }
 @media (max-width: 340px) { .fr .pwhy i { display: none; } }
 /* the order, its period and "Partial data": on a phone "Price" is enough beside it, and a very narrow one puts it on two lines */
-@media (max-width: 439px) { .fr:not(.tx) .fnow.ct > :last-child i { display: none; } } @media (max-width: 859px) { .fr .fnow > :first-child { min-width: 0; } }
+@media (max-width: 439px) { .fr:not(.tx) .fnow.ct > :last-child i { display: none; } .fr:not(.tx) .fnow.ct > :last-child b { display: inline; } } @media (max-width: 859px) { .fr .fnow > :first-child { min-width: 0; } }
 .fr .wait { visibility: hidden; } .fr:not(.tx) :is(.fnow > span, .fby) > span { white-space: nowrap; } @media (max-width: 239px) { .fr:not(.tx) .fnow > span > span { white-space: normal; } } .fr.tx :is(.fnow > span, .fby) > span { display: inline-block; } .fr #prices-view th:has(.fby), .fr:is(.tx, .tx-d) #prices-view th small { white-space: normal; }
 @media (max-width: 319px) { .fr .hero.v2 .plbl { height: auto; } .fr .flife { height: auto; white-space: normal; } }
 @media (max-width: 299px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { font-size: 0; } }   /* a phone zoomed to 150%: the total takes two lines */

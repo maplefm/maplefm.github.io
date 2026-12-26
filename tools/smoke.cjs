@@ -59,8 +59,11 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
         return over + "px wider: " + bad.join(" ");
       });
       ok(!wide, `${tag} ${pg}: no sideways scroll ${wide}`);
-      ok(await p.evaluate(() => document.querySelectorAll(".sitenav .sn-links a").length === 5), `${tag} ${pg}: site menu`);
-      // all five menu links fit on screen, nothing hidden off the side
+      // eight places in the top row; the pages the price job builds keep the five of their last build until they are built again
+      ok(await p.evaluate(() => document.querySelectorAll(".sitenav .sn-links a").length === (document.querySelector(".sitenav.sn-nb") ? 8 : 5)), `${tag} ${pg}: site menu`);
+      // on a phone the new menu is the bar along the bottom: its five places are on the screen, with their names
+      ok(await p.evaluate(() => { if (!document.querySelector(".sitenav.sn-nb") || innerWidth >= 1000) return true; const a = [...document.querySelectorAll(".nb a, .nb button")]; return a.length === 5 && a.every((e) => { const r = e.getBoundingClientRect(); return e.innerText.trim() && r.width > 40 && r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }); }), `${tag} ${pg}: the bar along the bottom`);
+      // all the places fit on screen, nothing hidden off the side
       ok(await p.evaluate(() => [...document.querySelectorAll(".sitenav .sn-links a")].every((a) => { const r = a.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; })), `${tag} ${pg}: whole menu visible`);
       ok(await p.evaluate(() => !!document.querySelector(".clubfoot .sf-cols a[href='/market.html']")), `${tag} ${pg}: site footer`);
       // the menu's text stays readable on its own background (dark pages, light pages)

@@ -468,7 +468,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   // what went wrong, kept by place so a redraw doesn't wipe it, until that button is pressed again
   var WRONG = {};
   function wrong(k, box) {
-    var e = el("p", "err"), w = WRONG[k]; e.setAttribute("role", "alert"); e.hidden = !w; box.appendChild(e);
+    var e = el("p", "err"), w = WRONG[k]; e.setAttribute("role", "alert"); e.hidden = !w; e.dataset.k = k; box.appendChild(e);
     if (w) { e.textContent = w.error + " "; if (w.out) e.appendChild(Object.assign(el("a", null, "Sign in"), { href: API + "/login?back=earn" })); }
   }
   // press: say nothing while it's on its way, then either the page's news or what went wrong. did(status): is it done?
@@ -483,6 +483,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         else if (s && s.signedIn === false) j = { error: "You're signed out, so that didn't save.", out: true };
         else if (j.lost) j = { error: "Club FM didn't answer. Reload to see if it went through before you try again." };
         WRONG[k] = j; draw(); mzify(document.body);
+        [].forEach.call(document.querySelectorAll("p.err"), function (e) { if (e.dataset.k === k) e.scrollIntoView({ block: "nearest" }); });   // never under the bar along the bottom of a phone
         var b = document.querySelector('[data-k="' + k + '"]'); if (b) b.focus({ preventScroll: true });   // the redraw made a new button: the keyboard stays where it was
       });
     });
