@@ -119,6 +119,7 @@ jobs:
             "node tests/world-blocks-ux.cjs /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json chromium"
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
+          python3 tests/watchdog-cancelled.py
       # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
       - name: Weekly fact check counts an offline source as not checked
         run: python3 tests/factcheck-offline.py
