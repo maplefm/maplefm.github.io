@@ -354,11 +354,12 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     return { dmg: dmg, hit: c + (1 - c) * 0.08 };
   }
   // cheapest HP and MP right now: the lower of the NPC price and the Free Market typical, per point restored. A Free Market
-  // price counts here only when the board calls it firm: one Hamburger listed for 1 meso made healing free (Dec 2026)
+  // price counts here only when the board calls it firm: one Hamburger listed for 1 meso made healing free (Dec 2026).
+  // Nor under a quarter of what the shops charge: then three sold for 1 meso, a gift and not a supply
   function firm(r) { return r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return String(f).indexOf("Rough price") === 0; }); }
   function bestPot(kind) {
     var best = null;
-    Object.keys(W.pots).forEach(function (n) { var p = W.pots[n]; if (!p[kind] || p.pct) return; var fm = FIRM[n], price = Math.min(p.npc || 1e9, fm || 1e9); if (price >= 1e9) return; var per = price / p[kind]; if (!best || per < best.per) best = { name: n, per: per, price: price, fm: fm && fm < (p.npc || 1e9) }; });
+    Object.keys(W.pots).forEach(function (n) { var p = W.pots[n]; if (!p[kind] || p.pct) return; var fm = FIRM[n]; if (fm * 4 < p.npc) fm = 0; var price = Math.min(p.npc || 1e9, fm || 1e9); if (price >= 1e9) return; var per = price / p[kind]; if (!best || per < best.per) best = { name: n, per: per, price: price, fm: fm && fm < (p.npc || 1e9) }; });
     return best || { name: "Red Potion", per: 0.5, price: 50 };
   }
 

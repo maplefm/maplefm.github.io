@@ -37,7 +37,10 @@ const sold = (item, typ, more) => Object.assign({ item, typ, lo: typ, hi: typ, n
   for (const [n, more] of [["two sales", { salesN: 2 }], ["a price under review", { check: true }], ["a rough price", { flags: ["Rough price: few sales"] }], ["a lead", { conf: "lead" }]]) {
     const r = await say("zenith", [red, sold("Hamburger", 1, more)]); ok(n + ": doesn't count", is(r, "Red Potion", 34), r);
   }
-  let r = await say("zenith", [red, sold("Hamburger", 100)]); ok("a cheaper potion with enough sales does count", is(r, "Hamburger", 100), r);
+  for (const w of ["zenith", "windia"]) { const r = await say(w, [red, sold("Hamburger", 1, { salesN: 3 })]); ok(w + ": three sold for 1 meso don't count, the shops charge " + POTS.Hamburger.npc, is(r, "Red Potion", 34), r); }
+  let r = await say("zenith", [red, sold("Hamburger", 88)]); ok("just over a quarter of the shop's price counts", is(r, "Hamburger", 88), r);
+  r = await say("zenith", [red, sold("Hamburger", 87)]); ok("just under it doesn't", is(r, "Red Potion", 34), r);
+  r = await say("zenith", [red, sold("Hamburger", 100)]); ok("a cheaper potion with enough sales does count", is(r, "Hamburger", 100), r);
   r = await say("zenith", []); ok("no prices: a shop's potion", r.pot && r.per > 0 && !r.fm && !r.errs.length, r);
   await br.close(); srv.close(); console.log(fails ? "\n" + fails + " failed" : "\nall ok"); process.exit(fails ? 1 : 0);
 })();
