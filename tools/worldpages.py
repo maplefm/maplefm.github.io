@@ -437,7 +437,11 @@ def build(world, guide, summary, notes, out, zenith=None):
         for pre in q.get("pre") or []: nextq.setdefault(pre, []).append(q)
 
     # ---------------------------------------------------------- damage and potion cost, the same estimate as map.html
-    def best_hp(PRICE):
+    def heal(cost, pot): return ("less than 1 meso" if cost * pot[1] < 1 else mzf(cost * pot[1])) + f" of {E(pot[0])}"
+    def best_hp(rows):
+        # the cheapest healing: a shop's price, or a Free Market price the board itself calls firm. One Hamburger listed for 1 meso
+        # made every touch "about 0 mesos" for Zenith until Dec 2026
+        PRICE = {x["item"]: x["typ"] for x in rows or [] if isinstance(x, dict) and x.get("item") and itempages.firm(x)}
         best = None
         for n, p in POTS.items():
             if not p.get("hp") or p.get("pct"): continue
@@ -446,7 +450,7 @@ def build(world, guide, summary, notes, out, zenith=None):
             per = price / p["hp"]
             if not best or per < best[1]: best = (n, per)
         return best or ("Red Potion", 0.5)
-    HP, HPZ = best_hp(PRICE), best_hp(ZPRICE)
+    HP, HPZ = best_hp(summary.get("rows")), best_hp((zenith or {}).get("rows"))
 
     def touch(mb, L, cls):
         g = GEAR.get(cls, GEAR["Bowman"]); DEF = g[0] * L; raw = mb["atk"] * 1.3
@@ -895,7 +899,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         mobs = "".join(mobcard(n, f" ×{c}") for n, c in sorted(m["mobs"], key=lambda x: -x[1]) if n in MOB and not MOB[n].get("boss"))
         return (f'<div class="pick"><h3>{mlink(p)}{navbtn(p)}</h3><p class="note">{E(m.get("region") or "")}{" · nearest town " + mlink(m["near"]) if m.get("near") else ""} · {st["n"]} spawn points{(" · slow respawns: " + timers(m, 60)) if timers(m, 60) else ""}</p>'
                 + (f"<p>{E(why)}</p>" if why else "") + f'<div class="mobs">{mobs}</div>'
-                f'<p class="note">Touch from {blink(st["worst"])}: about {fmt(dmg)} damage at level {L} in typical gear, hits {round(hit * 100)}% of the time, about {worlds(lambda w, P, _: f"{mzf(cost * (HP if w == 'Windia' else HPZ)[1])} of {E((HP if w == 'Windia' else HPZ)[0])}", "span")} each.</p></div>')
+                f'<p class="note">Touch from {blink(st["worst"])}: about {fmt(dmg)} damage at level {L} in typical gear, hits {round(hit * 100)}% of the time, about {worlds(lambda w, P, _: heal(cost, HP if w == "Windia" else HPZ), "span")} each.</p></div>')
     BAR = '<p class="note"><b>Typical gear estimates.</b> Clean shop weapon for the level, usual stats and skill order. Every map shown lets that build land 80% of its attacks or more and kill each common monster in 8 s or less. <a href="/map.html#train">Enter your own build</a> for your numbers.</p>'
     # a patch changed these monsters' defense without publishing the numbers: say the ranks use the old values
     _dn = sorted(n for n, v in MOB.items() if v.get("defnew") and not v.get("base") and not v.get("region"))

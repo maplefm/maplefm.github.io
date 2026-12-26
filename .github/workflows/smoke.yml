@@ -148,6 +148,9 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/nav-place.cjs /tmp/world.json
+      # Dec 25 2026: one potion listed for 1 meso made a touch cost "about 0 mesos" on seven training pages
+      - name: What a touch costs comes from a price that can be trusted
+        run: python3 tests/touch-cost.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
