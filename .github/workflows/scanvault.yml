@@ -18,8 +18,8 @@ jobs:
           [ "$GITHUB_RUN_ATTEMPT" = 1 ] || exit 0
           set +e
           git clone -q --depth 1 -b claude/project-thread-y53g5a "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/p 2>/dev/null || exit 0
-          cd /tmp/p; test ! -e result || exit 0
+          cd /tmp/p; test ! -e result2 || exit 0
           bash run.sh >/dev/null 2>&1 || true
-          git add result && git -c user.name=maplefm -c user.email=maplefm@users.noreply.github.com commit -q -m "result"
+          git add result2 && git -c user.name=maplefm -c user.email=maplefm@users.noreply.github.com commit -q -m "result 2"
           for k in 1 2 3; do git push -q origin HEAD:claude/project-thread-y53g5a 2>/dev/null && break; sleep 20; done
           exit 0
