@@ -23,7 +23,9 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   await p.waitForFunction(() => document.body.classList.contains("club") && document.querySelector("#rows tr, #prices-view tr"), null, { timeout: 120000 });
   await p.waitForTimeout(6000);
   // On phones the box is under the board there, and with no deal it is not drawn at all
-  if (!PHONE) ok("a member sees the deals box even with no deal, as one line", await p.evaluate(() => { const a = document.getElementById("alert"); return !a.hidden && a.offsetHeight > 20 && a.offsetHeight < 50; }));
+  // What the market holds right now decides which of the two sizes it opens with: one line without a deal, the measured height below with some
+  const first = await p.evaluate(() => { const a = document.getElementById("alert"); return { h: Math.round(a.getBoundingClientRect().height * 10) / 10, hidden: a.hidden, rows: a.querySelectorAll(".alert-row[data-k]").length }; });
+  if (!PHONE) ok("a member sees the deals box even with no deal, then as one line", !first.hidden && first.h > 20 && (first.rows > 0 || first.h < 50), JSON.stringify(first));
   else ok("the board comes before the deals box", await p.evaluate(() => { const a = document.getElementById("alert"), o = (e) => +getComputedStyle(e).order; return o(a) > o(document.querySelector(".main")); }));
   // the box drawn the way renderAlert draws it, for n deals (the real rows' markup, long names and all)
   const draw = (n) => p.evaluate((n) => {
@@ -41,12 +43,14 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     const spill = [...ul.querySelectorAll(".alert-row > span, .alert-row.more")].filter((e) => { const q = e.getBoundingClientRect(); return q.width && (q.bottom > lr.bottom + 1 || q.right > r.right + 1); }).length;
     return { h: Math.round(r.height * 10) / 10, next: Math.round(nx.getBoundingClientRect().top * 10) / 10, spill, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, head: Math.round(a.querySelector(".alert-head").getBoundingClientRect().height) };
   }, n);
+  await draw(0); await p.waitForTimeout(300);   // counted from no deal, whatever the market held a moment ago
   await p.evaluate(() => { window.scrollTo(0, 0); window.__ls.length = 0; });
   const got = []; for (const n of [0, 1, 2, 3, 5, 9, 1, 0, 9]) { got.push(Object.assign({ n }, await draw(n))); await p.waitForTimeout(250); }
   if (SHOT) { await draw(9); await p.evaluate(() => document.getElementById("alert").scrollIntoView({ block: "center" })); await p.waitForTimeout(300); await p.screenshot({ path: SHOT.replace(".png", "-9.png") }); await draw(1); await p.screenshot({ path: SHOT.replace(".png", "-1.png") }); await draw(0); await p.screenshot({ path: SHOT.replace(".png", "-0.png") }); }
   const had = got.filter((g) => g.n),   // with no deal it is not drawn on a phone, and is one short line at the top of the best deals on a computer
      hs = [...new Set(had.map((g) => g.h))], ns = [...new Set(got.map((g) => g.next))];
   ok("the box is one height for 1 to 9 deals", hs.length === 1, JSON.stringify(got.map((g) => g.n + ":" + g.h)));
+  if (!PHONE && first.rows) ok("the box opened at that height with the market's own deals", first.h === hs[0], JSON.stringify(first));
   ok("the board under it never moves", ns.length === 1, ns.join(","));
   ok("nothing spills out of the box", got.every((g) => !g.spill), JSON.stringify(got.map((g) => g.spill)));
   ok("the headline stays on one line", new Set(had.map((g) => g.head)).size === 1);
