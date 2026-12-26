@@ -37,6 +37,17 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const m = /<a[^>]*href="([^"]+)"[^>]*>the market<\/a>/.exec(html);
       ok("\"the market\" opens the Player Market", m && m[1] === "/market.html", m && m[1]);
     }
+    // a phone zoomed to 200% (195 px wide): every shop in an item's list shows its seller, place and button apart
+    {
+      const c = await context("phone"), p = await c.newPage(); await p.setViewportSize({ width: 195, height: 422 });
+      await p.goto("https://maplefm.gg/#item=Steely%20Throwing%20Knives", { waitUntil: "domcontentloaded" });
+      await p.waitForSelector(".ip .lbuy .li .lshop", { state: "attached", timeout: 20000 }); await p.waitForTimeout(800);
+      const r = await p.evaluate(() => [...document.querySelectorAll(".ip .lbuy .li")].filter((e) => e.offsetHeight).slice(0, 12).map((e) => {
+        const B = [".p", ".lshop", ".lwhere", ".lseen", ".lact"].map((k) => e.querySelector(k)).filter((x) => x && x.offsetHeight).map((x) => x.getBoundingClientRect()), s = e.querySelector(".lshop").getBoundingClientRect();
+        return { name: Math.round(s.width), out: B.some((b) => b.right > 196), hit: B.some((a, i) => B.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)) }; }));
+      ok("at 200% zoom an item's shop list shows every seller, nothing on top of anything", r.length > 3 && r.every((x) => x.name >= 100 && !x.out && !x.hit), JSON.stringify(r.slice(0, 3)));
+      await c.close();
+    }
     // Market Close when its report can't be reached, and when there really is none
     for (const [name, how, want] of [["can't be reached", "abort", /didn't load/], ["doesn't exist yet (404)", 404, /No report yet/]]) {
       const c = await context("phone");
