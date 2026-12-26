@@ -538,7 +538,14 @@ body{padding-bottom:70px}
     var p = el("section", "panel dt"); v.appendChild(p); p.appendChild(el("p", "hint", "Loading…"));
     api("/market/" + id).then(function (l) {
       p.textContent = "";
-      if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
+      if (l._s === 404) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
+      // no answer, a server error or an answer cut off half way says nothing about the listing itself
+      if (l._s !== 200 || !l.id) {
+        var re = el("button", "btn go", "Try again"), ra = el("div", "acts"); re.type = "button"; p.setAttribute("role", "alert"); ra.appendChild(re);
+        p.appendChild(el("h2", null, "This listing didn't load")); p.appendChild(el("p", null, l.error || "Club FM didn't answer. Try again in a minute.")); p.appendChild(ra);
+        re.addEventListener("click", function () { detail(id, fresh, news); var d = v.querySelector(".dt"); d.tabIndex = -1; d.style.outline = "none"; d.focus({ preventScroll: true }); });
+        return;
+      }
       // a listing is judged by its own world's prices, whatever world this player looks at
       if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh, news); }); return; }
       if (fresh) { msg(p, l.thread ? "Your listing is up, here and in #selling on Discord." : "Your listing is up.", true); var up = p.querySelector(".msg"); up.removeAttribute("role"); up.tabIndex = -1; up.focus({ preventScroll: true }); }
