@@ -73,7 +73,8 @@ const A = "Steely Throwing Knives", B = "Work Gloves";
     p = await open(); await p.evaluate((n) => { localStorage.setItem("fm-watch", JSON.stringify({ [n]: { t: 1.79e12, under: 900000000, underT: "900m" } })); }, A); await p.reload(); await ready(p, "Windia");
     const list = (p, s, u) => p.evaluate(([n, s, u]) => { fmD().byName[n].buy.push({ u, s, t: Date.now(), n: 1, q: 1 }); document.getElementById("tab-sell").click(); document.getElementById("tab-pos").click(); }, [A, s, u]), notes = () => p.evaluate(() => window.__n.slice()), clear = () => p.evaluate(() => { window.__n = []; });
     const entry = async () => (await saved(p, "fm-watch"))[A], box = () => txt(p, "#watch-rows");
-    say("an alert from before says it counts in both worlds", /Both worlds/.test(await box()), await box()); await clear();
+    say("an alert from before says it counts in both worlds", /Both worlds/.test(await box()), await box());
+    await p.waitForFunction(() => window.__n.length, null, { timeout: 6000 }).catch(() => 0); await clear();   // the notice for the world it opened in can come a little later
     await to(p, "Zenith"); await p.waitForTimeout(2500); const moved = await p.evaluate(() => document.title);
     say("switching worlds gives no notice for what is already up", (await notes()).length === 0 && !/Under your price/.test(moved), [await notes(), moved]);
     await list(p, "Madeupshop", 1000000); let n = await notes();
