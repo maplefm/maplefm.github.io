@@ -671,7 +671,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         if len(pick) < k:   # few neighbours: monsters close in level from the same region
             reg = MOB[n].get("region") or (M[homes[n][0][0]].get("region") if homes.get(n) else None)
             near = sorted((o for o in _haspage if o != n and o not in pick and not MOB[o].get("variant") and not MOB[o].get("boss") and homes.get(o)
-                           and (not reg or M[homes[o][0][0]].get("region") == reg)), key=lambda o: abs(MOB[o]["lv"] - MOB[n]["lv"]))
+                           and (not reg or M[homes[o][0][0]].get("region") == reg)), key=lambda o: (abs(MOB[o]["lv"] - MOB[n]["lv"]), o))   # the name settles a tie, or every build shows another order
             pick += near[:k - len(pick)]
         if not pick: return ""
         def chip(o):

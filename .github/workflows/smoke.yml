@@ -97,6 +97,9 @@ jobs:
           for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 12 --retry-all-errors --retry-delay 10 "$L/$f.json" -o /tmp/$f.json; done
           mkdir -p /tmp/wp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
+          # the same data gives the same pages: related monsters came in another order with every build (Dec 26 2026)
+          mkdir -p /tmp/wp-again/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp-again > /dev/null
+          diff -rq /tmp/wp /tmp/wp-again
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
           ! grep -rqE 'Drops [0-9]{4,} to' /tmp/wp/monster
           # a town board's quests start in its town (the 36 Kerning City board quests said Henesys until Dec 2026; which
