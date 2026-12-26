@@ -29,13 +29,17 @@
   }
   function myName() { return (ls("fm-scan-name") || "").slice(0, 16); }
   // the world being scanned: the same choice as the board's World button (fm-world), so a Zenith player's scans go
-  // to Zenith's prices only
-  function myWorld() { return ls("fm-world") === "Zenith" ? "Zenith" : "Windia"; }
-  function who() { if (w && ready) w.postMessage({ type: "who", name: myName(), ign: acct && acct.ign || "", world: myWorld() }); }
+  // to Zenith's prices only. The Player Market saves it in small letters ("zenith"). Never picked: nothing is sent
+  // until the player picks one or the game names it (Dec 26 2026).
+  function savedWorld() { var v = String(ls("fm-world") || "").toLowerCase(); return v === "zenith" ? "Zenith" : v === "windia" ? "Windia" : ""; }
+  function myWorld() { return savedWorld() || "Windia"; }
+  function picked() { return !!savedWorld(); }
+  var seenWorld = savedWorld();
+  function who() { seenWorld = savedWorld(); if (w && ready) w.postMessage({ type: "who", name: myName(), ign: acct && acct.ign || "", world: myWorld(), picked: picked() }); }
 
   function boot() {
     if (w || !supported()) return;
-    w = new Worker("/scan/worker.js?v=6");
+    w = new Worker("/scan/worker.js?v=7");
     w.onmessage = function (e) {
       var m = e.data;
       if (m.type === "ready") { ready = true; hid = m.hid || ""; link(); who(); emit("ready", m); if (running) next(0); }
@@ -47,7 +51,7 @@
       if (m.type === "tested") emit("tested", m.out);
       if (m.type === "retagged") { emit("retagged", m); send(); }
     };
-    w.postMessage({ type: "init", api: API, dry: !onSite(), name: myName(), ign: acct && acct.ign || "", world: myWorld() });
+    w.postMessage({ type: "init", api: API, dry: !onSite(), name: myName(), ign: acct && acct.ign || "", world: myWorld(), picked: picked() });
     emit("status", "loading");
   }
 
@@ -108,7 +112,12 @@
     if (o.rows) S.last = o.rows;
     if (o.fw) { S.size = [o.fw, o.fh]; S.found = !!o.found; }
     if (o.gw) S.gw = o.gw;
-    S.hold = o.hold || null;
+    // the game named the world before the player picked one: it is saved as this browser's world
+    if (o.auto) { ls("fm-world", o.auto); seenWorld = o.auto; emit("world", o.auto); }
+    // picked elsewhere on the site meanwhile (the board's World button, the Player Market)
+    else if (savedWorld() !== seenWorld) who();
+    var was = S.hold; S.hold = o.hold || null;
+    if (was === "pick" && !S.hold) send();      // the world is known now: what was read before goes up at once
     // the watcher's own line when it sends on its timer
     if ((o.log || []).some(function (l) { return /sent \d+ new prices/.test(l); })) { S.sent = Date.now(); emit("sent", S.sent); }
     (o.sound || []).forEach(beep);
@@ -136,7 +145,11 @@
     running: function () { return running; }, isReady: function () { return ready; },
     on: function (f) { fns.push(f); },
     name: myName, setName: function (n) { ls("fm-scan-name", String(n || "").trim().slice(0, 16)); who(); },
-    world: myWorld, setWorld: function (x) { if (running) send(); ls("fm-world", x === "Zenith" ? "Zenith" : "Windia"); who(); },
+    world: myWorld, picked: picked,
+    setWorld: function (x) {
+      if (running) send(); ls("fm-world", x === "Zenith" ? "Zenith" : "Windia"); who();
+      if (S.hold === "pick") { S.hold = null; send(); }     // what was read before picking goes up now
+    },
     // after the game named another world than the page: take the game's world for everything read this session
     useGameWorld: function () { if (!S.gw || !w || !ready) return; ls("fm-world", S.gw); S.hold = null; w.postMessage({ type: "retag", world: S.gw }); },
     beep: beep, test: test, chromium: function () { return !!window.MediaStreamTrackProcessor; },
