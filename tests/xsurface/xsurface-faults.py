@@ -40,7 +40,7 @@ FAULTS = [
     ("chart-drops-a-day", B, "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.map(", "if (dl.length >= 2) svg.appendChild(svgEl(\"polyline\", { points: dl.slice(1).map(",
      "x10", "the price chart leaves out a day the engine has"),
     # since PR 1057 the public hold is one rule in worker/src/hold.js (isHeld), no longer a price cut in index.js
-    ("no-member-head-start", "worker/src/hold.js", "if (!h || nowS >= h.end) return false;", "return false;",
+    ("no-member-head-start", "worker/src/hold.js", "  if (nowS >= h.end) return false;", "  return false;",
      "x11", "the Worker stops holding fresh deals back from the public"),
     # the old fault's closest match (thread 02, Dec 22): the Worker's price rule judges no listing a possible deal
     ("hold-price-rule-off", "worker/src/hold.js", "function by(price, bit) { if (u < price * HOLD_CUT) b |= B_COULD; if (price > 0 && u <= price * DEAL_CUT + 1) b |= bit; }",
