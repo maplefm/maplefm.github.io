@@ -70,6 +70,16 @@ const result = (p, out) => emit(p, "result", { out, ms: 40, avg: 40 });
     ok(at + ": no page errors", p.errs.length === 0, p.errs.join("; "));
     await p.context().close();
   }
+  // the same narrow widths with a wide fallback font (a computer without the page's own letters), with the name box open
+  for (const [w, h] of [[320, 568], [201, 434]]) {
+    const p = await open(b, { viewport: { width: w, height: h } }, true);
+    await p.waitForFunction(() => /Ready/.test(document.getElementById("status").textContent));
+    await p.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+    await p.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+    const sw = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    ok(w + " px, wide letters, name box open: nothing slides sideways", sw <= 1, sw);
+    await p.context().close();
+  }
   await b.close();
   console.log(log.join("\n")); const bad = log.filter((l) => l.startsWith("FAIL")).length;
   console.log(bad ? bad + " failed" : "all ok"); process.exit(bad ? 1 : 0);
