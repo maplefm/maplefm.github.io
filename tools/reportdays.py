@@ -2,12 +2,15 @@
 
 python3 tools/reportdays.py STORE_BEFORE STORE_AFTER
 tools/report.py replaces a saved day only with one that counts at least as many sales, so a saved day must never lose
-sales and never disappear. Prints each problem and exits 1, so the report job shows red; exits 0 when every saved day
-is as it should be. Nothing is changed."""
+sales and never disappear. One exception: a day saved before stream rows were placed by world, worked out again for the
+first time under that rule, may fall by up to the rows it left out (report-store "swLeft"); it is printed, not a problem.
+Prints each problem and exits 1, so the report job shows red; exits 0 when every saved day is as it should be.
+Nothing is changed."""
 import sys, json
 
-def problems(before, after):
+def problems(before, after, note=print):
     tb, ta = (before or {}).get("tot") or {}, (after or {}).get("tot") or {}
+    first = {d: n for d, n in ((after or {}).get("swLeft") or {}).items() if d not in ((before or {}).get("sw") or {})}
     out = []
     for d in sorted(tb):
         b, a = tb[d], ta.get(d)
@@ -15,6 +18,9 @@ def problems(before, after):
         if not isinstance(a, dict):
             out.append("%s: saved day is gone" % d)
         elif (a.get("sales") or 0) < (b.get("sales") or 0):
+            if d in first and (b.get("sales") or 0) - (a.get("sales") or 0) <= first[d]:
+                note("market report days: %s worked out again without other worlds' stream rows: %s to %s sales" % (d, b.get("sales"), a.get("sales")))
+                continue
             out.append("%s: sales fell from %s to %s" % (d, b.get("sales"), a.get("sales")))
     return out
 

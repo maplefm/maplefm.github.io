@@ -39,8 +39,9 @@ def hovers(docs, zdocs=()):
     if zdocs: json.dump(list(zdocs), open(os.path.join(d, "inbox-zenith.json"), "w"))
     C.KNOWN.clear() if isinstance(getattr(C, "KNOWN", None), set) else None
     obs = C.observations(d)
-    kept = C.credits(obs, NOW - 10 * 86400, NOW + 86400)
-    return {r["name"]: r["hovers"] for r in C.tally(kept, obs, NOW - 10 * 86400, NOW + 86400)}
+    since = min(NOW, C.SPELL_FROM) - 10 * 86400   # reaches back to the past week of check 5, whatever today is
+    kept = C.credits(obs, since, NOW + 86400)
+    return {r["name"]: r["hovers"] for r in C.tally(kept, obs, since, NOW + 86400)}
 OTHERS = (("Synth Ore", 500), ("Synth Cap", 9000), ("Synth Potion", 40))   # the rest of one shop, not hovered
 def shop(t, seller, others, room="FM3", ch=4, **kw):
     """a shop read: the hovered listing plus its other listings (no stats, so no hover credit of their own)"""
