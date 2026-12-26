@@ -203,6 +203,18 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       }
       for (const w of ["Windia", "Zenith"]) { const o = w === "Windia" ? "Zenith" : "Windia", p = await start(w, 9000); await to(p, o, 0); if (w === "Zenith") { await to(p, w, 0); } const last = w === "Zenith" ? w : o; ok("totals that come late (" + w + "): none shown before", (await total(p)).scanned === null, JSON.stringify(await total(p))); await p.waitForFunction(() => /listings scanned/.test(document.body.textContent), null, { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(300); const t = await total(p); ok("totals that come late (" + w + ") are those of the world on the screen", same(t, real[last]), JSON.stringify([last, t, real[last]])); await p.context().close(); }
     }
+    // Market Activity: until Dec 26 2026 "30D" showed the 7-day numbers, because the finished board holds 7 days of sales
+    for (const dev of ["desktop", "phone"]) for (const w of ["Windia", "Zenith"]) {
+      const c = await context(dev), p = await c.newPage(); await p.addInitScript((w) => { localStorage.setItem("fm-world", w); localStorage.setItem("fm-activity", "true"); }, w);
+      await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview && fmD().snap && document.querySelector("#act .stat"), null, { timeout: 60000 }); await p.waitForTimeout(800);
+      const look = () => p.evaluate(() => ({ says: document.getElementById("aseg").textContent, units: document.querySelectorAll("#act .stat b")[1].textContent, days: Math.round((Date.now() - Math.min(...fmD().sales.map((l) => l.t))) / 864e5) })), a = await look();
+      ok(dev + " " + w + ": Market Activity names the 7 days it holds and offers no 30D", a.days <= 8 && a.says === "Last 7 days", JSON.stringify(a));
+      // with 30 days in the page both are there, and they differ
+      const both = await p.evaluate(() => { const S = fmD().sales, m = document.getElementById("m-activity"), n = () => document.querySelectorAll("#act .stat b")[1].textContent, go = (t) => { const b = [...document.querySelectorAll("#aseg button")].find((x) => x.textContent === t); if (b) b.click(); return b ? n() : "no " + t; };
+        S.push(Object.assign({}, S[0], { t: Date.now() - 29 * 864e5, q: 5000 })); m.dispatchEvent(new Event("change")); const o = [go("7D"), go("30D")]; S.pop(); return o; });
+      ok(dev + " " + w + ": with 30 days of sales in the page 7D and 30D are there and differ", both[0] === a.units && both[1] !== both[0] && !/no /.test(both.join()), both.join(" | "));
+      await c.close();
+    }
     // every share picture the quest route names exists in this checkout
     {
       const html = read("quests/route/index.html"), imgs = [...html.matchAll(/<meta[^>]+(?:property|name)="(?:og|twitter):image"[^>]+content="https:\/\/maplefm\.gg\/([^"]+)"/g)].map((m) => m[1]);

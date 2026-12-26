@@ -6501,8 +6501,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   };
   function renderActivity() {
     var box = $("act"); if ($("activity").hidden) return; box.textContent = "";
-    var seg = $("aseg"); seg.textContent = "";
-    [[7, "7D"], [30, "30D"]].forEach(function (x) { var b = el("button", null, x[1]); b.type = "button"; b.setAttribute("aria-pressed", state.actDays === x[0]); b.addEventListener("click", function () { state.actDays = x[0]; renderActivity(); }); seg.appendChild(b); });
+    // 30D only when the page holds 30 days of sales. The finished board holds 7, and 30D showed those same numbers (Dec 26 2026)
+    var seg = $("aseg"), more = D.sales.some(function (l) { return Date.now() - l.t > 28 * DAY; }); seg.textContent = more ? "" : "Last 7 days"; seg.className = more ? "seg" : ""; if (!more) state.actDays = 7;
+    if (more) [[7, "7D"], [30, "30D"]].forEach(function (x) { var b = el("button", null, x[1]); b.type = "button"; b.setAttribute("aria-pressed", state.actDays === x[0]); b.addEventListener("click", function () { state.actDays = x[0]; renderActivity(); }); seg.appendChild(b); });
     var now = Date.now(), S = D.sales.filter(function (l) { return now - l.t <= state.actDays * DAY; });
     if (!S.length) S = D.sales.slice();
     var mes = 0, units = 0, byH = {}, byD = {}, byI = {}, grid = {};
