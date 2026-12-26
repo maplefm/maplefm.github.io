@@ -885,6 +885,18 @@ jobs:
           git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
           git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
           OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
+      # Dec 2026: the Safari of 2024 crashed on item pages once a phone was zoomed in to about 130%. Its engine is 1.48.2's, newer ones don't crash
+      - name: "Report only: a phone zoomed far in still opens item, map and monster pages (the Safari of 2024)"
+        if: matrix.engine == 'webkit'
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw18" /tmp/zp/item && cp item/*.css item/*.js /tmp/zp/item/
+          npm i --no-save --prefix "$RUNNER_TEMP/pw18" playwright@1.48.2 && (cd "$RUNNER_TEMP/pw18" && timeout -k 10 600 npx playwright install --with-deps webkit)
+          L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
+          python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/zp /tmp/summary-zenith-public.json
+          python3 tools/itempages.py /tmp/summary-public.json /tmp/zp /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
+          NODE_PATH="$RUNNER_TEMP/pw18/node_modules" node tests/pages-open-zoomed.cjs /tmp/zp
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest

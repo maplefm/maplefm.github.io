@@ -78,3 +78,10 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fit); else fit();
   addEventListener("resize", fit); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 })();
+// On a phone zoomed far in, nav.css sets each row of a list with columns as lines under each other. Said here, it stays a table for screen readers
+(function () {
+  var q = window.matchMedia && matchMedia("(max-width: 300px)"), R = { TABLE: "table", TBODY: "rowgroup", TR: "row", TH: "columnheader", TD: "cell" };
+  function say() { if (q.matches) [].forEach.call(document.querySelectorAll("main.zoomfit table.rows,main.zoomfit table.rows *"), function (e) { if (R[e.tagName] && !e.hasAttribute("role")) e.setAttribute("role", R[e.tagName]); }); }
+  if (!q) return; if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", say); else say();
+  if (q.addEventListener) q.addEventListener("change", say); addEventListener("load", say);
+})();
