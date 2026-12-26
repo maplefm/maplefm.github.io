@@ -7122,8 +7122,16 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
     var who = (D.whoAll || []).map(function (w) { return { name: w.name, rank: w.rank, sales: w.sales, week: w.week, rows: w.rows, shopsN: w.shopsN, daysN: w.daysN, stream: w.stream, club: w.club }; });
-    var big = D.sales.slice().sort(function (a, b) { return b.p - a.p; })[0];
-    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
+    // the world pages' "Biggest sale": the last 24 hours only, and only an item whose price the board is sure of, the
+    // market report's rule (tools/report.py firm() and its 5x junk filter). One near-perfect robe seen sold at 55M is not "today's biggest
+    // sale" a day later, nor a price anyone can go by (Dec 24 2026). bigH says which rule made it: pages built from an
+    // older summary leave the line out rather than call a week's sale today's
+    // Like the report, a sale over 5x (or under a fifth of) the item's middle price over everything seen of it is left out
+    var dayAgo = Date.now() - DAY, midAll = {}, mid = function (it) { if (!(it.item in midAll)) midAll[it.item] = median((it.all || []).map(function (x) { return x.u; }).filter(function (u) { return u > 0; })) || 0; return midAll[it.item]; };
+    // firm() already leaves out a rough price (unread stats) and an item without a typical
+    var sureSale = function (l) { var it = D.byName[l.i]; if (!(l.t >= dayAgo) || /\u2026$/.test(l.i) || !firm(it)) return false; var m = mid(it); return m > 0 && l.u <= m * 5 && l.u >= m / 5; };
+    var big = D.sales.filter(sureSale).sort(function (a, b) { return b.p - a.p; })[0];
+    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, bigH: 24, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
   }
   function saveSummary() {
     if (!D || D.preview || !D.list.length) return;
