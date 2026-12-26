@@ -34,7 +34,16 @@ SLOTTED = [("itemdb", "itemdb.yml", "data/itemdb-status.json")]
 EVERY = [
     ("maintenance.yml", 2),        # Nexon maintenance notices and Maple News
     ("icons.yml", 6),              # icon shards
+    ("world.yml", 30),             # maps and training data, daily (it posts only when something changed)
+    ("speedwatch.yml", 30),        # page speed, daily
 ]
+
+# Dec 25 2026: a weekly check that could not reach a source is tried again while that part stays unchecked, at most
+# once every RETRY_HOURS and for at most RETRY_DAYS after the part was first missed (then the weekly run takes over).
+# The job itself decides "source down" against "facts wrong"; this only gives it another chance once the source is back.
+# wf, status file on the data branch
+RETRY = [("factcheck.yml", "data/factcheck.json")]
+RETRY_HOURS, RETRY_DAYS = 6, 7
 
 
 def runs_since(repo, wf, since):
@@ -91,10 +100,39 @@ def start_slotted(repo, dry):
             print("jobstart:", wf, e)
 
 
+def retry_plan(status, readable, runs, now):
+    """("start" | "wait", why). now: unix seconds. runs: newest first, as slot_runs returns them."""
+    if not readable: return "wait", "status file unreadable"
+    if not status or status.get("verified") is not False: return "wait", "nothing unchecked"
+    parts = status.get("parts") if isinstance(status.get("parts"), dict) else {}
+    since = [p.get("since") for p in parts.values() if isinstance(p, dict) and p.get("checked") is False and isinstance(p.get("since"), (int, float))]
+    if not since: return "wait", "nothing unchecked"
+    if now - min(since) > RETRY_DAYS * 86400: return "wait", "unchecked for more than %d days: left to the weekly run" % RETRY_DAYS
+    for r in runs:
+        if r.get("status") in ("queued", "in_progress", "waiting", "pending", "requested"): return "wait", "a run is already going"
+    if runs:
+        t = datetime.datetime.fromisoformat(runs[0]["createdAt"].replace("Z", "+00:00")).timestamp()
+        if now - t < RETRY_HOURS * 3600: return "wait", "tried less than %d hours ago" % RETRY_HOURS
+    return "start", "a part is unchecked since %s" % datetime.datetime.fromtimestamp(min(since), ET).strftime("%b %d %H:%M ET")
+
+
+def start_retries(repo, dry):
+    for wf, path in RETRY:
+        try:
+            status, readable = slot_status(repo, path)
+            act, why = retry_plan(status, readable, slot_runs(repo, wf) if readable else [], time.time())
+            if act != "start": continue
+            print("jobstart: starting", wf, "again:", why)
+            if not dry: subprocess.run(["gh", "workflow", "run", wf, "--ref", "main", "-R", repo], timeout=60, check=False)
+        except Exception as e:
+            print("jobstart:", wf, e)
+
+
 def main():
     repo, dry = sys.argv[1], "--dry" in sys.argv
     now = datetime.datetime.now(ET)
     start_slotted(repo, dry)
+    start_retries(repo, dry)
     for wf, start in due(now):
         try:
             if runs_since(repo, wf, start.astimezone(datetime.timezone.utc)):

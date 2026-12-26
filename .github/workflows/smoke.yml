@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths-ignore: ["data/**", "item/**", "map/**", "monster/**", "quest/**", "recap/**", "og/**", "sitemap.xml"]
   workflow_dispatch:
+    inputs:
+      required_only:
+        description: "Only the checks main requires (smoke, market, stability, live-market): the item pages job's own pull request"
+        type: boolean
+        default: false
   schedule:
     - cron: "13 8 * * *"          # Cycle 7 QA schedule: every check on main once a day (~3:13 AM ET), not only on changes
     - cron: "43 8 * * 0"          # Cycle 7 QA schedule: weekly planted-fault run (qa-faults job only), Sundays ~3:43 AM ET
@@ -121,6 +126,8 @@ jobs:
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
         run: python3 tests/qawatch.py
+      - name: "Checked merge for the item pages job (tools/prgate.py, owner 12A): merges only when every required check passed on the exact head; planted faults"
+        run: python3 tests/prgate.py && python3 tests/prgate-faults.py
       - name: Private archive and its token are watched
         run: python3 tests/archive-watch.py
       - name: Tests leave room for the live site's jobs, and saving places weakens no test
@@ -148,6 +155,9 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/nav-place.cjs /tmp/world.json
+      # Dec 25 2026: one potion listed for 1 meso made a touch cost "about 0 mesos" on seven training pages
+      - name: What a touch costs comes from a price that can be trusted
+        run: python3 tests/touch-cost.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -228,6 +238,8 @@ jobs:
           python3 tests/unread-backing.py
       - name: A 10% scroll is a Greater or a Chaos scroll, never a Chaos one filed as Greater
         run: python3 tests/scroll-chaos-tier.py
+      - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
+        run: python3 tests/biggest-sale.py
       # after the steps above install Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
@@ -437,7 +449,7 @@ jobs:
       - name: Game file monitor (read only, no network)
         run: python3 tests/gamefiles.py
       - name: Item list pilot (one build per daily slot, a late second start stops, clock changes)
-        run: python3 tests/slot.py
+        run: python3 tests/slot.py && python3 tests/jobstart.py
       - name: Public status records (outcomes and counts only, nothing private)
         run: python3 tests/jobstatus.py
       - name: Outcome checks (a fresh time on stale or empty content is caught; shadow only)
@@ -667,7 +679,7 @@ jobs:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
     # owner's recovery page and the recovery command. Needs no key and no Cloudflare access. A failure fails the run, so
     # the watchdog says so.
-    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch' && !inputs.required_only
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -695,7 +707,7 @@ jobs:
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.
-    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch' && !inputs.required_only
     runs-on: ubuntu-latest
     timeout-minutes: 90
     continue-on-error: true
@@ -724,7 +736,7 @@ jobs:
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
   # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
   saves-engines:   # once a day and by hand, not on every change: two more jobs per change made the queue longer for everyone
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13 8 * * *'
+    if: github.event_name == 'workflow_dispatch' && !inputs.required_only || github.event.schedule == '13 8 * * *'
     runs-on: ubuntu-24.04   # Playwright has no Firefox or WebKit for 26.04 yet
     timeout-minutes: 20
     strategy:
