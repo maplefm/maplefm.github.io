@@ -36,7 +36,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}.tabs button[aria-pressed="true"] em{background:rgba(255,255,255,.25);color:#fff}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .ctl input,.ctl select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
-.ctl input[type=search]{flex:1 1 170px;min-width:0}.ctl select{flex:0 0 auto}
+.ctl input[type=search]{flex:1 1 170px;min-width:0}.ctl select{flex:0 0 auto;-webkit-appearance:none;appearance:none;padding-right:32px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:6px 6px;background-position:right 18px center,right 12px center;background-repeat:no-repeat}
 #view>.ctl:first-child{margin-top:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:12px 14px;display:grid;gap:6px;text-decoration:none;color:inherit;cursor:pointer}
@@ -55,15 +55,19 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .panel h2{margin:0 0 8px;font:800 1.35rem Outfit,sans-serif;display:flex;gap:10px;align-items:center}
 .panel h3{margin:14px 0 6px;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .back{display:inline-block;margin:14px 0 8px;font-weight:700;text-decoration:none}
-.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;max-width:680px}.panel.sellp{max-width:718px}
+.form>*{min-width:0}.form>.wide,.form>.acts{grid-column:1/-1;margin:0}
 .form label{display:grid;gap:4px;font-size:.8rem;font-weight:700;color:var(--muted)}
-.form label.wide{grid-column:1/-1}
-.form input,.form textarea{font:inherit;font-size:.95rem;font-weight:500;color:var(--ink);padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
-.form textarea{min-height:60px;resize:vertical}
+.form input,.form textarea{font:inherit;font-size:16px;font-weight:500;color:var(--ink);padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+.form textarea{min-height:48px;resize:vertical}
+.form .btn{white-space:normal}.form .acts{align-items:center}.form .acts .trust{margin:0}
+.form ::placeholder{color:var(--muted);opacity:1}.form input{min-height:44px}
+.form .btn{min-height:44px}.form .btn.go{background:#6d3fd1;border-color:#6d3fd1}
+@media (max-width:600px){.form>.half{grid-column:1/-1}}
 .hint{font-size:.8rem;color:var(--muted);font-weight:600;margin:4px 0 0}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .msg{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.9rem}
-.msg.err{background:var(--bad-soft);color:var(--bad)}.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg:focus{outline:none}.msg.err{background:var(--bad-soft);color:var(--bad)}.msg.ok{background:var(--ok-soft);color:var(--ok)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.92rem}.kv dt{color:var(--muted);font-weight:600}.kv dd{margin:0;font-weight:700}
 .offers{display:grid;gap:6px}.offer{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
 .offer b{font:800 1.05rem Outfit}.offer .sp{flex:1}
@@ -73,9 +77,9 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .box{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px dashed var(--line);background:var(--bg)}
 .box.admin{border-color:var(--bad)}
 .copied{color:var(--ok);font-weight:700;font-size:.85rem}
-.shot{display:grid;gap:6px;justify-items:start;padding:12px;border:1.5px dashed var(--line);border-radius:12px;background:var(--bg)}
+.shot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:7px;border:1.5px dashed var(--line);border-radius:12px;background:var(--bg)}
 .shot.over{border-color:var(--accent);background:var(--soft)}
-.shot .hint{margin:0}
+.shot .hint{margin:0}.form .hint:empty{display:none}.shot .btn+.hint{flex:1 1 200px}.shot>p,.shot>.shotprev{flex:1 1 100%;margin:0}
 .foot{margin-top:24px;font-size:.78rem;color:var(--muted)}
 #view{min-height:100vh}
 .chips{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}
@@ -102,16 +106,33 @@ body{padding-bottom:70px}
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 .worldbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
 .worldbar .wl{font-weight:800}
-.worldbar .btn.sm{padding:5px 12px;font-size:.85rem}
-.worldbar .btn.on{background:var(--accent,#6d3fd1);color:#fff;border-color:transparent}
 /* selling starts here: in the page above the listings, never floating over them */
-.worldbar .sell{margin-left:auto;background:var(--accent,#6d3fd1);color:#fff;border-color:transparent;min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;font-size:.92rem}
+.worldbar .sell{margin-left:auto;background:#6d3fd1;color:#fff;border-color:transparent;min-height:40px;padding:8px 14px;display:inline-flex;align-items:center;font-size:.92rem}
 .worldbar .sell[hidden]{display:none}
 /* narrow phones: the pressed world button already names the world */
 @media (max-width:480px){.worldbar .wl.sw{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
-.wpick{border:1px solid var(--line,#e3dcf1);border-radius:10px;padding:8px 12px;display:flex;gap:16px;align-items:center;margin:0 0 8px}
-.wpick legend{font-weight:700;padding:0 4px}
-.wpick label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+/* on phones the form has the screen to itself: of the banner only its heading stays, for screen readers */
+@media (max-width:820px),(max-height:620px){.selling .hero{position:absolute;clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden}.selling .hero .who,.selling .hero p{display:none}}
+/* the two worlds, drawn as on the front page: both with their emblem, the chosen one filled in */
+.wsw{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:3px;padding:3px;border-radius:26px;background:var(--card);border:1px solid var(--line)}
+.wsw button,.wsw span{display:inline-flex;align-items:center;gap:6px;min-height:36px;font:700 .86rem/1.2 Inter,system-ui,sans-serif;color:var(--ink);background:transparent;border:0;border-radius:999px;padding:4px 14px 4px 9px;cursor:pointer;white-space:nowrap}
+.wsw img{width:24px;height:24px;flex:none}
+.wsw button[aria-pressed="false"] img,.wsw input:not(:checked)+span img{filter:saturate(.75);opacity:.85}
+.wsw button[aria-pressed="true"],.wsw input:checked+span{background:#6d3fd1;color:#fff;box-shadow:0 1px 4px rgba(60,20,140,.3)}
+.wsw button[aria-pressed="true"]{cursor:default}
+@media (hover:hover){.wsw button[aria-pressed="false"]:hover,.wsw input:not(:checked)+span:hover{background:var(--soft)}}
+.wsw button:focus-visible,.wsw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.wpick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.wpick b{font-size:.8rem;color:var(--muted)}
+.form .wsw label{display:block;position:relative}
+.form .wsw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.form .wsw .ck{display:none;width:14px;height:8px;flex:none;border:solid currentColor;border-width:0 0 2.5px 2.5px;transform:translateY(-2px) rotate(-45deg);box-sizing:border-box;margin-right:1px}.form .wsw input:checked+span .ck{display:block}
+/* the checkmark takes the place of this much room, so the buttons keep their size and place when one is picked */
+.form .wsw input:not(:checked)+span{padding-left:18px;padding-right:25px}
+.wpick.need .wsw{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.wpick p{flex:1 1 100%;margin:0;color:var(--bad);font-weight:700;font-size:.86rem}.wpick p:empty{display:none}
+@media (forced-colors:active){.wsw button[aria-pressed="true"],.wsw input:checked+span{forced-color-adjust:none;background:Highlight;color:HighlightText}}
+@media (pointer:coarse),(max-width:820px){.wsw button,.wsw span{min-height:44px}}
 </style>
 <link rel="stylesheet" href="/assets/nav.css?v=13"></head><body>
 <main>
@@ -210,7 +231,7 @@ body{padding-bottom:70px}
     return t;
   }
   function plog(side, l, price) { return "/#positions&plog=" + side + "," + Math.round(price || l.price) + "," + (l.qty || 1) + "," + encodeURIComponent(l.item); }
-  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } }
+  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.setAttribute("role", ok ? "status" : "alert"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } }
 
   // ---- loading
   function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
@@ -221,12 +242,13 @@ body{padding-bottom:70px}
     if (ME && !savedWorld() && j.worlds && j.worlds.length === 1 && j.worlds[0] !== WORLD) { WORLD = j.worlds[0]; ROWS = {}; NAMES = []; rowsP = loadRows(); loadAll().then(function () { rowsP.then(route); }); }
     MYW = j.worlds || null; worldBar(); who(); }); }
   var MYW = null;
+  function emblem(w) { var i = el("img"); i.src = "/assets/world-" + w.toLowerCase() + ".png"; i.alt = ""; i.width = i.height = 24; return i; }
   function worldBar() {
     var b = $("worldbar"); if (!b) return; b.textContent = "";
     var canSwitch = !ME || !MYW || MYW.length !== 1 || savedWorld();
     b.appendChild(el("span", canSwitch ? "wl sw" : "wl", WORLD + " market"));
-    if (canSwitch) WORLDS.forEach(function (w) { var x = el("button", "btn sm" + (w === WORLD ? " on" : ""), w); x.type = "button"; x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); b.appendChild(x); });
-    var s = el("a", "btn sell", "+ Sell an item"); s.id = "sell"; s.href = "#new"; s.hidden = !SELL; b.appendChild(s);
+    if (canSwitch) { var g = el("div", "wsw"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "World"); WORLDS.forEach(function (w) { var x = el("button"); x.type = "button"; x.appendChild(emblem(w)); x.appendChild(document.createTextNode(w)); x.setAttribute("aria-pressed", w === WORLD); x.addEventListener("click", function () { setWorld(w); }); g.appendChild(x); }); b.appendChild(g); }
+    var s = el("a", "btn sell", "+ Sell an Item"); s.id = "sell"; s.href = "#new"; s.hidden = !SELL; b.appendChild(s);
   }
   var SELL = false;   // the Sell button is there with the list, not on a listing or the form
   function sellBtn(on) { SELL = on; var s = $("sell"); if (s) s.hidden = !on; }
@@ -238,13 +260,13 @@ body{padding-bottom:70px}
   }
   // item names and typical prices, for the picker and the "under typical" tags
   // each world's own board: Zenith's typical prices never judge a Windia listing, nor the other way
-  function loadRows() {
-    var f = WORLD === "Zenith" ? "summary-zenith-public.json" : "summary-public.json";
+  function readBoard(w) {   // a world's rows with the prices, or none when they don't arrive
+    var f = w === "Zenith" ? "summary-zenith-public.json" : "summary-public.json";
     return fetch("https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/" + f + "?m=" + Math.floor(Date.now() / 3e5)).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
-      if (s && s.world && s.world !== WORLD) return;
-      (s && s.rows || []).forEach(function (r) { if (r && r.item && !/…$|^scroll: |\|/i.test(r.item)) { ROWS[r.item] = r; NAMES.push(r.item); } });
-    }).catch(function () {});
+      return s && s.world && s.world !== w ? [] : (s && s.rows || []).filter(function (r) { return r && r.item && !/…$|^scroll: |\|/i.test(r.item); });
+    }).catch(function () { return []; });
   }
+  function loadRows() { var w = WORLD; return readBoard(w).then(function (rows) { if (w === WORLD) rows.forEach(function (r) { ROWS[r.item] = r; NAMES.push(r.item); }); }); }
   var rowsP = loadRows();
   // item pictures: ids from the board's item list, drawn as the cards come in
   var BASES = {};
@@ -327,7 +349,7 @@ body{padding-bottom:70px}
       if (!rows.length) {
         var e = el("div", "empty");
         e.appendChild(el("p", null, TAB === "mine" ? "You haven't listed anything yet." : words.length ? "Nothing listed matches that yet." : "Nothing listed yet. Be the first."));
-        if (ME) { var a = el("a", "btn go", "+ List an item"); a.href = "#new"; e.appendChild(a); } else e.appendChild(signIn());
+        if (ME) { var a = el("a", "btn go", "+ List an Item"); a.href = "#new"; e.appendChild(a); } else e.appendChild(signIn());
         g.appendChild(e); return;
       }
       rows.slice(0, 300).forEach(function (l) { g.appendChild(card(l)); });
@@ -367,23 +389,23 @@ body{padding-bottom:70px}
   function madeIt(m, sent) { return (m && m.listings || []).filter(function (l) { return sent.was.indexOf(l.id) < 0 && l.item === sent.item && l.qty === sent.qty && (l.world || "Windia") === sent.world && (l.stats || "") === shownAs(sent.stats, 60) && l.price === amount(sent.price) && (l.note || "") === shownAs(sent.note, 200); })[0] || null; }
   function newForm(pre) {
     var v = $("view"); v.textContent = "";
-    var b = el("a", "back", "← All listings"); b.href = "#"; v.appendChild(b);
-    var p = el("section", "panel"); v.appendChild(p); p.appendChild(el("h2", null, "List an item"));
+    var b = el("a", "back", "← All Listings"); b.href = "#"; v.appendChild(b);
+    var p = el("section", "panel"); v.appendChild(p); p.appendChild(el("h2", null, "List an Item")); p.className += " sellp";
     if (!ME) { p.appendChild(el("p", null, "Sign in with Discord to list for free. Buyers reach you by Discord DM.")); p.appendChild(signIn()); return; }
     if (!ME.ok) { p.appendChild(el("p", "msg err", ME.why)); return; }
     var old = draft("new"), up = old && old.sent && madeIt(MINE, old.sent);
     if (up) { draft("new", null); location.replace("#l=" + up.id + "&new"); return; }   // sent before the reload, and it's there
     var f = el("form", "form"); p.appendChild(f);
     var dl = el("datalist"); dl.id = "names"; NAMES.slice().sort(function (a, b) { return (ROWS[b].n || 0) - (ROWS[a].n || 0); }).forEach(function (n) { var o = el("option"); o.value = shown(n); dl.appendChild(o); }); f.appendChild(dl);
-    function fld(lbl, name, attrs, wide) { var l = el("label", wide ? "wide" : null, lbl), i = el(attrs.tag || "input"); i.name = name; Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); l.appendChild(i); f.appendChild(l); return i; }
+    function fld(lbl, name, attrs, wide) { var l = el("label", wide ? "wide" : null, lbl), i = el(attrs.tag || "input"); if (name === "stats" || name === "ign") l.className = "half"; i.name = name; Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); l.appendChild(i); f.appendChild(l); return i; }
     var it = fld("Item", "item", { list: "names", placeholder: "Start typing, like work gloves", autocomplete: "off", required: "" }, true);
     var hint = el("p", "hint"); it.parentNode.appendChild(hint);
     // a screenshot of the item's tooltip fills in the item and its stats. Only the tooltip itself, cut out of the screenshot,
     // goes on the listing and its #selling post, with every stat it shows; the rest of the screen never leaves the browser
-    var shot = el("div", "shot wide"), sbtn = el("button", "btn", "📷 Read it from a screenshot"), sfile = el("input"), sst = el("p", "hint");
+    var shot = el("div", "shot wide"), sbtn = el("button", "btn", "Fill In from a Screenshot"), sfile = el("input"), sst = el("p", "hint");
     var shotPic = "", shotFull = "", shotStats = "", prev = el("div", "shotprev"); prev.hidden = true;
     sbtn.type = "button"; sfile.type = "file"; sfile.accept = "image/*"; sfile.hidden = true;
-    shot.appendChild(sbtn); shot.appendChild(el("span", "hint", "Screenshot the item's tooltip and drop, paste or pick it here. We fill in the item and stats.")); shot.appendChild(sfile); shot.appendChild(sst); shot.appendChild(prev);
+    shot.appendChild(sbtn); shot.appendChild(el("span", "hint", "Or paste one. Only the item's tooltip is kept.")); shot.appendChild(sfile); shot.appendChild(sst); shot.appendChild(prev);
     f.insertBefore(shot, it.parentNode);
     function showPrev() {
       prev.textContent = ""; prev.hidden = !shotPic && !shotFull; if (prev.hidden) return;
@@ -391,7 +413,7 @@ body{padding-bottom:70px}
       var side = el("div");
       if (shotFull) side.appendChild(el("p", "full", shotFull));
       side.appendChild(el("p", "hint", shotPic ? "This picture and these stats go on your listing and its #selling post." : "These stats go on your listing. No tooltip box found, so no picture is attached."));
-      var rm = el("button", "btn sm", "Remove picture and stats"); rm.type = "button"; rm.addEventListener("click", function () { if (shotStats && st.value === shotStats) st.value = ""; shotPic = ""; shotFull = ""; shotStats = ""; showPrev(); keep(); }); side.appendChild(rm);
+      var rm = el("button", "btn sm", "Remove Picture and Stats"); rm.type = "button"; rm.addEventListener("click", function () { if (shotStats && st.value === shotStats) st.value = ""; shotPic = ""; shotFull = ""; shotStats = ""; showPrev(); keep(); }); side.appendChild(rm);
       prev.appendChild(side);
     }
     sbtn.addEventListener("click", function () { sfile.click(); });
@@ -419,48 +441,63 @@ body{padding-bottom:70px}
       if (window.fmReadTip) go();
       else { var sc = document.createElement("script"); sc.src = "/assets/tipread.js?v=2"; sc.onload = go; sc.onerror = function () { sbtn.disabled = false; sst.className = "msg err"; sst.textContent = "Couldn't load the reader. Check your connection."; }; document.head.appendChild(sc); }
     }
-    var pr = fld("Price each (mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "text", required: "" });
-    var qt = fld("How many", "qty", { type: "number", min: "1", max: "9999", value: "1" });
-    var st = fld("Stats (equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
-    var ig = fld("Your in-game name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
-    var nt = fld("Note (optional)", "note", { tag: "textarea", maxlength: "200", placeholder: "When you're on, which channel, anything a buyer should know" }, true);
-    // the world you're selling on: asked every time, starting on the market you're looking at
-    var wf = el("fieldset", "wpick wide"); wf.appendChild(el("legend", null, "World"));
-    WORLDS.forEach(function (w) { var lb = el("label"), r = el("input"); r.type = "radio"; r.name = "world"; r.value = w; r.checked = w === WORLD; r.required = true; lb.appendChild(r); lb.appendChild(document.createTextNode(" " + w)); wf.appendChild(lb); });
+    var pr = fld("Price Each (Mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "text", required: "" });
+    var qt = fld("How Many", "qty", { type: "number", min: "1", max: "9999", value: "1" });
+    var st = fld("Stats (Equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
+    var ig = fld("Your In-Game Name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
+    var nt = fld("Note (Optional)", "note", { tag: "textarea", maxlength: "200", placeholder: "When you're on, which channel, anything a buyer should know" }, true);
+    // the world you're selling on: always the seller's own choice, never filled in
+    var wf = el("div", "wpick wide"), wl = el("b", null, "World"), wg = el("div", "wsw"), we = el("p");
+    wl.id = "wl"; we.id = "we"; we.setAttribute("role", "alert"); wg.setAttribute("role", "radiogroup"); wg.setAttribute("aria-labelledby", "wl"); wg.setAttribute("aria-describedby", "we"); wg.setAttribute("aria-required", "true");
+    WORLDS.forEach(function (w) { var lb = el("label"), r = el("input"), t = el("span"); r.type = "radio"; r.name = "world"; r.value = w; t.appendChild(el("i", "ck")); t.appendChild(emblem(w)); t.appendChild(document.createTextNode(w)); lb.appendChild(r); lb.appendChild(t); wg.appendChild(lb); });
+    wf.appendChild(wl); wf.appendChild(wg); wf.appendChild(we);
+    function world() { var w = wf.querySelector("input:checked"); return w ? w.value : ""; }
+    function need(on) { wf.classList.toggle("need", on); wg.setAttribute("aria-invalid", String(on)); we.textContent = on ? "Pick the world you're selling on: Windia or Zenith." : ""; }
+    function name() { go.textContent = world() ? "List on " + world() : "List Item"; }   // the last button says where it goes up
+    wf.addEventListener("change", function () { need(false); name(); otherBoard(); sync(); });
+    // the typical price under the item is the picked world's own. The form reads that world's board for itself: the market
+    // behind it stays on its world until something is posted
+    var OROWS = null, ONAMES = [], asked = false;
+    function rowOf(n) { return world() === WORLD ? ROWS[n] : OROWS && OROWS[n]; }
+    function otherBoard() {
+      if (asked || !world() || world() === WORLD) return; asked = true;
+      readBoard(world()).then(function (rows) { if (!rows.length) { asked = false; return; } var o = {}; rows.forEach(function (r) { o[r.item] = r; if (!ROWS[r.item]) { ONAMES.push(r.item); var x = el("option"); x.value = shown(r.item); dl.appendChild(x); } }); OROWS = o; sync(); });
+    }
     f.insertBefore(wf, f.firstChild);
-    function pick() { var v0 = it.value.trim().toLowerCase(); return NAMES.filter(function (n) { return shown(n).toLowerCase() === v0 || n.toLowerCase() === v0; })[0] || ""; }
-    function sync() { var n = pick(), r = ROWS[n]; rich(hint, n ? (r && refOf(r) ? "Typical on the board: " + M(refOf(r)) + (r.equip ? " for a clean one" : "") : r && r.check ? "Its typical price is unclear right now." : "No typical price yet for this one.") : it.value ? "Pick a name from the list so it lines up with the board." : ""); st.parentNode.hidden = !!(n && r && !r.equip); }
+    function pick() { var v0 = it.value.trim().toLowerCase(); return NAMES.concat(ONAMES).filter(function (n) { return shown(n).toLowerCase() === v0 || n.toLowerCase() === v0; })[0] || ""; }
+    function sync() { var n = pick(), r = rowOf(n), k = r || ROWS[n]; rich(hint, n ? !world() || world() !== WORLD && !OROWS ? "" : (r && refOf(r) ? "Typical on the board: " + M(refOf(r)) + (r.equip ? " for a clean one" : "") : r && r.check ? "Its typical price is unclear right now." : "No typical price yet for this one.") : it.value ? "Pick a name from the list so it lines up with the board." : ""); st.parentNode.hidden = !!(n && k && !k.equip); ig.parentNode.className = st.parentNode.hidden ? "wide" : "half"; }
     it.addEventListener("input", sync); it.addEventListener("change", sync);
     if (pre) { it.value = shown(pre); }
     // what was typed here before a reload, unless this is about another item
     if (old && (!pre || old.item === it.value)) {
       it.value = old.item; pr.value = old.price; qt.value = old.qty; st.value = old.stats; ig.value = old.ign; nt.value = old.note; shotPic = old.shot || ""; shotFull = old.full || ""; shotStats = old.read || ""; showPrev();
-      [].forEach.call(wf.querySelectorAll("input"), function (x) { x.checked = x.value === old.world; });
+      [].forEach.call(wf.querySelectorAll("input"), function (x) { x.checked = x.value === old.world; }); otherBoard();
     } else old = null;
     function keep(sent) {
-      var w = f.querySelector("input[name=world]:checked"); if (sent) old = { sent: sent };
-      draft("new", { item: it.value, price: pr.value, qty: qt.value, stats: st.value, ign: ig.value, note: nt.value, world: w ? w.value : "", shot: shotPic, full: shotFull, read: shotStats, sent: old && old.sent || null });
+      if (sent) old = { sent: sent };
+      draft("new", { item: it.value, price: pr.value, qty: qt.value, stats: st.value, ign: ig.value, note: nt.value, world: world(), shot: shotPic, full: shotFull, read: shotStats, sent: old && old.sent || null });
     }
     f.addEventListener("input", function () { keep(); }); f.addEventListener("change", function (e) { if (e.target !== sfile) keep(); });
-    var go = el("button", "btn go", "Post listing"); go.type = "submit";
-    var acts = el("div", "acts"); acts.appendChild(go); f.appendChild(acts); f.appendChild(el("p", "trust wide", "Also posted in your world's #selling on Discord. Runs a week. Renew, reprice or take it down any time."));
+    var go = el("button", "btn go"); go.type = "submit"; name();
+    // while it is on its way the world stands still too, so the button never names another one than was sent
+    function busy(on) { go.disabled = on; [].forEach.call(wf.querySelectorAll("input"), function (r) { r.disabled = on; }); }
+    var acts = el("div", "acts"); acts.appendChild(go); acts.appendChild(el("p", "trust", "Runs a week. Also posted in #selling on Discord.")); f.appendChild(acts);
     f.addEventListener("submit", function (e) {
-      e.preventDefault(); var n = pick();
-      if (!n) return msg(p, "Pick the item from the list so it matches the board.");
-      var wsel = f.querySelector("input[name=world]:checked");
-      if (!wsel) return msg(p, "Pick the world you're selling on: Windia or Zenith.");
-      go.disabled = true; msg(p, "");
-      var body = { item: n, price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value, world: wsel.value };
+      e.preventDefault(); msg(p, "");
+      if (!world()) { need(true); wg.querySelector("input").focus(); return wf.scrollIntoView({ block: "center" }); }
+      var n = pick(); if (!n) return msg(p, "Pick the item from the list so it matches the board.");
+      busy(true); msg(p, "");
+      var body = { item: n, price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value, world: world() };
       if (shotFull) body.detail = shotFull; if (shotPic) body.shot = shotPic;
       var there = function (l) { draft("new", null); return refresh().then(function () { location.hash = "#l=" + l.id + "&new"; }); };
       // the last try's answer never came: is that one up? Looked at before another goes out, or there could be two
       var last = old && old.sent;
       (last ? api("/market?mine=1", undefined, 10000) : Promise.resolve(null)).then(function (m) {
-        if (last && (m._s !== 200 || !m.signedIn)) { go.disabled = false; return msg(p, LOOK); }
+        if (last && (m._s !== 200 || !m.signedIn)) { busy(false); return msg(p, LOOK); }
         if (last && madeIt(m, last)) return there(madeIt(m, last));
         var sent = { was: ids(m ? m.listings : MINE && MINE.listings), item: n, qty: body.qty, world: body.world, stats: body.stats, price: body.price, note: body.note }; keep(sent);
         return send("/market", body, "/market?mine=1", function (z) { return z.signedIn ? !!madeIt(z, sent) : null; }).then(function (j) {
-          go.disabled = false;
+          busy(false);
           if (!j.ok) { if (!j.lost) { old = null; keep(); } return msg(p, j.error || "That didn't save. Try again."); }
           if (j.found) j.listing = madeIt(j.found, sent);
           if (j.listing.world && j.listing.world !== WORLD) { WORLD = j.listing.world; try { localStorage.setItem("fm-world", WORLD.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); }
@@ -468,8 +505,9 @@ body{padding-bottom:70px}
         });
       });
     });
+    $("worldbar").hidden = true; document.body.classList.add("selling");   // the form asks for the world itself
     rowsP.then(function () { if (!dl.firstChild) NAMES.forEach(function (n) { var o = el("option"); o.value = shown(n); dl.appendChild(o); }); sync(); });
-    it.focus();
+    (world() ? it : wf.querySelector("input")).focus();   // the first thing still to answer
   }
 
   // ---- one listing
@@ -482,7 +520,7 @@ body{padding-bottom:70px}
       if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
       // a listing is judged by its own world's prices, whatever world this player looks at
       if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh, news); }); return; }
-      if (fresh) msg(p, l.thread ? "Your listing is up, here and in #selling on Discord." : "Your listing is up.", true);
+      if (fresh) { msg(p, l.thread ? "Your listing is up, here and in #selling on Discord." : "Your listing is up.", true); var up = p.querySelector(".msg"); up.removeAttribute("role"); up.tabIndex = -1; up.focus({ preventScroll: true }); }
       if (news) { msg(p, news); p.querySelector(".msg").setAttribute("role", "alert"); scrollTo(0, 0); }
       var h = el("h2"), ic = icon(l.item); if (ic) h.appendChild(ic); else h.dataset.ic = l.item; h.appendChild(document.createTextNode(shown(l.item))); p.appendChild(h);
       var pr = el("div", "price", M(l.price)); if (l.qty > 1) pr.appendChild(rich(el("small"), " each · " + l.qty + " for sale · " + whole(l.price * l.qty) + " for all " + l.qty)); p.appendChild(pr);
@@ -646,12 +684,12 @@ body{padding-bottom:70px}
       ba.appendChild(confirmBtn("Buyer backed out: put it back up", "", null, "/release")); p.appendChild(ba);
     }
     if (open) {
-      p.appendChild(el("h3", null, "Change your listing"));
+      p.appendChild(el("h3", null, "Change Your Listing"));
       var f = el("form", "form");
       function fld(lbl, val, attrs) { var la = el("label", null, lbl), i = el(attrs && attrs.tag || "input"); i.value = val == null ? "" : val; if (attrs) Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); la.appendChild(i); f.appendChild(la); return i; }
-      var pr = fld("Price each", meso(l.price), { inputmode: "text" }), qt = fld("How many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-game name", l.ign, { maxlength: "12" });
-      var nt = fld("Note", l.note, { tag: "textarea", maxlength: "200" }); nt.parentNode.className = "wide";
-      var sv = el("button", "btn go", "Save changes"); sv.type = "submit"; var fa = el("div", "acts"); fa.appendChild(sv); f.appendChild(fa); p.appendChild(f);
+      var pr = fld("Price Each", meso(l.price), { inputmode: "text" }), qt = fld("How Many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-Game Name", l.ign, { maxlength: "12" });
+      var nt = fld("Note", l.note, { tag: "textarea", maxlength: "200" }); nt.parentNode.className = "wide"; st.parentNode.className = ig.parentNode.className = "half";
+      var sv = el("button", "btn go", "Save Changes"); sv.type = "submit"; var fa = el("div", "acts"); fa.appendChild(sv); f.appendChild(fa); p.appendChild(f);
       // only what this player changed is kept and put back, so a reload never brings an older value over a newer one
       var F = { price: pr, qty: qt, stats: st, ign: ig, note: nt }, was = {}, dk = "edit:" + l.id, dr = draft(dk) || {};
       Object.keys(F).forEach(function (k) { was[k] = F[k].value; if (dr[k] != null) F[k].value = dr[k]; });
@@ -667,17 +705,17 @@ body{padding-bottom:70px}
         });
       });
       var a = el("div", "acts");
-      a.appendChild(confirmBtn("Mark sold", "ok", "Tap again: sold", "/sold"));
-      if (l.status === "active") a.appendChild(confirmBtn("Renew for a week", "", null, "/renew"));
-      a.appendChild(confirmBtn("Take it down", "bad", "Tap again to take it down", "/cancel"));
-      a.appendChild(confirmBtn("Delete", "bad", "Tap again to delete", "/delete", function () { location.hash = ""; }));
+      a.appendChild(confirmBtn("Mark Sold", "ok", "Tap Again: Sold", "/sold"));
+      if (l.status === "active") a.appendChild(confirmBtn("Renew for a Week", "", null, "/renew"));
+      a.appendChild(confirmBtn("Take It Down", "bad", "Tap Again to Take It Down", "/cancel"));
+      a.appendChild(confirmBtn("Delete", "bad", "Tap Again to Delete", "/delete", function () { location.hash = ""; }));
       p.appendChild(a);
     } else {
       p.appendChild(el("p", "hint", l.status === "sold" ? "Sold. Nice trade." + (l.confirmed === 1 ? " Your buyer confirmed it, so it counts on your record." : l.confirmed === 0 ? " Waiting on your buyer to confirm it for your record." : l.confirmed === -1 ? " Your buyer said it didn't happen; Club FM will look into it." : "") : "This listing is down. Renew it to put it back up for a week."));
       if (l.status === "sold") { var lg = el("a", "btn", "Log this sale in My positions →"); lg.href = plog("s", l, l.dealPrice); var la = el("div", "acts"); la.appendChild(lg); p.appendChild(la); }
       var a2 = el("div", "acts");
-      if (l.status !== "sold") a2.appendChild(confirmBtn("Renew for a week", "go", null, "/renew"));
-      a2.appendChild(confirmBtn("Delete", "bad", "Tap again to delete", "/delete", function () { location.hash = ""; }));
+      if (l.status !== "sold") a2.appendChild(confirmBtn("Renew for a Week", "go", null, "/renew"));
+      a2.appendChild(confirmBtn("Delete", "bad", "Tap Again to Delete", "/delete", function () { location.hash = ""; }));
       p.appendChild(a2);
     }
     var offs = l.offers || [];
@@ -720,12 +758,12 @@ body{padding-bottom:70px}
     if (!(l.reports || []).length) b.appendChild(el("p", "hint", "No reports."));
     var a = el("div", "acts");
     if (l.status === "active" || l.status === "pending") { var c = el("button", "btn bad", "Admin: take it down"); c.type = "button"; c.addEventListener("click", function () { c.disabled = true; api("/market/" + l.id + "/cancel", {}).then(function (j) { if (!j.ok) { c.disabled = false; return msg(b, j.error); } refresh().then(function () { detail(l.id); }); }); }); a.appendChild(c); }
-    var d = el("button", "btn bad", "Admin: delete"); d.type = "button"; d.addEventListener("click", function () { if (d.dataset.arm !== "1") { d.dataset.arm = "1"; d.textContent = "Tap again to delete"; return; } api("/market/" + l.id + "/delete", {}).then(function (j) { if (!j.ok) return msg(b, j.error); refresh().then(function () { location.hash = ""; }); }); }); a.appendChild(d);
+    var d = el("button", "btn bad", "Admin: delete"); d.type = "button"; d.addEventListener("click", function () { if (d.dataset.arm !== "1") { d.dataset.arm = "1"; d.textContent = "Tap Again to Delete"; return; } api("/market/" + l.id + "/delete", {}).then(function (j) { if (!j.ok) return msg(b, j.error); refresh().then(function () { location.hash = ""; }); }); }); a.appendChild(d);
     b.appendChild(a); p.appendChild(b);
   }
   function refresh() { return Promise.all([loadAll(), loadMine()]); }
   function route() {
-    var h = location.hash, m; sellBtn(false);
+    var h = location.hash, m; sellBtn(false); $("worldbar").hidden = false; document.body.classList.remove("selling");
     if ((m = /^#l=([0-9a-f]{10})(&new)?/.exec(h))) return detail(m[1], !!m[2]);
     if ((m = /^#new(?:=(.+))?/.exec(h))) return rowsP.then(function () { newForm(m[1] ? decodeURIComponent(m[1]) : ""); });
     if (h === "#mine") TAB = "mine";

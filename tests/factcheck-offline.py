@@ -1,7 +1,9 @@
 """Weekly fact check with a source offline (Dec 23 2026): a part that could not be checked is never reported as a pass.
 
 1. tools/factcheck.py with the game data host, the wiki, or both unreachable: "parts" says which part wasn't checked and
-   why, and nothing is called checked that wasn't.
+   why, and nothing is called checked that wasn't. The wiki not answering (HTTP 522) costs one light request asked
+   twice and nothing more; HTTP 403 reads differently; when the wiki asks the job to wait (maxlag) it waits; table
+   requests carry maxlag=5 and the wiki is asked at most once a second.
 2. The skills step of .github/workflows/factcheck.yml, run for real with maplestory.io unreachable: "not checked", with
    the reason, never "checked".
 3. tools/factstatus.py: since when, last checked, carried through a long outage, cleared when the source is back.
@@ -108,6 +110,59 @@ ok("1o. every entry on the known list pins ours and source, except the five wiki
    {(d["kind"], str(d["id"]), d["field"]) for d in kj["disagree"] if not ("ours" in d and "source" in d)} <= UNPINNED and all(("ours" in d) == ("source" in d) for d in kj["disagree"]), [d for d in kj["disagree"] if "ours" not in d])
 ok("1n. the known list holds the three map counts held as conflicting, and the three internal quests kept out",
    {("map", "10003093", "spawns"), ("map", "10003094", "spawns"), ("map", "10005090", "spawns")} <= kd and {("quest", "7707"), ("quest", "500024"), ("quest", "500029")} <= ki, (kd, ki))
+
+# ---------------------------------------------------------------- 1w. the wiki not answering, or asking us to wait
+import urllib.error, email.message
+def run_wiki(mode):
+    """mode "522" / "403": every wiki request fails with that code; "maxlag": the first table request is asked to wait.
+    The clock moves only when the run sleeps (or 0.01 s a request), so the spacing of the wiki's requests can be read."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fc_wiki", P("FACTCHECK", "tools", "factcheck.py"))
+    fc = importlib.util.module_from_spec(spec); spec.loader.exec_module(fc)
+    clock = [time.time()]; reqs = []; sleeps = []; told = [False]
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    def urlopen(req, timeout=None, data=None):
+        url = req.full_url if hasattr(req, "full_url") else req
+        host = urllib.parse.urlsplit(url).netloc; clock[0] += 0.01; reqs.append((host, url, clock[0]))
+        if host == WIKI_HOST and mode in ("522", "403"):
+            raise urllib.error.HTTPError(url, int(mode), "test", email.message.Message(), None)
+        if host == WIKI_HOST and mode == "maxlag" and "cargoquery" in url and not told[0]:
+            told[0] = True; return Resp(json.dumps({"error": {"code": "maxlag", "info": "Waiting for a database server (test)"}}).encode())
+        body = {"cargoquery": []} if "cargoquery" in url else ({"query": {"general": {"sitename": "Test"}}} if "siteinfo" in url else ([{"id": 1, "name": "Test"}] if url.endswith("/quest") else []))
+        return Resp(json.dumps(body).encode())
+    def sleep(x): sleeps.append(x); clock[0] += x
+    real_time, real_sleep = time.time, time.sleep
+    import wikiapi; real_login = wikiapi.login; logins = []
+    wikiapi.login = lambda ua: logins.append(ua) or False      # the sign-in, seen without the network
+    fc.urllib.request.urlopen = urlopen; time.sleep = sleep; time.time = lambda: clock[0]
+    wj = os.path.join(tmp, "world-built.json"); json.dump({"maps": [], "mobs": [], "wiki_built": "2026-11-29"}, open(wj, "w"))
+    out = os.path.join(tmp, "fc-wiki-%s.json" % mode); sys.argv = ["factcheck.py", guide, wj, out]
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf): code = fc.main()
+    finally:
+        time.time, time.sleep = real_time, real_sleep; _U.urlopen = _real_urlopen; wikiapi.login = real_login
+    run_wiki.logins = logins
+    return code, json.load(open(out)), buf.getvalue(), reqs, sleeps
+code, j, log, reqs, sleeps = run_wiki("522"); w = (j.get("parts") or {}).get("wiki") or {}
+wr = [u for h, u, t in reqs if h == WIKI_HOST]
+ok("1w. the wiki's server not answering (HTTP 522): the run asks it twice, one light request, and nothing more", len(wr) == 2 and all("siteinfo" in u for u in wr), wr)
+ok("1x. ... the wiki part is not checked, and says why in plain words, with when Club FM last read it",
+   w.get("checked") is False and "HTTP 522" in w.get("why", "") and "Cloudflare" in w.get("why", "") and "last read the wiki on 2026-11-29" in w.get("why", ""), w)
+ok("1w2. ... and it doesn't try to sign in", run_wiki.logins == [], run_wiki.logins)
+ok("1y. ... the game files are still checked", ((j.get("parts") or {}).get("game") or {}).get("checked") is True, j.get("parts"))
+code, j, log, reqs, sleeps = run_wiki("403"); w = (j.get("parts") or {}).get("wiki") or {}
+ok("1z. the wiki turning the job away (HTTP 403) reads differently from it being down", "turned this job's requests away (HTTP 403)" in w.get("why", "") and w.get("checked") is False, w)
+code, j, log, reqs, sleeps = run_wiki("maxlag"); w = (j.get("parts") or {}).get("wiki") or {}
+cq = [(u, t) for h, u, t in reqs if h == WIKI_HOST and "cargoquery" in u]
+ok("1za. the wiki asking the job to wait (maxlag): it waits at least 5 seconds, asks again, and the wiki part is checked", w.get("checked") is True and any(x >= 5 for x in sleeps), (w, sleeps[:10]))
+ok("1za2. when the wiki answers the first request, the run signs in once", len(run_wiki.logins) == 1, run_wiki.logins)
+ok("1zb. every table request carries maxlag=5", cq and all("maxlag=5" in u for u, t in cq), [u for u, t in cq][:2])
+wt = [t for h, u, t in reqs if h == WIKI_HOST]
+gaps = [b - a for a, b in zip(wt, wt[1:])]
+ok("1zc. the wiki is asked at most once a second", gaps and min(gaps) >= 0.99, sorted(gaps)[:3])
 
 # ---------------------------------------------------------------- 2. the workflow's skills step, for real, offline
 wf = open(P("WORKFLOW", ".github", "workflows", "factcheck.yml"), encoding="utf-8").read()

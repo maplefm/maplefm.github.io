@@ -68,6 +68,93 @@ HOVERS_REAL = {}           # listing key -> (t, scanner) of the first real equip
                            # its slots and a stat. From HOVER_EQUIP_FROM on, only these earn (Nov 30 2026 audit: scroll
                            # success rates and potions were earning hover credit)
 EQUIP = set()              # items that are equipment with upgrade slots (itemdb)
+HOVER_INFO = {}            # (hover key, t) -> (world, spot actually read or None, stats) of the read HOVERS/HOVERS_REAL hold
+SPELL_GAP = 1800           # (seconds) one shop's seller read under two spellings: the reads come within this of each other
+# letters the screen reader is known to confuse in seller names (in lower case, as listing keys hold them: capital I and
+# small l, small h and n). Only these join; digits and any other letter never do
+LOOKALIKE = ({"i", "l"}, {"h", "n"})
+# no changes to past weeks. Reads before the week of Dec 21 2026 keep the old rule (no join, and a
+# listing hovered in both worlds stays one)
+SPELL_FROM = int(datetime.datetime(2026, 12, 21, tzinfo=ET).timestamp())
+SHOP_ROWS = collections.defaultdict(list)   # (world, room and channel read, seller lower) -> [(t, (item, price, bundle))]
+SPELL_SHARED = 2           # other listings the two spellings' shops must both show, at the same price and bundle, to be one
+                           # shop: two honest sellers with look-alike names and identical gear keep both credits
+
+def misread_apart(a, b):
+    """Two different seller names of the same length that differ only where one has a letter the reader confuses with
+    the other's (i/l, h/n). Hero12 and Hero13 are two sellers; so are names a letter longer or shorter."""
+    if a == b or len(a) != len(b): return False
+    return all(x == y or {x, y} in LOOKALIKE for x, y in zip(a, b))
+
+def repeat_reads(hovers):
+    """The (hover key, t) reads among hovers that repeat an earlier read under a misread spelling of the seller
+    (same_read_twice): each such read is credited once, to its first spelling."""
+    groups = collections.defaultdict(list)
+    for key, (t, who) in hovers: groups[key[1:]].append((t, key, who))
+    out = set()
+    for g in groups.values():
+        if len(g) < 2: continue
+        g.sort()
+        for i, (t, key, who) in enumerate(g):
+            if same_read_twice(key, t, who, [(k2, t2, w2) for t2, k2, w2 in g[:i]]): out.add((key, t))
+    return out
+
+def same_read_twice(key, t, who, earlier):
+    """An equipment read that is the same listing as one already credited to the same person, read under a misread
+    spelling of the seller (misread_apart): the same known world, the same room and channel actually read, item,
+    price, bundle and stats, within SPELL_GAP. Anything unsure (no room read, world unknown) stays two credits."""
+    w, spot, x = HOVER_INFO.get((key, t), (None, None, None))
+    if w not in WORLDS or not spot or t < SPELL_FROM: return False
+    for k2, t2, w2 in earlier:
+        w_2, spot2, x2 = HOVER_INFO.get((k2, t2), (None, None, None))
+        if k2[1:] == key[1:] and person(w2) == person(who) and abs(t - t2) <= SPELL_GAP and w_2 == w and spot2 == spot \
+                and x2 == x and misread_apart(seller_of(k2), seller_of(key)) \
+                and len(shared_listings(w, spot, seller_of(k2), t2, seller_of(key), t) - {tuple(key[1:4])}) >= SPELL_SHARED:
+            return True
+    return False
+
+def shared_listings(w, spot, a, ta, b, tb):
+    """the listings (item, price, bundle) that seller a's shop showed around ta and seller b's around tb, in one world,
+    room and channel: one shop read under two spellings shows the same other listings, two honest shops rarely do"""
+    near = lambda s, t: {l for t2, l in SHOP_ROWS.get((w, spot, s), ()) if abs(t2 - t) <= SPELL_GAP}
+    return near(a, ta) & near(b, tb)
+
+WORLDS = ("windia", "zenith")
+
+def world_of(fname, row):
+    """the world of a watcher row: its file (the pump files rows by world), unless the row's own world field says
+    another; then unknown. A row from any other file has only its own field (never Windia by default)"""
+    rw = str(row.get("w") or "").lower()
+    if fname == "inbox.json": return "windia" if rw in ("", "windia") else None
+    if fname == "inbox-zenith.json": return "zenith" if rw in ("", "zenith") else None
+    return rw if rw in WORLDS else None
+
+def seller_of(key):
+    """the seller part of a hover key (a key read in two worlds carries "|world" on the non-Windia copy)"""
+    return key[0].split("|")[0]
+
+def stats_of(x):
+    """a read's stats, compared between two reads: "UP": 0 (no upgrades used) is sometimes read and sometimes left
+    out, and "_" fields are the reader's own notes"""
+    return json.dumps({k: v for k, v in x.items() if not str(k).startswith("_") and not (k == "UP" and v == 0)}, sort_keys=True)
+
+def split_worlds(firsts):
+    """{(key, world): (t, scanner, spot, stats)} -> {hover key: (t, scanner)}, filling HOVER_INFO. Worlds stay apart: a
+    listing hovered in Windia and in Zenith is two listings, and the non-Windia copy's seller gets "|world". A key read
+    in one world keeps its plain key (one credit, as before). A read whose world is unknown never joins another world's:
+    beside one known world it stays with that key (one credit), beside two it is left out (no third credit)."""
+    worlds = collections.defaultdict(set)
+    for key, w in firsts: worlds[key].add(w)
+    out = {}
+    for (key, w), (t, who, spot, x) in firsts.items():
+        known = worlds[key] - {None}
+        if len(known) > 1 and t >= SPELL_FROM:
+            if w is None: continue
+            k = key if w == "windia" else (key[0] + "|" + w,) + key[1:]
+        else: k = key
+        if k in out and out[k][0] <= t: continue
+        out[k] = (t, who); HOVER_INFO[(k, t)] = (w, spot, x)
+    return out
 HOVER_EQUIP_FROM = 0       # pay.json hover_equip_from (a date)
 
 def full_read(x):
@@ -81,7 +168,8 @@ SELF_TO_BAR = 0.25         # an unverified sale counts this much toward the unlo
 def observations(data_dir):
     """Every look at a shop listing by a watcher: key -> [(t, scanner, sold, open)]"""
     obs = collections.defaultdict(list)
-    TAGS.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear()
+    TAGS.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear(); HOVER_INFO.clear(); SHOP_ROWS.clear()
+    hov, real = {}, {}                       # (key, world) -> (t, scanner, spot, stats) of the first such read
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
         if b not in NAMES and b not in ("inbox.json", "inbox-zenith.json", "streams.json", "streams-vods.json"): continue
@@ -110,14 +198,17 @@ def observations(data_dir):
                 if r.get("so") and r.get("ss") and t < int(r["ss"]) - 1800:   # claimed sold long before the pump first saw it sold
                     t = int(r["ss"]) - 1800                               # the pump runs every 5 minutes; half an hour of slack
                 look[(key, t)][1 if r.get("so") else 0] += 1
+                spot = None
                 if not stream and re.match(r"^FM\d+$", str(r.get("r") or "")) and r.get("c") and not r.get("ri"):   # a room actually read: a misread or an inferred room is no spot
                     spot = (str(r["r"]), int(r["c"])); SPOTS[spot].append((t, who)); KEYSPOT[key] = spot
-                if not stream and not unpaid(who) and isinstance(r.get("x"), dict) and r["x"] and (key not in HOVERS or t < HOVERS[key][0]):
-                    HOVERS[key] = (t, who)
-                if not stream and not unpaid(who) and item in EQUIP and full_read(r.get("x")) and (key not in HOVERS_REAL or t < HOVERS_REAL[key][0]):
-                    HOVERS_REAL[key] = (t, who)
+                    if t >= SPELL_FROM: SHOP_ROWS[(world_of(b, r), spot, key[0])].append((t, key[1:4]))
+                if not stream and not unpaid(who) and isinstance(r.get("x"), dict) and r["x"]:
+                    hk = (key, world_of(b, r))
+                    if hk not in hov or t < hov[hk][0]: hov[hk] = (t, who, spot, stats_of(r["x"]))
+                    if item in EQUIP and full_read(r["x"]) and (hk not in real or t < real[hk][0]): real[hk] = (t, who, spot, stats_of(r["x"]))
             for (key, t), (u, sld) in look.items():
                 obs[key].append((t, who, sld, u))
+    HOVERS.update(split_worlds(hov)); HOVERS_REAL.update(split_worlds(real))
     return obs
 
 def price_ok(item, price):
@@ -230,8 +321,10 @@ def tally(kept, obs, start, end, life=None):
     hov_day = collections.Counter()
     hovers = [(k, v) for k, v in HOVERS.items() if not (HOVER_EQUIP_FROM and v[0] >= HOVER_EQUIP_FROM)]
     hovers += [(k, v) for k, v in HOVERS_REAL.items() if HOVER_EQUIP_FROM and v[0] >= HOVER_EQUIP_FROM]
+    twice = repeat_reads(hovers)
     for key, (t, who) in hovers:
         if not (start <= t < end) or not price_ok(key[1], key[2]) or key[2] < HOVER_MIN: continue
+        if (key, t) in twice: continue                    # the same read under a misread spelling of the seller: credited once
         day = datetime.datetime.fromtimestamp(t, ET).date().isoformat()
         if hov_day[(key[0], day)] >= SHOP_CAP: continue
         hov_day[(key[0], day)] += 1
