@@ -1,5 +1,5 @@
 {
- "at": 1798243618,
+ "at": 1798247477,
  "ok": false,
  "failing": [
   "Weekly fact check"
@@ -9,119 +9,119 @@
    "name": "Price board",
    "ok": true,
    "detail": "loads",
-   "ms": 224,
+   "ms": 219,
    "fix": null
   },
   {
    "name": "For streamers",
    "ok": true,
    "detail": "loads",
-   "ms": 43,
+   "ms": 30,
    "fix": null
   },
   {
    "name": "How it works",
    "ok": true,
    "detail": "loads",
-   "ms": 34,
+   "ms": 30,
    "fix": null
   },
   {
    "name": "Quest log",
    "ok": true,
    "detail": "loads",
-   "ms": 52,
+   "ms": 143,
    "fix": null
   },
   {
    "name": "Earn by scanning",
    "ok": true,
    "detail": "loads",
-   "ms": 197,
+   "ms": 36,
    "fix": null
   },
   {
    "name": "Maps and training",
    "ok": true,
    "detail": "loads",
-   "ms": 37,
+   "ms": 160,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
    "detail": "loads",
-   "ms": 52,
+   "ms": 28,
    "fix": null
   },
   {
    "name": "Shops",
    "ok": true,
    "detail": "loads",
-   "ms": 41,
+   "ms": 37,
    "fix": null
   },
   {
    "name": "Training guide",
    "ok": true,
    "detail": "loads",
-   "ms": 37,
+   "ms": 27,
    "fix": null
   },
   {
    "name": "Quest page",
    "ok": true,
    "detail": "loads",
-   "ms": 77,
+   "ms": 38,
    "fix": null
   },
   {
    "name": "Training level page",
    "ok": true,
    "detail": "loads",
-   "ms": 54,
+   "ms": 126,
    "fix": null
   },
   {
    "name": "Map page",
    "ok": true,
    "detail": "loads",
-   "ms": 80,
+   "ms": 30,
    "fix": null
   },
   {
    "name": "Weekly recap",
    "ok": true,
    "detail": "loads",
-   "ms": 47,
+   "ms": 31,
    "fix": null
   },
   {
    "name": "Item list",
    "ok": true,
    "detail": "loads",
-   "ms": 67,
+   "ms": 51,
    "fix": null
   },
   {
    "name": "Item page",
    "ok": true,
    "detail": "loads",
-   "ms": 104,
+   "ms": 34,
    "fix": null
   },
   {
    "name": "Sitemap",
    "ok": true,
    "detail": "loads",
-   "ms": 47,
+   "ms": 40,
    "fix": null
   },
   {
    "name": "Partner link",
    "ok": true,
    "detail": "loads",
-   "ms": 73,
+   "ms": 29,
    "fix": null
   },
   {
@@ -134,49 +134,49 @@
   {
    "name": "!price (api.maplefm.gg)",
    "ok": true,
-   "detail": "Work Gloves: clean 1,500 to 2,000 (59 sold) · clean +1 Crit Rate 1.05M to 1.15M (26 sold) ",
-   "ms": 401,
+   "detail": "Work Gloves: clean 1,600 to 2,000 (67 sold) · clean +1 Crit Rate 1.05M to 1.15M (30 sold) ",
+   "ms": 416,
    "fix": null
   },
   {
    "name": "Server-built board",
    "ok": true,
    "detail": "uploaded 3 min ago",
-   "ms": 72,
+   "ms": 113,
    "fix": null
   },
   {
    "name": "Discord feeds",
    "ok": true,
-   "detail": "both worlds set up, role sync 50 min ago, no feed errors",
-   "ms": 277,
+   "detail": "both worlds set up, role sync 54 min ago, no feed errors",
+   "ms": 123,
    "fix": null
   },
   {
    "name": "Player market",
    "ok": true,
-   "detail": "18 open listings, #selling synced 1 min ago",
-   "ms": 741,
+   "detail": "19 open listings, #selling synced 1 min ago",
+   "ms": 708,
    "fix": null
   },
   {
    "name": "Visitors' browsers",
    "ok": true,
-   "detail": "9 visits, 0 crashed",
-   "ms": 379,
+   "detail": "12 visits, 0 crashed",
+   "ms": 301,
    "fix": null
   },
   {
    "name": "Board on a phone",
    "ok": true,
-   "detail": "loads, card and search work (34s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (35s, 0 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
   {
    "name": "Board on a desktop",
    "ok": true,
-   "detail": "loads, card and search work (33s, 77 MB, 2 listing pulls, 0.0 MB, 0 full)",
+   "detail": "loads, card and search work (32s, 106 MB, 2 listing pulls, 0.0 MB, 0 full)",
    "ms": null,
    "fix": null
   },
@@ -184,28 +184,28 @@
    "name": "Fresh prices",
    "ok": true,
    "detail": "updated 2 min ago",
-   "ms": 70,
+   "ms": 59,
    "fix": null
   },
   {
    "name": "Price data",
    "ok": true,
-   "detail": "Windia 1953 items, 3 min old; Zenith 1439 items, 3 min old",
-   "ms": 163,
+   "detail": "Windia 1953 items, 3 min old; Zenith 1439 items, 2 min old",
+   "ms": 191,
    "fix": null
   },
   {
    "name": "Scanner health",
    "ok": true,
    "detail": "all scanners within the bars",
-   "ms": 60,
+   "ms": 92,
    "fix": null
   },
   {
    "name": "Mega Deals list",
    "ok": true,
    "detail": "every posted deal is on the site's list",
-   "ms": 60,
+   "ms": 92,
    "fix": null
   },
   {
@@ -239,14 +239,14 @@
   {
    "name": "Accounts backup",
    "ok": true,
-   "detail": "newest account backup 1 hours old, stored copies re-read",
+   "detail": "newest account backup 2 hours old, stored copies re-read",
    "ms": null,
    "fix": null
   },
   {
    "name": "Private archive",
    "ok": true,
-   "detail": "the archive token ends in 301 days, last save 2 min ago, last second copy 73 min ago",
+   "detail": "the archive token ends in 301 days, last save 1 min ago, last second copy 48 min ago",
    "ms": null,
    "fix": null
   },
@@ -260,7 +260,7 @@
   {
    "name": "Zenith listings",
    "ok": true,
-   "detail": "the main scan feed's newest shop was 19 min old at the last report",
+   "detail": "the main scan feed's newest shop was 10 min old at the last report",
    "ms": null,
    "fix": null
   },
@@ -268,7 +268,7 @@
    "name": "Weekly fact check",
    "ok": false,
    "detail": "not checked: givers, repeatable quests, released maps, spawns and portals against the wiki since Dec 23 (mapleclassic.wiki could not be reached (9 requests failed))",
-   "ms": 64,
+   "ms": 54,
    "fix": null
   },
   {
@@ -807,7 +807,7 @@
    "repairs": []
   }
  ],
- "beat": 1798243618,
+ "beat": 1798247477,
  "qa": [
   {
    "key": "report-only-findings",
@@ -816,7 +816,7 @@
    "detail": "Smoke test run 51834602959: market (method: failed jobs or failure annotations in the latest green run; 13 jobs read)",
    "count": 1,
    "first_seen": 1797821204,
-   "last_seen": 1798243618
+   "last_seen": 1798247477
   },
   {
    "key": "qa-schedules",
@@ -825,7 +825,7 @@
    "detail": "all started in time (method: newest scheduled run per schedule)",
    "count": 0,
    "first_seen": 1797821204,
-   "last_seen": 1798243618
+   "last_seen": 1798247477
   },
   {
    "key": "main-tests-stopped",
@@ -834,15 +834,15 @@
    "count": 13,
    "detail": "run 51860254677 (push) was cancelled; run 51856504745 (push) was cancelled; run 51852071140 (push) was cancelled; run 51848745165 (push) was cancelled; run 51848154264 (push) was cancelled; run 51837787494 (push) was cancelled; run 51645348592 (push) was cancelled; run 51638783522 (push) was cancelled; run 51628875831 (push) was cancelled; run 51623417852 (push) was cancelled; run 51567563364 (push) was cancelled; run 51567493302 (push) was cancelled; run 51542537049 (push) was cancelled (method: cancelled Smoke runs on main, last 48 h)",
    "first_seen": 1797938835,
-   "last_seen": 1798243618
+   "last_seen": 1798247477
   },
   {
    "key": "stream-worlds",
    "name": "Stream worlds file",
    "ok": true,
-   "detail": "written 0.4 h ago; 72 Windia and 4 Zenith channels, 177 entries, all hashes (method: the public file on the live branch: version, hashes only, age)",
+   "detail": "written 0.5 h ago; 71 Windia and 4 Zenith channels, 178 entries, all hashes (method: the public file on the live branch: version, hashes only, age)",
    "first_seen": 1797840557,
-   "last_seen": 1798243618
+   "last_seen": 1798247477
   }
  ],
  "posts": {
@@ -903,6 +903,8 @@
     "50706724258:1:completed"
    ],
    "news.yml": [
+    "51875059117:1:completed",
+    "51875003731:1:completed",
     "51865708939:1:completed",
     "51860787743:1:completed",
     "51860254451:1:completed",
@@ -912,11 +914,10 @@
     "51848154354:1:completed",
     "51837787585:1:completed",
     "51834603018:1:completed",
-    "51831736332:1:completed",
-    "51821641467:1:completed",
-    "51819622227:1:completed"
+    "51831736332:1:completed"
    ],
    "maintenance.yml": [
+    "51869023337:1:completed",
     "51855244245:1:completed",
     "51851194596:1:completed",
     "51836665232:1:completed",
@@ -927,8 +928,7 @@
     "51768853163:1:completed",
     "51762061056:1:completed",
     "51746163469:1:completed",
-    "51729399865:1:completed",
-    "51713370838:1:completed"
+    "51729399865:1:completed"
    ],
    "pump.yml": [
     "51823415877:1:completed",
@@ -945,5 +945,5 @@
   },
   "list": []
  },
- "archive_read": 1798243618
+ "archive_read": 1798247477
 }
