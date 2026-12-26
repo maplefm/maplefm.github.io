@@ -1,5 +1,5 @@
 {
- "at": 1798219456,
+ "at": 1798263171,
  "checked": {
   "quests": 430,
   "monsters": 108,
@@ -174,14 +174,14 @@
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
  ],
- "seconds": 544,
+ "seconds": 543,
  "parts": {
   "game": {
    "name": "Quests, monsters and maps against the game files",
    "checked": true,
    "why": "",
    "since": null,
-   "last": 1798219456
+   "last": 1798263171
   },
   "wiki": {
    "name": "Givers, repeatable quests, released maps, spawns and portals against the wiki",
@@ -195,7 +195,7 @@
    "checked": true,
    "why": "",
    "since": null,
-   "last": 1798219456
+   "last": 1798263171
   }
  },
  "sources": [
