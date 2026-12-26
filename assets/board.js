@@ -3446,9 +3446,10 @@ function holdNote(seen, post, bits, t, open, rec) {
       var wtd = el("td", "mg-where"); wtd.appendChild(el("b", null, d.s || "")); if (px.c || px.r) wtd.appendChild(pinBtn(px)); else if (d.where) wtd.appendChild(el("small", null, " " + d.where));
       tr.appendChild(wtd);
       tr.appendChild(el("td", "n", ago(d.t * 1000)));
+      tr._deal = { item: d.item, eq: !!(D && D.byName[d.item] && D.byName[d.item].equip), p: px.u, c: px.c || 0, r: px.r || "", s: sname(px) };
       var nw = megaNow(d); tr.appendChild(el("td", nw[1], nw[0]));
       tr.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".pin, .pinpop")) return; pick(d.item); });
-      tr.addEventListener("keydown", function (e) { if (e.key === "Enter") pick(d.item); });
+      tr.addEventListener("keydown", function (e) { if (e.key === "Enter") pick(d.item); });   // the page's own row handler follows with openRow
       tb.appendChild(tr);
     });
   }
@@ -3479,6 +3480,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var tc = el("td"); tc.appendChild(money(d.typ)); tr.appendChild(tc);
       var gc = el("td"); gc.appendChild(money(d.gap)); tr.appendChild(gc);
       var wc = el("td"); wc.style.textAlign = "left"; wc.appendChild(el("b", null, d.s)); var bl = d.l || (d.roll && d.roll.r ? d.roll : i.bestL), wh = bl ? where(bl) : ""; if (wh) { wc.appendChild(el("br")); wc.appendChild(el("small", null, wh)); }
+      if (bl) tr._deal = { item: i.item, eq: !!i.equip, p: d.u, c: bl.c || 0, r: bl.r || "", s: sname(bl) };
       if (bl && bl.stream) { wc.appendChild(el("br")); var ss = el("small"); ss.appendChild(streamLink(bl)); wc.appendChild(ss); } tr.appendChild(wc);
       tr.appendChild(el("td", null, ago(pubT(d))));
       if (lst && lst.s) tipAttach(tr, lst, i.item);   // a deal is one listing: hover it for the item as the game shows it
@@ -4941,8 +4943,48 @@ function holdNote(seen, post, bits, t, open, rec) {
 
   // ---------- item panel
   var PICK_COPY = false;
+  // A row that stands for one deal opens the item on that very shop: first in the list, marked and on the screen (Dec 25
+  // 2026: a deal at 110 opened on a shop asking 250). CAME = that deal, until another item is opened
+  var CAME = null, CAME_NEXT = null, CAME_GONE = "This deal isn't up any more, or wasn't seen again.", CAME_REST = " Here are the others.";
+  function came(i, x) { return !!CAME && CAME.item === i.item && x.u === CAME.p && (x.c || 0) === CAME.c && (x.r || "") === CAME.r && sname(x) === CAME.s; }
+  function openRow(tr) {
+    CAME_NEXT = tr._deal || null; try { pick(tr.dataset.item); } finally { CAME_NEXT = null; }
+    if (CAME) { if (CAME.eq) openCopy(CAME); else showCame(); }
+  }
+  // the whole of that shop is on the screen when the item opens, also on a short phone: move only as far as it takes, and
+  // never again once the visitor has touched the page
+  function showCame() {
+    var c = $("side"), hand = false, stop = function () { hand = true; }, EV = ["wheel", "touchstart", "pointerdown", "keydown"], go = function () {
+      var e = document.querySelector("#ip .came, #ip .b2-came, #ip .camegone"); if (!e || hand) return;
+      // the list scrolls by itself inside the window, so each box is put right in turn: down to that shop, or back up to it
+      // when what stands above got shorter while it was drawn
+      var put = function (box, top) { var r = e.getBoundingClientRect(), b = box.getBoundingClientRect().top, low = Math.ceil(r.bottom + 12 - b - box.clientHeight), up = Math.floor(r.top - 12 - Math.max(b, top)); if (up < 0 && box.scrollTop > 0) box.scrollTop += up; else if (low > 0 && box.scrollHeight > box.clientHeight) box.scrollTop += Math.min(low, Math.max(0, up)); };
+      var l = e.closest(".list"), h = c.querySelector(".wtitle"); if (l) put(l, -1e4); put(c, h ? h.getBoundingClientRect().bottom : -1e4);
+    };
+    EV.forEach(function (k) { window.addEventListener(k, stop, { capture: true, passive: true }); });
+    requestAnimationFrame(go); [200, 450, 900].forEach(function (t) { setTimeout(go, t); });   // the window is still sliding in, and its heading can grow by a line
+    setTimeout(function () { go(); EV.forEach(function (k) { window.removeEventListener(k, stop, { capture: true }); }); }, 1500);
+  }
+  // equipment: the row of that copy's stats is opened, so its shop is in the list beside it
+  function openCopy(r) {
+    var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); }, mine = function (c) { return c.u === r.p && num(c.ch || 0) === num(r.c) && num(c.room || "") === num(r.r); };
+    // asked again at every redraw: a shop can sell out while the item is open
+    var gone = function () { var i = D && D.byName[r.item]; var L = (i && i.buy || []).filter(function (x) { return x.st !== "gone" && x.st !== "sold"; }); return L.some(function (x) { return came(i, x); }) ? "" : CAME_GONE + (L.length ? CAME_REST : ""); };
+    var t = setInterval(function () {
+      if (n++ > 100 || CAME !== r || state.sel !== r.item) return clearInterval(t); var B = window.FMEQB, m = B && B.current(), R = m && m.name === r.item && B.rows(); if (!R || !document.querySelector("#ip [data-row]")) return;
+      B.came({ item: r.item, is: mine, gone: gone }); if (gone()) { clearInterval(t); return renderItem(); }
+      var w = R.filter(function (o) { return o.asks.some(mine); })[0];
+      // the card opens on clean copies: a deal with used slots is on the list of every copy
+      if (!w && B.state().cond !== "any") { var any = document.querySelector('#ip [data-cond="any"]'); if (any) return any.click(); }
+      if (!w) return clearInterval(t);
+      var find = function () { return [].filter.call(document.querySelectorAll("#ip [data-row]"), function (e) { return e.getAttribute("data-row") === w.k; })[0]; }, e = find();
+      if (!e) { var all = document.querySelector('#ip [data-act="rows"]'); if (all) all.click(); e = find(); }
+      if (e) { clearInterval(t); if (B.state().sel === w.k) e.click(); e = find(); if (e) e.click(); e = find(); if (e && matchMedia("(max-width: 999px)").matches) e.scrollIntoView({ block: "center" }); showCame(); }
+    }, 60);
+  }
   function pick(name, nav) {
     if (CARD && name !== CARD) { cardSay({ open: name }); return; }
+    CAME = CAME_NEXT; if (window.FMEQB && FMEQB.came) FMEQB.came(null);
     if (LHL && LHL.n !== name) LHL = null;          // another item: the Discord link's highlight is done
     earnNudge(1);
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
@@ -5826,6 +5868,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     li.appendChild(el("span", "lq", whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)));
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
+    if (buy && came(i, x)) { li.className += " came"; shop.appendChild(el("small", "camet", "This deal")); }
     li.appendChild(shop);
     var wh = el("div", "lwhere");
     if (x.chat) wh.appendChild(el("small", "unk", buyWhere(x)));
@@ -6090,6 +6133,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu(stk));
     ip.appendChild(wt);
     buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
+    // the shop of the deal that was pressed comes first, until the visitor picks another order
+    if (CAME && BUYSORT === "seen") buyRows = buyRows.filter(function (x) { return came(i, x); }).concat(buyRows.filter(function (x) { return !came(i, x); }));
     ip.appendChild(listHead("buy", stk));
     var ls = el("div", "list lbuy" + (stk ? "" : " nostk"));
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
@@ -6098,6 +6143,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!cleanTyp(i) && cheap && buyRows.indexOf(cheap) >= 0) cheapest = cheap;
     buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
     linkNote(i, ls, buyRows, false);
+    // sold or gone since the list was drawn: said, never another shop passed off as the deal. It names no shop and no price
+    if (CAME && CAME.item === i.item && !buyRows.some(function (x) { return came(i, x); })) { var cg = el("div", "li dealgone camegone"); cg.appendChild(el("small", null, CAME_GONE + (buyRows.length ? CAME_REST : ""))); ls.insertBefore(cg, ls.firstChild); }
     if (!buyRows.length) { var e0 = el("div", "li"); e0.appendChild(el("small", null, "None up right now. Its price still counts trade chat and streams.")); ls.appendChild(e0); }
     else if (buyRows.length > 40) ls.appendChild(el("div", "li lmore", "Showing the first 40 of " + fmt(buyRows.length) + ". Sort by another column to see others."));
     // Stage 5: a fresh listing far under what the item sells for is in this list but is never Cheapest now; say so, or
@@ -7168,13 +7215,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!f.hidden && !(e && (f.contains(e.target) || $("fbtn").contains(e.target)))) { f.hidden = true; $("fbtn").setAttribute("aria-expanded", "false"); }
   }
   document.addEventListener("click", function (e) {
-    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && !e.target.closest("button")) pick(tr.dataset.item);
+    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && !e.target.closest("button")) openRow(tr);
     closeMenus(e);
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { closeMenus(); hideHov(); }
     if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); return; }
-    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && e.key === "Enter") pick(tr.dataset.item);
+    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && e.key === "Enter") openRow(tr);
   });
   $("menubtn").addEventListener("click", function () { var m = $("menu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden)); });
   $("fbtn").addEventListener("click", function () {
@@ -8403,7 +8450,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "acd55791", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "12248e24", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
