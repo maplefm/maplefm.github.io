@@ -292,7 +292,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function defDay(d) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d || ""); return m ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + " " + (+m[3]) : "latest"; }
   function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
   function secs(t) { t = Math.round(t); return t < 60 ? t + "s" : Math.floor(t / 60) + "m " + (t % 60 < 10 ? "0" : "") + (t % 60) + "s"; }
-  var W = null, NOTES = null, PRICE = {}, MAPS = {}, PAGES = [], BYID = {}, MOBX = {}, EQUIP = {};
+  var W = null, NOTES = null, PRICE = {}, FIRM = {}, MAPS = {}, PAGES = [], BYID = {}, MOBX = {}, EQUIP = {};
   var SORT = "exp"; try { SORT = localStorage.getItem("fm-train-sort") || "exp"; } catch (e) {}
   // the two switches on Where to train, and the map row that is open
   var TF = { one: false, crowd: false }; try { TF = Object.assign(TF, JSON.parse(localStorage.getItem("fm-train-f") || "{}")); } catch (e) {}
@@ -353,10 +353,12 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (E > A * (1 + f)) c = Math.min(0.03, Math.max(0.02, Math.exp((A - E) / 18) * 0.03)); else { var q = E / A; c = q <= 1 - f ? 1 : q >= 1 + f ? 0 : (1 + f - q) / (2 * f); }
     return { dmg: dmg, hit: c + (1 - c) * 0.08 };
   }
-  // cheapest HP and MP right now: the lower of the NPC price and the Free Market typical, per point restored
+  // cheapest HP and MP right now: the lower of the NPC price and the Free Market typical, per point restored. A Free Market
+  // price counts here only when the board calls it firm: one Hamburger listed for 1 meso made healing free (Dec 2026)
+  function firm(r) { return r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return String(f).indexOf("Rough price") === 0; }); }
   function bestPot(kind) {
     var best = null;
-    Object.keys(W.pots).forEach(function (n) { var p = W.pots[n]; if (!p[kind] || p.pct) return; var fm = PRICE[n], price = Math.min(p.npc || 1e9, fm || 1e9); if (price >= 1e9) return; var per = price / p[kind]; if (!best || per < best.per) best = { name: n, per: per, price: price, fm: fm && fm < (p.npc || 1e9) }; });
+    Object.keys(W.pots).forEach(function (n) { var p = W.pots[n]; if (!p[kind] || p.pct) return; var fm = FIRM[n], price = Math.min(p.npc || 1e9, fm || 1e9); if (price >= 1e9) return; var per = price / p[kind]; if (!best || per < best.per) best = { name: n, per: per, price: price, fm: fm && fm < (p.npc || 1e9) }; });
     return best || { name: "Red Potion", per: 0.5, price: 50 };
   }
 
@@ -1304,7 +1306,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     // one row per monster: the game lists some spawn groups twice ("Iron Hog x12" and "Iron Hog x1")
     PAGES.forEach(function (pg) { var m = MAPS[pg], by = {}, out = []; (m.mobs || []).forEach(function (x) { if (by[x[0]]) by[x[0]][1] += x[1]; else { by[x[0]] = [x[0], x[1]]; out.push(by[x[0]]); } }); m.mobs = out; });
     W.first0 = Object.keys(W.first || {}).map(function (k) { return W.first[k]; }).sort()[0] || "";
-    ((res[2] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if (r.equip) EQUIP[r.item] = 1; } });
+    ((res[2] || {}).rows || []).forEach(function (r) { if (r && r.item && r.typ) { PRICE[r.item] = r.typ; if (firm(r)) FIRM[r.item] = r.typ; if (r.equip) EQUIP[r.item] = 1; } });
     $("credit").textContent = W.credit + " Training notes summarize what players report; potion costs are estimates.";
     var recent = PAGES.filter(function (p) { return MAPS[p].since && MAPS[p].since > W.first0 && Date.now() - Date.parse(MAPS[p].since) < 14 * 864e5; });
     $("newmaps").textContent = PAGES.length + " maps" + (recent.length ? " · new lately: " + recent.slice(0, 6).join(", ") : "") + ". Updated " + W.built + ".";
