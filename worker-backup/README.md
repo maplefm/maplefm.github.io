@@ -37,10 +37,10 @@ Going back: delete the Worker's timer (or the Worker). Stored copies stay.
 ## Recovering
 Step by step, for a person without any AI: [RECOVERY.md](RECOVERY.md). In short:
 Putting real records back is always the owner's separate decision. `tools/recover.mjs` counts first and writes only with `--apply`.
-- It removes nothing the copy doesn't have. Before it writes over anything, it seals what is there now (a player may have saved since the copy) with the same key, stores it under `accounts-backup/before/<id>/`, opens it again, and only then writes. If that fails, nothing is written. To undo: the same command with `--copy <id>`.
+- It removes nothing the copy doesn't have. Before it writes over anything, it seals what is there now (a player may have saved since the copy) with the same key, stores it under `accounts-backup/before/<id>/`, opens it again, and only then writes. If that fails, nothing is written. To undo: the same command with what it prints after `To undo`.
 - A record that changes again after that is left alone and counted. Run it again.
 - `before/` is never cleaned up by itself, the bucket lock doesn't cover it, and the hourly watch doesn't look at it.
-- One player: `recover.mjs one ACCOUNT_ID`. Their lists, quests, builds and alerts go back as the newest save, or their own devices would put the damaged ones back. Pay, claims and shop listings stay as they are now, unless `--everything` is added (the owner's decision).
+- One player: `recover.mjs one ACCOUNT_ID`. Their lists, quests, builds and alerts go back as the newest save, or their own devices would put the damaged ones back. Pay, claims and shop listings stay as they are now, unless `--everything` is added (the owner's decision). It refuses when the player wrote down trades or sell-list entries the copy doesn't have, unless `--over-newer` is added.
 - Everything: create a new store and database, name them in the config, `recover.mjs all --apply`, check, then point the site server at them. It refuses stores that already hold accounts, unless `--over-live` is added (the owner's decision).
 - The database alone, last 30 days: Cloudflare's Time Travel is quicker.
 

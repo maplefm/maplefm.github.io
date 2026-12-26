@@ -60,12 +60,12 @@ The account id is the player's Discord user id: in Discord, Settings, Advanced, 
 It puts back what a player saved: lists, quests, builds and alerts. Pay, claims, the pay-to character and shop listings stay as they are now.
 1. If another device or open page still shows the lists, the player takes a picture first. Then they close the site everywhere. Wait two minutes: Cloudflare's store can show an older answer for a minute, and an open page could save over what is put back.
 2. Choose a copy from **before** the loss and add `--copy <copy name>` to every command below. Without it the newest copy is used, which may already lack the lists.
-3. See what would change: `node worker-backup/tools/recover.mjs one ACCOUNT_ID --copy <copy name> --key ../key.txt --config ../recover.toml`. What the player added to these lists since that copy will be replaced: say so before you go on.
-4. Put it back: the same command with `--apply`.
-5. It prints a line starting with `kept first`. Save it: the same command with that `--copy` name undoes the restore.
+3. See what would change: `node worker-backup/tools/recover.mjs one ACCOUNT_ID --copy <copy name> --key ../key.txt --config ../recover.toml`. A line `written down or changed by the player since this copy` counts their own trades and sell-list entries that the copy doesn't have. Without that line none would go.
+4. Put it back: the same command with `--apply`. It refuses, and writes nothing, when that line showed. Then ask the player: a later copy may have both, or they write the entries down and you add `--over-newer`.
+5. It prints a line starting with `kept first`. Save it: the same command with what it names after `To undo` takes the restore back.
 6. Wait two minutes, then ask the player to open the site and look.
 
-A line `left as it is now, although the copy differs` names what was not touched, for example a claim paid since. That is right. `--everything` puts those back too: a paid claim would read unpaid again. Only when the account itself is gone, and only after the owner has compared every claim with what was really sent.
+A line `left as it is now, although the copy differs` names what was not touched, for example a claim paid since. That is right. `--everything` puts those back too: a paid claim would read unpaid again. Only when the account itself is gone, and only after the owner has compared every claim with what was really sent. Undoing that needs `--everything` as well.
 
 `changed again meanwhile and left alone` above 0 means the player saved during the restore. Run it again.
 

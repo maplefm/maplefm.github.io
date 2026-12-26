@@ -6,7 +6,7 @@ import { fakeEnv, fill, A, trades, ODD } from "./backup-fake.mjs";
 import { tick } from "../worker-backup/src/index.js";
 import worker from "../worker-backup/src/index.js";
 import { makeRecoveryKey, unlock, pubOf, fingerprint } from "../worker-backup/src/seal.js";
-import { leftOut, openCopy, testKey, putBack, oneAccount, savedLists, sealKept } from "../worker-backup/src/open.js";
+import { leftOut, newer as since, openCopy, testKey, putBack, oneAccount, savedLists, sealKept } from "../worker-backup/src/open.js";
 import { toDelete, makeId, idTime, V1, STATUS, stored } from "../worker-backup/src/copy.js";
 import { RECOVERY_PUBLIC_KEY } from "../worker-backup/src/key.js";
 import { keyKind, tableKind } from "../worker-backup/src/kinds.js";
@@ -75,6 +75,14 @@ ok("a save that lands while a restore is running is left alone and counted", e.e
   s.prepare("UPDATE claims SET status = 'paid' WHERE acct = ?").run(id); s.exec("UPDATE market_listings SET status = 'sold' WHERE id = 'LX'"); await z.env.ACCOUNTS.put("acct:" + id, named); await z.env.ACCOUNTS.put("settings:" + id, "{}");
   const q = await putBack(l.lists, z.env, { now: T0, apply: true, keep: async () => {} }); ok("one player's lists go back alone: a paid claim stays paid, a sold listing sold, a corrected pay name corrected", q.wrote > 0 && z.env.ACCOUNTS.m.get("settings:" + id).v !== "{}" && s.prepare("SELECT status FROM claims WHERE acct = ?").get(id).status === "paid" && z.env.ACCOUNTS.m.get("acct:" + id).v === named && s.prepare("SELECT status FROM market_listings WHERE id = 'LX'").get().status === "sold", q);
   ok("  and what was left alone is named, nothing is dropped in silence", [...l.rest.keys()].sort().join() === "acct:,claims,market_listings,paylog" && l.lists.length + [...l.rest.values()].flat().length === mine.length, [...l.rest.keys()]); }
+// a trade written down after the copy, in one store only; a sale noted on an old one; and a list that only lost entries
+{ const kv = (t, s = []) => ({ k: "settings:" + A(1), v: JSON.stringify({ settings: { "fm-trades": JSON.stringify(t), "fm-sell": JSON.stringify(s), "fm-night": "1" }, updated: 1 }) }), db = (t) => ({ t: "settings", row: { id: A(1), updated: 1, body: JSON.stringify({ "fm-trades": JSON.stringify(t) }) } }), a = { id: "a", p: 1 }, b = { id: "b", p: 2 }, c = { id: "c", p: 3 }, was = [kv([a, b], [{ i: "x" }]), db([a, b])];
+  ok("what the player wrote down since the copy is counted, whichever store has it", since(was, [kv([a, b, c]), db([a, b])]) === 1 && since(was, [kv([a, b]), db([a, b, c])]) === 1 && since(was, [kv([a, b, c]), db([a, b, c])]) === 1);
+  ok("  so is a sale noted on an old entry, and a new line on the sell list", since(was, [db([{ ...a, sold: 9 }, b])]) === 1 && since(was, [kv([a], [{ i: "x" }, { i: "y" }])]) === 1);
+  ok("  a list that only lost entries, is damaged or has its fields in another order counts nothing", since(was, [kv([{ p: 2, id: "b" }]), db([])]) === 0 && since(was, [{ k: "settings:" + A(1), v: "not JSON" }, { t: "settings", row: { id: A(1), body: null } }]) === 0);
+  const z = fakeEnv(r.clock); await putBack([kv([a])], z.env, { now: T0, apply: true }); let seen = null, err = ""; const now = z.env.ACCOUNTS.m.get("settings:" + A(1)).v; await putBack([kv([b])], z.env, { now: T0, show: async (x) => { seen = x; } });
+  try { await putBack([kv([b])], z.env, { now: T0, apply: true, keep: async () => { err = "kept"; }, show: async () => { throw new Error("no"); } }); } catch (e) { err += e.message; }
+  ok("  what would be written over is shown first, and a no then stops it with nothing kept or written", seen && seen.length === 1 && seen[0].v === now && err === "no" && z.env.ACCOUNTS.m.get("settings:" + A(1)).v === now, [seen, err]); }
 { const z = fakeEnv(r.clock); z.env.INBOX_DB.sq.exec("CREATE TABLE market_listings (id TEXT PRIMARY KEY, slot TEXT UNIQUE, price INTEGER); INSERT INTO market_listings VALUES ('new', 's1', 7)"); let got = []; await putBack([{ t: "market_listings", row: { id: "old", slot: "s1", price: 5 } }], z.env, { now: T0, apply: true, keep: async (x) => { got = x; } });
   ok("a row that would go because it shares another unique column is kept too", got.length === 1 && got[0].row.id === "new", got); }
 
