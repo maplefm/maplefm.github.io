@@ -11,6 +11,8 @@
 //   Q-LINK Opening a second item link within about 250 ms of the first could put the card and the address back on the
 //          first item: the first link's wait wasn't dropped when the address changed. Two quick presses
 //          of Back are checked the same way.
+//   After switching worlds the totals stayed the other world's for up to 5 minutes, and a page opened in Zenith had no
+//          "Full price history" on Windia's items.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/small-fixes.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -36,6 +38,17 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok("the scan page has no /#market link", !/href="\/#market"/.test(html), "still there");
       const m = /<a[^>]*href="([^"]+)"[^>]*>the market<\/a>/.exec(html);
       ok("\"the market\" opens the Player Market", m && m[1] === "/market.html", m && m[1]);
+    }
+    // a phone zoomed to 200% (195 px wide): every shop in an item's list shows its seller, place and button apart
+    {
+      const c = await context("phone"), p = await c.newPage(); await p.setViewportSize({ width: 195, height: 422 });
+      await p.goto("https://maplefm.gg/#item=Steely%20Throwing%20Knives", { waitUntil: "domcontentloaded" });
+      await p.waitForSelector(".ip .lbuy .li .lshop", { state: "attached", timeout: 20000 }); await p.waitForTimeout(800);
+      const r = await p.evaluate(() => [...document.querySelectorAll(".ip .lbuy .li")].filter((e) => e.offsetHeight).slice(0, 12).map((e) => {
+        const B = [".p", ".lshop", ".lwhere", ".lseen", ".lact"].map((k) => e.querySelector(k)).filter((x) => x && x.offsetHeight).map((x) => x.getBoundingClientRect()), s = e.querySelector(".lshop").getBoundingClientRect();
+        return { name: Math.round(s.width), out: B.some((b) => b.right > 196), hit: B.some((a, i) => B.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)) }; }));
+      ok("at 200% zoom an item's shop list shows every seller, nothing on top of anything", r.length > 3 && r.every((x) => x.name >= 100 && !x.out && !x.hit), JSON.stringify(r.slice(0, 3)));
+      await c.close();
     }
     // Market Close when its report can't be reached, and when there really is none
     for (const [name, how, want] of [["can't be reached", "abort", /didn't load/], ["doesn't exist yet (404)", 404, /No report yet/]]) {
@@ -169,6 +182,23 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok(dev + ": an item without sales says how to scan one", says.length === times && says.every((x) => x === "No sales seen yet. To scan a listing, open the shop with FM Watcher running."), says.join(" | "));
       ok(dev + ": no page errors on fresh links", !errs.length, errs.slice(0, 3).join(" | "));
       await c.close();
+    }
+    // after a switch the totals are those of the world on the screen, as on a page opened in it, there and back; also
+    // when their file comes late, with the switch (and a switch back) before it. An item keeps its "Full price history"
+    {
+      const total = (p) => p.evaluate(() => { const t = ["flife", "life"].map((i) => (document.getElementById(i) || {}).textContent || "").join(" "), n = (r) => { const m = r.exec(t); return m ? +m[1].replace(/,/g, "") : null; }; return { scanned: n(/([\d,]+)(?:\+[\d,]+)? listings scanned/), sale: n(/([\d,]+)(?:\+[\d,]+)? for sale now/), shops: n(/([\d,]+) shops/), since: (/since (\w{3} \d+)/i.exec(t) || [])[1] }; });
+      const near = (a, b) => a === b || Math.abs(a - b) <= b * .02, same = (a, b) => !!(a.scanned && b.scanned) && near(a.scanned, b.scanned) && a.shops === b.shops && a.since === b.since && (a.sale === null) === (b.sale === null) && near(a.sale, b.sale);
+      const start = async (w, late) => { const c = await context("desktop"); if (late) await c.route(/lifetime-public\.json/, async (r) => { await new Promise((f) => setTimeout(f, late)); await r.fallback(); }); const p = await c.newPage(); await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && !fmD().preview, null, { timeout: 60000 }); return p; };
+      const to = async (p, w, ms) => { await p.evaluate((w) => document.querySelector('#worldsw button[data-world="' + w + '"]').click(), w); await p.waitForFunction((w) => document.querySelector('#worldsw button[data-world="' + w + '"]').getAttribute("aria-pressed") === "true", w, { timeout: 30000 }); await p.waitForTimeout(ms); };
+      const [W, Z] = await Promise.all([start("Windia"), start("Zenith")]); await W.waitForTimeout(3500); const real = { Windia: await total(W), Zenith: await total(Z) };
+      ok("each world has its own totals", real.Windia.scanned > 2 * real.Zenith.scanned && real.Windia.since !== real.Zenith.since, JSON.stringify(real));
+      for (const [p, there, back] of [[W, "Zenith", "Windia"], [Z, "Windia", "Zenith"]]) {
+        await to(p, there, 0); let t = await total(p); ok("from " + back + " to " + there + ": its totals at once", same(t, real[there]), JSON.stringify([t, real[there]]));
+        await p.waitForTimeout(3500); t = await total(p); ok("from " + back + " to " + there + ": still its totals when new scans have come", same(t, real[there]), JSON.stringify([t, real[there]]));
+        if (there === "Windia") { await p.evaluate(() => { location.hash = "item=Work%20Gloves"; }); ok("opened in Zenith, then Windia: an item still links to its full price history", await p.waitForFunction(() => [...document.querySelectorAll('#ip a[href^="/item/"]')].some((e) => /Full price history/.test(e.textContent)), null, { timeout: 8000 }).then(() => true, () => false), "no link"); }
+        await to(p, back, 3500); t = await total(p); ok("and back in " + back + " its own again", same(t, real[back]), JSON.stringify([t, real[back]])); await p.context().close();
+      }
+      for (const w of ["Windia", "Zenith"]) { const o = w === "Windia" ? "Zenith" : "Windia", p = await start(w, 9000); await to(p, o, 0); if (w === "Zenith") { await to(p, w, 0); } const last = w === "Zenith" ? w : o; ok("totals that come late (" + w + "): none shown before", (await total(p)).scanned === null, JSON.stringify(await total(p))); await p.waitForFunction(() => /listings scanned/.test(document.body.textContent), null, { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(300); const t = await total(p); ok("totals that come late (" + w + ") are those of the world on the screen", same(t, real[last]), JSON.stringify([last, t, real[last]])); await p.context().close(); }
     }
     // every share picture the quest route names exists in this checkout
     {

@@ -95,6 +95,9 @@ async function use(ctx, opts) {
       if (own && fs.existsSync(path.join(__dirname, "..", own))) return r.fulfill({ status: 200, contentType: SITE_TYPE[own.split(".").pop()] || "application/octet-stream", body: fs.readFileSync(path.join(__dirname, "..", own)) });
       const e = ix.entries[k];
       const cors = { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
+      // the server's own time, asked for since Dec 23 2026 when a page opens (assets/board.js, clockAsk). It is never market
+      // data, so no pack holds it: the server would have given the time it was, which here is the pack's clock
+      if (!e && k === "https://api.maplefm.gg/data/sig") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ at: ix.at + (Date.now() - T0) }), headers: cors });
       if (!e && LATER[k] && ix.at < LATER[k]) return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not yet on the site when the pack was recorded"}', headers: cors });
       if (!e) { missed.push(k); return r.fulfill({ status: 404, contentType: "application/json", body: '{"error":"not in the fixture pack"}', headers: cors }); }
       return r.fulfill({ status: e.status, contentType: e.type, body: e.bytes ? body(ix, e) : "", headers: cors });

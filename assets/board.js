@@ -630,7 +630,8 @@
       }
       return v;
     }
-    var out = {}; Object.keys(D).forEach(function (k) { if (k !== "L" && k !== "byName") out[k] = enc(D[k], true); });
+    var out = {}; Object.keys(D).forEach(function (k) { if (k !== "L" && k !== "byName" && k !== "_scanT") out[k] = enc(D[k], true); });
+    out.scanAt = scanLast();   // when a shop was last scanned: the rows go out without the mark of those whose own time is missing (livePill)
     Object.keys(cols).forEach(function (k) { var c = cols[k]; for (var i = 0; i < n; i++) if (c[i] === undefined) c[i] = 0; });
     // a column that is mostly empty is sent as the rows that have a value: gaps between them, then the values
     Object.keys(cols).forEach(function (k) {
@@ -1053,8 +1054,15 @@
       if (ix[o2] && ix[o2].length === 1) return ix[o2][0];
       if (o2.length >= 10) { var pc = []; ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o2) === 0) pc = pc.concat(ix[x]); }); if (pc.length === 1) return pc[0]; }
     }
-    // the start of exactly one real name ("lron Hog's Metal")
+    // the start of exactly one real name ("lron Hog's Metal"), but not when only a letter or two of the last word is
+    // left and several real items share the words before it: "Brown Hard Leather F" was a pair of Pants (P read
+    // as F), and F only fits Top because t and f look alike (Dec 25 2026). Kept as cut off instead.
+    var wl = k.split(" "), lw = wl[wl.length - 1];
+    if (wl.length > 1 && lw.length <= 2) { var o4 = ocrKey(wl.slice(0, -1).join(" ")), sh = 0; if (o4.length >= 6) ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o4) === 0) sh += ix[x].length; }); if (sh > 1) return ""; }
     if (o.length >= 10) { var pc2 = []; ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o) === 0 && x !== o) pc2 = pc2.concat(ix[x]); }); if (pc2.length === 1) return pc2[0]; }
+    // the same for a last word of three letters that is no real ending: "Brown Hard Leather Fan" (Pants, P read as F) is
+    // two letters from "...Top" and three from "...Pants", so the nearest name would be the wrong one. Not guessed.
+    if (wl.length > 1 && lw.length <= 3) { var o5 = ocrKey(wl.slice(0, -1).join(" ")), sh5 = 0; if (o5.length >= 6) ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o5) === 0) sh5 += ix[x].length; }); if (sh5 > 1) return ""; }
     var mx = o.length >= 14 ? 2 : 1, best = [], bd = mx + 1, cp = caps(k.toUpperCase() === k ? k : String(k));
     ix.__keys.forEach(function (x) {
       if (x === "__keys" || Math.abs(x.length - o.length) > mx) return;
@@ -1068,7 +1076,9 @@
   // hour, so a name's place can still change as more spellings of it come in.
   var CNC = { cl: {}, out: {}, db: -1, at: 0 }, NAMES_IN = null;
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
-  var CLEANV = 8;   // 8: real item names kept as they are; names worked out again when the item list grows (Dec 24 2026)
+  var CLEANV = 10;  // 10: nor a misread last word of three letters (Dec 25 2026)
+                      // 9: a last word cut to a letter or two is never guessed when several items share the rest (Dec 25 2026)
+                    // 8: real item names kept as they are; names worked out again when the item list grows (Dec 24 2026)
                     // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
                     // 7: names settled while the list held id 0 stand-ins for Zelya’s statues are worked out again (Dec 11 2026)
   window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV, db: CNC.db, made: CNC.at }; };
@@ -3016,7 +3026,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         $("empty").hidden = false; $("count").textContent = "Showing 0 of " + fmt(D.list.length) + " items"; return;
       }
     }
-    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : ALTW ? "No " + WORLD + " prices yet" : "No prices yet")); $("empty").appendChild(document.createTextNode(D.list.length ? "Clear the search, pick another category or class, or open Filters." : ALTW ? " " + WORLD + " is new. Prices show here as players scan its Free Market." : "Waiting for the first scan.")); }
+    if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : "")); $("empty").appendChild(el("span", null, D.list.length ? "Clear the search, pick another category or class, or open Filters." : "")); if (!D.list.length) noneSay(); }
     $("count").textContent = "Showing " + shown.length + " of " + D.list.length + " items";
     fitBoard();
     document.querySelectorAll("thead button[data-k]").forEach(function (b) { if (b.dataset.k === state.sortK) b.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else b.removeAttribute("aria-sort"); });
@@ -3446,9 +3456,10 @@ function holdNote(seen, post, bits, t, open, rec) {
       var wtd = el("td", "mg-where"); wtd.appendChild(el("b", null, d.s || "")); if (px.c || px.r) wtd.appendChild(pinBtn(px)); else if (d.where) wtd.appendChild(el("small", null, " " + d.where));
       tr.appendChild(wtd);
       tr.appendChild(el("td", "n", ago(d.t * 1000)));
+      tr._deal = { item: d.item, eq: !!(D && D.byName[d.item] && D.byName[d.item].equip), p: px.u, c: px.c || 0, r: px.r || "", s: sname(px) };
       var nw = megaNow(d); tr.appendChild(el("td", nw[1], nw[0]));
       tr.addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".pin, .pinpop")) return; pick(d.item); });
-      tr.addEventListener("keydown", function (e) { if (e.key === "Enter") pick(d.item); });
+      tr.addEventListener("keydown", function (e) { if (e.key === "Enter") pick(d.item); });   // the page's own row handler follows with openRow
       tb.appendChild(tr);
     });
   }
@@ -3479,6 +3490,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var tc = el("td"); tc.appendChild(money(d.typ)); tr.appendChild(tc);
       var gc = el("td"); gc.appendChild(money(d.gap)); tr.appendChild(gc);
       var wc = el("td"); wc.style.textAlign = "left"; wc.appendChild(el("b", null, d.s)); var bl = d.l || (d.roll && d.roll.r ? d.roll : i.bestL), wh = bl ? where(bl) : ""; if (wh) { wc.appendChild(el("br")); wc.appendChild(el("small", null, wh)); }
+      if (bl) tr._deal = { item: i.item, eq: !!i.equip, p: d.u, c: bl.c || 0, r: bl.r || "", s: sname(bl) };
       if (bl && bl.stream) { wc.appendChild(el("br")); var ss = el("small"); ss.appendChild(streamLink(bl)); wc.appendChild(ss); } tr.appendChild(wc);
       tr.appendChild(el("td", null, ago(pubT(d))));
       if (lst && lst.s) tipAttach(tr, lst, i.item);   // a deal is one listing: hover it for the item as the game shows it
@@ -4941,8 +4953,48 @@ function holdNote(seen, post, bits, t, open, rec) {
 
   // ---------- item panel
   var PICK_COPY = false;
+  // A row that stands for one deal opens the item on that very shop: first in the list, marked and on the screen (Dec 25
+  // 2026: a deal at 110 opened on a shop asking 250). CAME = that deal, until another item is opened
+  var CAME = null, CAME_NEXT = null, CAME_GONE = "This deal isn't up any more, or wasn't seen again.", CAME_REST = " Here are the others.";
+  function came(i, x) { return !!CAME && CAME.item === i.item && x.u === CAME.p && (x.c || 0) === CAME.c && (x.r || "") === CAME.r && sname(x) === CAME.s; }
+  function openRow(tr) {
+    CAME_NEXT = tr._deal || null; try { pick(tr.dataset.item); } finally { CAME_NEXT = null; }
+    if (CAME) { if (CAME.eq) openCopy(CAME); else showCame(); }
+  }
+  // the whole of that shop is on the screen when the item opens, also on a short phone: move only as far as it takes, and
+  // never again once the visitor has touched the page
+  function showCame() {
+    var c = $("side"), hand = false, stop = function () { hand = true; }, EV = ["wheel", "touchstart", "pointerdown", "keydown"], go = function () {
+      var e = document.querySelector("#ip .came, #ip .b2-came, #ip .camegone"); if (!e || hand) return;
+      // the list scrolls by itself inside the window, so each box is put right in turn: down to that shop, or back up to it
+      // when what stands above got shorter while it was drawn
+      var put = function (box, top) { var r = e.getBoundingClientRect(), b = box.getBoundingClientRect().top, low = Math.ceil(r.bottom + 12 - b - box.clientHeight), up = Math.floor(r.top - 12 - Math.max(b, top)); if (up < 0 && box.scrollTop > 0) box.scrollTop += up; else if (low > 0 && box.scrollHeight > box.clientHeight) box.scrollTop += Math.min(low, Math.max(0, up)); };
+      var l = e.closest(".list"), h = c.querySelector(".wtitle"); if (l) put(l, -1e4); put(c, h ? h.getBoundingClientRect().bottom : -1e4);
+    };
+    EV.forEach(function (k) { window.addEventListener(k, stop, { capture: true, passive: true }); });
+    requestAnimationFrame(go); [200, 450, 900].forEach(function (t) { setTimeout(go, t); });   // the window is still sliding in, and its heading can grow by a line
+    setTimeout(function () { go(); EV.forEach(function (k) { window.removeEventListener(k, stop, { capture: true }); }); }, 1500);
+  }
+  // equipment: the row of that copy's stats is opened, so its shop is in the list beside it
+  function openCopy(r) {
+    var n = 0, num = function (x) { return String(x).replace(/\D/g, ""); }, mine = function (c) { return c.u === r.p && num(c.ch || 0) === num(r.c) && num(c.room || "") === num(r.r); };
+    // asked again at every redraw: a shop can sell out while the item is open
+    var gone = function () { var i = D && D.byName[r.item]; var L = (i && i.buy || []).filter(function (x) { return x.st !== "gone" && x.st !== "sold"; }); return L.some(function (x) { return came(i, x); }) ? "" : CAME_GONE + (L.length ? CAME_REST : ""); };
+    var t = setInterval(function () {
+      if (n++ > 100 || CAME !== r || state.sel !== r.item) return clearInterval(t); var B = window.FMEQB, m = B && B.current(), R = m && m.name === r.item && B.rows(); if (!R || !document.querySelector("#ip [data-row]")) return;
+      B.came({ item: r.item, is: mine, gone: gone }); if (gone()) { clearInterval(t); return renderItem(); }
+      var w = R.filter(function (o) { return o.asks.some(mine); })[0];
+      // the card opens on clean copies: a deal with used slots is on the list of every copy
+      if (!w && B.state().cond !== "any") { var any = document.querySelector('#ip [data-cond="any"]'); if (any) return any.click(); }
+      if (!w) return clearInterval(t);
+      var find = function () { return [].filter.call(document.querySelectorAll("#ip [data-row]"), function (e) { return e.getAttribute("data-row") === w.k; })[0]; }, e = find();
+      if (!e) { var all = document.querySelector('#ip [data-act="rows"]'); if (all) all.click(); e = find(); }
+      if (e) { clearInterval(t); if (B.state().sel === w.k) e.click(); e = find(); if (e) e.click(); e = find(); if (e && matchMedia("(max-width: 999px)").matches) e.scrollIntoView({ block: "center" }); showCame(); }
+    }, 60);
+  }
   function pick(name, nav) {
     if (CARD && name !== CARD) { cardSay({ open: name }); return; }
+    CAME = CAME_NEXT; if (window.FMEQB && FMEQB.came) FMEQB.came(null);
     if (LHL && LHL.n !== name) LHL = null;          // another item: the Discord link's highlight is done
     earnNudge(1);
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
@@ -5826,6 +5878,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     li.appendChild(el("span", "lq", whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)));
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
+    if (buy && came(i, x)) { li.className += " came"; shop.appendChild(el("small", "camet", "This deal")); }
     li.appendChild(shop);
     var wh = el("div", "lwhere");
     if (x.chat) wh.appendChild(el("small", "unk", buyWhere(x)));
@@ -6090,6 +6143,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu(stk));
     ip.appendChild(wt);
     buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
+    // the shop of the deal that was pressed comes first, until the visitor picks another order
+    if (CAME && BUYSORT === "seen") buyRows = buyRows.filter(function (x) { return came(i, x); }).concat(buyRows.filter(function (x) { return !came(i, x); }));
     ip.appendChild(listHead("buy", stk));
     var ls = el("div", "list lbuy" + (stk ? "" : " nostk"));
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
@@ -6098,6 +6153,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!cleanTyp(i) && cheap && buyRows.indexOf(cheap) >= 0) cheapest = cheap;
     buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
     linkNote(i, ls, buyRows, false);
+    // sold or gone since the list was drawn: said, never another shop passed off as the deal. It names no shop and no price
+    if (CAME && CAME.item === i.item && !buyRows.some(function (x) { return came(i, x); })) { var cg = el("div", "li dealgone camegone"); cg.appendChild(el("small", null, CAME_GONE + (buyRows.length ? CAME_REST : ""))); ls.insertBefore(cg, ls.firstChild); }
     if (!buyRows.length) { var e0 = el("div", "li"); e0.appendChild(el("small", null, "None up right now. Its price still counts trade chat and streams.")); ls.appendChild(e0); }
     else if (buyRows.length > 40) ls.appendChild(el("div", "li lmore", "Showing the first 40 of " + fmt(buyRows.length) + ". Sort by another column to see others."));
     // Stage 5: a fresh listing far under what the item sells for is in this list but is never Cheapest now; say so, or
@@ -7090,7 +7147,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
     var who = (D.whoAll || []).map(function (w) { return { name: w.name, rank: w.rank, sales: w.sales, week: w.week, rows: w.rows, shopsN: w.shopsN, daysN: w.daysN, stream: w.stream, club: w.club }; });
     var big = D.sales.slice().sort(function (a, b) { return b.p - a.p; })[0];
-    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
+    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0, scan: scanLast() }, hw: hoverWanted() };
   }
   function saveSummary() {
     if (!D || D.preview || !D.list.length) return;
@@ -7107,8 +7164,10 @@ function holdNote(seen, post, bits, t, open, rec) {
     return { list: sm.rows, byName: byName, L: [], sales: [], active: [], latest: sm.at, who: who.slice(0, 10), whoAll: who, spotN: 0, preview: true, at: sm.at, kpi: sm.kpi || null };
   }
   function loadPreview() { return ALTW ? null : previewFrom(loadLS("fm-summary", null)); }   // the saved copy is Windia's
+  var PREV_ASKED = false;   // the same file says which items have a page of their own ("Full price history" in the item window)
   function remotePreview() {
     if (ALTW) return Promise.resolve();                   // Windia's prices: never shown as another world's
+    PREV_ASKED = true;
     var local = loadLS("fm-summary", null), lat = local && local.at || 0;
     return fetch(LIVE + "data/summary-public.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (sm) {
       if (sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
@@ -7147,18 +7206,84 @@ function holdNote(seen, post, bits, t, open, rec) {
     var run = function () { AFTER_P = 0; if (!D) return; renderBoard(); renderTicker(); if (RANKS && armed) seenTiers(); if ($("ranks").open) renderRanks(); renderActivity(); renderDrawer(); };
     AFTER_P = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 700 }) : setTimeout(run, 60);
   }
+  // What time it is by the price server, never by this device alone: a computer whose clock runs behind would call an hour
+  // old scan new (owner, Dec 23 2026). Every answer that carries the server's time sets it. An answer kept for some seconds
+  // on the way can only be behind, so the furthest one counts. 0 = no answer yet
+  var CLK = null;
+  function clockSet(at) {
+    var d = Date.now(), p = performance.now(); if (!(at > 1.7e12)) return;
+    var up = Math.max(CLK ? CLK.up : -Infinity, at - p), first = !CLK; CLK = { up: up, off: up + p - d };
+    if (first) { Object.keys(WBOARD).forEach(function (w) { if (WBOARD[w]) WBOARD[w]._scanT = null; }); if (D) D._scanT = null; livePill(); }
+  }
+  // counted on by both clocks, and the later one is right: one of them stands still while a computer sleeps, the other jumps
+  // when somebody sets the time
+  function clock() { return ENGINE ? Date.now() : CLK ? Math.round(Math.max(CLK.up + performance.now(), CLK.off + Date.now())) : 0; }
+  // The newest time a shop was scanned, for the world on screen. Trade chat, stream rows and the hourly test scan are not
+  // shop scans, a time in the future is a misread, and when a board was built says nothing about when anyone scanned
+  // (owner, Dec 23 2026). 0 = not known. The full board is walked once; new scans move it on (freshApply).
+  function shopRow(l) { return !l.chat && !l.stream && l.tx !== false && (l.raw || l.i) !== "Club FM test item"; }
+  function scanLast() {
+    if (!D) return 0; if (D._scanT != null) return Math.max(D._scanT, D._scanF || 0);
+    var t = 0, top = (clock() || Date.now()) + 12e4, L = D.L;
+    // the quick first board carries it as "scan". Its older "last" counts trade chat too, so a copy without "scan" is not known
+    if (D.preview || !L) { t = D.kpi && +D.kpi.scan || 0; return t <= top ? t : 0; }
+    if (D.scanAt > 0 && D.scanAt <= top) t = D.scanAt;   // worked out by the price job, which still knows the rows without a time of their own
+    else for (var k = 0; k < L.length; k++) if (L[k].t > t && L[k].t <= top && shopRow(L[k])) t = L[k].t;
+    D._scanT = t; return Math.max(t, D._scanF || 0);
+  }
+  // prices read from a stream in the last half hour, while no shop was scanned
+  function streamNew(now) { var L = D && !D.preview && D.L || []; for (var k = L.length - 1; k >= 0; k--) if (L[k].stream && !L[k].chat && now - L[k].t < 30 * 6e4 && L[k].t <= now + 12e4) return true; return false; }
+  function longAgo(ms) {
+    var m = Math.floor(ms / 6e4), say = function (n, w) { return n + " " + w + (n === 1 ? "" : "s") + " ago"; };
+    return m < 1 ? "less than a minute ago" : m < 60 ? say(m, "minute") : m < 48 * 60 ? say(Math.floor(m / 60), "hour") : say(Math.floor(m / 1440), "day");
+  }
+  var WWAIT = false;   // another world was picked and its board is still on the way: what is known about this one says nothing about it
+  var PILLT = 0, CHECKT = 0;   // CHECKT: the page or a world came back just now, and the server is being asked for newer scans
+  // Live: the newest shop scan is under 30 minutes old. Delayed: it is older, and that is what the server says now. Loading:
+  // not known yet, or known only from an older answer, or the time itself isn't known. No prices: the server answered and
+  // has none, never a failed download (owner, Dec 23 2026). The age is said on hover, and by a tap or Enter (pillTip): only
+  // what was seen, never that anyone is scanning now
+  // No prices at all for the world on screen (owner, Dec 24 2026). A server that can't reach its own store answers with an
+  // empty list too, so that alone never means the world has none yet: only when the server also says that no finished board
+  // was ever made for it. Otherwise they are missing right now, and the last board that did arrive says when that was
+  var LASTUP = {};   // world -> { at: when its last finished board was made, none: the server knows of none }
+  function lastUp(w, at) { var u = LASTUP[w] || (LASTUP[w] = { at: 0, none: false }); if (at > 1.7e12) u.at = Math.max(u.at, at); else if (at === 0) u.none = true; livePill(); }
+  function neverHad() { var u = LASTUP[WORLD]; return !!u && u.none && !u.at && !(LIFE && LIFE.items > 0); }
+  function lastUpSay() { var u = LASTUP[WORLD], now = clock(); return u && u.at && now ? " Last successful update: " + longAgo(Math.max(0, now - u.at)) + "." : ""; }
+  function noneSay() {
+    var e = $("empty"), b = e.firstChild, x = e.lastChild; if (!D || D.list.length || D.preview || !b || b === x || b.tagName !== "STRONG" || x.tagName !== "SPAN") return;
+    var h = neverHad() ? "No " + WORLD + " prices yet" : "No " + WORLD + " prices right now", t = neverHad() ? "Prices show here as players scan its Free Market." : "This page tries again every minute." + lastUpSay();
+    if (b.textContent !== h) b.textContent = h; if (x.textContent !== t) x.textContent = t;
+  }
   function livePill() {
-    if (!D) return;
-    // Live while the newest scan is under 30 minutes old (green), Delayed after that (yellow); the age is in the tooltip
-    // (owner's header, Nov 28 2026)
-    var lastT = D.preview ? D.at || 0 : (Lstat() || {}).lastT || 0;
-    var stale = !lastT || Date.now() - lastT > 30 * 6e4;
-    $("livepill").classList.toggle("stale", stale);
-    // the quick first board (preview) may not carry a time yet: it stays "Loading" instead of flashing "No scans yet",
-    // which was wide enough to wrap the header and shift the whole page (CLS 1.1 on desktop, Nov 29 2026)
-    if (!lastT && D.preview) return;
-    $("livetxt").textContent = !lastT ? "No scans yet" : stale ? "Delayed" : "Live";
-    $("livepill").title = lastT ? (stale ? "No new scans in the last 30 minutes. " : "Players are scanning now. ") + "Newest scan " + ago(lastT) + "." : "No scans yet";
+    var real = clock(), dev = Date.now(), got = !!D && D.list.length > 0 && !WWAIT, t = got ? scanLast() : 0;
+    // without the server's time, only the board's own is certain: it is at least that late
+    var now = real || (got ? Math.max(D.preview ? D.at || 0 : 0, D.snapAt || 0) : 0), old = !!t && now - t >= 30 * 6e4, live = !!t && !!real && !old;
+    var since = !got ? 0 : D._heard ? dev - D._heard : (real || dev) - (D.preview ? D.at : D.snapAt || 0);   // since the server last said how things are
+    var heard = !got ? 0 : D.preview ? since < 15 * 6e4 : !D.snap ? !!(D.engine || bundleOk) : since < 12e4 || dev - CHECKT > 8e3;
+    var cut = got && !!D.snap && !hasRaw() && since >= 12e4;   // the connection went: the page can't say that nobody scanned
+    var none = !!D && !D.preview && !D.list.length && !WWAIT && !!(D.snap || D.engine || bundleOk), late = !WWAIT && performance.now() > 1e4;
+    var say = live ? "Live" : old && heard ? "Delayed" : none ? "No prices" : "Loading", age = t && (real || old) ? "Newest shop scan in " + WORLD + ": " + (real ? "" : "at least ") + longAgo(now - t) + "." : "";
+    var why = live ? age : say === "Delayed" ? (cut ? "This page can't reach the newest scans right now. " : "No new shop scans in the last 30 minutes. ") + age + (!cut && streamNew(now) ? " Prices read from streams are newer. This sign counts shop scans only." : "")
+      : none ? (neverHad() ? "There are no prices for " + WORLD + " yet." : "No prices for " + WORLD + " right now. The page tries again every minute." + lastUpSay())
+      : age ? "Looking for newer scans. " + age : got && late ? (t ? "This page can't check the time with the price server, so it can't say how old the newest scan is." : "The time of the newest scan isn't known yet.") : late ? "Prices didn't load. The page tries again every minute." + lastUpSay() : "Prices are loading.";
+    var b = $("livepill"), x = $("livetxt"), tip = $("livetip"); b.classList.toggle("stale", !live); noneSay();
+    if (x.textContent !== say) x.textContent = say; if (b.title !== why) b.title = why; if (!tip.hidden && tip.textContent !== why) tip.textContent = why;
+    clearTimeout(PILLT); if (live) PILLT = setTimeout(livePill, Math.max(50, t + 30 * 6e4 - now + 20));   // it turns on the minute, not at the next look
+  }
+  // the server's time, asked for once when the page opens and again until it is known; after that each look for new scans brings it
+  function clockAsk() { if (CLK || CARD || document.hidden) return; fetch(ACCT + "/data/sig", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) clockSet(+j.at); }).catch(function () {}); }
+  function pillCheck() { CHECKT = Date.now(); livePill(); setTimeout(livePill, 8100); }
+  function pillHeard(ok) { CHECKT = 0; if (ok && D) D._heard = Date.now(); livePill(); }
+  function pillTip(on) { var b = $("livepill"), tip = $("livetip"); if (on === !tip.hidden) return; tip.hidden = !on; b.setAttribute("aria-expanded", on); if (on) { livePill(); tip.textContent = b.title; } }
+  if (!ENGINE) {
+    $("livepill").addEventListener("click", function () { pillTip($("livetip").hidden); });
+    $("livepill").addEventListener("blur", function () { pillTip(false); });
+    document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest("#livepill, #livetip")) pillTip(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") pillTip(false); });
+    // a page left open says so too when the scans stop or the connection goes: this needs no new prices to arrive
+    setInterval(function () { livePill(); clockAsk(); }, 3e4); setTimeout(livePill, 10100); livePill(); clockAsk();
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { pillCheck(); clockAsk(); } }); window.addEventListener("pageshow", function (e) { if (e.persisted) pillCheck(); });
   }
 
   // ---------- events
@@ -7168,13 +7293,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!f.hidden && !(e && (f.contains(e.target) || $("fbtn").contains(e.target)))) { f.hidden = true; $("fbtn").setAttribute("aria-expanded", "false"); }
   }
   document.addEventListener("click", function (e) {
-    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && !e.target.closest("button")) pick(tr.dataset.item);
+    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && !e.target.closest("button")) openRow(tr);
     closeMenus(e);
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") { closeMenus(); hideHov(); }
     if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); return; }
-    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && e.key === "Enter") pick(tr.dataset.item);
+    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && e.key === "Enter") openRow(tr);
   });
   $("menubtn").addEventListener("click", function () { var m = $("menu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden)); });
   $("fbtn").addEventListener("click", function () {
@@ -8046,9 +8171,17 @@ function holdNote(seen, post, bits, t, open, rec) {
     var early = window.__lifeP; window.__lifeP = null;
     (early || getRaw("data/lifetime-public.json")).then(function (j) {
       // each world has its own totals (Zenith's count from Nov 28 2026); no totals for a world means no lifetime line
-      if (j && ALTW) j = WORLD === "Zenith" ? j.zenith : null;
-      if (j && j.listings > 0) { LIFE = j; LIVE_ADD.life = 0; LIVE_ADD.lifeBase = j.listings; renderStats(); }
+      if (j) { LIFE_ALL = j; j = lifeOf(); }
+      if (j) { LIFE = j; LIVE_ADD.life = 0; LIVE_ADD.lifeBase = j.listings; renderStats(); }
     });
+  }
+  function lifeOf() { var j = LIFE_ALL; if (j && ALTW) j = WORLD === "Zenith" ? j.zenith : null; return j && j.listings > 0 ? j : null; }
+  // Another world: its own totals from the file already here, and its own running counters. A counter never goes below
+  // the number it already showed, so with one set for both worlds Zenith kept Windia's numbers (Dec 25 2026)
+  var WCOUNT = {};
+  function lifeWorld(left) {
+    WCOUNT[left] = [LIVE_ADD, STATSHOWN, STATBASE]; var c = WCOUNT[WORLD] || [{ life: 0, lifeBase: 0, active: 0, board: null }, {}, {}];
+    LIVE_ADD = c[0]; STATSHOWN = c[1]; STATBASE = c[2]; STATPILL = {}; LIFE = lifeOf();
   }
   // Live counters (owner, Nov 30 2026): listings scanned and for sale now roll up as fresh scans land, between the
   // 5-minute reloads of the real totals. A new listing from the fast lane adds one to each; the next real totals
@@ -8064,7 +8197,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     requestAnimationFrame(step);
     var old = STATPILL[key]; STATPILL[key] = { n: (old && old.until > Date.now() ? old.n : 0) + (to - from), until: Date.now() + 3000 };
   }
-  var LIFE = null;
+  var LIFE = null, LIFE_ALL = null;   // LIFE_ALL: the file, with every world's totals
   function lifeMd(d) { var t = Date.parse(d + "T12:00:00Z"); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
   // the stats line under Popular now: the two numbers people look for first (listings scanned, for sale now) larger,
   // everything else in one quiet line (lifetime totals from tools/lifetime.py, the board's own counts)
@@ -8125,7 +8258,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var now = Date.now(), pick = null, kind = "";
     // the newest shop scan: scans landing after the maintenance started mean the game is back up, even when Nexon's
     // notice still says scheduled (they rarely update it)
-    var lastScan = (D && ((!D.preview && (Lstat() || {}).lastT) || (D.kpi && D.kpi.last))) || 0;
+    var lastScan = scanLast() || (D && D.kpi && D.kpi.last) || 0;
     MAINT.notices.forEach(function (n) {
       var a = n.start ? Date.parse(n.start) : 0, b = n.end ? Date.parse(n.end) : 0;
       var back = a && lastScan > a + 20 * 6e4 && (!b || lastScan > b - H);
@@ -8181,6 +8314,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var cacheP = BUNDLE ? Promise.resolve() : bundleCached();   // the browser's saved copy is read while the stamp is fetched
     // the server's stamp of the newest upload: changes within seconds of a watcher publishing
     return fetch(ACCT + "/data/sig", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (sig) {
+      if (sig) clockSet(+sig.at);   // the server's time comes with it (livePill)
       if (sig && sig.v) return sig.v;
       return fetch(LIVE + "data/live.sig?t=" + Math.floor(Date.now() / 6e4), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (s2) { return s2 && s2.at || 0; });
     }).then(function (at) {
@@ -8204,8 +8338,10 @@ function holdNote(seen, post, bits, t, open, rec) {
         return r.ok ? r.json() : null;
       }).then(function (b) {
         mark("liveJson");
+        // an empty answer isn't kept: it can come from a server that can't reach its own store, and the next minute's look asks afresh
+        if (b && first && !Object.keys(b).some(function (k) { return (b[k] || []).length; })) { bundleOk = true; MEMBER = true; $("gate").hidden = true; return b; }
         if (b && first) {
-          BUNDLE = b; bundleFull = 0; bundleAt = at; MEMBER = true; $("gate").hidden = true;
+          BUNDLE = b; bundleFull = 0; bundleAt = at; bundleOk = true; MEMBER = true; $("gate").hidden = true;
           setTimeout(function () { bundleAt = -1; poll(); }, 2500);
           return BUNDLE;
         }
@@ -8228,7 +8364,7 @@ function holdNote(seen, post, bits, t, open, rec) {
             });
             BUNDLE = nb;
           } else { BUNDLE = b; bundleFull = Date.now(); }
-          bundleAt = at; MEMBER = true; $("gate").hidden = true; bundleSave();
+          bundleAt = at; bundleOk = true; MEMBER = true; $("gate").hidden = true; bundleSave();
         }
         return BUNDLE;
       }).catch(function () { return BUNDLE; });
@@ -8236,7 +8372,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // a scanner's key as the Worker sent it before Dec 21 2026: its install tag, "fast-" + tag, "c" for chat
   function tagKeyed(bn) { return !!bn && Object.keys(bn).some(function (k) { return Array.isArray(bn[k]) && bn[k].some(function (d) { return d && /^(fast-)?[0-9a-f]{4}c?$/.test(String(d.inbox || "")); }); }); }
-  var bundleFull = 0, bundleTried = false, saveT = null;
+  var bundleFull = 0, bundleTried = false, saveT = null, bundleOk = false;   // bundleOk: the server itself answered, not only this browser's saved copy
   function idb(mode, fn) {
     return new Promise(function (ok) {
       try {
@@ -8403,7 +8539,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "acd55791", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "12248e24", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
@@ -8522,7 +8658,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // no earlier than the board and at most a minute after it (the server stamps it when the upload lands). Anything
       // else leaves things as they were, and the first refresh downloads again.
       var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
-      snapFetch(snapUrl(w)).then(function (j) { return j && Date.now() - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
+      snapFetch(snapUrl(w)).then(function (j) { return j && (clock() || Date.now()) - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
         // Stage 6: the time rule is a guess. It is wrong if two boards for one world are built within a minute (a pump
         // restart) and the status read here is the second one's: the page would then hold the older board and believe it
         // had the newest. So: when the server says which board its status is for (st.board, the board's own stamp),
@@ -8544,19 +8680,23 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
     var seq = ++WSWITCH; WBOARD[WORLD] = D;
     var apply = function (d) {
-      if (seq !== WSWITCH) return;
+      if (seq !== WSWITCH) return; WWAIT = false;
       if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
-      WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; MKT.L = null; MKT.at = 0;   // the player market is per world too
+      var left = WORLD; WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); MKT.L = null; MKT.at = 0; lifeWorld(left);   // the player market is per world too
       if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
       FRESH_KEYS = {}; FRESH_T = 0; DIRTY = false; SIDX = null; lastBuild = Date.now(); worldUi(); render(); quietDrawn(); ev("#world:" + w);
       if (cardOpen() && state.sel) renderItem();
       // Newer listings and a newer board are asked for a second later (Dec 24 2026): unpacking a board that arrived at once
       // held up a tap straight back to the other world. Switching again before that starts the second over.
-      FRESH_T = Date.now(); clearTimeout(WNEWS); WNEWS = setTimeout(function () { snapRefresh(); FRESH_T = 0; freshPoll(); }, 1000);
+      FRESH_T = Date.now(); clearTimeout(WNEWS); WNEWS = setTimeout(function () {
+        snapRefresh(); FRESH_T = 0; freshPoll();
+        // opened in another world, now in Windia: the item window gets its "Full price history" button here too
+        if (!ALTW && !PREV_ASKED) remotePreview().then(function () { if (cardOpen() && state.sel && !ALTW) renderItem(); });
+      }, 1000);
     };
     if (WBOARD[w]) { apply(WBOARD[w]); return; }
-    $("livetxt").textContent = "Loading"; $("livepill").classList.add("stale");
+    WWAIT = true; livePill();
     worldBoard(w).then(apply);
   }
   (function () {
@@ -8623,7 +8763,8 @@ function holdNote(seen, post, bits, t, open, rec) {
         // a stack read as one, the same check the full build makes (crates come in 11s)
         var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) qty = ub0.n;
         var u = set ? r.p : r.p / qty;
-        if (now - t > DAY || t > now + 120e3) return;
+        if (now - t > DAY || t > (clock() || now) + 120e3) return;
+        if (+r.t > 0 && t > scanLast()) D._scanF = t;   // only a time of its own counts
         if (i.typ >= 2000 && u < i.typ * 0.03) return;                                  // "1 for 1 mesos": a misread
         if (i.typ > 0 && u > i.typ * 1000) return;                                      // a placeholder price (111,111,111,111): the build hides these too
         var k = freshKey(r.s, name, u, set ? 1 : qty);
@@ -8661,9 +8802,6 @@ function holdNote(seen, post, bits, t, open, rec) {
       FRESH_N += added; LIVE_ADD.life += added; LIVE_ADD.active += added;
       if (added) try { renderStats(); } catch (e) {}
       D.latest = Math.max(D.latest || 0, now);
-      // the live pill reads the newest scan from Lstat, which the server's board caches for minutes: fresh rows move it
-      // at once, or a member's pill said "Updated 22m ago" while scans landed every minute (Nov 28 2026)
-      if (D._lst) { var mt = D._lst.lastT || 0; for (var q = D.L.length - 1, z = 0; q >= 0 && z < 5000; q--, z++) if (D.L[q].t > mt) mt = D.L[q].t; D._lst.lastT = mt; }
       quietRender();
       // a soft tint on the rows that just got a new listing, so an update is noticed without anything jumping
       var names = {}; touched.forEach(function (i) { names[i.item] = 1; });
@@ -8679,23 +8817,25 @@ function holdNote(seen, post, bits, t, open, rec) {
   var FRESH_T = 0;
   function freshPoll() {
     if (!D || !D.snap || hasRaw() || document.hidden || Date.now() - FRESH_T < (DEALS_ON ? 12e3 : 18e3)) return;
-    FRESH_T = Date.now();
+    FRESH_T = Date.now(); var w0 = WORLD;
     var fw = ALTW ? "world=" + WORLD.toLowerCase() : "";
     // members ask with their sign-in and get the lane without the deal hold; everyone else gets the shared, cached copy
     fetch("https://api.maplefm.gg/data/fast" + (DEALS_ON ? "?club=1" + (fw ? "&" + fw : "") : fw ? "?" + fw : ""), DEALS_ON ? { cache: "no-store", credentials: "include" } : { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && Array.isArray(j.docs)) { window.FM_FRESH = { at: Date.now(), n: freshApply(j.docs), total: FRESH_N }; }
-    }).catch(function () {});
+      if (w0 !== WORLD) return; var ok = !!(j && Array.isArray(j.docs)); if (ok) clockSet(+j.at);
+      if (ok) window.FM_FRESH = { at: Date.now(), n: freshApply(j.docs), total: FRESH_N };
+      pillHeard(ok);
+    }).catch(function () { pillHeard(false); });
   }
   setInterval(freshPoll, 5000);   // a cheap check; freshPoll itself waits 15 seconds (members) or 20 (everyone) between asks
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
-  (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
+  (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st) lastUp(w, st.error ? -1 : st.at || 0); if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
     SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
-    if (!CARD && Date.now() - d.snapAt > 90 * 6e4) { getBundle(); return; }   // stale copy: build it here instead
-    D = d; WBOARD[WORLD] = d; SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
+    if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { lastUp(WORLD, d.snapAt); getBundle(); return; }   // stale copy: build it here instead
+    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
     // the other world's board, fetched once this one is up and the page is quiet, so the switch is instant. A phone

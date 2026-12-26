@@ -7,7 +7,7 @@
  3. a published list for the same item list is reused while it is fresh, and worked out again once it is an hour old
 Run: python3 tests/names-refresh.py  (exit 1 on any failure)
 """
-import sys, os, json, time, tempfile, shutil, subprocess
+import sys, os, re, json, time, tempfile, shutil, subprocess
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 fails = []
 def ok(name, cond, note=""):
@@ -53,7 +53,7 @@ ok("the Snowman pet keeps its own price", 180000 <= (by.get("Snowman") or {}).ge
 cutn = names.get("cl", {}).get("Snowman\u2026") or {}
 ok("a cut-off \"Snowman\u2026\" stays a cut-off name, never the pet", cutn.get("cut") is True and (names.get("out", {}).get("Snowman\u2026") or {}).get("n") != "Snowman" and (by.get("Snowman") or {}).get("n") == 10,
    (cutn, names.get("out", {}).get("Snowman\u2026"), (by.get("Snowman") or {}).get("n")))
-ok("the published names say which item list and when they were worked out", names.get("db", 0) > 5000 and names.get("made", 0) > 0 and names.get("v") == 8, {k: names.get(k) for k in ("v", "db", "made")})
+ok("the published names say which item list and when they were worked out", names.get("db", 0) > 5000 and names.get("made", 0) > 0 and names.get("v") == int(re.search(r"var CLEANV = (\d+);", open(os.path.join(ROOT, "assets", "board.js")).read()).group(1)), {k: names.get(k) for k in ("v", "db", "made")})
 
 # 2 a list from before the item list knew the cape: tidied into the pet. Same rules, smaller item list
 if names:

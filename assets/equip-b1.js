@@ -11,7 +11,7 @@
 //   FMEQB.render(name, { host: element, view: "phone" | "desktop" })
 (function () {
   "use strict";
-  var REF = null, DAY = 864e5, H = 36e5, ST = null;
+  var REF = null, DAY = 864e5, H = 36e5, ST = null, CAME = null;   // CAME: the deal this card was opened from, so its shop comes first and is marked
   var LS_SORT = "fm-eq-sort";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   function fmt(n) {
@@ -185,7 +185,10 @@
     var ls = row ? row.asks.slice() : [].concat.apply([], R.map(function (o) { return o.asks; }));
     var tie = function (a, b) { var x = (a.seller || "") + "|" + (a.ch || 0) + "|" + (a.room || "") + "|" + a.id, y = (b.seller || "") + "|" + (b.ch || 0) + "|" + (b.room || "") + "|" + b.id; return x < y ? -1 : x > y ? 1 : 0; };
     ls.sort(s.sort === "recent" ? function (a, b) { return b.t - a.t || a.u - b.u || tie(a, b); } : function (a, b) { return a.u - b.u || b.t - a.t || tie(a, b); });
-    return { row: row, ls: ls };
+    // the shop of the deal that was pressed comes first, until the visitor picks another order
+    var first = CAME && CAME.item === m.name && !CAME.free ? ls.filter(CAME.is) : [];
+    if (first.length) ls = first.concat(ls.filter(function (c) { return first.indexOf(c) < 0; }));
+    return { row: row, ls: ls, first: first.length > 0 };
   }
 
   // ---------- drawing
@@ -289,13 +292,14 @@
     var showLeft = s.cond !== "clean" && (!row || ls.some(function (c) { return c.left !== ls[0].left; }));
     var items = ls.slice(0, cap).map(function (c) {
       var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
-      return '<li class="b2-shop"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
-        '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + "</span>" +
+      var hot = CAME && CAME.item === m.name && CAME.is(c);
+      return '<li class="b2-shop' + (hot ? " b2-came" : "") + '"><span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
+        '<span class="b2-wh"><b>' + where(c) + "</b>" + (c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>') + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + (hot ? '<small class="b2-camet">This deal</small>' : "") + "</span>" +
         '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span></li>";
     }).join("");
     var more = n > cap ? '<button type="button" class="b2-more" data-act="more">Show ' + (n - cap) + " more</button>" : "";
     var none = n ? "" : '<div class="b2-empty">' + (row && row.sold.length ? "None listed now. Last sold " + fmt(row.sold[0].u) + " " + ago(row.sold[0].t) + " ago." : "None listed now.") + (activeFilters(m, s).length ? ' <button type="button" class="b2-link" data-act="clear">Clear filters</button>' : "") + "</div>";
-    var count = '<div class="b2-count" role="status" aria-live="polite">' + n + (n === 1 ? " shop" : " shops") + ", " + (s.sort === "recent" ? "most recent first" : "cheapest first") + "</div>";
+    var count = '<div class="b2-count" role="status" aria-live="polite">' + n + (n === 1 ? " shop" : " shops") + ", " + (L.first && n > 1 ? "this deal first, then " : "") + (s.sort === "recent" ? "most recent" : "cheapest") + (L.first && n > 1 ? "" : " first") + "</div>";
     return '<section class="b2-shops" aria-label="Where to buy">' + title + controls(m, s, opt) + panel(m, s) + count + '<ul class="b2-list">' + items + "</ul>" + more + none + "</section>";
   }
   function draw(root, m, s, opt) {
@@ -307,7 +311,7 @@
     if (s.sel != null && !R.some(function (o) { return o.k === s.sel; })) s.sel = null;   // a filter took the chosen value away
     var famSeg = pks.length > 1 ? seg("pk", (MAINS(m) ? [["all", "All"]] : []).concat(pks.map(function (k) { return [k, SN[k]]; })), s.pk, "Stat") : "";
     var condSeg = (m.band > 0 || m.verified) ? seg("cond", [["clean", "Clean"], ["scrolled", "Scrolled"], ["any", "All"]], s.cond, "Condition") : "";
-    var left = '<div class="b2-main">' + header(m, opt) + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
+    var left = '<div class="b2-main">' + header(m, opt) + (CAME && CAME.item === m.name && CAME.gone && CAME.gone() ? '<div class="b2-empty b2-gone" role="status">' + esc(CAME.gone()) + "</div>" : "") + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
     var html = opt.view === "phone" ? left + (s.sel == null ? shops(m, s, R, opt) : "") : '<div class="b2-split">' + left + '<div class="b2-side">' + shops(m, s, R, opt) + "</div></div>";
     var fake = m.copies.some(function (c) { return c.fake; }) ? '<div class="b2-fake">\u25c7 made-up example copies for this review (values the recorded market did not have).</div>' : "";
     var focus = document.activeElement && root.contains(document.activeElement) ? focusKey(document.activeElement) : null;
@@ -326,7 +330,7 @@
 
   function bind(root, m, s, opt) {
     var redraw = function () { draw(root, m, s, opt); };
-    var setSort = function (v) { s.sort = v; try { localStorage.setItem(LS_SORT, v); } catch (e) {} s.more = false; redraw(); };
+    var setSort = function (v) { s.sort = v; if (CAME) CAME.free = true; try { localStorage.setItem(LS_SORT, v); } catch (e) {} s.more = false; redraw(); };
     root.onclick = function (e) {
       var t = e.target.closest("button, [data-row]"); if (!t || !root.contains(t)) return;
       if (t.hasAttribute("data-row")) { var k = t.getAttribute("data-row"); s.sel = s.sel === k && opt.view === "phone" ? null : k; s.more = false; return redraw(); }
@@ -372,6 +376,7 @@
 
   window.FMEQB = window.EQB = {
     current: function () { return ST && ST.m; },
+    came: function (o) { CAME = o; },
     // the item's base from the shared reference, for the board's own chips and popup (Dec 22 2026): null until the
     // reference has loaded (asking starts the load); known is false when the base isn't verified, so a stat missing
     // from a verified base is a real 0 and a stat missing from an unverified one stays unknown

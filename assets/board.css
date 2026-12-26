@@ -1581,6 +1581,13 @@ td:has(> .lgt) { white-space: nowrap; }
 /* a Discord link's listing or sale (Nov 29 2026): first in its list, a gold bar and wash that fade over 6.5 s. The
    board's redraws re-add the class with a negative delay, so the fade carries on where it was instead of restarting */
 /* Dec 5 2026: it stays lit while the card is open, labelled From Discord, after two pulses */
+/* the shop of the deal that was pressed (Dec 25 2026) */
+.li.came, .b2-shop.b2-came { background: var(--gold-soft); box-shadow: inset 5px 0 0 var(--gold); }
+:root:not([data-theme="dark"]) .li.came { --up: #0b6847; }   /* the greens stay readable on the gold */
+.li.camegone small { grid-column: 1 / -1; color: var(--ink); font-size: .84rem; font-style: normal; font-weight: 700; } .b2-empty.b2-gone { color: var(--ink); }
+/* with an item open the button "Top" would lie on its shops, and scroll the hidden list behind them */
+body.sheet .sn-top, body.bigcard .sn-top { display: none; }
+.li .lshop .camet, .b2-shop .b2-camet { display: block; width: max-content; color: var(--ink); font-size: .75rem; font-weight: 800; }
 .li.linkhit { position: relative; background: var(--gold-soft); box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold); animation: linkpulse 1.3s ease-out 2; }
 .li.linkhit::after { content: "From Discord"; position: absolute; bottom: 3px; right: 8px; font-size: .62rem; font-weight: 800; line-height: 1.5; padding: 0 8px; border-radius: 999px; background: var(--gold); color: #1b1430; pointer-events: none; }
 @media (min-width: 700px) { .li.linkhit::after { bottom: auto; right: auto; top: 3px; left: 14px; } }
@@ -1893,6 +1900,12 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .pin { min-height: 44px; }
   .hstat { gap: 8px 16px; }
 }
+/* a phone zoomed to 200%: price, place, seller, stock one under the other, then when it was seen beside Report sold. Three columns left the seller no room at all */
+@media (max-width: 280px) {
+  .ip .lbuy .li, .ip .lsales .li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "p p" "w w" "s s" "q q" "n a"; row-gap: 6px; }
+  .ip .lbuy.nostk .li, .ip .lsales.nostk .li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "p p" "w w" "s s" "n a"; }
+  .ip .li .lact { margin-top: 0; }
+}
 .ppx { all: unset; box-sizing: border-box; cursor: pointer; display: grid; place-items: center; width: 32px; height: 32px; margin-left: 2px; border-radius: 8px; font-size: 1.2rem; color: var(--muted); }
 .ppx:hover { background: var(--panel2); color: var(--ink); } .ppx:focus-visible { outline: 3px solid var(--focus); }
 .pinpop:not(.sheet) .ppx { display: none; }
@@ -1937,6 +1950,10 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 #livepill.stale { color: #7a5600; background: #fff6d6; border-color: #f0dc9a; }
 :root[data-theme="dark"] #livepill:not(.stale) { color: #8fe0b0; background: #16301f; border-color: #2a5a3b; }
 :root[data-theme="dark"] #livepill.stale { color: #f3d27a; background: #3a2f12; border-color: #6b5520; }
+/* a tap, or Enter, says how old the newest scan is */
+button#livepill { position: relative; font-family: inherit; cursor: pointer; } #livepill:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.livew { position: relative; display: inline-flex; } .livetip { text-wrap: balance; position: absolute; z-index: 45; top: calc(100% + 8px); right: 0; width: max-content; max-width: 250px; padding: 9px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: 0 8px 24px rgba(20, 12, 40, .22); font: 600 .84rem/1.4 var(--body); text-align: left; }
+@media (max-width: 820px) { .livetip { right: auto; left: 0; } } @media (pointer: coarse) { #livepill::after { content: ""; position: absolute; inset: -8px 0; } }
 
 /* speed plan (Nov 28 2026): each board cell paints on its own. Without it the browser re-grouped every row's drawing on
    each scrolled frame (1.5 s of a 3 s scroll with 1,400 rows), and scrolling got choppier the further you went */
