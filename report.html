@@ -166,7 +166,7 @@ body > .wrap{min-height:100vh;align-content:start}
   <div class="title"><h1 id="h1">Market Close</h1><p id="sub">Loading the report…</p></div>
   <div class="tabs" id="tabs" role="tablist" aria-label="Report range"></div>
   <div id="body"><div class="panel loading">Loading the report…</div></div>
-  <p class="foot">Gainers and losers compare each item's price on the day with the day before, from watcher and stream scans, for items with enough prices on both days. Spot holders and junk are left out, and so are weapons and armor for now: their prices mix clean and scrolled copies. Closes at midnight Eastern.</p>
+  <p class="foot"><span id="footlead">Gainers and losers compare each item's price on the day with the day before, from watcher and stream scans, for items with enough prices on both days.</span> Spot holders and junk are left out, and so are weapons and armor for now: their prices mix clean and scrolled copies. Closes at midnight Eastern.</p>
 </div>
 <script>
 (function () {
@@ -175,7 +175,10 @@ body > .wrap{min-height:100vh;align-content:start}
   var SRC = ["https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/report.json", "data/report.json"];
   var R = null, DAYS = [], at = 0, DB = {}, TAB = "daily";
   var TABS = [["daily", "Daily"], ["3d", "72 hours"], ["week", "Week"], ["month", "Month"], ["quarter", "Quarter"], ["year", "Year"], ["all", "All time"]];
+  var LEAD = $("footlead").textContent;
   var OVER = { daily: "today", "3d": "over 72 hours", week: "this week", month: "this month", quarter: "this quarter", year: "this year", all: "all time" };
+  // a period's sales, volume and listings count from the day after its first price, unless it starts with our first day (make_range in tools/report.py)
+  function from(g) { if (g.start === R.first) return g.start; var x = new Date(g.start + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); }
   function shortDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   TABS.forEach(function (t) {
     var b = el("button", null, t[1]); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.k = t[0];
@@ -240,19 +243,20 @@ body > .wrap{min-height:100vh;align-content:start}
     if (range) {
       r = range;
       $("h1").textContent = range.label === "All time" ? "All Time" : range.label + " in Review";
-      $("sub").textContent = shortDate(range.start) + " to " + dayName(range.end);
+      $("sub").textContent = shortDate(from(range)) + " to " + dayName(range.end);
     } else {
       r = (R.days && R.days[day]) || R;
       $("h1").textContent = "Market Close";
       $("sub").textContent = dayName(day) + (at === DAYS.length - 1 ? " · latest report" : "");
       $("prev").disabled = at <= 0; $("next").disabled = at >= DAYS.length - 1;
     }
+    $("footlead").textContent = range ? "Gainers and losers compare each item's middle price at the start of the period with the end, from watcher and stream scans, for items with enough prices at both ends." + (from(range) !== range.start ? " Prices start " + shortDate(range.start) + ", the day before the sales are counted." : "") : LEAD;
     var b = $("body"); b.textContent = "";
     var wrap = el("div"); wrap.style.display = "grid"; wrap.style.gap = "14px";
     var want = { "3d": 3, week: 7, month: 30, quarter: 91, year: 365 }[TAB];
     if (range && want && R.first && range.start === R.first) {
-      var have = Math.round((Date.parse(range.end) - Date.parse(R.first)) / 864e5) + 1;
-      wrap.appendChild(el("p", "note", "Tracking started " + shortDate(R.first) + ", so this covers the " + have + " days there are so far. It fills out as the days go by."));
+      var scans = range.stats && range.stats.days, have = scans || Math.round((Date.parse(range.end) - Date.parse(R.first)) / 864e5) + 1;   // days without scans don't count
+      wrap.appendChild(el("p", "note", "Tracking started " + shortDate(R.first) + ", so this covers the " + have + (scans ? " days with scans so far." : " days so far.")));
     }
     // CF-054 (Dec 22 2026): the chained index is withdrawn until its method is fixed. Shown only where report.json says
     // "index_shown": true, so today's file, made before the change and without the mark, shows none from the first visit
@@ -293,7 +297,8 @@ body > .wrap{min-height:100vh;align-content:start}
       $("sub").appendChild(again); return;
     }
     fetch(SRC[i] + "?t=" + Date.now()).then(function (r) { if (r.status === 404) missing++; if (!r.ok) throw 0; return r.json(); }).then(function (j) {
-      R = j; DAYS = Object.keys(j.days || {}).sort(); if (!DAYS.length) DAYS = [j.day];
+      R = j; DAYS = Object.keys(j.days || {}).sort().filter(function (d) { return !j.day || d <= j.day; });   // the file also holds the day still running: a few hours are no close
+      if (!DAYS.length) DAYS = [j.day];
       var want = location.hash.slice(1); if (j.ranges && j.ranges[want]) TAB = want;
       at = DAYS.indexOf(want); if (at < 0) at = DAYS.indexOf(j.day); if (at < 0) at = DAYS.length - 1;
       show();
@@ -314,7 +319,7 @@ body > .wrap{min-height:100vh;align-content:start}
   function script(src) { return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   function dataUrl(src) { return new Promise(function (ok, no) { var im = new Image(); im.onload = function () { var c = document.createElement("canvas"); c.width = c.height = 128; c.getContext("2d").drawImage(im, 0, 0, 128, 128); ok(c.toDataURL("image/png")); }; im.onerror = no; im.src = src; }); }
   function exportPdf() {
-    var btn = $("pdf"), range = TAB !== "daily" && R.ranges && R.ranges[TAB], when = range ? range.start + " to " + range.end : DAYS[at];
+    var btn = $("pdf"), range = TAB !== "daily" && R.ranges && R.ranges[TAB], when = range ? from(range) + " to " + range.end : DAYS[at];
     var name = "Club FM Market " + (range ? range.label : "Close") + " " + when;
     $("pdfwhen").textContent = $("sub").textContent + " · exported " + new Date().toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
     btn.disabled = true; btn.textContent = "Making PDF…";
