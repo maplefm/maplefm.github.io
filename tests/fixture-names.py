@@ -93,9 +93,15 @@ def private_names():
     return {l.strip() for l in open(p) if l.strip()} if p and os.path.isfile(p) else set()
 
 
+PIC_VERSION = re.compile(r"\.(?:png|jpe?g|gif|webp|svg)\?v=$")
+
+
 def scan_names(files, names, tags):
     """{file: {name or tag: hits}}: a whole word that is a real name (case-insensitive, 3+ letters) or a real install
-    tag (exact), also as the start of a longer id ('1a2babcd' is install 1a2b). Kept in memory only, never printed."""
+    tag (exact), also as the start of a longer id ('1a2babcd' is install 1a2b). One exception, and only this one: a
+    picture's version code, exactly 8 lower-case hex characters after ".png?v=" (or .jpg, .jpeg, .gif, .webp, .svg) that
+    end at a quote, "&", "#" or the end of the text, is a cache code made from the picture's contents, not an id (Dec 26 2026: one began with a
+    real tag by chance and stopped the item pages). Kept in memory only, never printed."""
     low = {n.lower() for n in names if len(n) >= 3 and n.lower() not in ALLOW}
     out = {}
     for f in files:
@@ -107,8 +113,10 @@ def scan_names(files, names, tags):
         for w in re.findall(r"[A-Za-z0-9_]+", s):
             if w.lower() in low:
                 c[w.lower()] = c.get(w.lower(), 0) + 1
-        for w in re.findall(r"(?<![0-9A-Za-z])([0-9a-f]{4})(?![0-9])", s):
-            if w in tags:
+        for m in re.finditer(r"(?<![0-9A-Za-z])([0-9a-f]{4})(?![0-9])", s):
+            w = m.group(1)
+            pic_code = PIC_VERSION.search(s[max(0, m.start() - 8):m.start()]) and re.match(r"[0-9a-f]{8}(?=[\"'&#]|$)", s[m.start():])
+            if w in tags and not pic_code:
                 c["#" + w] = c.get("#" + w, 0) + 1
         if c:
             out[f] = c
@@ -128,6 +136,17 @@ open(os.path.join(d, "b.mjs"), "w").write('const hid = "9c9cabcd"; // install 9c
 open(os.path.join(d, "c.py"), "w").write('ok("pebblo has 3 credits")  # made-up scanner\n')
 h = scan([os.path.join(d, x) for x in ("a.py", "b.mjs", "c.py")], {"Zorblax"}, {"9c9c"})
 ok("the scan finds a planted name and tag, in any case, and passes made-up ones", h == {os.path.join(d, "a.py"): 3, os.path.join(d, "b.mjs"): 2}, str(sorted(h.values())))
+# a picture's 8-character version code that begins with a (made-up) tag is not counted; the same tag anywhere else on the
+# page, or inside a ?v= of any other shape, still is
+open(os.path.join(d, "v.html"), "w").write('<meta property="og:image" content="https://maplefm.gg/og/x.png?v=9c9cabcd">'
+                                           '<img src="/i/y.webp?v=9c9c0f3e" alt="">\n')
+open(os.path.join(d, "w.html"), "w").write('<a href="/earn.html?id=9c9cabcd">9c9cabcd</a>\n')
+open(os.path.join(d, "x.html"), "w").write('<img src="/i/a.png?v=9c9cabc"><img src="/i/b.png?v=9c9cabcde"><img src="/i/c.png?v=9c9cABCD">'
+                                           '<img src="/i/d.png?v=9c9cabcdx"><img src="/i/f.png?v=9c9cabcd."><script src="/a.js?v=9c9cabcd"></script><a href="/p?v=9c9cabcd">x</a>'
+                                           '<img src="/i/e.png?w=2&v=9c9cabcd">\n')
+h = scan([os.path.join(d, x) for x in ("v.html", "w.html", "x.html")], {"Zorblax"}, {"9c9c"})
+ok("only a picture's 8-hex ?v= code is passed: the tag as a bare id, in a link, or in a ?v= of any other shape still counts",
+   h == {os.path.join(d, "w.html"): 2, os.path.join(d, "x.html"): 8}, str(sorted(h.values())))
 
 def ratchet(base, new, files, words, tags):
     """[(file, base hits, new hits)] for every file in which any one real name or tag stands more often than on the
