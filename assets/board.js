@@ -1653,11 +1653,6 @@
       var da = Math.abs(Math.log(l.u / ma)), dob = Math.abs(Math.log(l.u / mo));
       if (da > Math.log(1.6) && dob < Math.log(1.3)) { l.i = sp.b + ": " + other; l.tierFixed = true; }
     });
-    // An asking price of a billion mesos or more is a shop's "not for sale" sign (99,999,999,999 for an Undershirt,
-    // 12,345,678,910 for a Razor, Dec 2026): no sale has come near one (the biggest seen is 55M), so it never prices an
-    // item, and the listing isn't shown. A sale is kept whatever its price.
-    var NOT_FOR_SALE = 1e9;
-    L = L.filter(function (l) { return l.so || !(l.u >= NOT_FOR_SALE); });
     // Trade chat prices typed without the k: "Angel Halo 230" for an item that sells around 230,000 means 230k.
     // Only for chat (shop windows show the full number); the price is scaled by 1,000 or 1,000,000 when that lands
     // within 3x of what the item goes for in shops, and dropped when neither does.
@@ -1752,6 +1747,13 @@
       if (l.spot) spotN++;
     });
     if (!showSpot) L = L.filter(function (l) { return !l.spot; });
+    // An asking price of a billion mesos or more is a shop's "not for sale" sign (99,999,999,999 for an Undershirt,
+    // 12,345,678,910 for a Razor, Dec 2026): no sale has come near one (the biggest seen is 55M), so it never prices an
+    // item, and the listing isn't shown. A sale is kept whatever its price. It comes after every step that reads the
+    // item's other listings (chat scaling, spot holders), so taking it out changes nothing else: an earlier place
+    // lowered their middle price and hid real listings as spot holders (Zenith Event Trophy at 1,111,111).
+    var NOT_FOR_SALE = 1e9;
+    L = L.filter(function (l) { return l.so || !(l.u >= NOT_FOR_SALE); });
     L.forEach(function (l) {
       var w = who[l.who] || (who[l.who] = { name: l.who, stream: l.stream, club: !l.stream && CREW.indexOf(l.who) > -1, sales: 0, rows: 0, shops: {}, days: {} });
       w.rows++; if (l.so && !l.b) w.sales++; if (!l.chat) w.shops[l.sk] = 1; w.days[new Date(l.t).toDateString()] = 1;

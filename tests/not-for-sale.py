@@ -7,6 +7,9 @@ isn't shown; a sale is kept whatever its price. Through the real board (tools/sn
  5. sales of a billion or more are kept (the rule is for asks only)
  6. an ask of exactly a billion is left out
  7. the line is for the price of one: a stack of 20 asked at 2 billion in all (100M each) still counts
+ 8. taking the not-for-sale asks out changes nothing else about the item: a real dear listing (1,111,111 beside asks
+    of 50,000) is still shown and counted, as it is today (the rule once ran before the spot-holder step, lowered the
+    item's middle price and hid it as a spot holder)
 Run: python3 tests/not-for-sale.py  (exit 1 on any failure)
 Some items (potions, etc items) already lose a far-off ask to an older rule, so the cases use items that don't (cash items, a doll).
 """
@@ -39,6 +42,10 @@ for it in ("Item Megaphone", "Lupin Doll", "Super Megaphone"): assert it in db, 
 for n in range(3): add("Lupin Doll", 1200000000 + n * 50000000, 2500 + n * 60, True)                    # 5
 add("Item Megaphone", 1000000000, 2700, False); add("Item Megaphone", 1000000000, 2710, False)                             # 6
 add("Super Megaphone", 2000000000, 2800, False, 20)                                                             # 7
+assert "Event Trophy" in db
+for n in range(3): add("Event Trophy", 50000 + n * 1000, 2900 + n * 60, False)                                # 8
+add("Event Trophy", 1111111, 3100, False)
+for n in range(3): add("Event Trophy", 9999999999, 3200 + n * 60, False)
 for n in range(180): add("Red Potion", 50, 2600 + n * 30, True)                                              # everyday sales, so each scanner has a record
 json.dump([{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now)), "src": "watcher-shop", "who": w, "inbox": w.lower()[:4],
             "day": time.strftime("%Y-%m-%d", time.gmtime(now)), "u": now, "rows": rows[j::3]} for j, w in enumerate(("Alpha", "Bravo", "Charlie"))],
@@ -57,5 +64,6 @@ ok("4. sales keep their price beside a joke ask", g("Composite Bow", "kind") == 
 ok("5. sales of a billion or more are kept", g("Lupin Doll", "kind") == "sale" and g("Lupin Doll", "salesN") == 3, (g("Lupin Doll", "kind"), g("Lupin Doll", "salesN"), g("Lupin Doll", "typ")))
 ok("6. an ask of exactly a billion is left out", "Item Megaphone" not in got, g("Item Megaphone", "typ"))
 ok("7. a stack of 20 at 100M each still counts", g("Super Megaphone", "typ") == 100000000, (g("Super Megaphone", "typ"), g("Super Megaphone", "n")))
+ok("8. a real dear listing beside the not-for-sale asks is still counted", g("Event Trophy", "n") == 4, (g("Event Trophy", "n"), g("Event Trophy", "typ")))
 shutil.rmtree(tmp, ignore_errors=True)
 print("\n%d failed" % len(fails) if fails else "\nall ok"); sys.exit(1 if fails else 0)
