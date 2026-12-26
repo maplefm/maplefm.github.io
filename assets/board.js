@@ -6184,7 +6184,14 @@ function holdNote(seen, post, bits, t, open, rec) {
         hstat((cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now") + " · " + ago(cheap.t), cv, "good", "Last seen " + ago(cheap.t) + ". " + (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
-      if (i.v2 && i.v2.live && i.typ) {
+      // A price the rest of the site calls not sure (a lead on older sales, or doubted: firm() is false) gets no Sells for,
+      // List at or Good buy under here either, only the range it sold at, in the item pages' words. Rule: a
+      // doubtful price never drives a recommendation (e.g. Zenith Yellow Shades read Sells for 500K and
+      // List at 500K from 4 sales between 150K and 1M, the newest 3 days old). Last sold and the sales count stay.
+      if (i.v2 && i.v2.live && i.typ && !firm(i)) {
+        var nsr = el("span"); if (i.hi > i.lo && short(i.lo) !== short(i.hi)) { nsr.appendChild(el("span", "num", short(i.lo))); nsr.appendChild(document.createTextNode(" to ")); nsr.appendChild(money(i.hi)); } else nsr.appendChild(money(i.typ));
+        hstat("No sure typical yet", nsr, null, "The range is what was seen. " + full);
+      } else if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");

@@ -598,6 +598,11 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # the card gave Sells for, List at and Good buy under on prices the rest of the site calls not sure
+      - name: A price that isn't sure gets no selling advice on the item card (leads, doubted prices, sure ones unchanged; phone and computer)
+        env:
+          FIXTURE: market-a
+        run: node tests/not-sure-advice.cjs
       # Dec 22 2026: the link button gave a link without a world, so a friend saw their own world's price
       - name: "A copied item link shows the friend the sender's world (phone and desktop)"
         env:
