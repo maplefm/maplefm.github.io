@@ -3282,7 +3282,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- sell my items
   var SELL = loadLS("fm-sell", []), FASTPCT = loadLS("fm-fast-pct", 5);
   function saveSell() { saveLS("fm-sell", SELL); }
-  function nice(x) { if (!x || x < 10) return Math.max(1, Math.floor(x || 0)); var step = Math.pow(10, Math.max(0, String(Math.floor(x)).length - 2)); var n = Math.floor(x / step) * step; return step >= 10 ? n - 1 : n; }
+  // a suggested price has the three digits prices are shown with everywhere, rounded to the nearest, and stands just under the round number
+  function nice(x) { if (!x || x < 10) return Math.max(1, Math.floor(x || 0)); var step = Math.pow(10, Math.max(0, String(Math.floor(x)).length - 3)); var n = Math.round(x / step) * step; return step >= 10 ? n - 1 : n; }
   // Quick: just under the cheapest listing up now, but never under the low end of real sales.
   // Fair: what it usually sells for. Patient: the top of the normal sale range.
   function advice(i) {
@@ -3305,7 +3306,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (under) why.push("that is below what it normally sells for, so the quick price stays at the low end of sales instead of matching it");
     var sellers = {}; (i.buy || []).forEach(function (x) { sellers[x.s] = 1; });
     var bids = i.bids.map(function (x) { return x.u; }).filter(function (v) { return !fair || v <= fair * 2.5; });
-    return { quick: nice(quick), fair: nice(fair), patient: nice(patient), low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, why: why.join("; ") };
+    return { quick: low && !under ? Math.min(nice(quick), low) : nice(quick) /* rounding must not lift it over the cheapest */, fair: nice(fair), patient: nice(patient), low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, why: why.join("; ") };
   }
   // removed game items remember when they were removed; hovering the item in game again brings it back
   var GAME = [], HOVER = false, HIDE = loadLS("fm-sell-hide", {});
