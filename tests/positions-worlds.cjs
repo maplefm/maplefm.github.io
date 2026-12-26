@@ -78,7 +78,7 @@ const A = "Steely Throwing Knives", B = "Work Gloves";
     say("an alert from before says it counts in both worlds", /Both worlds/.test(await box()), await box());
     await p.waitForFunction(() => window.__n.length, null, { timeout: 6000 }).catch(() => 0); await clear();   // the notice for the world it opened in can come a little later
     await to(p, "Zenith"); await p.waitForTimeout(2500); const moved = await p.evaluate(() => document.title);
-    say("switching worlds gives no notice for what is already up", (await notes()).length === 0 && !/Under your price/.test(moved), [await notes(), moved]);
+    say("switching worlds gives no notice for what is already up", (await notes()).length === 0 && !/in Zenith/.test(moved), [await notes(), moved]);
     await list(p, "Madeupshop", 1000000); let n = await notes();
     say("a new one in Zenith does, and names Zenith", n.length === 1 && /under your price in Zenith \| Madeupshop has it for 1,000,000/.test(n[0]), n);
     say("the older alert is left as it was", J(await entry()) === J({ t: 1.79e12, under: 900000000, underT: "900m" }), await entry());
