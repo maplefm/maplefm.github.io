@@ -44,7 +44,7 @@ const open1 = (id) => all("SELECT * FROM market_offers WHERE listing_id = ? AND 
 
 const CASES = {
   async list() {
-    const F = async (p, price) => { await p.fill("[name=item]", "Cromi"); await p.fill("[name=price]", price); await p.fill("[name=qty]", "3"); await p.fill("[name=note]", "evenings only"); }, mine = () => all("SELECT * FROM market_listings WHERE seller_id = '803' AND status = 'active'"), clear = () => sq.exec("DELETE FROM market_listings WHERE seller_id = '803'");
+    const F = async (p, price) => { await p.fill("[name=item]", "Cromi"); await p.fill("[name=price]", price); await p.fill("[name=qty]", "3"); await p.fill("[name=note]", "evenings only"); await p.locator(".wsw label", { hasText: "Windia" }).click(); }, mine = () => all("SELECT * FROM market_listings WHERE seller_id = '803' AND status = 'active'"), clear = () => sq.exec("DELETE FROM market_listings WHERE seller_id = '803'");
     for (const mode of ["ans", "err"]) {
       clear(); const { p, st, c } = await open("other", "#new"); await p.waitForSelector("[name=item]"); await F(p, "5m"); st.mode = mode; await btn(p, "Post listing").click();
       ok(mode + ": the listing went up and its answer got lost: the page finds it and opens it, no false alarm", await until(() => p.evaluate(() => /^#l=/.test(location.hash) && !!document.querySelector(".dt .price"))) && mine().length === 1 && !(await err(p)), [await err(p), mine().length]);
