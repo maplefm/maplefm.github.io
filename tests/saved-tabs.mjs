@@ -17,7 +17,7 @@ let fails = 0, id = ""; const ok = (n, c, x) => { console.log((c ? "ok   " : "FA
 // check says "later" and why. Once that file is in worker/src it counts like any other.
 const VERSIONS = fs.existsSync(path.join(HERE, "worker/src/settings.js")), later = (n, c, x) => { if (c || VERSIONS) return ok(n, c, x); console.log("later " + id + ": " + n + " (needs the server part)"); };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json" };
-const NAMES = ["oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "fullswitch", "listgone", "retries", "tabs", "cleared", "clearedoff", "oldcleared", "paused", "oldrace", "marks", "itempage"];
+const NAMES = ["answers", "answerdel", "oldtab", "olddevice", "oldserver", "offline", "sametrade", "quantities", "twopeople", "fullswitch", "listgone", "retries", "tabs", "cleared", "clearedoff", "oldcleared", "paused", "oldrace", "marks", "itempage"];
 // most of the time is waiting for the page to save, so the cases run three at a time, each in a process of its own
 if (!process.argv[2]) {
   const todo = NAMES.slice(); let bad = 0;
@@ -69,7 +69,30 @@ const eq = (a, w) => a.trades === w.trades && a.sell === w.sell;
 async function start(rig, ...ps) { await trade(ps[0], A); await trade(ps[0], B); await sell(ps[0], KN, 14); await sell(ps[0], C, 5); await wait(PUSH); for (const p of ps.slice(1)) await again(p); }
 const rigOf = async (root) => (root ? (await import(pathToFileURL(path.join(root, "tests/signedin/rig.mjs")).href)).makeRig : makeRig)({});
 
+// trades from before they had a world, on the account and on two devices; the page asks once which world they are from
+const OLDER = [["o1", A], ["o2", B], ["o3", C]].map(([id, i], k) => ({ id, i, side: "buy", q: 1, p: 1e6, t: 1797e9 + k })), worlds = (l) => l.map((t) => t.i + ":" + (t.w || "-")).sort().join();
+const answer = (p, v) => p.evaluate((v) => [...document.querySelectorAll("#pos-world button")].find((x) => x.textContent === v).click(), v), asks = (p) => p.evaluate(() => { const e = document.getElementById("pos-world"); return e && !e.hidden ? e.innerText.replace(/\s+/g, " ") : ""; });
+const mine = async (p) => worlds(await p.evaluate(() => JSON.parse(localStorage.getItem("fm-trades") || "[]"))), theirs = async (rig) => worlds(JSON.parse((await read(rig)).settings["fm-trades"]));
+const back = async (st, p, want) => { st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); for (let i = 0; i < 100 && (await mine(p)) !== want; i++) await wait(250); await wait(1000); };
+async function older() { const rig = await rigOf(), s1 = { who: "member" }, s2 = { who: "member" }, c1 = await browser(rig, s1), c2 = await browser(rig, s2); await put(rig, { "fm-trades": J(OLDER) }); return { rig, s1, s2, p1: await open(c1), p2: await open(c2) }; }
+
 const CASES = {
+  // two devices give two answers: one counts for all trades, and no page goes on naming the other
+  async answers() {
+    const { rig, s1, s2, p1, p2 } = await older(), all = (w) => [A, B, C].map((n) => n + ":" + w).sort().join(); ok("both devices ask", /^3 trades have no world saved/.test(await asks(p1)) && /^3 trades have no world saved/.test(await asks(p2)), [await asks(p1), await asks(p2)]);
+    s1.mode = s2.mode = "off"; await answer(p1, "Windia"); await answer(p2, "Zenith"); await wait(600); ok("each says what was chosen on it", /^3 trades marked as Windia\. Undo/.test(await asks(p1)) && /^3 trades marked as Zenith\. Undo/.test(await asks(p2)), [await asks(p1), await asks(p2)]);
+    s1.mode = ""; await again(p1); ok("the first one to come back is on the account", (await theirs(rig)) === all("Windia"), await theirs(rig));
+    await back(s2, p2, all("Windia")); ok("the other one takes it over, all of it", (await mine(p2)) === all("Windia") && (await theirs(rig)) === all("Windia"), [await mine(p2), await theirs(rig)]);
+    ok("and no longer says Zenith", !/Zenith|Undo/.test(await asks(p2)), await asks(p2));
+  },
+  // the answer changes every older trade at once: that must not bring back one deleted on the other device
+  async answerdel() {
+    const want = [A, B].map((n) => n + ":Windia").sort().join();
+    { const { rig, s2, p1, p2 } = await older(); s2.mode = "off"; await untrade(p1, C); await wait(PUSH); await answer(p2, "Windia"); await wait(500); await back(s2, p2, want); await again(p1);
+      ok("answered on a list that still had a trade deleted elsewhere: it stays deleted", (await mine(p1)) === want && (await mine(p2)) === want && (await theirs(rig)) === want, [await mine(p1), await mine(p2), await theirs(rig)]); }
+    { const { rig, s1, p1, p2 } = await older(); s1.mode = "off"; await untrade(p1, C); await wait(500); await answer(p2, "Windia"); await wait(PUSH); s1.mode = ""; await again(p1); await again(p2);
+      ok("deleted without a connection while the other device answers: it stays deleted", (await mine(p1)) === want && (await mine(p2)) === want && (await theirs(rig)) === want, [await mine(p1), await mine(p2), await theirs(rig)]); }
+  },
   // the reviewer's case in one browser: a tab from before the update, still showing the old lists, then used
   async oldtab() {
     const rig = await rigOf(), st = { who: "member", root: OLD }, c = await browser(rig, st), old = await open(c); await start(rig, old);

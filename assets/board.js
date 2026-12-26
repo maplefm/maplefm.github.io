@@ -3137,7 +3137,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (no.length) {
       p.appendChild(el("span", null, no.length === 1 ? "1 trade has no world saved, so it isn't in these totals. Which world is it from?" : fmt(no.length) + " trades have no world saved, so they aren't in these totals. Which world are they from?"));
       ["Windia", "Zenith"].forEach(function (w) { btn(w, function () { MARKED = { w: w, id: {}, n: 0 }; TRADES = TRADES.map(function (t) { if (t.w) return t; MARKED.id[t.id] = 1; MARKED.n++; return Object.assign({}, t, { w: w }); }); }); });
-    } else if (MARKED) {
+    } else if (MARKED && (MARKED.n = TRADES.filter(function (t) { return MARKED.id[t.id] && t.w === MARKED.w; }).length)) {
       p.appendChild(el("span", null, fmt(MARKED.n) + (MARKED.n === 1 ? " trade" : " trades") + " marked as " + MARKED.w + "."));
       btn("Undo", function () { var m = MARKED; MARKED = null; TRADES = TRADES.map(function (t) { if (!m.id[t.id] || t.w !== m.w) return t; var o = Object.assign({}, t); delete o.w; return o; }); });
     }
@@ -6471,17 +6471,19 @@ function holdNote(seen, post, bits, t, open, rec) {
     var gone = goneOf("fm-trades"), has = {}, there = {}, no = [], J = JSON.stringify; theirs.forEach(function (t) { there[t.id] = t; }); mine.forEach(function (t) { has[t.id] = 1; });
     // was: per trade a sum of what both sides had, or 1 when only its id is known
     var same = function (t) { return was[t.id] === sumOf(J(t)); }, known = function (t) { return typeof was[t.id] === "string"; };
+    // nothing but the world is new in it: the answer is given for all trades at once, and doesn't bring back one deleted elsewhere
+    var world = function (t) { var o = Object.assign({}, t); delete o.w; return known(t) && ["", "Windia", "Zenith"].some(function (w) { return was[t.id] === sumOf(J(w ? Object.assign({}, o, { w: w }) : o)); }); };
     var l = mine.map(function (t) {
       var a = there[t.id];
       if (!a) {   // deleted there, or new here
         if (gone[t.id] != null) return null; if (!was[t.id]) return t;
-        if (!known(t) || same(t)) return null; no.push({ k: "fm-trades", mine: t }); return odd ? null : t;
+        if (!known(t) || world(t)) return null; no.push({ k: "fm-trades", mine: t }); return odd ? null : t;
       }
       if (J(a) === J(t) || same(t)) return a; if (same(a) && !odd) return t;
       no.push({ k: "fm-trades", mine: t, theirs: a }); return a;   // changed on both: the account's stays, this one is set aside
     }).concat(theirs.filter(function (a) {
       // taken off here. Not when both sides had already gone without it: then it was put back on another device
-      if (has[a.id] || gone[a.id] == null || !first && !was[a.id]) return !has[a.id]; if (!known(a) || same(a)) return false;
+      if (has[a.id] || gone[a.id] == null || !first && !was[a.id]) return !has[a.id]; if (!known(a) || world(a)) return false;
       no.push({ k: "fm-trades", mine: null, theirs: a }); return true;   // deleted here and changed there: it stays
     })).filter(Boolean);
     if (setAside(no)) return l; SYNC_FULL = true; return mine;
