@@ -140,7 +140,15 @@ def init(name="", ign=""):
     ST["L"] = watcher.LoopState()
     ST["jobs"] = Jobs()
     ST["started"] = True
-    ST["t0"] = time.time(); ST["ok_t"] = None; ST["gw"] = None; ST["hold"] = None; ST["chw_open"] = False
+    ST["t0"] = time.time(); ST["ok_t"] = None; ST["gw"] = None; ST["hold"] = None; ST["chw_open"] = False; ST["picked"] = True
+    ST["auto"] = None
+    # the last moment the page and the game agreed is ok_t; the last pick by hand this visit is pick_t. The first
+    # set_world of a visit only says where the page starts, so it is no pick (wset).
+    ST["pick_t"] = None; ST["wset"] = False
+    # listings read on an earlier visit before any world was picked or read off the game: their world is unknown, so
+    # they are never sent (Dec 26 2026). Said once, then removed.
+    n = _drop_unpicked()
+    if n: _log("1 listing from your last visit wasn't sent: its world isn't known." if n == 1 else "%d listings from your last visit weren't sent: their world isn't known." % n)
 
 
 def set_who(name="", ign=""):
@@ -148,16 +156,81 @@ def set_who(name="", ign=""):
     ST["cfg"]["name"] = name
 
 
-def set_world(world="Windia"):
+def set_world(world="Windia", picked=True):
     """The world being scanned (the page's World choice). Rows read from now on carry it; another world's rows
-    never reach Windia's prices. Deal lines and coverage tips come from Windia's board, so they wait in Zenith."""
+    never reach Windia's prices. Deal lines and coverage tips come from Windia's board, so they wait in Zenith.
+    picked False: this browser never chose a world (Dec 26 2026). Nothing is sent until the player picks one
+    or the game names it in the Change Channel window; what was read meanwhile then takes that world."""
     w = watcher.norm_world(world)
+    first = not ST.get("wset", True); ST["wset"] = True
+    if picked and not ST.get("picked", True):
+        ST["pick_t"] = ST.get("t0", 0)       # everything this visit read takes the pick, so it counts from the start
+    elif picked and not first and w != watcher.WORLD[0] and w != ST.get("gw"):
+        ST["pick_t"] = time.time()           # a pick by hand to the other world (World box, or elsewhere on the site)
+    if picked and not ST.get("picked", True):
+        n = _settle_unpicked(w)
+        if n: _log("Scanning %s. The %d %s you read before picking go%s to %s's prices." % (w, n, "listing" if n == 1 else "listings", "es" if n == 1 else "", w))
+    ST["picked"] = bool(picked)
     watcher.WORLD[0] = w
     cfg = ST["cfg"] or {}
-    watcher.CFG_DEALS[0] = w == "Windia" and cfg.get("deal_alerts", True)
-    watcher.CFG_COV[0] = w == "Windia" and cfg.get("coverage_tips", True)
+    # with no world picked nothing is compared: no deal line, sound or tip from either world's prices
+    watcher.CFG_DEALS[0] = bool(picked) and w == "Windia" and cfg.get("deal_alerts", True)
+    watcher.CFG_COV[0] = bool(picked) and w == "Windia" and cfg.get("coverage_tips", True)
     if ST["cfg"] is not None: _hold()
     return w
+
+
+def _unpicked_rows(since):
+    """Listings and chat posts read since `since` (this visit) or already marked as read before a world was picked."""
+    S = ST.get("store")
+    if S is None: return []
+    out = []
+    for kind in ("shop", "chat"):
+        for k, o in S.d.get(kind, {}).items():
+            if o.get("wq") or max(o.get("last", 0), o.get("first", 0)) >= since: out.append((kind, k, o))
+    return out
+
+
+def _mark_unpicked():
+    """While no world is picked, what was read this visit is marked, so it can never be sent under a guessed world:
+    not after a reload, and not with a later visit's first sending."""
+    if ST.get("picked", True) or ST.get("store") is None: return 0
+    S = ST["store"]; n = 0
+    with S.lock:
+        for kind, k, o in _unpicked_rows(ST.get("t0", 0)):
+            if not o.get("wq"): o["wq"] = 1; n += 1
+        if n: S.dirty = True
+    return n
+
+
+def _settle_unpicked(w):
+    """The world is known now (picked, or read off the game): this visit's listings take it and may be sent."""
+    S = ST.get("store")
+    if S is None: return 0
+    n = 0
+    with S.lock:
+        for kind, k, o in _unpicked_rows(ST.get("t0", 0)):
+            if w != "Windia": o["w"] = w
+            else: o.pop("w", None)
+            o.pop("wq", None)
+            if kind == "shop": n += 1
+        S.dirty = True
+    return n
+
+
+def _drop_unpicked():
+    """At the start of a visit: listings an earlier visit marked as read before any world was known."""
+    S = ST.get("store")
+    if S is None: return 0
+    n = 0
+    with S.lock:
+        for kind in ("shop", "chat"):
+            d = S.d.get(kind, {})
+            for k in [k for k, o in d.items() if o.get("wq")]:
+                del d[k]
+                if kind == "shop": n += 1
+        if n: S.dirty = True
+    return n
 
 
 # ---------------------------------------------------------------- where the game is in the shared picture
@@ -350,6 +423,7 @@ def step():
     out["game"] = list(ST["game"]); out["found"] = bool(ST.get("game_found")); out["fw"], out["fh"] = fw, fh
     if ST.get("gw"): out["gw"] = ST["gw"]
     if ST.get("hold"): out["hold"] = ST["hold"]
+    if ST.get("auto"): out["auto"] = ST["auto"]; ST["auto"] = None       # the page saves it as this browser's world
     if ST["log"]: out["log"] = ST["log"][:]; ST["log"].clear()
     if ST["sound"]: out["sound"] = ST["sound"][:]; ST["sound"].clear()
     return json.dumps(out)
@@ -512,8 +586,24 @@ def _world_check(game, L, out):
 
 def _hold():
     gw, cfg = ST.get("gw"), ST["cfg"]
+    if not ST.get("picked", True):
+        if not gw:
+            if ST.get("hold") != "pick":
+                ST["hold"] = "pick"; cfg["publish"] = False
+                _log("No world picked yet, so nothing is sent. Pick Windia or Zenith, or open Change Channel once so the game names it. Closing this page before that loses what you read.")
+            return
+        # the game named the world before the player picked one: that is the world, for this visit's listings too
+        n = _settle_unpicked(gw)
+        ST["picked"] = True; ST["auto"] = gw
+        # the game and the page agree now, so a later title naming the other world is a move, not a wrong pick:
+        # what was read here keeps this world (retag leaves it alone)
+        ST["ok_t"] = time.time()
+        watcher.WORLD[0] = gw
+        watcher.CFG_DEALS[0] = gw == "Windia" and cfg.get("deal_alerts", True)
+        watcher.CFG_COV[0] = gw == "Windia" and cfg.get("coverage_tips", True)
+        _log("The game says " + gw + ". What you read on this visit" + (" (%d %s)" % (n, "listing" if n == 1 else "listings") if n else "") + " goes to " + gw + "'s prices.")
     bad = bool(gw) and gw != watcher.WORLD[0]
-    if bad and not ST.get("hold"):
+    if bad and ST.get("hold") != "world":
         ST["hold"] = "world"; cfg["publish"] = False
         _log("The game says " + gw + " but this page is set to " + watcher.WORLD[0] + ". Nothing is sent until you switch.")
     elif not bad and ST.get("hold"):
@@ -521,17 +611,23 @@ def _hold():
 
 
 def retag(world):
-    """The player confirmed the game's world after a mismatch: everything read since this page started was read in
-    that world, so it is marked with it before anything is sent."""
-    w = watcher.norm_world(world); S = ST["store"]; t0 = ST.get("t0", 0); n = 0
+    """The player pressed Switch after the game named another world than the page. Which rows move to the game's
+    world depends on what happened last this visit (Dec 26 2026):
+    - the page and the game agreed (a title, the game naming the world, or an earlier Switch): the player moved
+      since, and when is unknown, so rows already read keep their world and none move;
+    - a pick by hand: it was the wrong world, so the rows read since that pick move, and no older ones;
+    - neither (the page started on a saved world the game never confirmed): everything this visit read moves."""
+    w = watcher.norm_world(world); S = ST["store"]; n = 0
     if S is None: return 0
-    # the title already agreed with the page once this session, so the player changed worlds since; when is unknown.
-    # Rows already read keep the world they were read under; only what comes next takes the new one.
-    if ST.get("ok_t"): ST["ok_t"] = None; return 0
+    agreed, pick = ST.get("ok_t"), ST.get("pick_t")
+    since = None if agreed and (pick is None or agreed >= pick) else pick if pick is not None else ST.get("t0", 0)
+    ST["ok_t"] = time.time()      # the page follows the game now: a later title naming the other world is a move
+    watcher.WORLD[0] = w          # (the page's own set_world for this world follows; it is no pick by hand)
+    if since is None: return 0
     with S.lock:
         for kind in ("shop", "chat"):
             for k, o in S.d.get(kind, {}).items():
-                if max(o.get("last", 0), o.get("first", 0)) >= t0:
+                if max(o.get("last", 0), o.get("first", 0)) >= since:
                     if w != "Windia": o["w"] = w
                     else: o.pop("w", None)
                     n += 1
@@ -587,6 +683,7 @@ def need_hover(now=None):
 def publish():
     """Send now (the page is closing or stopping)."""
     S = ST["store"]
+    _mark_unpicked()
     if S is None or ST.get("hold"): return False
     S.fresh = False; ST["L"].last_pub = time.time()
     return _send(ST["cfg"], S.published_docs())     # the worker sends it and asks send_result() for the outcome
@@ -594,4 +691,5 @@ def publish():
 
 def save():
     S = ST["store"]
+    _mark_unpicked()
     if S is not None and S.dirty: S.dirty = False; S.save()

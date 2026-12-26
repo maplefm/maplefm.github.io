@@ -259,6 +259,12 @@ jobs:
           python3 tests/fmwatcher-browser-send.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
+      - name: A browser that never picked a world sends nothing until it does or the game names it
+        run: |
+          python3 tests/scan-world-pick.py
+          node tests/scan-engine-world.cjs
+          node tests/scannow-world.cjs
+          node tests/scan-bar-looks.cjs chromium
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
