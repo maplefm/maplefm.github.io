@@ -90,7 +90,7 @@ def card_top(r):
 
 
 # our name at the top of every item and quest card, so a screenshot of the page says where it came from
-BRAND = '<a class="pbrand" href="/"><img src="/clubfm-icon-512.png" alt="" width="20" height="20">Club FM <b>maplefm.gg</b></a>'
+BRAND = '<a class="pbrand" href="/"><img src="/clubfm-icon-60.png" alt="" width="20" height="20">Club FM <b>maplefm.gg</b></a>'
 
 
 def _sec(h, cls="", tab=""):
@@ -187,7 +187,7 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 .cc{font:700 .82rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}.cc.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .srt{font-size:.82rem;font-weight:700;color:var(--muted)}.srt select{font:700 .85rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:8px;padding:4px 6px}
 .cat h2 small{color:var(--muted);font-size:.8rem}.its{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}@media (max-width:600px){.its{grid-template-columns:1fr}}
-.it{display:grid;grid-template-columns:28px minmax(0,1fr) auto 46px;gap:8px;align-items:center;padding:5px 6px;border-radius:10px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line2)}.it:hover{background:var(--panel2)}
+.it{display:grid;grid-template-columns:28px minmax(0,1fr) auto 46px;gap:8px;align-items:center;padding:5px 6px;border-radius:10px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line2)}.it:hover{background:var(--panel2)}.it[hidden]{display:none}
 .it img{width:28px;height:28px;object-fit:contain}.it .nm{font-weight:600;font-size:.92rem;line-height:1.25;overflow-wrap:anywhere}.it .pr{font-size:.95rem}.mv{font-size:.74rem;font-weight:800;text-align:right}.mv.up{color:var(--up)}.mv.down{color:var(--down)}
 .more{margin:8px 0 0;font:700 .85rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--accent);padding:6px 12px;border-radius:10px;cursor:pointer}
 .top .nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.top .nav a.sm{font-weight:700;text-decoration:none;font-size:.88rem}
@@ -207,6 +207,9 @@ main .card table small a:not([class]){color:var(--accent);font-weight:600}
 main .card table.rows tr{position:relative}
 main .card table.rows tr:hover td{background:var(--panel2,#f7f2ff)}
 main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{content:"";position:absolute;inset:0}
+/* Safari's engine: the first cell holds the tap area, not the row. See the note in world.css (SA-76, Dec 22 2026) */
+@supports (-webkit-hyphens:none){main .card table.rows tr{position:static}main .card table.rows td:first-child{position:relative}main .card table.rows.fitting td:first-child a:first-child::after{display:none}}
+@supports (-webkit-hyphens:none) and (width:1cqw){main .card:has(>table.rows),main .card :has(>table.rows){container-type:inline-size}main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{right:auto;width:100cqw}}
 main .card table.rows small a,main .card table.rows td:not(:first-child) a{position:relative;z-index:1}
 main .card table.rows td:first-child>a:first-child img{vertical-align:-6px;margin-right:4px}
 .backrow{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 10px}
@@ -224,6 +227,13 @@ main .card a.see:hover{border-color:var(--accent);background:#fff}
 
 OG = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/og/"
 
+
+def fit_named(t, cap=60):
+    """The title with its price's world; what comes after the price gives way when that makes it longer than Google shows."""
+    n = ogt(t)
+    for extra in (" · Club FM", ", drops &amp; quests"):
+        if n != t and len(html.unescape(n)) > cap: n = n.replace(extra, "")
+    return n
 
 def fit_title(*parts, cap=60):
     """A title Google shows whole: the full form when it fits, else without the site name, else the main part with
@@ -261,12 +271,12 @@ def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=Non
     t, d = html.escape(title), html.escape(desc)
     if robots: ld = f'<meta name="robots" content="{robots}">' + (ld or "")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{t}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<title>{fit_named(t)}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
+<meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=3" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
 
 
 NX = {}
@@ -289,7 +299,8 @@ def facts(name, GUIDE):
 
 
 STATN = {"ATT": "Weapon attack", "MATT": "Magic attack", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "Max HP", "MP": "Max MP",
-         "WDEF": "Weapon defense", "MDEF": "Magic defense", "ACC": "Accuracy", "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump"}
+         "WDEF": "Weapon defense", "MDEF": "Magic defense", "ACC": "Accuracy", "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump",
+         "CRIT": "Crit rate", "CRITDMG": "Crit damage"}   # site audit SA-75: 89 pages left out the item's own crit lines
 
 
 def equip_html(row, kinds):
@@ -418,12 +429,26 @@ def card_jump(name):
     return "<script>if(location.hash===\"#card\")location.replace(\"/#item=\"+encodeURIComponent(" + json.dumps(name).replace("<", "\\u003c") + "))</script>"
 
 
+def ogt(t):
+    """A page's title, in the browser tab, in search results and in the preview of a shared link: it stands alone there,
+    so its price names its world. These pages carry Windia's prices; item/live.js names Zenith for its visitors."""
+    return re.sub(r" price: (?=[\d~])", " price in Windia: ", t, count=1)
+
+
+# The page is built with Windia's numbers and item/live.js takes them off for a visitor of another world, but on a slow
+# connection the page is drawn before that file arrives. Until it has run, such a visitor sees the item's name and
+# "Loading", never Windia's numbers (no temporary display of the wrong world's prices). Sits right
+# after the name, before the first number, and names the worlds the way live.js does (FM_WORLDS there).
+OTHER_WORLD = """<style>.fm-ow .lay-item section>:not(.hd):not(#owl),.fm-ow .lay-item .hd .sub,.fm-ow #upd{visibility:hidden}</style><script>(function(d){try{var m=/[?&]w=([a-z]+)/i.exec(location.search),w=(m?m[1]:localStorage.getItem("fm-world")||"").toLowerCase(),W={zenith:"Zenith"}[w];if(!W)return;d.documentElement.classList.add("fm-ow");d.title=d.querySelector(".hd h1").textContent+" in "+W+" · Club FM";d.currentScript.insertAdjacentHTML("beforebegin",'<p class="note" id="owl">Loading '+W+"'s price.</p>");window.FM_OW=W}catch(e){}})(document)</script>"""
+OTHER_WORLD_ERR = "var o=document.getElementById(&#39;owl&#39;);if(o)o.textContent=FM_OW+&#39;\\&#39;s price didn\\&#39;t load. Reload the page to try again.&#39;"
+
+
 def og_url(s, r):
     """The share picture's address carries a version from the same numbers ogimages.py redraws it on, so Discord,
     which keeps a picture by its address for weeks, fetches the new one when the price moves (it showed a GFA 60
     at 1,065,000 when the page said 1.5M)."""
     mv = (r.get("mv") or [None])[0]
-    key = f"{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
+    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
     return OG + s + ".png?v=" + hashlib.md5(key.encode()).hexdigest()[:8]
 
 
@@ -434,8 +459,8 @@ def short_page(s, name, title, desc, img):
     card = "/#item=" + urllib.parse.quote(name)
     og = f'<meta property="og:image" content="{img}"><meta name="twitter:card" content="summary_large_image">' if img else ""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{t}</title><meta name="description" content="{d}"><meta name="robots" content="noindex,follow"><link rel="canonical" href="{SITE}/item/{s}/">
-<meta property="og:title" content="{t}"><meta property="og:description" content="{d}"><meta property="og:url" content="{SITE}/c/{s}"><meta property="og:type" content="website">{og}
+<title>{fit_named(t)}</title><meta name="description" content="{d}"><meta name="robots" content="noindex,follow"><link rel="canonical" href="{SITE}/item/{s}/">
+<meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{SITE}/c/{s}"><meta property="og:type" content="website">{og}
 <meta name="theme-color" content="#6d3fd1"><script>location.replace("/"+location.search+{json.dumps(card[1:])})</script></head>
 <body><p><a href="{html.escape(card)}">Open {html.escape(shown(name))} on Club FM</a></p></body></html>"""
 
@@ -723,7 +748,7 @@ def main():
         notes = json.load(open(sys.argv[5], encoding="utf-8")) if len(sys.argv) > 5 and os.path.exists(sys.argv[5]) else {}
         gfull = json.load(open(sys.argv[3], encoding="utf-8")) if len(sys.argv) > 3 else {}
         wj = json.load(open(sys.argv[4], encoding="utf-8"))
-        world_paths, qs, bs, ms = worldpages.build(wj, gfull, summ, notes, out)
+        world_paths, qs, bs, ms = worldpages.build(wj, gfull, summ, notes, out, zsumm)
         WBUILT[0] = str(wj.get("built") or "")
         QSLUG.update(qs); BSLUG.update(bs); MSLUG.update(ms)
         MOBID.update({n: m["id"] for n, m in (wj.get("mobs") or {}).items() if m.get("id")})
@@ -869,7 +894,7 @@ def main():
         v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) == 2 and all(r["v2p"]) else None
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
-{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
+{OTHER_WORLD}{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else ("Sells for" if v2p else "Typical") if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
 {f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in lines)}</ul>
@@ -888,7 +913,7 @@ def main():
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=8" defer></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=10" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
@@ -1082,7 +1107,7 @@ def main():
     # the site search (assets/sitesearch.js) reads one small index of every page built above
     try:
         import sitesearch
-        sitesearch.build(out, wj, gfull, summ.get("rows") or [], {n: s for n, s in page_of.items() if s in keep}, QSLUG, BSLUG, MSLUG, firm, KINDS, dbrow)
+        sitesearch.build(out, wj, gfull, summ.get("rows") or [], {n: s for n, s in page_of.items() if s in keep}, QSLUG, BSLUG, MSLUG, firm, KINDS, dbrow, list(ZEN.values()))
     except Exception as e:
         print("site search index not built:", e)
 

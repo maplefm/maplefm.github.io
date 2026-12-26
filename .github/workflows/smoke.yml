@@ -37,7 +37,7 @@ jobs:
     concurrency:
       group: smoke-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 35       # Dec 20 2026: the job runs 22-25 min (tools/smoke.cjs ~6 min, world switch ~3.5, ledger ~1.5) and PR 985's run was cut at 25m08s by the limit alone. More time, no test dropped; a hung step still stops at 35
+    timeout-minutes: 60       # Dec 24 2026: the shared-browser cases make saved-quests take about 9 min instead of 2.5, so the job runs about 42-48 min and 45 cut it. More time, no test dropped. Dec 23 2026: the job now runs 34-37 min (world switch ~5.5, smoke.cjs ~6.5, ledger ~3.3) and the limit alone cut it at 35. More time, no test dropped; a hung step still stops at 45. (Dec 20: 25 -> 35 for the same reason.)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -68,9 +68,21 @@ jobs:
         # worker-backup/ with made-up accounts: what a copy holds, that it opens only with the recovery key, every failure
         # said, nothing lost to thinning, and a restore that gives back every record (Dec 22 2026)
         run: node --experimental-sqlite tests/backup-worker.mjs && python3 tests/backup-watch.py
+      - name: Sealed spare copy of the scan backups' key
+        # tools/keycopy/ with made-up keys: only the right key is sealed, only the recovery key opens it, nothing of the
+        # key reaches a log or the file, and copies made by the backup jobs' own code open with it (Dec 22 2026)
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          node tests/key-copy.mjs && python3 tests/key-copy-real.py
+      - name: Full-day sales comparison stays private and counts each sale once
+        run: python3 tests/fullday-private.py && python3 tests/fullday-private.py faults
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
         run: python3 tests/report-copies.py
+      - name: Top gainers and losers leave weapons and armor out
+        run: python3 tests/report-movers.py
+      - name: Market report never replaces a saved day with fewer sales
+        run: python3 tests/report-days.py
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
@@ -80,11 +92,18 @@ jobs:
         run: |
           for f in tools/*.py; do python3 -m py_compile "$f"; done
           L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
-          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL "$L/$f.json" -o /tmp/$f.json; done
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
           mkdir -p /tmp/wp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
           ! grep -rqE 'Drops [0-9]{4,} to' /tmp/wp/monster
+          # a town board's quests start in its town (the 36 Kerning City board quests said Henesys until Dec 2026; which
+          # maps a giver stands on is tested in tests/giver-maps.py), and
+          # jump quest and subway maps say their monsters give no EXP, not "average level 200, 0.0 EXP"
+          ! grep -rq 'Community Board (Kerning City) in Henesys' /tmp/wp/quest
+          ! grep -rq ', 0.0 EXP per 100 HP' /tmp/wp/map
+          # only timers of 60 s or more are called slow (an obstacle every 6 s is not a slow respawn)
+          ! grep -rqiE 'slow respawns: [^<]*every ([0-9]|[1-5][0-9]) s[,.<]' /tmp/wp
           # the item pages too (they build the quest and map pages as well): a broken item page build left new quests,
           # like the Halloween event, off the site for hours on Oct 31
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
@@ -95,9 +114,14 @@ jobs:
       # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
       - name: Quest pages and quest log fall back to dated information
         run: |
-          QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs
+          # and each world's prices only, by name (Dec 22 2026)
+          python3 tests/together.py "QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs" "QUEST_PAGES=/tmp/wp ITEM_PAGES=/tmp/ip node tests/world-names-ux.cjs" \
+            "node tests/world-blocks-ux.cjs /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json chromium"
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
+      # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
+      - name: Weekly fact check counts an offline source as not checked
+        run: python3 tests/factcheck-offline.py
       # Cycle 8 (Dec 20 2026): the watchdog's QA outcome watch (tools/qawatch.py, report only) finds report-only steps
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
@@ -125,6 +149,15 @@ jobs:
           node tests/maple-island-faults.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
+      # Dec 22 2026: Back between maps, shared routes, quest links under the top bar, and the
+      # item window's Full page in Zenith. Uses /tmp/world.json from the step above.
+      - name: Back, shared links and the top bar keep the visitor's place (maps, routes, quest links, Zenith item window)
+        env:
+          FIXTURE: market-a
+        run: node tests/nav-place.cjs /tmp/world.json
+      # Dec 25 2026: one potion listed for 1 meso made a touch cost "about 0 mesos" on seven training pages
+      - name: What a touch costs comes from a price that can be trusted
+        run: python3 tests/touch-cost.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -133,6 +166,9 @@ jobs:
         run: python3 tests/worldhub.py /tmp/summary-public.json /tmp/summary-zenith-public.json /tmp/ip
       - name: Quests, monsters and drops say the same thing on every page
         run: python3 tests/sitefacts.py /tmp/ip /tmp/itemguide.json /tmp/world.json
+      - name: Game fact pages say how old their facts are
+        # 872 pages said "refreshed daily" while the wiki had been down since Nov 30 (Dec 22 2026)
+        run: python3 tests/facts-date.py /tmp/ip /tmp/world.json
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts
       - name: Accuracy checks
         run: python3 tests/accuracy.py
@@ -148,12 +184,26 @@ jobs:
           print(len(u),'item pages in the sitemap,',len(bad),'noindex:',bad[:5]); sys.exit(1 if bad or len(u)<1000 else 0)"
       - name: Built pages link only to pages that exist
         run: python3 tests/links.py /tmp/ip
+      - name: Equipment pages show the item's own stats (crit rate and crit damage too, site audit SA-75)
+        run: python3 tests/itempage-stats.py /tmp/ip .
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
+      - name: Every weekly recap has the site's search box
+        run: python3 tests/recap-search.py
+      - name: Controls that change nothing are not offered
+        run: node tests/dead-controls.cjs
+      # Nov 28 to Dec 22 2026: the button opened nothing on ordinary items, and no test pressed it
+      - name: Report a wrong price opens, keeps the note when sending fails and sends once
+        run: node tests/wrong-price-report.cjs
+      - name: Buttons that used to do nothing do what they say
+        run: node tests/quiet-buttons.cjs
       - run: node tools/smoke.cjs
       # Dec 4 2026: an item click opens its live card over the page; Back, Escape and the phone handle close it in place
       - name: Item card popup opens and closes in place
-        run: node tests/quickcard-ux.cjs
+        run: python3 tests/together.py "node tests/quickcard-ux.cjs" "node tests/quickcard-world.cjs"   # and in the right world (Dec 22 2026)
+      # Dec 22 2026 (SA-76): in older Safari any tap on the first screen of 499 pages opened the last row's link
+      - name: A tap on a list row opens that row's page, also in older Safari
+        run: node tests/row-taps.cjs
       # Search by stats used like a person on a phone: shipped once with a + button that piled "1 att" into the box
       # Nov 16: the Biggest mover showed Two-Handed Sword at 149K, built from scroll listings whose cut-off name was read as
       # the sword. What a strip, pick or badge shows must be what it opens, and only sure prices headline.
@@ -165,6 +215,10 @@ jobs:
         run: |
           node tests/sitesearch-ux.cjs chromium phone
           node tests/sitesearch-ux.cjs chromium desktop
+      - name: The site search shows the player's own world's prices, or none
+        run: |
+          python3 tests/sitesearch-build.py
+          node tests/sitesearch-world.cjs
       # Nov 25: scrolling the board felt choppy. Rows keep arriving while scrolling, icons load with their row, the Big
       # sales strip holds still during a scroll, and a card opens and closes back to the same place.
       # Nov 18: the Zenith world opened with its own economy. One button switches the board; Zenith scans never
@@ -180,8 +234,11 @@ jobs:
           # no Playwright Chromium for this Ubuntu yet: tools/snapshot.py uses the runner's own Google Chrome first
           which google-chrome || python3 -m playwright install chromium
           python3 tests/cutnames.py --board
+          python3 tests/names-refresh.py
           python3 tests/unread-backing.py
-      # after the step above installs Pillow and numpy, which the watcher imports
+      - name: A 10% scroll is a Greater or a Chaos scroll, never a Chaos one filed as Greater
+        run: python3 tests/scroll-chaos-tier.py
+      # after the steps above install Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
       - name: The scanner's first minute (world read off the game, the hold, hovers still wanted, the scan page's ticks)
@@ -189,6 +246,8 @@ jobs:
           which tesseract || (sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr)
           python3 tests/scan-first.py
           python3 tests/watcher-world.py
+          python3 tests/fmwatcher-shop-anywhere.py
+          python3 tests/fmwatcher-browser-send.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
       - name: A sold slot resent on a later day is one sale
@@ -199,8 +258,10 @@ jobs:
         run: python3 tests/partner-deals.py && python3 tests/deal-hold.py
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
         run: python3 tests/forumpost.py && node tests/forum-worker.mjs
+      - name: "A Discord post that didn't go out turns its job red; one with no clear answer is never posted twice"
+        run: python3 tests/posts-failed.py && python3 tests/postwatch.py
       - name: Zenith posts go to #zenith-market through the outbox, never a Windia channel
-        run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs
+        run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs && node tests/market-private.mjs
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page
         run: node tests/surprise-dms.mjs && python3 tests/bigsales.py
       - name: GET /buyer/focus returns the item list as the site names items
@@ -236,7 +297,11 @@ jobs:
       - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
         env:
           FIXTURE: market-a
-        run: node --experimental-sqlite tests/saved-quests.mjs
+        # the two halves side by side: one after the other they'd take the job over its limit. Each one's result counts
+        run: |
+          PART=builds node --experimental-sqlite tests/saved-quests.mjs > "$RUNNER_TEMP/builds.txt" 2>&1 & p=$!
+          a=0; PART=marks node --experimental-sqlite tests/saved-quests.mjs || a=$?
+          b=0; wait $p || b=$?; cat "$RUNNER_TEMP/builds.txt"; exit $((a | b))
       - name: Every !price answer is counted, with who asked
         run: node tests/counters-worker.mjs
       - name: New listings since a time are streamed, only what changed
@@ -244,7 +309,9 @@ jobs:
       - name: One player, one rank row
         run: python3 tests/ranks-fold.py
       - name: Inbox state kept one file per scanner
-        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
+        run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-both.py && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
+      - name: "Every scan upload is kept with its real times, or counted with the reason it was not"
+        run: python3 tests/scan-stages.py && node --experimental-sqlite tests/scan-upload.mjs
       - name: "Scan vault sightings (nightly since Cycle 7): every row as sent, encrypted, completeness check"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
@@ -253,10 +320,14 @@ jobs:
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
           python3 tests/streamvault.py && python3 tests/streamvault-faults.py && python3 tests/accounting.py
-      - name: "Resale prediction monitor (Cycle 8 owner section 7, off until approved): sealing, scoring, flags, planted faults"
+      - name: "Archive separation by period: seed, verify, reading across periods, stream copy across the boundary"
         run: |
           python3 -m pip install -q --break-system-packages cryptography==44.0.0
-          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py
+          python3 tests/archsplit.py && python3 tests/archsplit-faults.py
+      - name: "Resale prediction monitor (Cycle 8, on since Dec 22): sealing, scoring, flags, planted faults, evaluation window untouched"
+        run: |
+          python3 -m pip install -q --break-system-packages cryptography==44.0.0
+          python3 tests/resalewatch.py && python3 tests/resalewatch-faults.py && python3 tests/resale-frozen.py
       - name: "Exact-stat engine (offline, not public): unit tests and the shared Python/JS evidence vectors (findings B-F, J, O)"
         run: |
           python3 -m unittest tools/equipprice/tests/test_engine.py tools/equipprice/tests/test_contract.py tools/equipprice/tests/test_vectors.py tools/equipprice/tests/test_finding_j.py tools/equipprice/tests/test_manipulation.py
@@ -269,7 +340,7 @@ jobs:
       - name: Drops seen in game
         run: python3 tests/drops-seen.py
       - name: Quest facts confirmed in game
-        run: python3 tests/questseen.py && python3 tests/stream-quests.py
+        run: python3 tests/questseen.py && python3 tests/giver-maps.py && python3 tests/factcheck-unconfirmed.py && python3 tests/questgame.py && python3 tests/quest-game-release.py && python3 tests/stream-quests.py
       - name: Cloudflare R2 copy
         run: python3 tests/r2copy.py && node tests/r2copy-worker.mjs
       - name: New pricing shadow log
@@ -278,12 +349,21 @@ jobs:
         run: python3 tests/world-css.py
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
+      # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during
+      # the pump's pass too, most passes read only new posts, and watchlist messages reach both worlds
+      - name: "Mega Deals reach members soon, in both worlds, once each (planted faults)"
+        run: python3 tests/quick-deals.py && python3 tests/pump-fast.py && python3 tests/inbox-incremental.py && node tests/dm.mjs && node tests/watch-dms.mjs && node tests/stat-alert-dms.mjs && python3 tests/dealcheck.py
       - name: A stack of 11 read as 1 is priced per crate, not as one crate at the stack's price
         run: python3 tests/bundle-misread.py
+      - name: "A new fashion crate's stacks of 11 are priced per crate, singles stay singles"
+        run: python3 tests/bundle-kin.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
-        run: python3 tests/meso-credits.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs
+        run: python3 tests/meso-credits.py && python3 tests/earn-bar-all.py && python3 tests/earn-unlock-kept.py && python3 tests/earn-unlock-edge.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/owed-claims.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs && node --experimental-sqlite tests/character-fix.mjs
+      # Dec 22: one rule for what counts as a deal and when it goes public, on the Worker's routes and in the pump's files
+      - name: "Members' head start: no public route or file shows a deal before its time (both worlds, planted faults)"
+        run: node tests/hold-core.mjs && python3 tests/public-counts.py && node --experimental-sqlite tests/hold-shared.mjs && node --experimental-sqlite tests/hold-newest.mjs && python3 tests/deal-delivery.py && ONLY="no longer looks like one" python3 tests/held-public-faults.py
       # Dec 10: the owner's admin page. Every admin route is tried signed out, as another account, as a username squatter
       # and with forged and expired sign-ins; none may answer
       - name: Admin routes are owner only
@@ -306,25 +386,39 @@ jobs:
         run: python3 tests/source-watch.py
       - name: "Twitch channels playing Zenith stay off Windia's board; the public copy has hashes only"
         run: python3 tests/stream-world.py
+      - name: "Zenith's prices count the stream reads placed in Zenith, never Windia's or unplaced ones"
+        run: python3 tests/zenith-streams.py
       - name: "Stream reader picks channels by shops per hour, a live Zenith channel first (switches in settings.json)"
         run: python3 tests/stream-pick.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
         run: python3 tests/fixture-names.py && node tests/off-ladder.cjs
       - name: "Only the partner shows as Partner, found without an install tag; ranks.json names, never tags"
         run: python3 tests/partner-name.py
+      - name: "The linked-scanner list is for the pump only, with its key; a refusal keeps the last good list"
+        run: python3 tests/links-private.py && node tests/links-private-worker.mjs
       - name: Windia and Zenith switch in the page, no reload
         run: |
-          node tests/worlds-switch.cjs chromium desktop
-          node tests/worlds-switch.cjs chromium phone
-          node tests/world-prefetch.cjs
-          node tests/market-worlds-ux.cjs chromium
-          node tests/item-world-ux.cjs chromium
+          # side by side: they share nothing and use no port
+          python3 tests/together.py -j 3 "node tests/world-prefetch.cjs" "ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium" \
+            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium" \
+            "node tests/market-listing-ux.cjs chromium" "node tests/market-stack-ux.cjs chromium" "node tests/market-list-ux.cjs chromium" "node tests/market-sell-ux.cjs chromium"
+          SMALL=1 node tests/item-world-ux.cjs chromium
+      - name: "The Shops page and the player market compare a price only with one that is known and alike"
+        run: |
+          node tests/shop-copy-page.cjs chromium
+          node tests/market-unsure-price.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
       - name: Partner links keep working
         run: node tests/partner-links.cjs
       # Nov 29: Zenith Mega Deals post from the 15-second check, once across both paths, and each board takes only its
       # own world's fast rows
+      # Dec 22 2026 (owner directive section 14): links sent inside the Mega Deals hold carry a random code, never the
+      # seller or price; the Worker's /link/<code> keeps them back until the hold ends, and the board lands on them
+      - name: Protected shared links
+        run: |
+          node tests/protected-links-worker.mjs
+          python3 tests/protected-links-faults.py
       - name: Zenith fast lane
         run: |
           python3 tests/zenith-fast.py
@@ -341,6 +435,10 @@ jobs:
       # Dec 14: the daily site note survives a missing bookmark, never reposts a backlog and never calls a failure a success
       - name: Daily site note (no network)
         run: python3 tests/sitenews.py
+      # the news step as the job itself runs it, from the workflow file: posts new game news once, survives Nexon not
+      # answering, and fails the job when the program can't start
+      - name: Maple News job (no network)
+        run: python3 tests/maplenews-job.py
       - name: Wiki quest prerequisites
         run: python3 tests/wikiquestpre.py
       - name: Item guide status (a kept guide is on record, never passed off as a fresh build)
@@ -348,7 +446,7 @@ jobs:
       - name: Game file monitor (read only, no network)
         run: python3 tests/gamefiles.py
       - name: Item list pilot (one build per daily slot, a late second start stops, clock changes)
-        run: python3 tests/slot.py
+        run: python3 tests/slot.py && python3 tests/jobstart.py
       - name: Public status records (outcomes and counts only, nothing private)
         run: python3 tests/jobstatus.py
       - name: Outcome checks (a fresh time on stale or empty content is caught; shadow only)
@@ -379,7 +477,7 @@ jobs:
     concurrency:
       group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 35       # Dec 22 2026: the job runs 24-25 min and the limit alone cut the report-only steps at its end on several PRs. More time, no test dropped; a hung step still stops at 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -416,6 +514,12 @@ jobs:
           node tests/deals-box-still.cjs desktop
           node tests/deals-box-still.cjs phone
           node tests/patch-items.cjs
+      - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
+        env:
+          FIXTURE: market-a
+        run: node tests/phone-taps.cjs phone,side,desk
+      - name: The tabs on a phone page don't push the cards down when they arrive
+        run: node tests/phone-tabs-still.cjs
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
@@ -423,6 +527,10 @@ jobs:
           node tests/links-worker.mjs
           node tests/link-landing-ux.cjs chromium desktop
           node tests/link-landing-ux.cjs chromium phone
+          node tests/world-note-ux.cjs chromium desktop
+          node tests/world-note-ux.cjs chromium phone
+          node tests/protected-links-page.cjs desktop
+          node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
         env:
           FIXTURE: market-a
@@ -451,6 +559,12 @@ jobs:
         env:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/settings-save.mjs
+      - name: A long-time player's saves stay under the server's size limit (old "moves seen" marks trimmed, scanner tiers kept in the browser)
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/settings-size.mjs && node --experimental-sqlite tests/saved-size.mjs
+      - name: The item prices index hides what search, categories and Show all leave out (computer and phone)
+        run: node tests/items-index-filter.cjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
         # owner approved B1 Dec 22 2026: what it promises, on the real board and the recorded market
         env:
@@ -460,6 +574,13 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # Dec 22 2026: the link button gave a link without a world, so a friend saw their own world's price
+      - name: "A copied item link shows the friend the sender's world (phone and desktop)"
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-link-world.cjs phone
+          node tests/item-link-world.cjs desktop
       # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
       # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
       - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
@@ -528,6 +649,29 @@ jobs:
       - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
         continue-on-error: true
         run: python3 tests/watchdog-visitors.py
+  item-worlds:
+    # Daily (and by hand): every priced item page as a Zenith player, against a second build with all of Windia's
+    # numbers changed: nothing on the page may change with them (Dec 22 2026). About 5 minutes. A failure fails the
+    # run, so the watchdog says so. The few pages tested in depth are in the smoke job, on every change.
+    if: github.event.schedule == '13 8 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_PATH: ${{ github.workspace }}/node_modules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Browser
+        run: |
+          npm i --no-save playwright@1.48.2
+          npx playwright install chromium
+          node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+      - name: Every item page shows a Zenith player only Zenith's prices
+        run: |
+          L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
+          node tests/item-world-all.cjs /tmp/summary-public.json /tmp/itemguide.json /tmp/world.json /tmp/summary-zenith-public.json
   backup-rehearsal:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
     # owner's recovery page and the recovery command. Needs no key and no Cloudflare access. A failure fails the run, so
@@ -549,8 +693,12 @@ jobs:
         run: node worker-backup/tools/rehearse.mjs 300
       - name: The recovery page and the recovery command
         run: node --experimental-sqlite worker-backup/tools/recovery-check.mjs
+      - name: The page that checks a found key and tests the sealed one
+        run: node tests/key-copy-page.mjs
       - name: The written recovery steps, into empty stores
         run: node --experimental-sqlite worker-backup/tools/cloud-test.mjs --local
+      - name: The recovery test cleans up after itself
+        run: node tests/backup-cloud-cleanup.mjs
       - name: Planted faults
         run: python3 tests/backup-faults.py
   qa-faults:
@@ -573,6 +721,8 @@ jobs:
           node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
       - name: Signed-in rig, planted faults
         run: python3 tests/signedin/signedin-faults.py
+      - name: "Members' head start in the published files, planted faults"
+        run: python3 tests/held-public-faults.py && FAULTS=1 node --experimental-sqlite tests/hold-newest.mjs
       - name: Built-site checker, planted faults
         run: python3 tests/xsurface/xsurfacecheck-faults.py
       - name: Rendered cross-surface checks, planted faults
@@ -596,6 +746,11 @@ jobs:
       - name: "Report only: the ${{ matrix.engine }} browser"
         continue-on-error: true
         run: npm i --no-save playwright@1.52.0 && timeout -k 10 600 npx playwright install --with-deps ${{ matrix.engine }}
+      - name: "Report only: list rows on ${{ matrix.engine }}"
+        continue-on-error: true
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: node tests/row-taps.cjs
       - name: "Report only: saved lists on ${{ matrix.engine }}"
         continue-on-error: true
         env:
@@ -611,7 +766,7 @@ jobs:
     concurrency:
       group: stability-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 25
+    timeout-minutes: 45       # Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -646,6 +801,15 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/board-layers.cjs
+      # speed work, Dec 22 2026: each compares the quicker way with the plain one. New, so report only (owner's H10/M14 rule)
+      - name: "Report only: the board unpacked in parts is the board that was sent (recorded pack)"
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/board-unpack.cjs
+      - name: "Report only: names on one line come out the same, without freezing a phone; the small price file says what the big one says"
+        continue-on-error: true
+        run: node tests/fitline-same.cjs && node tests/prices-file.cjs
       - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
         # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
         env:
@@ -658,6 +822,18 @@ jobs:
           git fetch -q --depth 1 origin aac76543c28c21c906a169b1750f64da72385a1f
           git worktree add -q "$RUNNER_TEMP/last" aac76543c28c21c906a169b1750f64da72385a1f
           for c in oldtab olddevice oldserver oldcleared oldrace; do OLD_ROOT="$RUNNER_TEMP/last" node --experimental-sqlite tests/saved-tabs.mjs $c; done
+      - name: "A save that fails is never silent: seen on a phone and a computer, kept, tried again, and saved only when it is"
+        env:
+          FIXTURE: market-a
+        run: |
+          PHONE=1 node --experimental-sqlite tests/save-warning.mjs
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert survive
+      - name: "Every other button that saves something says so when it did not (Earn, training build, player market, quest reports)"
+        run: PHONE=1 node tests/save-everywhere.mjs && node --experimental-sqlite tests/market-lost.mjs
+      - name: Small faults stay fixed (crew link, scan page market link, Market Close load failure, quest route on phones, damaged item links, share picture)
+        env:
+          FIXTURE: market-a
+        run: node tests/small-fixes.cjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
