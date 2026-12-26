@@ -1059,6 +1059,9 @@
     var wl = k.split(" "), lw = wl[wl.length - 1];
     if (wl.length > 1 && lw.length <= 2) { var o4 = ocrKey(wl.slice(0, -1).join(" ")), sh = 0; if (o4.length >= 6) ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o4) === 0) sh += ix[x].length; }); if (sh > 1) return ""; }
     if (o.length >= 10) { var pc2 = []; ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o) === 0 && x !== o) pc2 = pc2.concat(ix[x]); }); if (pc2.length === 1) return pc2[0]; }
+    // the same for a last word of three letters that is no real ending: "Brown Hard Leather Fan" (Pants, P read as F) is
+    // two letters from "...Top" and three from "...Pants", so the nearest name would be the wrong one. Not guessed.
+    if (wl.length > 1 && lw.length <= 3) { var o5 = ocrKey(wl.slice(0, -1).join(" ")), sh5 = 0; if (o5.length >= 6) ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o5) === 0) sh5 += ix[x].length; }); if (sh5 > 1) return ""; }
     var mx = o.length >= 14 ? 2 : 1, best = [], bd = mx + 1, cp = caps(k.toUpperCase() === k ? k : String(k));
     ix.__keys.forEach(function (x) {
       if (x === "__keys" || Math.abs(x.length - o.length) > mx) return;
@@ -1072,7 +1075,8 @@
   // hour, so a name's place can still change as more spellings of it come in.
   var CNC = { cl: {}, out: {}, db: -1, at: 0 }, NAMES_IN = null;
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
-  var CLEANV = 9;   // 9: a last word cut to a letter or two is never guessed when several items share the rest (Dec 25 2026)
+  var CLEANV = 10;  // 10: nor a misread last word of three letters (Dec 25 2026)
+                      // 9: a last word cut to a letter or two is never guessed when several items share the rest (Dec 25 2026)
                     // 8: real item names kept as they are; names worked out again when the item list grows (Dec 24 2026)
                     // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
                     // 7: names settled while the list held id 0 stand-ins for Zelya’s statues are worked out again (Dec 11 2026)

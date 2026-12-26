@@ -4,7 +4,9 @@ alike and "...Leather F" starts only "...Leather Top"). Through the real board (
  1. "Brown Hard Leather F" at 3,200 is not counted as Brown Hard Leather Top: the Top keeps its own two listings, 6,000
  2. it is kept as a cut-off name of its own ("Brown Hard Leather F…")
  3. a cut name only one real item fits is still put right: "lron Hog's Metal H" is Iron Hog's Metal Hoof
- 4. the names cache version went up (9), so names saved under the old rule are worked out again
+ 4. the names cache version went up (10), so names saved under the old rule are worked out again
+ 5. three letters misread the same way, "Brown Hard Leather Fan" (Pants), is not the Top either: it is two letters
+    from "...Top", the nearest real name, but several items share the words before it
 Run: python3 tests/cut-last-word.py  (exit 1 on any failure)
 """
 import sys, os, json, time, tempfile, shutil, subprocess, random
@@ -30,6 +32,7 @@ def add(who, item, p, ago, sold=False):
 add("Alpha", "Brown Hard Leather F", 3200, 3000)                                    # 1, 2
 add("Bravo", "Brown Hard Leather Top", 6000, 2900); add("Charlie", "Brown Hard Leather Top", 6000, 2800)
 add("Alpha", "lron Hog's Metal H", 4000, 2700)                                        # 3
+add("Bravo", "Brown Hard Leather Fan", 3300, 2600)                                     # 5
 for n in range(180): add(("Alpha", "Bravo", "Charlie")[n % 3], "Red Potion", 50, 1800 + n * 30, True)   # everyday sales
 json.dump([{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now)), "src": "watcher-shop", "who": w, "inbox": w.lower()[:4],
             "day": time.strftime("%Y-%m-%d", time.gmtime(now)), "u": now, "rows": rows} for w, rows in B.items()],
@@ -43,10 +46,11 @@ got = {x["item"]: x for x in summ.get("rows") or []}
 g = lambda i, f: (got.get(i) or {}).get(f)
 ok("1. the Top keeps its own two listings at 6,000", g("Brown Hard Leather Top", "typ") == 6000 and g("Brown Hard Leather Top", "n") == 2, (g("Brown Hard Leather Top", "typ"), g("Brown Hard Leather Top", "n")))
 cut = [i for i in got if i.startswith("Brown Hard Leather F")]
-ok("2. the cut name stays a cut-off name of its own", cut == ["Brown Hard Leather F\u2026"] and g(cut[0], "typ") == 3200, cut)
+ok("2. the cut name stays a cut-off name of its own", "Brown Hard Leather F\u2026" in cut and g("Brown Hard Leather F\u2026", "typ") == 3200, cut)
+ok("5. \"Brown Hard Leather Fan\" is not counted as the Top", g("Brown Hard Leather Top", "n") == 2 and any(i.startswith("Brown Hard Leather Fan") for i in cut), cut)
 ok("3. a cut name only one item fits is still put right", g("Iron Hog's Metal Hoof", "typ") == 4000, sorted(i for i in got if "Hog" in i))
 import re
 cv = re.search(r"var CLEANV = (\d+);", open(os.path.join(ROOT, "assets", "board.js")).read())
-ok("4. the names cache version is 9 or more, so saved names from the old rule are worked out again", bool(cv) and int(cv.group(1)) >= 9, cv and cv.group(1))
+ok("4. the names cache version is 10 or more, so saved names from the old rule are worked out again", bool(cv) and int(cv.group(1)) >= 10, cv and cv.group(1))
 shutil.rmtree(tmp, ignore_errors=True)
 print("\n%d failed" % len(fails) if fails else "\nall ok"); sys.exit(1 if fails else 0)
