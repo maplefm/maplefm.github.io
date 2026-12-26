@@ -31,7 +31,7 @@ const ready = (p) => p.waitForFunction(() => window.fmD && window.fmD() && !wind
 // contexts first: the rig moves this process's clock (tests/signedin/rig.mjs)
 const cF = await ctx();
 const cE = await ctx({ "fm-sell": JSON.stringify([{ i: "Work Gloves", q: 2, t: 1797000000000 }, { i: KN, q: 11, t: 1797000000001 }]) });
-const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "fm-trades": JSON.stringify([{ id: "c1", i: "Flaming", side: "buy", q: 1, p: 1000, t: 1797000000000 }, { id: "c2", i: KN, side: "buy", q: 2, p: 1000, t: 1797000000000 }]) });
+const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "fm-trades": JSON.stringify([{ id: "c1", i: "Flaming", side: "buy", q: 1, p: 1000, t: 1797000000000, w: "Windia" }, { id: "c2", i: KN, side: "buy", q: 2, p: 1000, t: 1797000000000, w: "Windia" }]) });
 
 // A. quantities
 {

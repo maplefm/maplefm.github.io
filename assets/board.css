@@ -1231,6 +1231,9 @@ body.sheet .nudge, body.bigcard .nudge { display: none; }
 .pside-tag.buy { background: rgba(109,63,209,.12); color: var(--accent, var(--wood)); } .pside-tag.sell { background: rgba(18,137,95,.14); color: #12895f; }
 .ptable td.pwhen { white-space: nowrap; color: var(--muted); font-size: .8rem; }
 .ptable td.pact .pbtn { padding: 4px 10px; font-size: .8rem; }
+#pos-world { margin: 12px 14px; } #pos-world > span { display: block; } #pos-world .two { display: flex; gap: 8px; margin: 8px 0 10px; }
+#pos-world .pbtn { min-height: 36px; padding: 4px 16px; } @media (pointer: coarse) { #pos-world .pbtn { min-height: 44px; } }
+.under-w { display: block; margin-top: 2px; }
 @media (max-width: 700px) { .psum { grid-template-columns: 1fr 1fr; } .pcard b { font-size: 1.1rem; } .pform #pos-item { flex-basis: 100%; } }
 .psum, .ptools { padding: 0 14px; } .pf-hint { padding: 0 14px; margin-top: 0; }
 .pform { padding-bottom: 4px; } .pform #pos-paid { width: auto; }

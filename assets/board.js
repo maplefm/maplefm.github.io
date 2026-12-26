@@ -3090,17 +3090,21 @@ function holdNote(seen, post, bits, t, open, rec) {
     TRADES = (POS || []).map(function (p, k) { return { id: "m" + k + "-" + (p.t || 0), i: p.i, side: "buy", q: p.q || 1, p: p.paid, t: p.t || Date.now() }; });
     saveLS("fm-trades", TRADES);
   }
+  // Each trade keeps the world it was made in (w): mesos and items of one world are never matched or added up with
+  // another's. A trade saved before that has no world. It is left as it is and only meets others like it, and what it
+  // comes to is in no total until the player says which world it was.
+  function here(x) { return !x.w || x.w === WORLD; }
   function ledger() {
     var fee = Math.max(0, +loadLS("fm-fee", 0) || 0) / 100, lots = {}, closed = [];
     TRADES.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (tr) {
-      var L = lots[tr.i] || (lots[tr.i] = []);
+      var key = (tr.w || "") + "|" + tr.i, L = lots[key] || (lots[key] = []);
       if (tr.side === "buy") { L.push({ q: tr.q, p: tr.p, t: tr.t }); return; }
       var left = tr.q, cost = 0, held = 0, got = 0;
       while (left > 0 && L.length) { var lot = L[0], take = Math.min(left, lot.q); cost += take * lot.p; held += take * (tr.t - lot.t); got += take; lot.q -= take; left -= take; if (!lot.q) L.shift(); }
       var net = tr.p * (1 - fee);
       closed.push({ tr: tr, matched: got, cost: cost, pl: got ? net * got - cost : 0, held: got ? held / got : 0, unmatched: left });
     });
-    var hold = Object.keys(lots).map(function (n) { var q = 0, c = 0, t0 = Infinity; lots[n].forEach(function (l) { q += l.q; c += l.q * l.p; t0 = Math.min(t0, l.t); }); return q ? { i: n, q: q, paid: c / q, cost: c, t: t0 } : null; }).filter(Boolean);
+    var hold = Object.keys(lots).map(function (n) { var q = 0, c = 0, t0 = Infinity, at = n.indexOf("|"); lots[n].forEach(function (l) { q += l.q; c += l.q * l.p; t0 = Math.min(t0, l.t); }); return q ? { i: n.slice(at + 1), w: n.slice(0, at), q: q, paid: c / q, cost: c, t: t0 } : null; }).filter(Boolean);
     return { hold: hold, closed: closed, fee: fee };
   }
   // the board's own name for what was typed: exact, the shown scroll name ("Gloves Attack Scroll 60%"), or the best search hit
@@ -3114,35 +3118,60 @@ function holdNote(seen, post, bits, t, open, rec) {
     var keepQ = QROLL; try { var s = searchItems(n, 1)[0]; QROLL = keepQ; if (s && s.score >= 600 && D.byName[s.n]) return D.byName[s.n]; } catch (e) { QROLL = keepQ; }
     return null;
   }
-  function syncPOS() { POS = ledger().hold.map(function (h) { return { i: h.i, q: h.q, paid: Math.round(h.paid), t: h.t }; }); saveLS("fm-pos", POS); }
+  // POS is what is held, world by world. The saved list keeps the shape it always had, one line an item: only a tab still
+  // open with an older page reads it
+  function syncPOS() {
+    var one = {}; POS = ledger().hold;
+    POS.forEach(function (h) { var o = one[h.i] || (one[h.i] = { i: h.i, q: 0, c: 0, t: h.t }); o.q += h.q; o.c += h.cost; o.t = Math.min(o.t, h.t); });
+    saveLS("fm-pos", Object.keys(one).map(function (n) { var o = one[n]; return { i: n, q: o.q, paid: Math.round(o.c / o.q), t: o.t }; }));
+  }
   function saveTrades() { saveLS("fm-trades", TRADES); syncPOS(); }
   syncPOS();
-  function watched() { var w = {}; Object.keys(WATCH).forEach(function (k) { w[k] = 1; }); POS.forEach(function (p) { w[p.i] = 1; }); return Object.keys(w); }
+  function watched() { var w = {}; Object.keys(WATCH).forEach(function (k) { w[k] = 1; }); POS.filter(here).forEach(function (p) { w[p.i] = 1; }); return Object.keys(w); }
   function plSpan(v) { return el("span", "num mz pl " + (v >= 0 ? "up" : "down"), (v >= 0 ? "+" : "−") + short(Math.abs(v))); }
+  // trades without a world: the player says which it was, for all of them at once, and can take that back
+  var MARKED = null;
+  function posWorld() {
+    var p = $("pos-world"), no = TRADES.filter(function (t) { return !t.w; }), other = {}, bits, row = el("span", "two"); p.textContent = "";
+    var btn = function (txt, f) { var b = el("button", "pbtn", txt); b.type = "button"; b.addEventListener("click", function () { f(); saveTrades(); render(); var n = p.querySelector("button") || $("pos-item"); n.focus({ preventScroll: true }); }); row.appendChild(b); };
+    if (no.length) {
+      p.appendChild(el("span", null, no.length === 1 ? "1 trade has no world saved, so it isn't in these totals. Which world is it from?" : fmt(no.length) + " trades have no world saved, so they aren't in these totals. Which world are they from?"));
+      ["Windia", "Zenith"].forEach(function (w) { btn(w, function () { MARKED = { w: w, id: {}, n: 0 }; TRADES = TRADES.map(function (t) { if (t.w) return t; MARKED.id[t.id] = 1; MARKED.n++; return Object.assign({}, t, { w: w }); }); }); });
+    } else if (MARKED) {
+      p.appendChild(el("span", null, fmt(MARKED.n) + (MARKED.n === 1 ? " trade" : " trades") + " marked as " + MARKED.w + "."));
+      btn("Undo", function () { var m = MARKED; MARKED = null; TRADES = TRADES.map(function (t) { if (!m.id[t.id] || t.w !== m.w) return t; var o = Object.assign({}, t); delete o.w; return o; }); });
+    }
+    if (row.firstChild) p.appendChild(row);
+    TRADES.forEach(function (t) { if (!here(t)) other[t.w] = (other[t.w] || 0) + 1; });
+    bits = Object.keys(other).map(function (w) { return fmt(other[w]) + (other[w] === 1 ? " trade is" : " trades are") + " in " + w + "."; });
+    if (bits.length) p.appendChild(el("span", null, bits.join(" ")));
+    p.hidden = !p.textContent;
+  }
+  function noWorldBuy(t) { return TRADES.some(function (b) { return b.side === "buy" && !b.w && b.i === t.i; }); }
   function renderPos() {
-    fillNames();
+    fillNames(); posWorld();
     var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
-    var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0;
-    lg.hold.sort(function (a, b) { return b.cost - a.cost; }).forEach(function (h) {
+    var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0, hold = lg.hold.filter(here), sure = hold.filter(function (h) { return h.w; });
+    hold.sort(function (a, b) { return b.cost - a.cost; }).forEach(function (h) {
       var i = posItem(h.i, true), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
-      var now = i && i.typ ? i.typ : 0, pl = now ? (now * (1 - lg.fee) - h.paid) * h.q : 0;
+      var now = h.w && i && i.typ ? i.typ : 0, pl = now ? (now * (1 - lg.fee) - h.paid) * h.q : 0;
       if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, h.i));
       tr.appendChild(el("td", null, fmt(h.q)));
       var pc = el("td"); pc.appendChild(money(Math.round(h.paid))); tr.appendChild(pc);
-      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", "no price yet")); tr.appendChild(nc);
-      var mc = el("td"); if (i && i.mv[0] != null) mc.appendChild(moveTag(i.mv[0], "1d")); else if (i && i.mv[1] != null) mc.appendChild(moveTag(i.mv[1], "3d")); tr.appendChild(mc);
+      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", h.w ? "no price yet" : "World not saved")); tr.appendChild(nc);
+      var mc = el("td"); if (!h.w) mc.textContent = ""; else if (i && i.mv[0] != null) mc.appendChild(moveTag(i.mv[0], "1d")); else if (i && i.mv[1] != null) mc.appendChild(moveTag(i.mv[1], "3d")); tr.appendChild(mc);
       var uc = el("td"); if (now) { uc.appendChild(plSpan(pl)); uc.appendChild(el("small", null, " " + (pl >= 0 ? "+" : "") + Math.round(pl / h.cost * 100) + "%")); } tr.appendChild(uc);
-      if (now) { unreal += pl; worth += now * h.q; } inv += h.cost;
+      if (now) { unreal += pl; worth += now * h.q; } if (h.w) inv += h.cost;
       if (now && pl < 0) tr.classList.add("under");
       var ac = el("td", "pact"), sb = el("button", "pbtn", "Sell"); sb.type = "button";
       sb.addEventListener("click", function (e) { e.stopPropagation(); pform("sell", h.i, h.q, now); });
       ac.appendChild(sb); tr.appendChild(ac); tb.appendChild(tr);
     });
-    $("pos-empty").hidden = lg.hold.length > 0;
+    $("pos-empty").hidden = hold.length > 0;
     // trades in the period, newest first, each sale with what it made
     var tb2 = $("trade-rows"); tb2.textContent = "";
     var byTr = {}; lg.closed.forEach(function (c) { byTr[c.tr.id] = c; });
-    var inP = TRADES.filter(function (t) { return t.t >= since; }).sort(function (a, b) { return b.t - a.t; });
+    var inP = TRADES.filter(function (t) { return here(t) && t.t >= since; }).sort(function (a, b) { return b.t - a.t; });
     inP.forEach(function (t) {
       var tr = el("tr"), c = byTr[t.id];
       tr.appendChild(el("td", "pwhen", new Date(t.t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(t.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
@@ -3150,21 +3179,21 @@ function holdNote(seen, post, bits, t, open, rec) {
       tr.appendChild(el("td", null, "")).appendChild(el("span", "pside-tag " + t.side, t.side === "buy" ? "Bought" : "Sold"));
       tr.appendChild(el("td", null, fmt(t.q)));
       var pc = el("td"); pc.appendChild(money(t.p)); tr.appendChild(pc);
-      var plc = el("td"); if (c && c.matched) { plc.appendChild(plSpan(c.pl)); plc.appendChild(el("small", null, " " + (c.pl >= 0 ? "+" : "") + Math.round(c.pl / c.cost * 100) + "%")); if (c.unmatched) plc.title = c.unmatched + " sold that weren't logged as bought, so they don't count"; } else if (c) plc.appendChild(el("small", "tfd", "no buy logged")); tr.appendChild(plc);
+      var plc = el("td"); if (c && !t.w) plc.appendChild(el("small", "tfd", "World not saved")); else if (c && c.matched) { plc.appendChild(plSpan(c.pl)); plc.appendChild(el("small", null, " " + (c.pl >= 0 ? "+" : "") + Math.round(c.pl / c.cost * 100) + "%")); if (c.unmatched) plc.title = c.unmatched + " sold that weren't logged as bought, so they don't count"; } else if (c) plc.appendChild(el("small", "tfd", noWorldBuy(t) ? "The buy has no world saved" : "no buy logged")); tr.appendChild(plc);
       var rc = el("td"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Delete this trade");
       rm.addEventListener("click", function (e) { e.stopPropagation(); TRADES = TRADES.filter(function (x) { return x.id !== t.id; }); saveTrades(); render(); }); rc.appendChild(rm); tr.appendChild(rc);
       tb2.appendChild(tr);
     });
     $("trade-empty").hidden = inP.length > 0;
     // the scoreboard
-    var sold = lg.closed.filter(function (c) { return c.matched && c.tr.t >= since; }), real = 0, wins = 0, best = null, worst = null, held = 0;
+    var sold = lg.closed.filter(function (c) { return c.matched && c.tr.w === WORLD && c.tr.t >= since; }), open = inP.some(function (t) { return !t.w && t.side === "sell"; }), real = 0, wins = 0, best = null, worst = null, held = 0;
     sold.forEach(function (c) { real += c.pl; if (c.pl > 0) wins++; if (!best || c.pl > best.pl) best = c; if (!worst || c.pl < worst.pl) worst = c; held += c.held; });
     var sm = $("psum"); sm.textContent = "";
     function card(lbl, val, sub, cls) { var d = el("div", "pcard" + (cls ? " " + cls : "")); d.appendChild(el("small", null, lbl)); var b = el("b"); if (typeof val === "number") b.appendChild(plSpan(val)); else rich(b, val); d.appendChild(b); if (sub) d.appendChild(el("span", null, sub)); sm.appendChild(d); }
     var pname = { 1: "today", 7: "7 days", 30: "30 days", 0: "all time" }[days];
-    card("Profit, " + pname, real, sold.length ? sold.length + (sold.length === 1 ? " sale" : " sales") : "no sales yet", real >= 0 ? "up" : "down");
+    card("Profit, " + pname, real, sold.length ? sold.length + (sold.length === 1 ? " sale" : " sales") : open ? "none counted yet" : "no sales yet", real >= 0 ? "up" : "down");
     card("Win rate", sold.length ? Math.round(wins / sold.length * 100) + "%" : "–", sold.length ? wins + " of " + sold.length + " sales made money" : "");
-    card("Holding", M(Math.round(inv)), lg.hold.length ? lg.hold.length + (lg.hold.length === 1 ? " item" : " items") + (worth ? " · worth " + M(Math.round(worth)) : "") : "nothing right now");
+    card("Holding", M(Math.round(inv)), sure.length ? sure.length + (sure.length === 1 ? " item" : " items") + (worth ? " · worth " + M(Math.round(worth)) : "") : hold.length ? "none counted yet" : "nothing right now");
     card("If you sold today", unreal, "on what you're holding", unreal >= 0 ? "up" : "down");
     if (best && best.pl > 0) card("Best flip", best.pl, showName(best.tr.i));
     if (worst && worst.pl < 0) card("Worst", worst.pl, showName(worst.tr.i));
@@ -3188,9 +3217,10 @@ function holdNote(seen, post, bits, t, open, rec) {
           var raw = ai.value, v = raw.trim() ? parseMesos(raw) : 0;
           if (isNaN(v) || v < 0) { UNDERBAD[name] = raw; render(); return; }   // unreadable: keep the text and the old alert
           delete UNDERBAD[name];
-          if (v > 0) { WATCH[name].under = v; WATCH[name].underT = raw.trim(); } else { delete WATCH[name].under; delete WATCH[name].underT; }
+          if (v > 0) { WATCH[name].under = v; WATCH[name].underT = raw.trim(); WATCH[name].uw = WORLD + ":" + v; } else { delete WATCH[name].under; delete WATCH[name].underT; delete WATCH[name].uw; }
           saveLS("fm-watch", WATCH); if (v > 0) askNotify(); render(); });
         ac.appendChild(ai);
+        if (WATCH[name].under) ac.appendChild(el("small", "under-w", alertWorld(WATCH[name]) ? alertWorld(WATCH[name]) + " only" : "Both worlds"));
       }
       tr.appendChild(ac);
       var rc = el("td");
@@ -3199,7 +3229,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       tr.appendChild(rc); wb.appendChild(tr);
     });
     $("watch-empty").hidden = watched().length > 0;
-    rich($("count"), TRADES.length ? (sold.length ? (real >= 0 ? "Up " : "Down ") + M(Math.abs(Math.round(real))) + " on " + sold.length + (sold.length === 1 ? " sale" : " sales") + ", " + pname : "No sales " + (days ? "in this period" : "logged yet")) + (lg.hold.length ? " · holding " + lg.hold.length : "") : "");
+    rich($("count"), inP.length || hold.length ? (sold.length ? (real >= 0 ? "Up " : "Down ") + M(Math.abs(Math.round(real))) + " on " + sold.length + (sold.length === 1 ? " sale" : " sales") + ", " + pname : "No sales " + (open ? "counted yet" : days ? "in this period" : "logged yet")) + (sure.length ? " · holding " + sure.length : "") : "");
   }
   // ---- price alerts: a starred item listed at or under the price you set. A browser notification (when allowed)
   // and the page's alert sound, once per listing.
@@ -3214,14 +3244,17 @@ function holdNote(seen, post, bits, t, open, rec) {
 
   function askNotify() { try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {} }
   var USEEN = loadLS("fm-under-seen", {}), uArmed = false, UNDERBAD = {};
+  // The world an alert was set in, kept with its price ("Windia:12000000"): a tab still open with the page from before
+  // changes the price alone, and then the two no longer agree. Without a world it counts on the board on screen.
+  function alertWorld(a) { var m = /^(Windia|Zenith):(\d+)$/.exec(a && a.uw || ""); return m && +m[2] === a.under ? m[1] : ""; }
   function checkUnder() {
     if (!D) return;
     var hits = [];
     Object.keys(WATCH).forEach(function (name) {
-      var w = WATCH[name], i = D.byName[name]; if (!w || !w.under || !i) return;
+      var w = WATCH[name], i = D.byName[name]; if (!w || !w.under || !i || (alertWorld(w) || WORLD) !== WORLD) return;
       (i.buy || []).forEach(function (x) {
         if (x.st === "gone" || x.st === "sold" || x.u > w.under || Date.now() - x.t > 2 * H) return;
-        var k = name + "|" + String(x.s).toLowerCase() + "|" + x.u; if (USEEN[k]) return;
+        var k = name + "|" + String(x.s).toLowerCase() + "|" + x.u + (ALTW ? "|" + WORLD : ""); if (USEEN[k]) return;
         USEEN[k] = Date.now(); hits.push({ name: name, x: x });
       });
     });
@@ -3230,20 +3263,22 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!uArmed) { uArmed = true; return; }          // listings already up when the page opened don't ping
     hits.slice(0, 4).forEach(function (h) {
       var body = h.x.s + " has it for " + fmt(h.x.u) + (where(h.x) ? " · " + where(h.x) : "");
-      try { if (window.Notification && Notification.permission === "granted") { var n = new Notification(showName(h.name) + " under your price", { body: body, icon: "og-icon.png?v=3", tag: h.name }); n.onclick = function () { window.focus(); pick(h.name); n.close(); }; } } catch (e) {}
+      try { if (window.Notification && Notification.permission === "granted") { var n = new Notification(showName(h.name) + " under your price in " + WORLD, { body: body, icon: "og-icon.png?v=3", tag: h.name }); n.onclick = function () { window.focus(); pick(h.name); n.close(); }; } } catch (e) {}
     });
-    if (hits.length) { if ($("sound").checked) beep(); clearInterval(titleTimer); var on = false, left = 20, n = hits.length;
-      titleTimer = setInterval(function () { on = !on; document.title = on ? "(" + n + ") Under your price" : baseTitle; if (--left <= 0 && document.hasFocus()) { clearInterval(titleTimer); document.title = baseTitle; } }, 1000); }
+    if (hits.length) { if ($("sound").checked) beep(); clearInterval(titleTimer); var on = false, left = 20, n = hits.length, w = WORLD;
+      titleTimer = setInterval(function () { on = !on; document.title = on ? "(" + n + ") Under your price in " + w : baseTitle; if (--left <= 0 && document.hasFocus()) { clearInterval(titleTimer); document.title = baseTitle; } }, 1000); }
   }
 
   // a starred item or a position moving past the threshold in a day pings, once per item, day and direction
-  var wArmed = false;
+  var wArmed = false, ALERTW = WORLD;
   var WHIDE = loadLS("fm-watch-hide", {});
   function pruneHide() { var keep = {}; Object.keys(WHIDE).forEach(function (k) { if (Date.now() - WHIDE[k] < 3 * DAY) keep[k] = WHIDE[k]; }); WHIDE = keep; return keep; }
   function renderWatchAlert() {
+    // the other world's board was just put on the screen: what is already up there is no news, as when the page opens
+    var came = ALERTW !== WORLD; if (came) { ALERTW = WORLD; uArmed = false; $("walert-new").hidden = true; }
     try { checkUnder(); } catch (e) {}
     var th = Math.max(3, +$("watch-th").value || 15) / 100, day = new Date().toDateString();
-    var mkey = function (i) { return i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); };
+    var mkey = function (i) { return (ALTW ? WORLD + "|" : "") + i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); };
     var moved = watched().map(function (n) { return D.byName[n]; }).filter(function (i) { return i && i.mv[0] != null && Math.abs(i.mv[0]) >= th && !WHIDE[mkey(i)]; })
       .sort(function (a, b) { return Math.abs(b.mv[0]) - Math.abs(a.mv[0]); });
     $("walert").hidden = !moved.length;
@@ -3255,9 +3290,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     hx._moved = moved;
     var ul = $("walert-list"); ul.textContent = "";
     moved.slice(0, 8).forEach(function (i) {
-      var li = el("span", "alert-row"); li.appendChild(el("span", "n", POS.some(function (p) { return p.i === i.item; }) ? "position" : "watching"));
+      var li = el("span", "alert-row"); li.appendChild(el("span", "n", POS.some(function (p) { return here(p) && p.i === i.item; }) ? "position" : "watching"));
       li.appendChild(el("span", "it", i.item)); li.appendChild(el("span", "pr mz", fmt(i.typ))); var m = moveTag(i.mv[0], "1d"); m.className += " pc"; li.appendChild(m);
-      var p = POS.filter(function (x) { return x.i === i.item; })[0];
+      var p = POS.filter(function (x) { return x.w === WORLD && x.i === i.item; })[0];
       li.appendChild(el("span", "wh", p ? "you paid " + MF(p.paid) + ", " + (i.typ >= p.paid ? "up " : "down ") + M(Math.abs(i.typ - p.paid)) + " each" : ""));
       // clear this one: it stays hidden until it moves again on another day or turns the other way
       var x = el("span", "wx", "\u00d7"); x.setAttribute("role", "button"); x.tabIndex = 0; x.title = "Clear this alert"; x.setAttribute("aria-label", "Clear the alert for " + i.item);
@@ -3266,10 +3301,10 @@ function holdNote(seen, post, bits, t, open, rec) {
       li.firstChild.insertBefore(x, li.firstChild.firstChild);
       ul.appendChild(li);
     });
-    var fresh = moved.filter(function (i) { var k = i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); if (WSEEN[k]) return false; WSEEN[k] = 1; return true; });
+    var fresh = moved.filter(function (i) { var k = mkey(i); if (WSEEN[k]) return false; WSEEN[k] = 1; return true; });
     if (fresh.length) {
       WSEEN = pruneSeen(WSEEN); saveLS("fm-watch-seen", WSEEN);
-      if (wArmed) {
+      if (wArmed && !came) {
         $("walert-new").hidden = false;
         var a = $("walert"); a.classList.remove("fresh"); void a.offsetWidth; a.classList.add("fresh");
         clearInterval(titleTimer); var on = false, left = 20, n = fresh.length;
@@ -6562,7 +6597,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (k === "fm-watch") { L = Object.assign({}, here); add.forEach(function (n) { L[n] = it[n]; }); } else L = here.concat(add.map(function (n) { return it[n]; }));
       v = JSON.stringify(L); keepList(k, v); DIRTY_KEYS[k] = 1; if (add.length && window.syncTouch) syncTouch(k);
     } else if (LISTKEY.test(k)) SNAP[k] = byName(k, L);
-    if (k === "fm-trades") { if (!Array.isArray(L) || v === JSON.stringify(TRADES)) return; TRADES = L; POS = loadLS("fm-pos", []); }
+    if (k === "fm-trades") { if (!Array.isArray(L) || v === JSON.stringify(TRADES)) return; TRADES = L; POS = ledger().hold; }
     else if (k === "fm-sell") { if (!Array.isArray(L) || v === JSON.stringify(SELL)) return; SELL.length = 0; L.forEach(function (x) { SELL.push(x); }); }
     else if (k === "fm-watch" || k === "fm-sell-hide") { old = k === "fm-watch" ? WATCH : HIDE; if (!L || v === JSON.stringify(old)) return; Object.keys(old).forEach(function (n) { delete old[n]; }); Object.assign(old, L); }
     else return;
@@ -6763,7 +6798,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // everything a player typed in, as a file: for when this browser or the account can't take it
   function listsCopy() {
     var day = function (t) { return t ? new Date(t).toISOString() : ""; };
-    csvFile("club-fm-lists.csv", [["list", "date", "item", "side", "qty", "price each"]].concat(TRADES.map(function (t) { return ["trades", day(t.t), t.i, t.side, t.q, t.p]; }), SELL.map(function (x) { return ["to sell", day(x.t), x.i, "", x.q || 1, ""]; }), Object.keys(WATCH).map(function (n) { return ["watchlist", day(WATCH[n].t), n, "", "", WATCH[n].under || ""]; })));
+    csvFile("club-fm-lists.csv", [["list", "date", "item", "side", "qty", "price each", "world"]].concat(TRADES.map(function (t) { return ["trades", day(t.t), t.i, t.side, t.q, t.p, t.w || "not saved"]; }), SELL.map(function (x) { return ["to sell", day(x.t), x.i, "", x.q || 1, "", ""]; }), Object.keys(WATCH).map(function (n) { return ["watchlist", day(WATCH[n].t), n, "", "", WATCH[n].under || "", alertWorld(WATCH[n])]; })));
   }
   window.addEventListener("beforeunload", function (e) { if (noRoom() && !SYNC_OFF) { e.preventDefault(); e.returnValue = ""; } });
   window.addEventListener("offline", function () { if (ME_ACCT && !SYNC_BAD && unsent()) syncState("last change not saved to your account yet"); else saveBar(); });
@@ -7355,7 +7390,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
     if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
-    if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : "Not logged as bought, so this sale won't count toward profit"); }
+    if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item && x.w === WORLD; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : noWorldBuy({ i: i.item }) ? "The buy has no world saved, so this sale won't count toward profit yet" : "Not logged as bought in " + WORLD + ", so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
   }
@@ -7367,7 +7402,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!n) { $("pos-item").focus(); return; }
     if (!(p > 0)) { $("pos-paid").focus(); return; }
     var hit = posItem(n); if (hit) n = hit.item;
-    TRADES.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), i: n, side: PSIDE, q: q, p: p, t: Date.now() }); saveTrades();
+    TRADES.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), i: n, side: PSIDE, q: q, p: p, t: Date.now(), w: WORLD }); saveTrades();
     $("pos-item").value = ""; $("pos-qty").value = 1; $("pos-paid").value = ""; pfHint(); render();
   });
   $("pos-paid").addEventListener("keydown", function (e) { if (e.key === "Enter") $("pos-add").click(); });
@@ -7377,7 +7412,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("pf-fee").addEventListener("change", function () { saveLS("fm-fee", Math.max(0, Math.min(50, +this.value || 0))); syncPOS(); render(); });
   $("pf-csv").addEventListener("click", function () {
     var lg = ledger(), byTr = {}; lg.closed.forEach(function (c) { byTr[c.tr.id] = c; });
-    var rows = [["date", "item", "side", "qty", "price each", "profit"]].concat(TRADES.slice().sort(function (a, b) { return a.t - b.t; }).map(function (t) { var c = byTr[t.id]; return [new Date(t.t).toISOString(), t.i, t.side, t.q, t.p, c && c.matched ? Math.round(c.pl) : ""]; }));
+    var rows = [["date", "item", "side", "qty", "price each", "profit", "world"]].concat(TRADES.slice().sort(function (a, b) { return a.t - b.t; }).map(function (t) { var c = byTr[t.id]; return [new Date(t.t).toISOString(), t.i, t.side, t.q, t.p, c && c.matched && t.w ? Math.round(c.pl) : "", t.w || "not saved"]; }));
     csvFile("club-fm-trades.csv", rows);
   });
   function csvFile(name, rows) {
