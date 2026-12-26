@@ -279,6 +279,8 @@ jobs:
           node tests/scan-engine-world.cjs
           node tests/scannow-world.cjs
           node tests/scan-bar-looks.cjs chromium
+      - name: The market report and its PDF say Windia, and its items open on Windia's prices
+        run: node tests/report-world.cjs chromium
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
