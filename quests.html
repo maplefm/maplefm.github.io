@@ -152,7 +152,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 @media (max-width:480px){.tk{margin-left:6px;padding-left:7px}.tm{margin-left:0}.tn .src{margin-left:0!important}.me #acct{display:none}}
 /* marks that aren't in the account yet: the same strip the price board has (.savebar in board.css). On a phone the line
    under the level is hidden, so a failed save used to show nothing at all */
-.savebar{position:fixed;left:0;right:0;bottom:var(--bbh,0px);z-index:57;display:flex;align-items:center;justify-content:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:#8f2416;color:#fff;border-top:3px solid #ffb4a6;box-shadow:0 -6px 18px rgba(40,10,0,.28);font-size:.95rem}
+.savebar{position:fixed;left:var(--nbw,0px);right:0;bottom:var(--bbh,0px);z-index:57;display:flex;align-items:center;justify-content:center;gap:8px 12px;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:#8f2416;color:#fff;border-top:3px solid #ffb4a6;box-shadow:0 -6px 18px rgba(40,10,0,.28);font-size:.95rem}
 .savebar.ok{background:#13521f;border-color:#8fdca4}
 .savebar[hidden]{display:none}.savebar p{margin:0;line-height:1.35}.savebar b{font-weight:800;margin-right:8px}
 .savebar .sbtn{flex:none;min-height:40px;padding:8px 16px;border-radius:999px;border:2px solid #fff;background:#fff;color:#7a1c10;font:800 .95rem Inter,sans-serif;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center}
