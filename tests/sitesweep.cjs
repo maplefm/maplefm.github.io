@@ -36,7 +36,10 @@ const SIZED = ["item", "monster", "quest"], SIZES_BY_PICS = [[10, "under 10"], [
 const SIZE_OF = (n) => SIZES_BY_PICS.find((x) => n < x[0])[1] + " pictures";
 const picsIn = (pg) => { try { return (fs.readFileSync(path.join(ROOT, pg.replace(/^\//, "").replace(/(^|\/)$/, "$1index.html")), "utf8").match(/<img\b/g) || []).length; } catch (e) { return 0; } };
 const budgetFor = (pg) => { const k = budgetKey(kindOf(pg)); return SIZED.includes(k) ? k + ", " + SIZE_OF(picsIn(pg)) : k; };
-const LOAD = ["requests", "script", "stylesheet", "image", "data", "elements", "lazy"];
+const LOAD = ["requests", "script", "stylesheet", "image", "data", "elements", "lazy", "lazybytes"];
+// a picture of the site's own, by its file in this checkout (other sites' pictures count 0): the steady way to weigh pictures
+// whose loading time depends on the browser
+const ownBytes = (u) => { const m = String(u).match(/^(?:https:\/\/maplefm\.gg)?\/([^?#]+)/); try { return m ? fs.statSync(path.join(ROOT, m[1])).size : 0; } catch (e) { return 0; } };
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
   ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".xml": "application/xml", ".webmanifest": "application/manifest+json" };
 const SIZES = { phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 },
@@ -175,12 +178,13 @@ async function sweep(list, sizes, axeSrc) {
         // the weight counted is what the page always costs to open: everything it loads before the scroll below, less the
         // pictures it marks to load lazily. Whether the browser starts those early depends on where they sit when it looks,
         // which moves as the page fills in: the same page weighed 3 KB of pictures on one run and 23 KB on the next
-        // the lazy pictures are still counted, by how many the page holds once it has drawn, so a page that gains many is caught
+        // the lazy pictures are still counted, by how many the page marks and by their files' sizes in this checkout
+        // (lazybytes), so a page that gains many, or one whose lazy picture grows, is caught, at the top of the page or further down
         let opening = null;
         if (size === "phone") { await settle(); await Promise.all(sized);
           const lazy = new Set(await p.evaluate(() => { const e = new Set(window.__eagerSeen || []), l = new Set(window.__lazySeen || []);
             document.querySelectorAll("img").forEach((i) => (i.loading === "lazy" ? l : e).add(i.currentSrc || i.src)); return [...l].filter((u) => u && !e.has(u)); }));
-          opening = { requests: 0, script: 0, stylesheet: 0, image: 0, data: 0, lazy: lazy.size }; got.filter((g) => !(g.k === "image" && lazy.has(g.url))).forEach((g) => { opening.requests++; if (g.k) opening[g.k] += g.n; }); }
+          opening = { requests: 0, script: 0, stylesheet: 0, image: 0, data: 0, lazy: lazy.size, lazybytes: [...lazy].reduce((a, u) => a + ownBytes(u), 0) }; got.filter((g) => !(g.k === "image" && lazy.has(g.url))).forEach((g) => { opening.requests++; if (g.k) opening[g.k] += g.n; }); }
         Object.assign(r, await measure(p, size));
         if (size === "phone") { const w = Object.assign(opening, { elements: await p.evaluate(() => document.getElementsByTagName("*").length) }); r.load = w;
           const b = BUDGETS[budgetFor(pg)]; if (b) LOAD.forEach((k) => { if (b[k] != null && w[k] > b[k]) add("over its load budget", pg, size, k); }); }
@@ -212,16 +216,17 @@ async function sweep(list, sizes, axeSrc) {
 // every size; each planted page must be caught by the check named for it, at phone size. A crash never counts as a catch.
 async function selftest(axeSrc) {
   const D = "/tests/sitesweep-plants/", want = { wide: "wider than the screen", offside: "control off the side of the screen", covered: "control covered by another element",
-    picture: "picture does not load", error: "script error", noname: "accessibility critical", heavy: "over its load budget", lazy: "over its load budget" };
+    picture: "picture does not load", error: "script error", noname: "accessibility critical", heavy: "over its load budget", lazy: "over its load budget",
+    lazytop: "over its load budget", lazybig: "over its load budget" };
   if (!axeSrc) delete want.noname;
-  BUDGETS.tests = { requests: 20, script: 20000, stylesheet: 20000, image: 50000, data: 1000, elements: 400, lazy: 20 };   // the plants' own kind (/tests/...)
+  BUDGETS.tests = { requests: 20, script: 20000, stylesheet: 20000, image: 50000, data: 1000, elements: 400, lazy: 20, lazybytes: 50000 };   // the plants' own kind (/tests/...)
   let fails = 0; const ok = (n, c, note) => { fails += !c; console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + note)); };
   const clean = await sweep([D + "clean.html"], Object.keys(SIZES), axeSrc);
   ok("the clean page passes at every size (sideways row, sticky header, labelled field, picture)", !Object.keys(clean.problems).length, Object.keys(clean.problems).join("; "));
   const planted = await sweep(Object.keys(want).map((k) => D + k + ".html"), ["phone"], axeSrc);
   for (const [k, check] of Object.entries(want)) {
     const r = planted.res.find((x) => x.page === D + k + ".html") || {}, hits = Object.keys(planted.problems).filter((x) => x.split(" | ")[1] === D + k + ".html");
-    const field = { heavy: "elements", lazy: "lazy" }[k];   // the two weight plants are each caught by their own figure
+    const field = { heavy: "elements", lazy: "lazy", lazytop: "lazybytes", lazybig: "lazybytes" }[k];   // each weight plant is caught by its own figure
     ok("caught: " + k + " (" + check + (field ? ", " + field : "") + ")", !r.crash && hits.some((x) => x.startsWith(check + " | ") && (!field || x.endsWith(" | " + field))), r.crash || hits.join("; ") || "nothing found");
   }
   console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
@@ -240,9 +245,8 @@ if (require.main === module) (async () => {
     ["item", "monster", "quest"].forEach((k) => {
       const fl = cp.execFileSync("git", ["-C", ROOT, "ls-files", k + "/*/index.html"], { encoding: "utf8" }).split("\n").filter(Boolean);
       // picture bytes: the site's own pictures this page shows, as files in this checkout (other sites' pictures stand in blank)
-      const own = (u) => { const m = u.match(/^(?:https:\/\/maplefm\.gg)?\/([^?#]+)/); try { return m ? fs.statSync(path.join(ROOT, m[1])).size : 0; } catch (e) { return 0; } };
       const info = fl.map((f) => { const t = fs.readFileSync(path.join(ROOT, f), "utf8"), srcs = [...t.matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
-        return { f, img: (t.match(/<img\b/g) || []).length, size: t.length, pics: srcs.reduce((a, u) => a + own(u), 0) }; });
+        return { f, img: (t.match(/<img\b/g) || []).length, size: t.length, pics: srcs.reduce((a, u) => a + ownBytes(u), 0) }; });
       SIZES_BY_PICS.forEach((b) => {
         const mine = info.filter((x) => SIZE_OF(x.img) === b[1] + " pictures"), top = (key) => mine.slice().sort((x, y) => y[key] - x[key] || (x.f < y.f ? -1 : 1)).slice(0, 5).map((x) => x.f);
         new Set([...top("img"), ...top("size"), ...top("pics")]).forEach((f) => heavy.push("/" + f.replace(/index\.html$/, "")));

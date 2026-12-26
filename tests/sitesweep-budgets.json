@@ -1,5 +1,5 @@
 {
- "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages, which have a limit for each size (by the pictures in the page: under 10, 10 to 19, 20 to 39, 40 or more), also the five with the most pictures, the five largest files and the five with the most picture bytes of each size. Each limit counts what the page costs to open, less the pictures it marks to load lazily. Raise one only in a reviewed pull request that says why.",
+ "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages, which have a limit for each size (by the pictures in the page: under 10, 10 to 19, 20 to 39, 40 or more), also the five with the most pictures, the five largest files and the five with the most picture bytes of each size. Each limit counts what the page costs to open, less the pictures it marks to load lazily; those are limited by count (lazy) and by their files' sizes in this checkout (lazybytes). Raise one only in a reviewed pull request that says why.",
  "at": "2026-12-26",
  "kinds": {
   "/": {
@@ -9,7 +9,8 @@
    "requests": 160,
    "script": 613534,
    "stylesheet": 232058,
-   "lazy": 38
+   "lazy": 38,
+   "lazybytes": 39388
   },
   "/404.html": {
    "data": 0,
@@ -18,7 +19,8 @@
    "requests": 10,
    "script": 53141,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/bot/": {
    "data": 0,
@@ -27,7 +29,8 @@
    "requests": 9,
    "script": 46763,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/builds/": {
    "data": 0,
@@ -36,7 +39,8 @@
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 16
+   "lazy": 16,
+   "lazybytes": 12290
   },
   "/contribute.html": {
    "data": 8271,
@@ -45,7 +49,8 @@
    "requests": 16,
    "script": 56380,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/crafting/": {
    "data": 0,
@@ -54,7 +59,8 @@
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/earn.html": {
    "data": 8271,
@@ -63,7 +69,8 @@
    "requests": 17,
    "script": 56380,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/guides/": {
    "data": 0,
@@ -72,7 +79,8 @@
    "requests": 15,
    "script": 60194,
    "stylesheet": 59694,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/how-it-works.html": {
    "data": 0,
@@ -81,7 +89,8 @@
    "requests": 10,
    "script": 53141,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/item/": {
    "data": 154281,
@@ -90,7 +99,8 @@
    "requests": 23,
    "script": 66131,
    "stylesheet": 59694,
-   "lazy": 2123
+   "lazy": 2123,
+   "lazybytes": 2177525
   },
   "/items/": {
    "data": 154281,
@@ -99,7 +109,8 @@
    "requests": 22,
    "script": 66131,
    "stylesheet": 59694,
-   "lazy": 2123
+   "lazy": 2123,
+   "lazybytes": 2177525
   },
   "/map.html": {
    "data": 64559,
@@ -108,7 +119,8 @@
    "requests": 22,
    "script": 100810,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/maps/": {
    "data": 0,
@@ -117,7 +129,8 @@
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/market.html": {
    "data": 461715,
@@ -126,7 +139,8 @@
    "requests": 16,
    "script": 50002,
    "stylesheet": 26990,
-   "lazy": 15
+   "lazy": 15,
+   "lazybytes": 15304
   },
   "/market/": {
    "data": 461715,
@@ -135,7 +149,8 @@
    "requests": 17,
    "script": 50002,
    "stylesheet": 26990,
-   "lazy": 15
+   "lazy": 15,
+   "lazybytes": 15304
   },
   "/monsters/": {
    "data": 0,
@@ -144,7 +159,8 @@
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 105
+   "lazy": 105,
+   "lazybytes": 0
   },
   "/quests.html": {
    "data": 516200,
@@ -153,7 +169,8 @@
    "requests": 20,
    "script": 73175,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/quests/": {
    "data": 0,
@@ -162,7 +179,8 @@
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/recap/": {
    "data": 0,
@@ -171,7 +189,8 @@
    "requests": 16,
    "script": 60194,
    "stylesheet": 59694,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/report.html": {
    "data": 449444,
@@ -180,7 +199,8 @@
    "requests": 17,
    "script": 56380,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/scan/": {
    "data": 8,
@@ -189,7 +209,8 @@
    "requests": 16,
    "script": 83692,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/shop.html": {
    "data": 454914,
@@ -198,7 +219,8 @@
    "requests": 14,
    "script": 50002,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/shortcuts.html": {
    "data": 4671,
@@ -207,7 +229,8 @@
    "requests": 11,
    "script": 53141,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/streamers.html": {
    "data": 0,
@@ -216,7 +239,8 @@
    "requests": 12,
    "script": 56380,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/terms.html": {
    "data": 0,
@@ -225,7 +249,8 @@
    "requests": 10,
    "script": 53141,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/training/": {
    "data": 0,
@@ -234,7 +259,8 @@
    "requests": 17,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "/windia/": {
    "data": 0,
@@ -243,7 +269,8 @@
    "requests": 16,
    "script": 60194,
    "stylesheet": 59694,
-   "lazy": 89
+   "lazy": 89,
+   "lazybytes": 98026
   },
   "/zenith/": {
    "data": 0,
@@ -252,7 +279,8 @@
    "requests": 16,
    "script": 60194,
    "stylesheet": 59694,
-   "lazy": 89
+   "lazy": 89,
+   "lazybytes": 95099
   },
   "builds": {
    "data": 0,
@@ -261,7 +289,8 @@
    "requests": 44,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 4
+   "lazy": 4,
+   "lazybytes": 0
   },
   "c": {
    "data": 34015854,
@@ -270,7 +299,8 @@
    "requests": 164,
    "script": 613534,
    "stylesheet": 232058,
-   "lazy": 41
+   "lazy": 41,
+   "lazybytes": 40810
   },
   "crafting": {
    "data": 0,
@@ -279,7 +309,8 @@
    "requests": 18,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 155
+   "lazy": 155,
+   "lazybytes": 151718
   },
   "guides": {
    "data": 0,
@@ -288,7 +319,8 @@
    "requests": 16,
    "script": 60194,
    "stylesheet": 59694,
-   "lazy": 58
+   "lazy": 58,
+   "lazybytes": 53834
   },
   "item, 10 to 19 pictures": {
    "data": 1524366,
@@ -297,7 +329,8 @@
    "requests": 22,
    "script": 90957,
    "stylesheet": 61548,
-   "lazy": 22
+   "lazy": 22,
+   "lazybytes": 20045
   },
   "item, 20 to 39 pictures": {
    "data": 1524366,
@@ -306,7 +339,8 @@
    "requests": 22,
    "script": 90957,
    "stylesheet": 61548,
-   "lazy": 44
+   "lazy": 44,
+   "lazybytes": 14801
   },
   "item, 40 or more pictures": {
    "data": 1524366,
@@ -315,7 +349,8 @@
    "requests": 22,
    "script": 90957,
    "stylesheet": 61548,
-   "lazy": 64
+   "lazy": 64,
+   "lazybytes": 11176
   },
   "item, under 10 pictures": {
    "data": 0,
@@ -324,7 +359,8 @@
    "requests": 17,
    "script": 70922,
    "stylesheet": 61548,
-   "lazy": 9
+   "lazy": 9,
+   "lazybytes": 8766
   },
   "items": {
    "data": 0,
@@ -333,7 +369,8 @@
    "requests": 17,
    "script": 60194,
    "stylesheet": 59694,
-   "lazy": 716
+   "lazy": 716,
+   "lazybytes": 712228
   },
   "map": {
    "data": 0,
@@ -342,7 +379,8 @@
    "requests": 21,
    "script": 78680,
    "stylesheet": 72172,
-   "lazy": 16
+   "lazy": 16,
+   "lazybytes": 8382
   },
   "monster, 10 to 19 pictures": {
    "data": 0,
@@ -351,7 +389,8 @@
    "requests": 21,
    "script": 74033,
    "stylesheet": 75000,
-   "lazy": 12
+   "lazy": 12,
+   "lazybytes": 6612
   },
   "monster, 20 to 39 pictures": {
    "data": 0,
@@ -360,7 +399,8 @@
    "requests": 21,
    "script": 74033,
    "stylesheet": 75000,
-   "lazy": 24
+   "lazy": 24,
+   "lazybytes": 18186
   },
   "monster, 40 or more pictures": {
    "data": 0,
@@ -369,7 +409,8 @@
    "requests": 21,
    "script": 74033,
    "stylesheet": 75000,
-   "lazy": 52
+   "lazy": 52,
+   "lazybytes": 43029
   },
   "monster, under 10 pictures": {
    "data": 0,
@@ -378,7 +419,8 @@
    "requests": 20,
    "script": 74033,
    "stylesheet": 75000,
-   "lazy": 6
+   "lazy": 6,
+   "lazybytes": 950
   },
   "quest, 10 to 19 pictures": {
    "data": 0,
@@ -387,7 +429,8 @@
    "requests": 23,
    "script": 83916,
    "stylesheet": 75000,
-   "lazy": 21
+   "lazy": 21,
+   "lazybytes": 17370
   },
   "quest, 20 to 39 pictures": {
    "data": 0,
@@ -396,7 +439,8 @@
    "requests": 23,
    "script": 83916,
    "stylesheet": 75000,
-   "lazy": 27
+   "lazy": 27,
+   "lazybytes": 20124
   },
   "quest, 40 or more pictures": {
    "data": 0,
@@ -405,7 +449,8 @@
    "requests": 23,
    "script": 83916,
    "stylesheet": 75000,
-   "lazy": 38
+   "lazy": 38,
+   "lazybytes": 27278
   },
   "quest, under 10 pictures": {
    "data": 0,
@@ -414,7 +459,8 @@
    "requests": 23,
    "script": 83916,
    "stylesheet": 75000,
-   "lazy": 9
+   "lazy": 9,
+   "lazybytes": 6282
   },
   "quests": {
    "data": 0,
@@ -423,7 +469,8 @@
    "requests": 18,
    "script": 60194,
    "stylesheet": 72172,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "recap": {
    "data": 0,
@@ -432,7 +479,8 @@
    "requests": 15,
    "script": 57236,
    "stylesheet": 59694,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "scan": {
    "data": 0,
@@ -441,7 +489,8 @@
    "requests": 10,
    "script": 50002,
    "stylesheet": 26990,
-   "lazy": 0
+   "lazy": 0,
+   "lazybytes": 0
   },
   "sha256:40e79c7a516b": {
    "data": 33997024,
@@ -450,7 +499,8 @@
    "requests": 164,
    "script": 616773,
    "stylesheet": 232058,
-   "lazy": 38
+   "lazy": 38,
+   "lazybytes": 39388
   },
   "training": {
    "data": 0,
@@ -459,7 +509,8 @@
    "requests": 20,
    "script": 62806,
    "stylesheet": 72172,
-   "lazy": 14
+   "lazy": 14,
+   "lazybytes": 0
   }
  },
  "heaviest_from": "2026-12-26: item, monster and quest, by size"
