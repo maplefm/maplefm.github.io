@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths-ignore: ["data/**", "item/**", "map/**", "monster/**", "quest/**", "recap/**", "og/**", "sitemap.xml"]
   workflow_dispatch:
+    inputs:
+      required_only:
+        description: "Only the checks main requires (smoke, market, stability, live-market): the item pages job's own pull request"
+        type: boolean
+        default: false
   schedule:
     - cron: "13 8 * * *"          # Cycle 7 QA schedule: every check on main once a day (~3:13 AM ET), not only on changes
     - cron: "43 8 * * 0"          # Cycle 7 QA schedule: weekly planted-fault run (qa-faults job only), Sundays ~3:43 AM ET
@@ -30,7 +35,7 @@ jobs:
     # At most 3 of these at a time, so 12 of GitHub's 20 places for tests and 8 for the live site's own jobs. On Dec 22 2026 the
     # tests filled all 20 and the price job waited 19 minutes for one. The rest wait in line, none is dropped (queue: max)
     concurrency:
-      group: smoke-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      group: smoke-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
     timeout-minutes: 60       # Dec 24 2026: the shared-browser cases make saved-quests take about 9 min instead of 2.5, so the job runs about 42-48 min and 45 cut it. More time, no test dropped. Dec 23 2026: the job now runs 34-37 min (world switch ~5.5, smoke.cjs ~6.5, ledger ~3.3) and the limit alone cut it at 35. More time, no test dropped; a hung step still stops at 45. (Dec 20: 25 -> 35 for the same reason.)
     steps:
@@ -121,6 +126,8 @@ jobs:
       # that failed inside a green run and QA schedules that stopped starting. Synthetic GitHub answers, no network.
       - name: QA outcome watch finds hidden report-only failures and stopped QA schedules
         run: python3 tests/qawatch.py
+      - name: "Checked merge for the item pages job (tools/prgate.py, owner 12A): merges only when every required check passed on the exact head; planted faults"
+        run: python3 tests/prgate.py && python3 tests/prgate-faults.py
       - name: Private archive and its token are watched
         run: python3 tests/archive-watch.py
       - name: Tests leave room for the live site's jobs, and saving places weakens no test
@@ -142,12 +149,18 @@ jobs:
           node tests/maple-island-faults.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
+      # Dec 25 2026: one Hamburger listed for 1 meso made healing free on Zenith, and mesos an hour too high
+      - name: Mesos an hour count a potion price that can be trusted
+        run: node tests/potion-price.cjs /tmp/world.json
       # Dec 22 2026: Back between maps, shared routes, quest links under the top bar, and the
       # item window's Full page in Zenith. Uses /tmp/world.json from the step above.
       - name: Back, shared links and the top bar keep the visitor's place (maps, routes, quest links, Zenith item window)
         env:
           FIXTURE: market-a
         run: node tests/nav-place.cjs /tmp/world.json
+      # Dec 25 2026: one potion listed for 1 meso made a touch cost "about 0 mesos" on seven training pages
+      - name: What a touch costs comes from a price that can be trusted
+        run: python3 tests/touch-cost.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -176,6 +189,10 @@ jobs:
         run: python3 tests/links.py /tmp/ip
       - name: Equipment pages show the item's own stats (crit rate and crit damage too, site audit SA-75)
         run: python3 tests/itempage-stats.py /tmp/ip .
+      # Dec 22 2026: every tracked page, not only the built ones, and the pictures and
+      # stylesheets it loads; the self-test plants each kind of broken link and demands it is caught. About 3 seconds.
+      - name: Every page links to and loads only files that exist, and named links reach the page of that name
+        run: python3 tests/sitelinks.py --selftest && python3 tests/sitelinks.py
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
       - name: Every weekly recap has the site's search box
@@ -228,6 +245,8 @@ jobs:
           python3 tests/unread-backing.py
       - name: A 10% scroll is a Greater or a Chaos scroll, never a Chaos one filed as Greater
         run: python3 tests/scroll-chaos-tier.py
+      - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
+        run: python3 tests/biggest-sale.py
       # after the steps above install Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
@@ -240,6 +259,12 @@ jobs:
           python3 tests/fmwatcher-browser-send.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
+      - name: A browser that never picked a world sends nothing until it does or the game names it
+        run: |
+          python3 tests/scan-world-pick.py
+          node tests/scan-engine-world.cjs
+          node tests/scannow-world.cjs
+          node tests/scan-bar-looks.cjs chromium
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
@@ -258,6 +283,7 @@ jobs:
         run: |
           node tests/buyer-focus.mjs
           node tests/buyer-focus-ux.cjs chromium
+          node tests/admin-page.cjs chromium
       - name: GET /scan/hunt lists equipment still up with no stats read
         run: python3 tests/scan-hunt.py && node tests/scan-hunt-worker.mjs && node tests/price-api-worker.mjs
       - name: The pump reads the whole Worker inbox, past 100,000 posts
@@ -347,10 +373,12 @@ jobs:
         run: python3 tests/bundle-misread.py
       - name: "A new fashion crate's stacks of 11 are priced per crate, singles stay singles"
         run: python3 tests/bundle-kin.py
+      - name: A name cut to a letter of its last word is not guessed when several items share the rest
+        run: python3 tests/cut-last-word.py
       - name: "Same-shops pair flag: lockstep, Partner feed and pay wording (made-up installs)"
         run: python3 tests/pair-overlap.py
       - name: Earn in mesos (credits.py meso weeks and the set-up gate; the Worker's setup, characters, payday, claims and pay list)
-        run: python3 tests/meso-credits.py && python3 tests/earn-bar-all.py && python3 tests/earn-unlock-kept.py && python3 tests/earn-unlock-edge.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/owed-claims.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs && node --experimental-sqlite tests/character-fix.mjs
+        run: python3 tests/meso-credits.py && python3 tests/earn-bar-all.py && python3 tests/earn-unlock-kept.py && python3 tests/earn-unlock-edge.py && python3 tests/npc-fix.py && python3 tests/stack-page.py && python3 tests/v2-switch.py && python3 tests/one-line.py && python3 tests/held-public.py && python3 tests/same-person-watchers.py && python3 tests/credit-two-spellings.py && python3 tests/health-names.py && node tests/meso-worker.mjs && node tests/owed-claims.mjs && node tests/crew-pay.mjs && node tests/quest-reports.mjs && node tests/daily-report.mjs && node --experimental-sqlite tests/character-fix.mjs
       # Dec 22: one rule for what counts as a deal and when it goes public, on the Worker's routes and in the pump's files
       - name: "Members' head start: no public route or file shows a deal before its time (both worlds, planted faults)"
         run: node tests/hold-core.mjs && python3 tests/public-counts.py && node --experimental-sqlite tests/hold-shared.mjs && node --experimental-sqlite tests/hold-newest.mjs && python3 tests/deal-delivery.py && ONLY="no longer looks like one" python3 tests/held-public-faults.py
@@ -391,11 +419,12 @@ jobs:
           # side by side: they share nothing and use no port
           python3 tests/together.py -j 3 "node tests/world-prefetch.cjs" "ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium" \
             "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium" \
-            "node tests/market-listing-ux.cjs chromium" "node tests/market-stack-ux.cjs chromium" "node tests/market-list-ux.cjs chromium" "node tests/market-sell-ux.cjs chromium"
+            "node tests/market-listing-ux.cjs chromium" "node tests/market-stack-ux.cjs chromium" "node tests/market-list-ux.cjs chromium" "node tests/market-form-ux.cjs chromium" "node tests/market-sell-ux.cjs chromium"
           SMALL=1 node tests/item-world-ux.cjs chromium
       - name: "The Shops page and the player market compare a price only with one that is known and alike"
         run: |
           node tests/shop-copy-page.cjs chromium
+          node tests/shop-still.cjs chromium
           node tests/market-unsure-price.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
@@ -436,7 +465,7 @@ jobs:
       - name: Game file monitor (read only, no network)
         run: python3 tests/gamefiles.py
       - name: Item list pilot (one build per daily slot, a late second start stops, clock changes)
-        run: python3 tests/slot.py
+        run: python3 tests/slot.py && python3 tests/jobstart.py
       - name: Public status records (outcomes and counts only, nothing private)
         run: python3 tests/jobstatus.py
       - name: Outcome checks (a fresh time on stale or empty content is caught; shadow only)
@@ -465,7 +494,7 @@ jobs:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
     concurrency:
-      group: market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      group: market-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
     timeout-minutes: 35       # Dec 22 2026: the job runs 24-25 min and the limit alone cut the report-only steps at its end on several PRs. More time, no test dropped; a hung step still stops at 35
     steps:
@@ -509,7 +538,9 @@ jobs:
           FIXTURE: market-a
         run: node tests/phone-taps.cjs phone,side,desk
       - name: The tabs on a phone page don't push the cards down when they arrive
-        run: node tests/phone-tabs-still.cjs
+        run: |
+          node tests/phone-tabs-still.cjs
+          node tests/foot-still.cjs
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
@@ -560,6 +591,15 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-b1.cjs
+      - name: Every item card has Watch, Sell list and Log a trade, and equipment Stat alert
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-card-buttons.cjs
+      # until Dec 23 2026 the trade form opened behind the item card: the button was there and seemed to do nothing
+      - name: The buttons under an item card do what they say (Log a trade opens in front, Back returns to the item)
+        env:
+          FIXTURE: market-a
+        run: node tests/item-card-actions.cjs phone desktop
       - name: Every price suggested under "Sell my items" is the one its own words describe
         env:
           FIXTURE: market-a
@@ -568,6 +608,11 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # the card gave Sells for, List at and Good buy under on prices the rest of the site calls not sure
+      - name: A price that isn't sure gets no selling advice on the item card (leads, doubted prices, sure ones unchanged; phone and computer)
+        env:
+          FIXTURE: market-a
+        run: node tests/not-sure-advice.cjs
       # Dec 22 2026: the link button gave a link without a world, so a friend saw their own world's price
       - name: "A copied item link shows the friend the sender's world (phone and desktop)"
         env:
@@ -670,7 +715,7 @@ jobs:
     # Weekly (and by hand): a whole accounts backup and restore in Cloudflare's own runtime, with made-up accounts, then the
     # owner's recovery page and the recovery command. Needs no key and no Cloudflare access. A failure fails the run, so
     # the watchdog says so.
-    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch' && !inputs.required_only
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -698,7 +743,7 @@ jobs:
   qa-faults:
     # Weekly (and by hand): planted-fault runs prove the report-only checks above still catch what they were built to
     # catch, each for the intended reason; a crash or a skipped check never counts as a catch. About 60 minutes.
-    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch'
+    if: github.event.schedule == '43 8 * * 0' || github.event_name == 'workflow_dispatch' && !inputs.required_only
     runs-on: ubuntu-latest
     timeout-minutes: 90
     continue-on-error: true
@@ -713,6 +758,9 @@ jobs:
           npm i --no-save playwright@1.48.2
           npx playwright install chromium
           node -e "require('playwright').chromium.launch().then(b=>b.close())" || timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
+          # tools/snapshot.py builds the board in Python (held-public-faults.py since PR 1057), as in the smoke job
+          python3 -m pip install -q --break-system-packages playwright==1.56.0 pillow numpy
+          which google-chrome || python3 -m playwright install chromium
       - name: Signed-in rig, planted faults
         run: python3 tests/signedin/signedin-faults.py
       - name: "Members' head start in the published files, planted faults"
@@ -727,7 +775,7 @@ jobs:
         run: python3 tests/equip-integrity-faults.py && python3 tests/labelcalib-faults.py
   # Dec 22 2026 (owner: Chrome, Firefox and WebKit). New, so report only; the same cases are required on Chromium in stability
   saves-engines:   # once a day and by hand, not on every change: two more jobs per change made the queue longer for everyone
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '13 8 * * *'
+    if: github.event_name == 'workflow_dispatch' && !inputs.required_only || github.event.schedule == '13 8 * * *'
     runs-on: ubuntu-24.04   # Playwright has no Firefox or WebKit for 26.04 yet
     timeout-minutes: 20
     strategy:
@@ -758,7 +806,7 @@ jobs:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
     concurrency:
-      group: stability-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      group: stability-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
     timeout-minutes: 45       # Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
     steps:
@@ -821,7 +869,7 @@ jobs:
           FIXTURE: market-a
         run: |
           PHONE=1 node --experimental-sqlite tests/save-warning.mjs
-          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert survive
+          PHONE=0 node --experimental-sqlite tests/save-warning.mjs failed full unreachable newer othertab names givesup copy alerts newalert cardbuttons survive
       - name: "Every other button that saves something says so when it did not (Earn, training build, player market, quest reports)"
         run: PHONE=1 node tests/save-everywhere.mjs && node --experimental-sqlite tests/market-lost.mjs
       - name: Small faults stay fixed (crew link, scan page market link, Market Close load failure, quest route on phones, damaged item links, share picture)
@@ -834,7 +882,7 @@ jobs:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest
     concurrency:
-      group: live-market-slot-${{ (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
+      group: live-market-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
     timeout-minutes: 25
     continue-on-error: true

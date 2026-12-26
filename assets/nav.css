@@ -205,7 +205,7 @@ body.snf .hsearch{top:var(--snfh,52px)!important;transition:top .2s ease}
   .sitenav.sn-pin{clip-path:none;box-shadow:-16px 0 0 var(--bg,#f4effc),16px 0 0 var(--bg,#f4effc),0 1px 0 var(--line,#e6ddf6);transition:top .2s ease}
   .sitenav.sn-pin.sn-hide{transform:none;top:-70px}
   .sitenav.sn-float{display:none!important}
-  body::after{content:"";display:block;height:var(--bbh)}
+  body::after{content:"";display:block;height:var(--bbh);visibility:hidden}
   .sn-top{bottom:calc(84px + var(--bbh))}
   .drawer{bottom:var(--bbh)!important}
   .fbwrap{bottom:calc(18px + var(--bbh))!important}

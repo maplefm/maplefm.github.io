@@ -1,8 +1,8 @@
 {
  "version": "2026.12.24.5",
  "files": {
-  "fmparse.py": "bac08a8c1ce0",
-  "glyphs.py": "bde42b4db1c3",
+  "fmparse.py": "c0579e8557e0",
+  "glyphs.py": "d2098d225e02",
   "ocrlib.py": "7d7466a0877e",
   "tipexact.py": "8ac264bbf4ac",
   "items.json": "282be285cc74",
@@ -16,7 +16,7 @@
   "watcher.py": "0d72059d26e0",
   "boards.py": "da2c2295c4ca",
   "reference.json": "df0dae63d305",
-  "scanglue.py": "e2d256d2f017",
+  "scanglue.py": "47f6fd7894b6",
   "cursor.json": "017a90f1f96b"
  }
 }

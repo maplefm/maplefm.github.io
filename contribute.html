@@ -359,7 +359,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   <section class="card folds" aria-label="More">
     <details id="pay"><summary>How pay works</summary><div class="fb"><ol class="steps" id="payrules"></ol></div></details>
     <details><summary>While you shop</summary><div class="fb">
-      <div class="must"><b>Open the Change Channel window once every login.</b> Without it, your scans can't be placed on a channel and FM room.</div>
+      <div class="must"><b>Open the Change Channel window once every login, before you open a shop.</b> It tells FM Watcher your world, channel and FM room. Without it, your scans can't be placed on a channel and FM room, and Zenith scans can land in Windia's prices.</div>
       <ol class="steps">
         <li>Keep the minimap in view. It tells us which FM room you're in.</li>
         <li>Scroll each shop to the bottom, about a second per scroll.</li>
@@ -381,10 +381,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         <ul>
           <li>Looks at the shop windows and chat box, the same pixels you see.</li>
           <li>Reads item names and prices off them.</li>
-          <li>Sends only what's in the shop: item, price, quantity, equip stats, the shop owner's name as the FM shows it, the room, channel and time, plus your own character's name as the game shows it, a daily count of hovers read and missed, and two running counts since it started: shops read, and how many of those it read straight off the pixels.</li>
-          <li>For items listed at 500K and up, a small picture of the item's popup, so buyers see the real stats. Never your screen.</li>
-          <li>Up to 30 small pictures a day of a popup or room name it couldn't read, and up to 5 of one shop row of arrows (icon, name, quantity and price, never the seller), so we can fix the reader, and up to 80 a day of a trade chat poster's name as the game drew it (the letters only, never the message), so names can be read exactly. Just that crop, never your screen.</li>
-          <li>Puts you on the site's leaderboard under the name you choose, or as Guest.</li>
+          <li>Sends what's in the shop: item, price, quantity, equip stats, the shop owner's name as the FM shows it, the room, channel and time, plus a daily count of hovers read and missed, and two running counts since it started: shops read, and how many of those it read straight off the pixels.</li>
+          <li>Sends offers from trade chat and from the signs players hold up at the FM Entrance, with the poster's in-game name, and your own character's name.</li>
+          <li>For items listed at 500K and up, a small picture of the item's popup, so buyers see the real stats. The site can show it.</li>
+          <li>Small pictures of what it couldn't read for certain, so we can fix the reader: up to 30 a day of a popup or room name, up to 5 of one shop row of arrows (icon, name, quantity and price, never the seller), and up to 80 of a trade chat poster's name (the letters only, never the message).</li>
+          <li>Popup pictures are cut to the popup. If it can't find the edges, the picture is the part of the game window around your pointer. Never your whole screen.</li>
+          <li>Puts you on the site's leaderboard under the name you choose. Choose none and it is your character's name, or Guest if that couldn't be read.</li>
         </ul>
       </div>
       <div class="no">
@@ -394,7 +396,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
           <li>Runs no macros, prompts or scripts in the game.</li>
           <li>Never takes control of your client or your computer.</li>
           <li>Never reads or changes game files or game memory, and never reads network traffic.</li>
-          <li>Never uploads screenshots of your screen. Your review folder stays on your PC.</li>
+          <li>Never uploads your whole screen. Your review folder stays on your PC.</li>
         </ul>
       </div>
     </div>
@@ -404,9 +406,9 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     
     <ol class="steps">
       <li><b>Nothing hidden.</b> No .exe. Plain Python files you can read in Notepad, full source on <a class="lk" href="https://github.com/maplefm/maplefm.github.io/tree/main/download/source" target="_blank" rel="noopener">GitHub</a>.</li>
-      <li><b>Official installers only.</b> Python and Tesseract through Windows' own installer, or from python.org and Tesseract's official releases. Nothing else.</li>
+      <li><b>Official installers only.</b> Python and Tesseract through Windows' own installer, or from python.org and Tesseract's official releases, and four Python packages: pillow, mss, numpy and rapidocr-onnxruntime. Nothing else.</li>
       <li><b>Stays in its folder.</b> Never opens your other files, browsers, passwords or game files.</li>
-      <li><b>No login needed to scan.</b> Prices go up under a random ID and your chosen name, or Guest. Discord sign in is only for pay.</li>
+      <li><b>No login needed to scan.</b> Prices go up under a random ID and the name you choose. Choose none and it is your character's name, or Guest if that couldn't be read. Discord sign in is only for pay.</li>
       <li><b>Updates are locked down.</b> Only from this site, each checked against its fingerprint before it installs. Only the Club FM admin can publish one.</li>
       <li><b>Easy to remove.</b> Close the black window and delete the folder.</li>
     </ol>

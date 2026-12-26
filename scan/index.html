@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scan in Your Browser · Club FM</title>
 <link rel="canonical" href="https://maplefm.gg/scan/">
-<meta name="description" content="Scan MapleStory Classic Free Market shops from your browser, no download. Same readers as FM Watcher, same Earn credit. The picture never leaves your computer.">
+<meta name="description" content="Scan MapleStory Classic Free Market shops from your browser, no download. Same readers as FM Watcher, same Earn credit. Your whole screen is never uploaded.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Scan in Your Browser · Club FM">
 <meta property="og:description" content="Scan Free Market shops from your browser, no download. Same Earn credit as FM Watcher.">
@@ -57,6 +57,7 @@ a { color: var(--accent-ink); }
 .card li { margin: 4px 0; }
 .go { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 12px; }
 .btn { font: 700 1rem var(--display); border: 0; border-radius: 12px; padding: 12px 22px; cursor: pointer; background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn:not(.alt) { color: #1c1230; } } :root[data-theme="dark"] .btn:not(.alt) { color: #1c1230; }
 .btn.alt { background: var(--panel2); color: var(--ink); border: 2px solid var(--line); }
 .btn:disabled { opacity: .5; cursor: default; }
 .go label { font-size: .9rem; color: var(--muted); }
@@ -67,6 +68,8 @@ a { color: var(--accent-ink); }
 .small { color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
 .counts { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; font-size: .95rem; }
 .counts b { color: var(--muted); }
+@media (max-width: 260px) { .counts { grid-template-columns: minmax(0, 1fr); gap: 0 10px; } .counts span { margin-bottom: 4px; } }
+#name { max-width: 100%; box-sizing: border-box; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .92rem; margin-top: 8px; }
 td { padding: 5px 6px; border-top: 1px solid var(--line); height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 col.c1 { width: auto; } col.c2, col.c3 { width: 110px; } col.c4 { width: 90px; } col.c5 { width: 52px; }
@@ -93,6 +96,13 @@ td.deal { color: var(--ok); font-weight: 800; }
 .steps em { font-style: normal; color: var(--muted); font-size: .9rem; display: block; }
 .steps li.done em { color: var(--ok); }
 .hold { background: var(--no-soft); color: var(--no); border-radius: 12px; padding: 10px 12px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.hold .holdpick { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+#startcard .go label { max-width: 100%; min-width: 0; }
+#world { max-width: 100%; }
+.hold .holdpick .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; background: var(--panel); border-color: var(--accent); } @media (max-width: 380px) { .hold .holdpick .btn { padding: 8px 10px; gap: 6px; } } .hold .holdpick img { width: 24px; height: 24px; image-rendering: pixelated; }
+.hold .holdsub { flex-basis: 100%; font-weight: 600; }
+.hold.calm { background: var(--panel2); color: var(--ink); }
+.go label[hidden] { display: none; }
 .more summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 8px; }
 thead td { color: var(--muted); font-size: .82rem; border-top: 0; }
 tr.sold td { opacity: .5; }
@@ -114,7 +124,7 @@ td.need { color: var(--no); font-weight: 800; } td.got { color: var(--ok); font-
   <div class="hero">
     <div class="mas" id="mas" data-m="wave" aria-hidden="true"></div>
     <h1>Scan in your <b>browser</b></h1>
-    <p>Open a shop and see what every item in it really sells for, right here. No download. Sign in and the same scans earn mesos every Friday. The picture stays on your computer; only the prices go up.</p>
+    <p>Open a shop and see what every item in it really sells for, right here. No download. Sign in and the same scans earn mesos every Friday. Your whole screen is never uploaded. Prices go up, with trade chat offers, your character's name and small pictures of some item popups, rows and names.</p>
   </div>
   <div class="card" id="phonecard" hidden>
     <h2>This needs a computer</h2>
@@ -127,11 +137,11 @@ td.need { color: var(--no); font-weight: 800; } td.got { color: var(--ok); font-
     <div class="go">
       <button class="btn" id="start" type="button">Start scanning</button>
       <button class="btn alt" id="stop" type="button" hidden>Stop</button>
-      <label>World <select id="world"><option>Windia</option><option>Zenith</option></select></label>
+      <label id="worldlab">World <select id="world"><option value="" id="world-none" hidden>Pick your world</option><option>Windia</option><option>Zenith</option></select></label>
       <label class="chk"><input type="checkbox" id="sound" checked> Sounds</label>
     </div>
     <p class="status" id="status" role="status" aria-live="polite">Loading…</p>
-    <p class="hold" id="hold" role="alert" hidden><span id="holdtxt"></span> <button class="btn" id="holdgo" type="button"></button></p>
+    <p class="hold" id="hold" role="alert" hidden><span id="holdtxt"></span> <span class="holdpick" id="holdpick" role="group" aria-labelledby="holdtxt" hidden><button class="btn alt" id="pick-Windia" type="button"><img src="/assets/world-windia.png" alt="" width="24" height="24">Windia</button> <button class="btn alt" id="pick-Zenith" type="button"><img src="/assets/world-zenith.png" alt="" width="24" height="24">Zenith</button></span> <button class="btn" id="holdgo" type="button"></button><span class="holdsub" id="holdsub" hidden></span></p>
     <p class="small" id="who">Checking sign-in…</p>
     <p class="small" id="payline" hidden></p>
     <ul class="steps" id="steps" aria-label="Scanner progress">
@@ -145,7 +155,7 @@ td.need { color: var(--no); font-weight: 800; } td.got { color: var(--ok); font-
     <p class="small">Leave this tab open. It can sit behind the game.</p>
     <details class="more"><summary>Your name on the site (optional)</summary>
       <p class="small"><label>Display name <input id="name" maxlength="16" placeholder="Guest"></label></p>
-      <p class="small">Shown next to the sales you catch. Leave it empty to stay Guest. It is never your character's name.</p>
+      <p class="small">Shown next to the sales you catch. Leave it empty and your character's name is shown once the scanner has read it. If you saved an in-game name on your account, that name can be shown instead.</p>
     </details>
   </div>
   <div class="card" id="checkcard">
@@ -186,12 +196,12 @@ td.need { color: var(--no); font-weight: 800; } td.got { color: var(--ok); font-
       <li><b>Game size:</b> the default 1920 × 1080 window reads best. Share the game window, not the whole screen.</li>
       <li><b>Speed:</b> it reads only when the picture changes and waits between reads, so the game keeps its frame rate.</li>
       <li><b>Earn:</b> sign in with Discord and your scans join your account. FM Watcher and this page on one account count as one scanner.</li>
-      <li><b>Privacy:</b> frames are read inside this tab and thrown away. Nothing is recorded. Only the listings go up, plus a small picture of a popup or room name the reader couldn't read, so it can learn it.</li>
+      <li><b>Privacy:</b> frames are read inside this tab and thrown away. No video is kept. Listings and trade chat offers go up, with your character's name and small pictures: popups of items at 500K or more, and popups, rows, room names and chat names the reader couldn't read for certain, so it can learn them.</li>
       <li><b>Problem?</b> <a class="lk" href="/scan/help.html">Scanner fixes</a>, or <a class="lk" href="https://discord.gg/cXnVBTUUPk">tell us in Discord</a> with your browser and game size.</li>
     </ul>
   </div>
 </div>
-<script src="/scan/engine.js?v=6" defer></script>
-<script src="/scan/scan.js?v=8" defer></script>
+<script src="/scan/engine.js?v=7" defer></script>
+<script src="/scan/scan.js?v=12" defer></script>
 <!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body>
 </html>

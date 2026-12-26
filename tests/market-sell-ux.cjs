@@ -1,4 +1,4 @@
-// The player market: where "+ Sell an item" sits. It floated over the page: on phones the bottom bar covered it, so a tap opened
+// The player market: where "+ Sell an Item" sits. It floated over the page: on phones the bottom bar covered it, so a tap opened
 // Training or Earn (found Dec 22 2026), and lifted above the bar it covered listings. It belongs in the page, above the listings.
 // Run: NODE_PATH=$(npm root -g) node tests/market-sell-ux.cjs [chromium|firefox|webkit]      PAGE=<file>  SHOTS=<dir> saves pictures
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = path.join(__dirname, "..");

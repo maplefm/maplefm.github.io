@@ -691,9 +691,14 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
     up = sorted([r for r in busy if r["mv"][0] >= 0.05], key=lambda r: -r["mv"][0])[:8]
     dn = sorted([r for r in busy if r["mv"][0] <= -0.05], key=lambda r: r["mv"][0])[:8]
     head = '<tr><th>Item</th><th>Typical, mesos</th><th>Sales seen</th></tr>'
-    big = kpi.get("big") or {}
+    # the biggest sale of the last 24 hours of an item whose price the board is sure of (kpi.bigH 24, Dec 24 2026), or
+    # plainly none. A summary from before that rule held the biggest sale of the whole week: left out, never called today's
+    big = (kpi.get("big") or {}) if kpi.get("bigH") == 24 else None
+    bigcell = ("" if big is None else
+               f'<div><span>Biggest sale seen by scanners, last 24 hours</span><b><span class="mz">{meso(big["p"])}</span></b><small>{html.escape(shown(big["i"]))}</small></div>' if big.get("i") and big.get("p") else
+               '<div><span>Biggest sale seen by scanners, last 24 hours</span><b>None yet</b><small>Scanners saw no sale of an item with a sure price</small></div>')
     grid = (f'<div class="grid"><div><span>Items priced</span><b>{full(len(sure))}</b></div><div><span>Sales seen</span><b>{full(kpi.get("sales") or 0)}</b></div>'
-            + (f'<div><span>Biggest sale today</span><b><span class="mz">{meso(big["p"])}</span></b><small>{html.escape(shown(big["i"]))}</small></div>' if big.get("i") and big.get("p") else "") + '</div>')
+            + bigcell + '</div>')
     movers = ""
     if up: movers += f'<h2>Rising today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in up)}</table>'
     if dn: movers += f'<h2>Falling today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in dn)}</table>'
@@ -702,7 +707,9 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
     qa = [(f"What sells most in {wname} right now?", f"By mesos traded: {t3}." if t3 else "Not enough sales seen yet."),
           (f"Are {wname} prices the same as {other}?", f"No. Each world has its own Free Market and its own prices. This page is {wname} only; the {other} page has the other world."),
           (f"Where do {wname} prices come from?", f"From shops players read in {wname} with FM Watcher, and the sales they watched happen. Asking prices alone never set a typical.")]
-    if big.get("i") and big.get("p"): qa.insert(1, (f"What was the biggest {wname} sale today?", f"{shown(big['i'])} for {full(big['p'])} mesos."))
+    if big is not None:
+        qa.insert(1, (f"What was the biggest {wname} sale our scanners saw in the last 24 hours?", f"{shown(big['i'])} for {full(big['p'])} mesos. Only sales our scanners saw happen are counted." if big.get("i") and big.get("p")
+                      else "None yet of an item whose price we're sure of. Only sales our scanners saw happen are counted, and a sale of a rarely traded item, or of one whose price is in doubt, isn't."))
     faq = '<details class="faq" open><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{html.escape(b)}</p>" for a, b in qa) + "</details>"
     body = (f'<div class="card wide"><h1>{wname} Free Market prices</h1><p class="sub">MapleStory Classic World · {wname} server · updated {when}</p>'
             f'<p>What items sell for in the {wname} Free Market right now, from sales players watched happen. Most traded first.</p>'

@@ -1053,8 +1053,15 @@
       if (ix[o2] && ix[o2].length === 1) return ix[o2][0];
       if (o2.length >= 10) { var pc = []; ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o2) === 0) pc = pc.concat(ix[x]); }); if (pc.length === 1) return pc[0]; }
     }
-    // the start of exactly one real name ("lron Hog's Metal")
+    // the start of exactly one real name ("lron Hog's Metal"), but not when only a letter or two of the last word is
+    // left and several real items share the words before it: "Brown Hard Leather F" was a pair of Pants (P read
+    // as F), and F only fits Top because t and f look alike (Dec 25 2026). Kept as cut off instead.
+    var wl = k.split(" "), lw = wl[wl.length - 1];
+    if (wl.length > 1 && lw.length <= 2) { var o4 = ocrKey(wl.slice(0, -1).join(" ")), sh = 0; if (o4.length >= 6) ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o4) === 0) sh += ix[x].length; }); if (sh > 1) return ""; }
     if (o.length >= 10) { var pc2 = []; ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o) === 0 && x !== o) pc2 = pc2.concat(ix[x]); }); if (pc2.length === 1) return pc2[0]; }
+    // the same for a last word of three letters that is no real ending: "Brown Hard Leather Fan" (Pants, P read as F) is
+    // two letters from "...Top" and three from "...Pants", so the nearest name would be the wrong one. Not guessed.
+    if (wl.length > 1 && lw.length <= 3) { var o5 = ocrKey(wl.slice(0, -1).join(" ")), sh5 = 0; if (o5.length >= 6) ix.__keys.forEach(function (x) { if (x !== "__keys" && x.indexOf(o5) === 0) sh5 += ix[x].length; }); if (sh5 > 1) return ""; }
     var mx = o.length >= 14 ? 2 : 1, best = [], bd = mx + 1, cp = caps(k.toUpperCase() === k ? k : String(k));
     ix.__keys.forEach(function (x) {
       if (x === "__keys" || Math.abs(x.length - o.length) > mx) return;
@@ -1068,7 +1075,9 @@
   // hour, so a name's place can still change as more spellings of it come in.
   var CNC = { cl: {}, out: {}, db: -1, at: 0 }, NAMES_IN = null;
   // bump when cleanName or the name resolver changes, so a published names.json from older rules is not reused
-  var CLEANV = 8;   // 8: real item names kept as they are; names worked out again when the item list grows (Dec 24 2026)
+  var CLEANV = 10;  // 10: nor a misread last word of three letters (Dec 25 2026)
+                      // 9: a last word cut to a letter or two is never guessed when several items share the rest (Dec 25 2026)
+                    // 8: real item names kept as they are; names worked out again when the item list grows (Dec 24 2026)
                     // 5: colour items (Buddy Overall Jeans) kept apart; 6: misspellings seen often snap to the real item;
                     // 7: names settled while the list held id 0 stand-ins for Zelya’s statues are worked out again (Dec 11 2026)
   window.fmClean = function () { return { cl: CNC.cl, out: CNC.out, v: CLEANV, db: CNC.db, made: CNC.at }; };
@@ -5011,6 +5020,33 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (history.state && history.state.fmcard) { try { history.back(); return; } catch (e) {} }
     try { history.replaceState(null, "", location.pathname + location.search + (state.tab === "deals" ? "#deals" : state.tab === "mega" ? "#mega" : "")); } catch (e) {}
   }
+  // Log a trade from an open item: the item closes, or the form would open behind it (it did until Dec 23 2026). The item
+  // keeps its own step in the history, so Back opens it again where it was read, over the view it was opened from. In the
+  // popup on other pages there is no form: the price board opens with it, and Back returns to that page and item
+  function logTrade(name) {
+    if (CARD) { cardSay({ go: location.origin + "/?w=" + WORLD.toLowerCase() + "#positions&plog=b,0,1," + encodeURIComponent(name) }); return; }
+    if (cardOpen()) {
+      try { history.replaceState(Object.assign({}, history.state, { fmfrom: state.tab, y: Math.round(CARD_Y), sy: Math.round($("side").scrollTop) }), "", location.href); history.pushState({ fmlog: 1 }, "", "#positions"); } catch (e) {}
+      closeCard(true);
+    }
+    state.tab = "pos"; render(); showForm("buy", name, 1, 0);
+  }
+  function showForm(side, name, q, price) { pform(side, name, q, price); $("pos-paid").scrollIntoView({ block: "center" }); CARD_Y = window.scrollY; }
+  // Back to an item left that way, or Forward to the form again
+  function backToCard(n) {
+    var s = history.state || {}; if (!s.fmfrom || cardOpen()) return false;
+    if (state.tab !== s.fmfrom) { state.tab = s.fmfrom; render(); }
+    window.scrollTo(0, s.y || 0); pick(n, true);
+    // the item's parts (its chart, its listings) fill in one after another: its place is set again each time, until the
+    // reader touches the page. The browser's own scroll anchoring would move it as parts come in above
+    var S = $("side"), GO = ["wheel", "touchstart", "pointerdown", "keydown"];
+    var put = function () { if (state.sel === n && cardOpen()) S.scrollTop = s.sy || 0; };
+    var end = function () { T.forEach(clearTimeout); S.style.overflowAnchor = ""; GO.forEach(function (e) { document.removeEventListener(e, end, true); }); };
+    S.style.overflowAnchor = "none"; put();
+    var T = [0, 100, 300, 900].map(function (d) { return setTimeout(put, d); }); T.push(setTimeout(end, 950));
+    GO.forEach(function (e) { document.addEventListener(e, end, true); });
+    return true;
+  }
   // A roll's listings, for the list that opens under Price by roll: what's for sale now (cheapest first, with where to
   // find it), then what sold (newest first). The same copy read twice in one visit counts once.
   function forSale(l) { return !l.so && !l.b && l.st !== "gone" && l.st !== "sold" && Date.now() - l.t < 3 * DAY; }
@@ -5998,11 +6034,25 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
     if (!i) { ip.appendChild(el("p", "note", "Pick an item to see its price, recent sales and where to buy it.")); return; }
     $("wiki").appendChild(shareBox(i));
+    // Watch, Sell list, Stat alert (a Mega Deals benefit) and Log a trade, under every item card. The B1 equipment card
+    // returned before them from Dec 22 2026, so they were missing on equipment.
+    function itemBtns(i) {
+      var btns = el("div", "panelbtns");
+      var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
+      stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
+      var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
+      as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
+      if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
+      var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
+      pb.addEventListener("click", function () { logTrade(i.item); }); btns.appendChild(pb);
+      return btns;
+    }
     // equipment: the B1 card (owner approved Dec 22 2026). If it can't load or draw, the card before it is shown instead
     // a shared listing link (Discord, a deal or sale link) is landed by the card before B1, which puts the linked listing
     // first and highlights it; B1 has no such view yet (Dec 22 2026)
     if (i.equip && EQB1 && !(LHL && LHL.n === i.item)) {
       var b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); ip.appendChild(b1h);
+      ip.appendChild(itemBtns(i));
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
@@ -6136,7 +6186,14 @@ function holdNote(seen, post, bits, t, open, rec) {
         hstat((cw ? "Cheapest now · stack of " + cheap.q : "Cheapest now") + " · " + ago(cheap.t), cv, "good", "Last seen " + ago(cheap.t) + ". " + (cw ? short(cheap.u) + " each. " : "") + sname(cheap) + (where(cheap) ? ", " + where(cheap) : "")); }
       // the three numbers (the owner OK'd the look Dec 1 2026): what it sells for, what to list at to sell soon, and the
       // price under which it is a good buy. Items still on the old typical keep that one number.
-      if (i.v2 && i.v2.live && i.typ) {
+      // A price the rest of the site calls not sure (a lead on older sales, or doubted: firm() is false) gets no Sells for,
+      // List at or Good buy under here either, only the range it sold at, in the item pages' words. Rule: a
+      // doubtful price never drives a recommendation (e.g. Zenith Yellow Shades read Sells for 500K and
+      // List at 500K from 4 sales between 150K and 1M, the newest 3 days old). Last sold and the sales count stay.
+      if (i.v2 && i.v2.live && i.typ && !firm(i)) {
+        var nsr = el("span"); if (i.hi > i.lo && short(i.lo) !== short(i.hi)) { nsr.appendChild(el("span", "num", short(i.lo))); nsr.appendChild(document.createTextNode(" to ")); nsr.appendChild(money(i.hi)); } else nsr.appendChild(money(i.typ));
+        hstat("No sure typical yet", nsr, null, "The range is what was seen. " + full);
+      } else if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
@@ -6152,15 +6209,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
-    var btns = el("div", "panelbtns");
-    var stb = el("button", "pbtn", WATCH[i.item] ? "★ Watching" : "☆ Watch"); stb.type = "button"; stb.setAttribute("aria-pressed", !!WATCH[i.item]);
-    stb.addEventListener("click", function () { if (WATCH[i.item]) delete WATCH[i.item]; else WATCH[i.item] = { t: Date.now() }; saveLS("fm-watch", WATCH); render(); }); btns.appendChild(stb);
-    var as = el("button", "pbtn", SELL.some(function (s) { return s.i === i.item; }) ? "In sell list ✓" : "+ Sell list"); as.type = "button";
-    as.addEventListener("click", function () { addSell(i.item, 1); render(); }); btns.appendChild(as);
-    if (i.equip) { var ab = el("button", "pbtn", "🔔 Stat alert"); ab.type = "button"; ab.title = "Get a Discord DM when this item is read with the stats you want (Mega Deals)"; ab.addEventListener("click", function () { alertDlg(i.item); }); btns.appendChild(ab); }
-    var pb = el("button", "pbtn", "+ Log a trade"); pb.type = "button"; pb.title = "Log that you bought or sold this, to track your profit in My positions";
-    pb.addEventListener("click", function () { state.tab = "pos"; render(); pform("buy", i.item, 1, 0); $("pos-view").scrollIntoView({ behavior: "smooth", block: "start" }); }); btns.appendChild(pb);
-    ip.appendChild(btns);
+    ip.appendChild(itemBtns(i));
     var mvs = el("div", "mvs"); [["3 days", 1], ["7 days", 2]].forEach(function (x) { if (i.mv[x[1]] == null) return; var s = el("span"); s.appendChild(el("span", "lbl", x[0] + " ")); s.appendChild(moveTag(i.mv[x[1]])); mvs.appendChild(s); });
     if (!LD && mvs.childNodes.length) ip.appendChild(mvs);
     if (i.bid) { var bd = el("div", "bids"); bd.appendChild(document.createTextNode("Buyers in chat: top offer ")); bd.appendChild(money(i.bid)); bd.appendChild(document.createTextNode(" from " + i.bids.length + (i.bids.length === 1 ? " offer" : " offers"))); ip.appendChild(bd); }
@@ -7091,8 +7140,16 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
       if (i.rd && i.rd.length) o.rd = i.rd.slice(0, 5).map(function (d) { var c = {}; Object.keys(d).forEach(function (k) { if (k !== "l") c[k] = d[k]; }); return c; }); return o; });
     var who = (D.whoAll || []).map(function (w) { return { name: w.name, rank: w.rank, sales: w.sales, week: w.week, rows: w.rows, shopsN: w.shopsN, daysN: w.daysN, stream: w.stream, club: w.club }; });
-    var big = D.sales.slice().sort(function (a, b) { return b.p - a.p; })[0];
-    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
+    // the world pages' "Biggest sale": the last 24 hours only, and only an item whose price the board is sure of, the
+    // market report's rule (tools/report.py firm() and its 5x junk filter). One near-perfect robe seen sold at 55M is not "today's biggest
+    // sale" a day later, nor a price anyone can go by (Dec 24 2026). bigH says which rule made it: pages built from an
+    // older summary leave the line out rather than call a week's sale today's
+    // Like the report, a sale over 5x (or under a fifth of) the item's middle price over everything seen of it is left out
+    var dayAgo = Date.now() - DAY, midAll = {}, mid = function (it) { if (!(it.item in midAll)) midAll[it.item] = median((it.all || []).map(function (x) { return x.u; }).filter(function (u) { return u > 0; })) || 0; return midAll[it.item]; };
+    // firm() already leaves out a rough price (unread stats) and an item without a typical
+    var sureSale = function (l) { var it = D.byName[l.i]; if (!(l.t >= dayAgo) || /\u2026$/.test(l.i) || !firm(it)) return false; var m = mid(it); return m > 0 && l.u <= m * 5 && l.u >= m / 5; };
+    var big = D.sales.filter(sureSale).sort(function (a, b) { return b.p - a.p; })[0];
+    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, bigH: 24, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0 }, hw: hoverWanted() };
   }
   function saveSummary() {
     if (!D || D.preview || !D.list.length) return;
@@ -7721,9 +7778,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   }, true);
   // back and forward: a step without #item= closes the card, a step with one opens that item
   window.addEventListener("popstate", function () {
-    var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); return; }
+    var m = /item=([^&]+)/.exec(location.hash); if (!m) { closeCard(true); if (history.state && history.state.fmlog && state.tab !== "pos") { state.tab = "pos"; render(); } return; }
     var n = ""; try { n = decodeURIComponent(m[1]); } catch (e) { return; }
-    if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen())) pick(n, true);
+    if (D && D.byName && D.byName[n] && (n !== state.sel || !cardOpen()) && !backToCard(n)) pick(n, true);
   });
   // The board shows only the columns that fit its box, dropping the least needed first, so no column is ever cut in half
   // at the edge of a phone or tablet: Volume, then Trend, Cheapest now, Sales, and last 24h. Item and Typical always stay.
@@ -7994,10 +8051,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   (function plogHash() {
     var m = /[#&]plog=([bs]),(\d+),(\d+),([^&]+)/.exec(location.hash); if (!m) return;
     var item = ""; try { item = decodeURIComponent(m[4]); } catch (e) { return; }
-    setTimeout(function () {
-      try { pform(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); if (+m[2]) $("pos-paid").value = (+m[2]).toLocaleString("en-US"); } catch (e) {}
-      try { history.replaceState(null, "", location.pathname + "#positions"); } catch (e) {}
-    }, 900);
+    try { history.replaceState(null, "", location.pathname + location.search + "#positions"); } catch (e) {}
+    var n = 0, t = setInterval(function () { if (!(D && D.list && D.list.length) && ++n < 80) return; clearInterval(t); try { showForm(m[1] === "s" ? "sell" : "buy", item, +m[3], +m[2]); if (+m[2]) $("pos-paid").value = (+m[2]).toLocaleString("en-US"); } catch (e) {} }, 250);
   })();
   (function fromHash() { var h = location.hash; if (/deals/.test(h)) state.tab = "deals"; if (/^#mega/.test(h)) state.wantMega = true; if (/sell/.test(h)) state.tab = "sell"; if (/positions/.test(h)) state.tab = "pos"; var m = /item=([^&]+)/.exec(h); if (m) { try { state.sel = decodeURIComponent(m[1]); } catch (e) { /* a damaged link opens the board without an item */ } } })();
   // "See X on the price board" links (#item=Name): once prices load, open that item's card and scroll to it
@@ -8024,7 +8079,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!hit && DB[lk]) hit = DB[lk][0];
       if (!hit) { var h = searchItems(name, 1); if (h.length) hit = h[0].n; }
       if (hit && (hit !== state.sel || !cardOpen())) { try { pick(hit, first ? "load" : true); jumpToCard(); } catch (e) {} }
-      else if (hit) { try { jumpToCard(); } catch (e) {} }
+      else if (hit && !(history.state || {}).fmfrom) { try { jumpToCard(); } catch (e) {} }   // Back to an item from its trade form keeps the list it was opened from
       first = false;
     }, 250);
   }
