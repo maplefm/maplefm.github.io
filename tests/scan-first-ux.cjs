@@ -5,21 +5,29 @@
 const pw = require("playwright"), fs = require("fs"), path = require("path"), R = path.join(__dirname, "..") + "/";
 const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : ""));
 const SHOTS = process.argv[3];
-const STUB = `window.FMScan = (function () { var fns = [], S = { chan: null, gw: null, hold: null, counts: null }, world = "Windia", run = false;
+const STUB = `window.FMScan = (function () { var fns = [], S = { chan: null, gw: null, hold: null, counts: null }, world = "Windia", run = false, pick = window.__pick !== false;
   var F = { state: S, on: function (f) { fns.push(f); }, emit: function (k, d) { fns.forEach(function (f) { f(k, d); }); }, supported: function () { return true; }, chromium: function () { return true; },
     boot: function () { setTimeout(function () { F.emit("signed", null); F.emit("ready", {}); }, 0); }, start: function () { run = true; F.emit("started", { ready: true }); }, stop: function () { run = false; F.emit("stopped"); },
     running: function () { return run; }, isReady: function () { return true; }, name: function () { return ""; }, setName: function () {}, world: function () { return world; },
-    setWorld: function (x) { world = x; F.calls.push("setWorld:" + x); }, useGameWorld: function () { world = S.gw; S.hold = null; F.calls.push("useGameWorld:" + S.gw); },
+    picked: function () { return pick; },
+    setWorld: function (x) { world = x; pick = true; if (S.hold === "pick") S.hold = null; F.calls.push("setWorld:" + x); }, useGameWorld: function () { world = S.gw; S.hold = null; F.calls.push("useGameWorld:" + S.gw); },
     sound: function () { return true; }, beeps: [], beep: function (k) { F.beeps.push(k); }, nextCounts: null, counts: function () { if (F.nextCounts) setTimeout(function () { F.emit("counts", F.nextCounts); }, 0); }, test: function (f) { F.calls.push("test:" + f.type); setTimeout(function () { F.emit("tested", F.nextTest); }, 0); }, calls: [], nextTest: { shop: false, fw: 800, fh: 600 } };
   return F; })();`;
 const SUMMARY = JSON.stringify({ at: 1, rows: [
   { item: "Elixir", typ: 1000, kind: "sale", n: 50 }, { item: "Steel Ore", typ: 2000, kind: "sale", n: 50 }, { item: "Work Gloves", typ: 4200, kind: "sale", n: 50 },
   { item: "Power Elixir", typ: 5000, kind: "sale", n: 50 }, { item: "Mana Elixir", typ: 1000, kind: "sale", n: 50 }, { item: "Asked Only", typ: 9000, kind: "ask", n: 9 }] });
+// Zenith's own board: other prices than Windia's, so the test can tell which one is shown
+const ZSUMMARY = JSON.stringify({ at: 1, world: "Zenith", rows: [
+  { item: "Elixir", typ: 800, kind: "sale", n: 20 }, { item: "Steel Ore", typ: 3000, kind: "sale", n: 20 }, { item: "Work Gloves", typ: 9000, kind: "sale", n: 20 },
+  { item: "Power Elixir", typ: 5200, kind: "sale", n: 20 }, { item: "Mana Elixir", typ: 1200, kind: "sale", n: 20 }, { item: "Asked Only", typ: 9000, kind: "ask", n: 9 }] });
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".json": "application/json" };
-async function open(b, opts) {
+async function open(b, opts, unpicked) {
+  if (SHOTS && opts && opts.viewport && !opts.isMobile) opts = Object.assign({}, opts, { deviceScaleFactor: 2 });   // pictures for people
   const ctx = await b.newContext(opts);
+  if (unpicked) await ctx.addInitScript(() => { window.__pick = false; });
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
+    if (/summary-zenith-public\.json/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", body: ZSUMMARY });
     if (/summary-public\.json/.test(u.pathname)) return r.fulfill({ status: 200, contentType: "application/json", body: SUMMARY });
     if (u.hostname !== "maplefm.test") return r.fulfill({ status: 204, body: "" });
     if (u.pathname === "/scan/engine.js") return r.fulfill({ status: 200, contentType: "text/javascript", body: STUB });
@@ -94,8 +102,11 @@ const result = (p, out) => emit(p, "result", { out, ms: 40, avg: 40 });
   await p.click("#holdgo");
   ok("Switch: the game's world is taken for the session, the bar goes, the dropdown follows", (await p.evaluate(() => window.FMScan.calls.join())).includes("useGameWorld:Zenith") && await p.$eval("#hold", (e) => e.hidden) && (await p.$eval("#world", (e) => e.value)) === "Zenith" && (await cls(p, "st-world")) === "done");
   await result(p, { shop: true, rows });
-  await p.waitForFunction(() => /Zenith's own prices/.test(document.getElementById("shopnote").textContent));
-  ok("in Zenith no Windia price is shown beside a row", (await p.$$eval("#shoprows tbody tr", (trs) => trs.every((tr) => tr.cells[2].textContent === ""))));
+  await p.waitForFunction(() => /real Zenith sales/.test(document.getElementById("shopnote").textContent));
+  const tz = await p.$$eval("#shoprows tbody tr", (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent.trim())));
+  ok("in Zenith, Sells for is Zenith's own price, never Windia's", tz[0][2] === "800" && tz[0][3] === "13% under" && tz[1][2] === "3,000" && tz[3][2] === "9,000" && tz[8][2] === "", JSON.stringify(tz.slice(0, 4)));
+  ok("in Zenith the note names Zenith's sales", /Sells for is Club FM's price from real Zenith sales\./.test(await txt(p, "shopnote")), await txt(p, "shopnote"));
+  await shot(p, "6-zenith-prices");
   // Stop sums the session up
   await p.evaluate(() => { window.FMScan.nextCounts = { hour: { listings: 30, shops: 3, sales: 2, stats: 6 }, today: { listings: 30, shops: 3, sales: 2, stats: 6 }, need: 2 }; });
   await p.click("#stop");
@@ -121,6 +132,82 @@ const result = (p, out) => emit(p, "result", { out, ms: 40, avg: 40 });
     ok("pop-out: closing it brings the shop back to the page", (await p.$$eval("#shoprows tbody tr", (x) => x.length)) === 2);
   } else ok("pop-out: this browser has no small-window support, the button stays hidden", !(await p.isVisible("#popout")));
   ok("no page errors on a computer", p.errs.length === 0, p.errs.join("; "));
+  await p.context().close();
+
+  // ---- a browser that never picked a world: nothing is sent until it does, and the page says so
+  for (const [wd, theme] of [[320, "light"], [360, "dark"], [768, "light"]]) {
+    p = await open(b, { viewport: { width: wd, height: 800 }, colorScheme: theme }, true);
+    await p.waitForFunction(() => /Ready/.test(document.getElementById("status").textContent));
+    ok("never picked at " + wd + " px (" + theme + "): the bar and both buttons show, nothing slides sideways",
+      await p.isVisible("#pick-Windia") && await p.isVisible("#pick-Zenith") && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1) &&
+      await p.evaluate(() => { const b = document.getElementById("hold").getBoundingClientRect(), z = document.getElementById("pick-Zenith").getBoundingClientRect(); return z.right <= b.right + 0.5 && z.left >= b.left - 0.5; }));
+    await p.context().close();
+  }
+  p = await open(b, { viewport: { width: 1280, height: 900 } }, true);
+  await p.waitForFunction(() => /Ready/.test(document.getElementById("status").textContent));
+  ok("never picked: the World box says Pick your world, not Windia", (await p.$eval("#world", (e) => e.value)) === "" && /Pick your world/.test(await p.$eval("#world", (e) => e.selectedOptions[0].textContent)));
+  // the bar is there from the start, before Start is pressed (02, Dec 26: a player could read for an hour unaware)
+  ok("never picked, before Start: the bar asks which world, with a Windia and a Zenith button in it",
+    !(await p.$eval("#hold", (e) => e.hidden)) && (await txt(p, "holdtxt")) === "Which world are you in?" && await p.isVisible("#pick-Windia") && await p.isVisible("#pick-Zenith") && !(await p.isVisible("#holdgo")), await txt(p, "hold"));
+  ok("never picked, before Start: one plain line says nothing is sent until a pick and that closing the page loses it",
+    (await txt(p, "holdsub")) === "Nothing is sent until your world is known. If you close this page first, your scans are lost." && !/kept/.test(await txt(p, "hold")), await txt(p, "holdsub"));
+  ok("never picked, before Start: nothing is wrong yet, so the bar and the world step are calm, the world is asked once (no World box) and the green line says what comes first",
+    (await p.$eval("#hold", (e) => e.classList.contains("calm"))) && !(await p.isVisible("#world")) && (await txt(p, "status")) === "Ready. Pick your world below, then press Start." && (await cls(p, "st-world")) === "" && /Not picked yet/.test(await txt(p, "st-world")), await txt(p, "st-world"));
+  await shot(p, "4-no-world-before-start");
+  await p.click("#start");
+  ok("never picked, reading: the bar is red now", !(await p.$eval("#hold", (e) => e.classList.contains("calm"))));
+  ok("never picked, reading: the line says reading but not sending, and isn't green (nothing is going up)", (await txt(p, "status")) === "Reading, but not sending yet." && (await cls(p, "status")) === "status", await txt(p, "status") + " | " + await cls(p, "status"));
+  // the bar is an alert: its words are written once, not again at every look
+  await p.evaluate(() => { window.__mut = 0; new MutationObserver((m) => { window.__mut += m.length; }).observe(document.getElementById("hold"), { subtree: true, childList: true, characterData: true, attributes: true }); new MutationObserver((m) => { window.__smut = (window.__smut || 0) + m.length; }).observe(document.getElementById("status"), { subtree: true, childList: true, characterData: true }); });
+  await p.evaluate(() => { window.FMScan.state.chan = 3; window.FMScan.state.hold = "pick"; });
+  for (let i = 0; i < 20; i++) await result(p, { fw: 1920, fh: 1080, found: true, ch: 3, hold: "pick" });
+  ok("never picked: 20 looks write the bar and the green line 0 times (a screen reader says them once)", (await p.evaluate(() => window.__mut)) === 0 && !(await p.evaluate(() => window.__smut)), await p.evaluate(() => window.__mut + " / " + window.__smut));
+  ok("never picked: the world step is red and says what to do", (await cls(p, "st-world")) === "bad" && /Not picked yet/.test(await txt(p, "st-world")), await txt(p, "st-world"));
+  await p.evaluate((r) => { window.FMScan.state.last = r; }, rows); await result(p, { shop: true, rows, hold: "pick" });
+  await p.waitForFunction(() => document.querySelectorAll("#shoprows tbody tr").length === 10 && document.getElementById("shopnote").textContent !== "");
+  ok("never picked: no world's prices are compared (they could be the wrong world's), and the note says why",
+    (await p.$$eval("#shoprows tbody tr", (trs) => trs.every((tr) => tr.cells[2].textContent === ""))) && /Pick your world to see what these sell for/.test(await txt(p, "shopnote")), await txt(p, "shopnote"));
+  ok("never picked: no deal is called out and no sound", (await p.$$eval("#shoprows tbody tr.deal", (x) => x.length)) === 0 && (await p.evaluate(() => window.FMScan.beeps.length)) === 0);
+  ok("never picked: no 'first shop sent' card (nothing went up)", await p.$eval("#firstcard", (e) => e.hidden));
+  await shot(p, "5-no-world-picked");
+  const canPick = await p.isVisible("#pick-Zenith");
+  ok("never picked, reading: the bar's Zenith button is there to press", canPick);
+  if (canPick) await p.click("#pick-Zenith"); else await p.evaluate(() => { const w = document.getElementById("world"); w.value = "Zenith"; w.dispatchEvent(new Event("change")); });
+  await p.waitForFunction(() => document.querySelector("#shoprows tbody tr").cells[2].textContent !== "", null, { timeout: 5000 }).catch(() => {});
+  ok("picking Zenith in the bar: the engine is told, the bar goes, the box shows Zenith and the Pick choice is gone",
+    (await p.evaluate(() => window.FMScan.calls.join())).includes("setWorld:Zenith") && await p.$eval("#hold", (e) => e.hidden) && (await p.$eval("#world", (e) => e.value)) === "Zenith" && await p.$eval("#world-none", (e) => e.hidden));
+  ok("picking Zenith: the world step shows the pick at once, not 'Not picked yet'", (await cls(p, "st-world")) === "" && /^World checked Zenith, from your pick above\. Open Change Channel again to check it against the game\.$/.test(await txt(p, "st-world")), await txt(p, "st-world"));
+  ok("picking Zenith: the open shop shows Zenith's prices at once", (await p.$eval("#shoprows tbody tr", (tr) => tr.cells[2].textContent)) === "800" && /from real Zenith sales/.test(await txt(p, "shopnote")), await txt(p, "shopnote"));
+  ok("picking Zenith: the shop drawn again calls no deal out loud (no sound, no Deal line; it was already open)",
+    (await p.$$eval("#shoprows tbody tr.deal", (x) => x.length)) >= 1 && (await p.evaluate(() => window.FMScan.beeps.length)) === 0 && !/Deal in/.test(await p.$eval("#log", (e) => e.textContent)));
+  ok("picking Zenith: the green line says reading as usual again", (await txt(p, "status")) === "Reading. Open shops in the Free Market as usual." && (await cls(p, "status")) === "status ok", await txt(p, "status") + " | " + await cls(p, "status"));
+  await shot(p, "6-picked-zenith");
+  ok("picking Zenith: the log says what was read so far goes to Zenith too", /What you read so far goes to Zenith's prices too\./.test(await p.$eval("#log", (e) => e.textContent)));
+  await p.context().close();
+  // the game names the world first: the box follows
+  p = await open(b, { viewport: { width: 1280, height: 900 } }, true);
+  await p.waitForFunction(() => /Ready/.test(document.getElementById("status").textContent));
+  await p.click("#start");
+  await p.evaluate(() => { window.FMScan.state.hold = "pick"; }); await result(p, { hold: "pick" });
+  await p.evaluate(() => { window.FMScan.state.hold = null; window.FMScan.state.gw = "Zenith"; window.FMScan.picked = () => true; window.FMScan.world = () => "Zenith"; });
+  await emit(p, "world", "Zenith"); await result(p, { gw: "Zenith", auto: "Zenith", log: ["The game says Zenith. What you read on this visit (4 listings) goes to Zenith's prices."] });
+  ok("the game names Zenith first: the box shows Zenith, the bar goes, the step ticks", (await p.$eval("#world", (e) => e.value)) === "Zenith" && await p.$eval("#hold", (e) => e.hidden) && (await cls(p, "st-world")) === "done");
+  ok("the game names Zenith first: the log says so", /The game says Zenith\. This page is set to Zenith from now on\./.test(await p.$eval("#log", (e) => e.textContent)));
+  // Stop while no world is picked
+  await p.context().close();
+  p = await open(b, { viewport: { width: 1280, height: 900 } }, true);
+  await p.waitForFunction(() => /Ready/.test(document.getElementById("status").textContent));
+  await p.click("#start"); await p.evaluate(() => { window.FMScan.state.hold = "pick"; }); await result(p, { hold: "pick" });
+  await p.evaluate(() => { window.FMScan.nextCounts = { hour: { listings: 4, shops: 1, sales: 0, stats: 0 }, today: { listings: 4, shops: 1, sales: 0, stats: 0 }, need: 0 }; });
+  await emit(p, "counts", { hour: { listings: 0, shops: 0, sales: 0, stats: 0 }, today: { listings: 0, shops: 0, sales: 0, stats: 0 }, need: 0 });
+  await p.click("#stop");
+  await p.waitForFunction(() => !document.getElementById("sumcard").hidden);
+  ok("Stop with no world picked: says nothing was sent yet and how to send it", /Nothing was sent yet: pick your world below\./.test(await txt(p, "status")) && /Nothing was sent yet: no world is picked\. Pick Windia or Zenith above and what you read goes up\. If you close this page first, it isn't sent\./.test(await txt(p, "sumnote")), await txt(p, "status") + " | " + await txt(p, "sumnote"));
+  await shot(p, "7-stopped-no-world");
+  await p.focus("#pick-Zenith"); await p.keyboard.press("Enter"); await p.waitForTimeout(250);
+  ok("Stop, then a pick: no line on the page says any more that nothing was sent, the World box is back with the keyboard on it",
+    (await txt(p, "status")) === "Stopped. Sending what you read…" && !/Nothing was sent/.test(await txt(p, "sumnote")) && await p.isVisible("#world") && (await p.evaluate(() => document.activeElement.id)) === "world", await txt(p, "status") + " | " + await txt(p, "sumnote"));
+  ok("no page errors with no world picked", p.errs.length === 0, p.errs.join("; "));
   await p.context().close();
 
   // ---- a phone

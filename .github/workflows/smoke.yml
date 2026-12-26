@@ -259,6 +259,12 @@ jobs:
           python3 tests/fmwatcher-browser-send.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
+      - name: A browser that never picked a world sends nothing until it does or the game names it
+        run: |
+          python3 tests/scan-world-pick.py
+          node tests/scan-engine-world.cjs
+          node tests/scannow-world.cjs
+          node tests/scan-bar-looks.cjs chromium
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
@@ -600,6 +606,11 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/cheapest-now-shared.cjs
+      # the card gave Sells for, List at and Good buy under on prices the rest of the site calls not sure
+      - name: A price that isn't sure gets no selling advice on the item card (leads, doubted prices, sure ones unchanged; phone and computer)
+        env:
+          FIXTURE: market-a
+        run: node tests/not-sure-advice.cjs
       # Dec 22 2026: the link button gave a link without a world, so a friend saw their own world's price
       - name: "A copied item link shows the friend the sender's world (phone and desktop)"
         env:
