@@ -1,5 +1,5 @@
 {
- "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages also the ten with the most pictures or the largest files. Raise one only in a reviewed pull request that says why.",
+ "about": "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages, which have a limit for each size (by the pictures in the page: under 10, 10 to 19, 20 to 39, 40 or more), also the five with the most pictures and the five largest files of each size. Raise one only in a reviewed pull request that says why.",
  "at": "2026-12-22",
  "kinds": {
   "/": {
@@ -258,13 +258,37 @@
    "data": 0,
    "elements": 768
   },
-  "item": {
+  "item, 10 to 19 pictures": {
+   "requests": 44,
+   "script": 90957,
+   "stylesheet": 61548,
+   "image": 17487,
+   "data": 1524366,
+   "elements": 954
+  },
+  "item, 20 to 39 pictures": {
+   "requests": 65,
+   "script": 90957,
+   "stylesheet": 61548,
+   "image": 23525,
+   "data": 1524366,
+   "elements": 700
+  },
+  "item, 40 or more pictures": {
    "requests": 76,
    "script": 90957,
    "stylesheet": 61548,
-   "image": 23520,
+   "image": 9762,
    "data": 1524366,
    "elements": 1163
+  },
+  "item, under 10 pictures": {
+   "requests": 26,
+   "script": 70922,
+   "stylesheet": 61548,
+   "image": 16970,
+   "data": 0,
+   "elements": 234
   },
   "items": {
    "requests": 209,
@@ -282,7 +306,23 @@
    "data": 0,
    "elements": 650
   },
-  "monster": {
+  "monster, 10 to 19 pictures": {
+   "requests": 33,
+   "script": 74033,
+   "stylesheet": 75000,
+   "image": 15747,
+   "data": 0,
+   "elements": 350
+  },
+  "monster, 20 to 39 pictures": {
+   "requests": 45,
+   "script": 74033,
+   "stylesheet": 75000,
+   "image": 26303,
+   "data": 0,
+   "elements": 765
+  },
+  "monster, 40 or more pictures": {
    "requests": 72,
    "script": 74033,
    "stylesheet": 75000,
@@ -290,13 +330,45 @@
    "data": 0,
    "elements": 977
   },
-  "quest": {
+  "monster, under 10 pictures": {
+   "requests": 26,
+   "script": 74033,
+   "stylesheet": 75000,
+   "image": 8111,
+   "data": 0,
+   "elements": 255
+  },
+  "quest, 10 to 19 pictures": {
+   "requests": 42,
+   "script": 83916,
+   "stylesheet": 75000,
+   "image": 25498,
+   "data": 0,
+   "elements": 424
+  },
+  "quest, 20 to 39 pictures": {
    "requests": 48,
    "script": 83916,
    "stylesheet": 75000,
-   "image": 28248,
+   "image": 23739,
+   "data": 0,
+   "elements": 533
+  },
+  "quest, 40 or more pictures": {
+   "requests": 24,
+   "script": 83916,
+   "stylesheet": 75000,
+   "image": 8249,
    "data": 0,
    "elements": 555
+  },
+  "quest, under 10 pictures": {
+   "requests": 30,
+   "script": 83916,
+   "stylesheet": 75000,
+   "image": 14390,
+   "data": 0,
+   "elements": 374
   },
   "quests": {
    "requests": 18,
@@ -339,5 +411,5 @@
    "elements": 950
   }
  },
- "heaviest_from": "2026-12-26: item, monster and quest"
+ "heaviest_from": "2026-12-26: item, monster and quest, by size"
 }

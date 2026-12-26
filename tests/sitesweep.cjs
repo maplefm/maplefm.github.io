@@ -29,6 +29,13 @@ const SHA = (pg) => "sha256:" + require("crypto").createHash("sha256").update(pg
 const HASHED = new Set(Object.keys(BUDGETS).filter((x) => x.startsWith("sha256:")));
 const budgetKey = (k) => HASHED.has(SHA(k)) ? SHA(k) : k;
 const kindOf = (pg) => { const m = pg.match(/^\/([^/]+)\/./); return m ? m[1] : pg; };   // /item/apple/ -> item; /market/ and /map.html are their own
+// item, monster and quest pages differ a lot in size (a drop table of 3 pictures or of 60), so they get a limit for each
+// size, read from the pictures in the page's own file: under 10, 10 to 19, 20 to 39, 40 or more. Then a small page that grows is
+// caught by the small pages' limit, not only when it passes the largest page's
+const SIZED = ["item", "monster", "quest"], SIZES_BY_PICS = [[10, "under 10"], [20, "10 to 19"], [40, "20 to 39"], [1e9, "40 or more"]];
+const SIZE_OF = (n) => SIZES_BY_PICS.find((x) => n < x[0])[1] + " pictures";
+const picsIn = (pg) => { try { return (fs.readFileSync(path.join(ROOT, pg.replace(/^\//, "").replace(/(^|\/)$/, "$1index.html")), "utf8").match(/<img\b/g) || []).length; } catch (e) { return 0; } };
+const budgetFor = (pg) => { const k = budgetKey(kindOf(pg)); return SIZED.includes(k) ? k + ", " + SIZE_OF(picsIn(pg)) : k; };
 const LOAD = ["requests", "script", "stylesheet", "image", "data", "elements"];
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
   ".gif": "image/gif", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain", ".xml": "application/xml", ".webmanifest": "application/manifest+json" };
@@ -159,7 +166,7 @@ async function sweep(list, sizes, axeSrc) {
         await p.waitForTimeout(500);
         Object.assign(r, await measure(p, size));
         if (size === "phone") { await Promise.all(sized); load.elements = await p.evaluate(() => document.getElementsByTagName("*").length); r.load = load;
-          const b = BUDGETS[budgetKey(kindOf(pg))]; if (b) LOAD.forEach((k) => { if (b[k] != null && load[k] > b[k]) add("over its load budget", pg, size, k); }); }
+          const b = BUDGETS[budgetFor(pg)]; if (b) LOAD.forEach((k) => { if (b[k] != null && load[k] > b[k]) add("over its load budget", pg, size, k); }); }
         if (axeSrc && AXE_SIZES.has(size)) {
           await p.addScriptTag({ content: axeSrc });
           r.axe = await p.evaluate(async () => { const a = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, resultTypes: ["violations"] });
@@ -214,12 +221,14 @@ if (require.main === module) (async () => {
     ["item", "monster", "quest"].forEach((k) => {
       const fl = cp.execFileSync("git", ["-C", ROOT, "ls-files", k + "/*/index.html"], { encoding: "utf8" }).split("\n").filter(Boolean);
       const info = fl.map((f) => { const t = fs.readFileSync(path.join(ROOT, f), "utf8"); return { f, img: (t.match(/<img\b/g) || []).length, size: t.length }; });
-      const top = (key) => info.slice().sort((x, y) => y[key] - x[key] || (x.f < y.f ? -1 : 1)).slice(0, 5).map((x) => x.f);
-      new Set([...top("img"), ...top("size")]).forEach((f) => heavy.push("/" + f.replace(/index\.html$/, "")));
+      SIZES_BY_PICS.forEach((b) => {
+        const mine = info.filter((x) => SIZE_OF(x.img) === b[1] + " pictures"), top = (key) => mine.slice().sort((x, y) => y[key] - x[key] || (x.f < y.f ? -1 : 1)).slice(0, 5).map((x) => x.f);
+        new Set([...top("img"), ...top("size")]).forEach((f) => heavy.push("/" + f.replace(/index\.html$/, "")));
+      });
     });
     const { res } = await sweep([...new Set([...pages(), ...heavy])], ["phone"], null), kinds = {};
-    res.filter((r) => r.load).forEach((r) => { const k = budgetKey(kindOf(r.page)), b = kinds[k] || (kinds[k] = {}); LOAD.forEach((x) => { b[x] = Math.max(b[x] || 0, Math.ceil(r.load[x] * 1.2)); }); });
-    console.log(JSON.stringify({ about: "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages also the ten with the most pictures or the largest files. Raise one only in a reviewed pull request that says why.", at: new Date().toISOString().slice(0, 10), kinds: Object.fromEntries(Object.entries(kinds).sort()) }, null, 1));
+    res.filter((r) => r.load).forEach((r) => { const k = budgetFor(r.page), b = kinds[k] || (kinds[k] = {}); LOAD.forEach((x) => { b[x] = Math.max(b[x] || 0, Math.ceil(r.load[x] * 1.2)); }); });
+    console.log(JSON.stringify({ about: "Load budgets per kind of page, phone size, recorded market pack (tests/sitesweep.cjs). Each limit is 20% over the largest page of that kind measured when it was set: the sampled pages, and for item, monster and quest pages, which have a limit for each size (by the pictures in the page: under 10, 10 to 19, 20 to 39, 40 or more), also the five with the most pictures and the five largest files of each size. Raise one only in a reviewed pull request that says why.", at: new Date().toISOString().slice(0, 10), kinds: Object.fromEntries(Object.entries(kinds).sort()) }, null, 1));
     return;
   }
   if (!KNOWN || typeof KNOWN.problems !== "object") { console.log("FAIL SITESWEEP_KNOWN is not a readable list: " + process.env.SITESWEEP_KNOWN); process.exit(2); }
