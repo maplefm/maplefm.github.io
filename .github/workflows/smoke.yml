@@ -523,7 +523,9 @@ jobs:
           FIXTURE: market-a
         run: node tests/phone-taps.cjs phone,side,desk
       - name: The tabs on a phone page don't push the cards down when they arrive
-        run: node tests/phone-tabs-still.cjs
+        run: |
+          node tests/phone-tabs-still.cjs
+          node tests/foot-still.cjs
       - name: Discord links land on their listing, in their world
         env:
           FIXTURE: market-a
