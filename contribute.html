@@ -225,7 +225,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .track li.done h3::after { content: " ✓"; color: var(--ok); }
 .ask { margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--panel2); border: 2px solid var(--accent); }
 .ask b.nm { font: 700 1.2rem var(--display); }
-.ask select { font: 700 .95rem var(--body); padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); }
+.ask .askw { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.ask .askw > span { flex: 1 1 100%; font-weight: 700; }
+.ask .askw button { min-height: 44px; min-width: 104px; padding: 8px 16px; border-radius: 12px; border: 2px solid var(--accent-ink); background: var(--panel); color: var(--accent-ink); font: 700 .95rem var(--display); cursor: pointer; }
+.ask .askw button[aria-checked="true"] { background: var(--accent-ink); color: var(--panel); }
+#a3 .btnx { min-height: 44px; } #a3 .btnx.ok { color: var(--panel); }
 .err, .track li p.err { color: var(--no); font-weight: 800; margin: 6px 0 0; }
 .party { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ok-soft); color: var(--ok); font: 700 1.05rem var(--display); }
 .mine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
@@ -527,16 +531,18 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     // step 3: names the linked scanner has read, waiting for a yes
     var a3 = $("a3"); a3.textContent = "";
     if (!k.character && (s.pending || []).length) {
-      s.pending.slice(0, 3).forEach(function (c) {
+      s.pending.slice(0, 3).forEach(function (c, i) {
         var d = el("div", "ask"); d.appendChild(document.createTextNode("Is ")); d.appendChild(el("b", "nm", c.ign)); d.appendChild(document.createTextNode(" yours? "));
-        var sel = el("select"); ["Windia", "Zenith"].forEach(function (w) { var o = el("option", null, w); o.value = w; if ((c.world || "Windia") === w) o.selected = true; sel.appendChild(o); });
-        d.appendChild(sel); d.appendChild(document.createTextNode(" "));
-        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), k = "char:" + c.ign;
-        if (CHOSE[c.ign]) sel.value = CHOSE[c.ign];
+        // the world is always the player's own answer: pay goes there, so nothing is chosen for them and "Yes" waits for it
+        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), k = "char:" + c.ign, q = el("div", "askw"), qt = el("span", null, "Which world is " + c.ign + " in? Your pay is sent there."), ws = [];
+        function pick(w) { CHOSE[c.ign] = w; ws.forEach(function (b) { var on = b.textContent === w; b.setAttribute("aria-checked", on ? "true" : "false"); b.tabIndex = on || (!w && b === ws[0]) ? 0 : -1; }); yes.disabled = !w; }
+        qt.id = "askw" + i; q.setAttribute("role", "radiogroup"); q.setAttribute("aria-labelledby", qt.id); q.appendChild(qt);
+        ["Windia", "Zenith"].forEach(function (w) { var b = el("button", null, w); b.type = "button"; b.setAttribute("role", "radio"); b.onclick = function () { pick(w); keep(); }; ws.push(b); q.appendChild(b); });
+        q.onkeydown = function (e) { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); var b = ws[ws.indexOf(document.activeElement) ? 0 : 1]; b.focus(); b.click(); };
+        d.appendChild(q); pick(/^(Windia|Zenith)$/.test(CHOSE[c.ign]) ? CHOSE[c.ign] : "");
         yes.type = no.type = "button";
-        sel.onchange = function () { CHOSE[c.ign] = sel.value; keep(); };
         yes.dataset.k = k;
-        yes.onclick = function () { yes.disabled = no.disabled = true; var w = sel.value; press(k, "/earn/character", { ign: c.ign, world: w }, function (s) { return (s.chars || []).some(function (x) { return low(x.ign) === low(c.ign) && x.world === w; }); }); };
+        yes.onclick = function () { var w = CHOSE[c.ign]; if (!w) return; yes.disabled = no.disabled = true; press(k, "/earn/character", { ign: c.ign, world: w }, function (s) { return (s.chars || []).some(function (x) { return low(x.ign) === low(c.ign) && x.world === w; }); }); };
         no.onclick = function () { yes.disabled = no.disabled = true; press(k, "/earn/character", { ign: c.ign, mine: false }, function (s) { return !(s.pending || []).concat(s.chars || []).some(function (x) { return low(x.ign) === low(c.ign); }); }); };
         d.appendChild(yes); d.appendChild(document.createTextNode(" ")); d.appendChild(no); wrong(k, d); a3.appendChild(d);
       });

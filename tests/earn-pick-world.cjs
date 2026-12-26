@@ -1,0 +1,58 @@
+// Earn, step 3: the player says which world a character is in. Nothing is chosen for them, and "Yes, that's me" waits for the answer. Made-up names only, nothing leaves this machine.
+//   node tests/earn-pick-world.cjs        (exit 1 on a failure, 3 if it crashed)   SITE_ROOT=<tree> checks another copy
+"use strict";
+const fs = require("fs"), path = require("path"), { chromium } = require("playwright");
+const R = path.resolve(process.env.SITE_ROOT || path.join(__dirname, "..")), API = "https://api.maplefm.gg";
+const T = { html: "text/html", js: "application/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml", png: "image/png" };
+const H = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type" };
+let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + JSON.stringify(x === undefined ? null : x).slice(0, 300))); if (!c) fails++; };
+const status = (pending, chars) => ({ signedIn: true, name: "Lab", avatar: "", steps: { discord: true, scanner: true, character: !!chars.length }, ready: !!chars.length, scanned: true, pending, chars, payTo: chars[0] || null, week: {}, board: [], claims: [], crew: { code: "LAB234" } });
+(async () => {
+  const b = await chromium.launch();
+  async function open(names, o) {
+    o = o || {}; const c = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: o.dark ? "dark" : "light" }), p = await c.newPage(); let pend = names.slice(), chars = []; p.sent = []; p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
+    await c.addInitScript((w) => { try { if (w) localStorage.setItem("fm-world", w); } catch (e) {} }, o.world);
+    await c.route("**/*", async (r) => { const q = r.request(), u = new URL(q.url()), js = (s, x) => r.fulfill({ status: s, headers: H, contentType: "application/json", body: JSON.stringify(x) });
+      if (u.host === "maplefm.gg") { const f = path.join(R, decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: T[path.extname(f).slice(1)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); }
+      if (u.origin !== API) return r.abort();
+      if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: H });
+      if (u.pathname === "/earn/status") return js(200, status(pend, chars));
+      if (u.pathname === "/earn/character") { const d = JSON.parse(q.postData()); p.sent.push(d); if (o.refuse) { o.refuse--; return js(400, { error: "Try again tomorrow." }); }
+        pend = pend.filter((x) => x.ign !== d.ign); if (d.mine !== false) chars = chars.concat([{ ign: d.ign, world: d.world }]); return js(200, { ok: true }); }
+      return js(200, {}); });
+    await p.goto("https://maplefm.gg/contribute.html", { waitUntil: "load" }); await p.waitForSelector("#a3 .ask"); return p;
+  }
+  const chosen = (p) => p.evaluate(() => [].map.call(document.querySelectorAll('#a3 select, #a3 [role=radio][aria-checked="true"]'), (e) => e.value || e.textContent));
+  const yes = (p, n) => p.locator("#a3 .ask").nth(n || 0).getByRole("button", { name: "Yes, that's me" }), world = (p, w, n) => p.locator("#a3 .ask").nth(n || 0).getByRole("radio", { name: w });
+  // whatever the server last knew, and whatever world the site shows, nothing is chosen
+  for (const [said, site] of [["Windia", "zenith"], ["Windia", ""], ["Zenith", ""], ["", "Zenith"], [undefined, ""]]) {
+    const p = await open([{ ign: "SynOne", world: said }], { world: site }), c = await chosen(p);
+    ok("the scanner said " + (said || "nothing") + ", the site shows " + (site || "no world") + ": no world is chosen", !c.length, c);
+    ok("... and Yes can't be used yet", await yes(p).isDisabled()); await yes(p).click({ force: true, timeout: 2000 }).catch(() => {});
+    ok("... pressing it anyway sends nothing", !p.sent.length, p.sent); await p.context().close();
+  }
+  for (const w of ["Zenith", "Windia"]) {
+    const p = await open([{ ign: "SynOne", world: w === "Zenith" ? "Windia" : "Zenith" }]);
+    await world(p, w).click({ timeout: 3000 }).catch(() => {}); ok(w + " picked: only it is marked, and Yes opens", JSON.stringify(await chosen(p)) === JSON.stringify([w]) && await yes(p).isEnabled(), await chosen(p));
+    await yes(p).click(); await p.waitForTimeout(300);
+    ok("... Yes sends that world once", JSON.stringify(p.sent) === JSON.stringify([{ ign: "SynOne", world: w }]), p.sent);
+    ok("... and the page says where pay goes", /Paid to SynOne on /.test(await p.textContent("#setupnote")) && (await p.textContent("#setupnote")).includes(w), await p.textContent("#setupnote"));
+    ok("... no page errors", !p.errs.length, p.errs); await p.context().close();
+  }
+  { // two names: each its own answer
+    const p = await open([{ ign: "SynOne", world: "Windia" }, { ign: "SynTwo", world: "Windia" }]);
+    await world(p, "Zenith", 1).click({ timeout: 3000 }).catch(() => {});
+    ok("two names: a pick for one leaves the other unanswered", await yes(p, 0).isDisabled() && await yes(p, 1).isEnabled());
+    await p.reload({ waitUntil: "load" }); await p.waitForSelector("#a3 .ask");
+    ok("... a reload keeps the player's own pick, and only that", JSON.stringify(await chosen(p)) === '["Zenith"]' && await yes(p, 0).isDisabled(), await chosen(p)); await p.context().close(); }
+  { // refused: the pick stays, and it can be tried again
+    const p = await open([{ ign: "SynOne", world: "Windia" }], { refuse: 1 }); await world(p, "Zenith").click({ timeout: 3000 }).catch(() => {}); await yes(p).click(); await p.waitForSelector("#a3 .err", { timeout: 3000 }).catch(() => {});
+    ok("a refused Yes says so, keeps the pick and can be pressed again", /Try again tomorrow/.test(await p.textContent("#a3")) && JSON.stringify(await chosen(p)) === '["Zenith"]' && await yes(p).isEnabled(), await p.textContent("#a3")); await p.context().close(); }
+  { // No needs no world; the keyboard can do all of it
+    let p = await open([{ ign: "SynOne", world: "Windia" }]); await p.locator("#a3").getByRole("button", { name: "No", exact: true }).click(); await p.waitForTimeout(300);
+    ok("No works without a world", JSON.stringify(p.sent) === JSON.stringify([{ ign: "SynOne", mine: false }]), p.sent); await p.context().close();
+    p = await open([{ ign: "SynOne", world: "Windia" }]); await world(p, "Windia").focus({ timeout: 3000 }).catch(() => {}); await p.keyboard.press("ArrowRight");
+    ok("arrow keys choose", JSON.stringify(await chosen(p)) === '["Zenith"]', await chosen(p)); await p.keyboard.press("Tab"); await p.keyboard.press("Enter"); await p.waitForTimeout(300);
+    ok("... then Tab and Enter confirm", JSON.stringify(p.sent) === JSON.stringify([{ ign: "SynOne", world: "Zenith" }]), p.sent); await p.context().close(); }
+  await b.close(); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); console.log("CRASHED"); process.exit(3); });
