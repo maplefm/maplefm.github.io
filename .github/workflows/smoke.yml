@@ -172,6 +172,10 @@ jobs:
       - name: Game fact pages say how old their facts are
         # 872 pages said "refreshed daily" while the wiki had been down since Nov 30 (Dec 22 2026)
         run: python3 tests/facts-date.py /tmp/ip /tmp/world.json
+      # the quest route is the same each time it is built from the same data, and keeps the published order of a step
+      # that does the same things on the same map, so the ticks players made still show. Uses /tmp/*.json from above.
+      - name: Quest route builds the same twice and keeps ticked steps
+        run: python3 tests/questroute-stable.py && python3 tests/questroute-stable.py faults
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts
       - name: Accuracy checks
         run: python3 tests/accuracy.py
