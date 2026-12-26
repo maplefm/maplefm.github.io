@@ -10,6 +10,10 @@
  8. a price is divided by its count once only: two players and the partner on "3 for 120,000", open and sold, give
     40,000 each everywhere (typical, low, last sale), never 13,333; the sold one leaves one open listing
  9. the summary says how many shop rows were held for a doubtful count
+10. equipment read 3 and 1 by two players is not held: one listing at its price
+11. a bundle read 975 and 1 is not held: priced as the bundle
+12. a chat post's 1 beside a shop count is no reading: neither is held
+(10 to 12 written by the independent reviewer, Dec 25 2026)
 Run: python3 tests/partner-count.py  (exit 1 on any failure)
 """
 import sys, os, json, time, tempfile, shutil, subprocess, random
@@ -43,9 +47,14 @@ add("Alpha", s7, "Work Gloves", 30000, 3, 3000, slot=260); add("Partner", s7, "W
 s8, s9 = seller(), seller()
 add("Alpha", s8, "Pet Food", 120000, 3, 3000, slot=270); add("Bravo", s8, "Pet Food", 120000, 3, 2950, slot=270); add("Partner", s8, "Pet Food", 120000, 1, 2900, slot=270)   # 8
 add("Alpha", s9, "Pet Food", 120000, 3, 2800, slot=280); add("Partner", s9, "Pet Food", 120000, 1, 1000, True, slot=280)                                                     # 8, sold
+s10, s11, s12 = seller(), seller(), seller()
+add("Alpha", s10, "Steel Pow", 300000, 3, 3000, slot=290); add("Bravo", s10, "Steel Pow", 300000, 1, 2950, slot=290)   # 10 equipment read 3 and 1
+add("Alpha", s11, "Blue Potion", 97500, 975, 3000, slot=300); add("Bravo", s11, "Blue Potion", 97500, 1, 2950, slot=300)   # 11 bundle 975 and 1
+add("Alpha", s12, "Orange Potion", 1200, 3, 3000, slot=310)   # 12 a shop count, and a chat post at the same seller and price
+CHAT = [{"s": s12, "i": "Orange Potion", "p": 1200, "q": 1, "t": now - 2950, "fs": now - 2950}]
 for n in range(180): add(("Alpha", "Bravo", "Partner")[n % 3], seller(), "Red Potion", 50, 1, 1800 + n * 30, True)   # everyday sales
 json.dump([{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now)), "src": "watcher-shop", "who": w, "inbox": w.lower()[:4],
-            "day": time.strftime("%Y-%m-%d", time.gmtime(now)), "u": now, "rows": rows} for w, rows in B.items()],
+            "day": time.strftime("%Y-%m-%d", time.gmtime(now)), "u": now, "rows": rows} for w, rows in B.items()] + [{"at": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now)), "src": "watcher-chat", "who": "Alpha", "inbox": "alph", "day": time.strftime("%Y-%m-%d", time.gmtime(now)), "u": now, "rows": CHAT}],
           open(os.path.join(live, "data", "inbox.json"), "w"))
 
 out = os.path.join(tmp, "b", "summary.json"); os.makedirs(os.path.dirname(out))
@@ -65,5 +74,8 @@ pf = got.get("Pet Food") or {}
 vals = [pf.get("typ"), pf.get("last3"), (pf.get("best") or {}).get("u") if isinstance(pf.get("best"), dict) else pf.get("best"), pf.get("lo")]
 ok("8. divided once: Pet Food is 40,000 each as typical, cheapest and last sale", pf.get("typ") == 40000 and pf.get("last3") == 40000 and pf.get("salesN") == 1 and all(v in (None, 0, 40000) for v in vals) and pf.get("n") == 1, (vals, pf.get("n"), pf.get("salesN")))
 ok("9. the summary counts the held rows (2 + 3 + 3)", (summ.get("kpi") or {}).get("qtyHeld") == 8, summ.get("kpi"))
+ok("10. equipment read 3 and 1 by two players: not held, one listing at its price", g("Steel Pow", "typ") == 300000 and g("Steel Pow", "n") == 1, (g("Steel Pow", "typ"), g("Steel Pow", "n")))
+ok("11. a bundle read 975 and 1: not held, priced as the bundle", g("Blue Potion", "typ") == 100 and g("Blue Potion", "n") == 1, (g("Blue Potion", "typ"), g("Blue Potion", "n")))
+ok("12. a chat post's 1 beside a shop count: neither is held (both listed, nothing more held)", g("Orange Potion", "n") == 2 and (summ.get("kpi") or {}).get("qtyHeld") == 8, (g("Orange Potion", "typ"), g("Orange Potion", "n"), (summ.get("kpi") or {}).get("qtyHeld")))
 shutil.rmtree(tmp, ignore_errors=True)
 print("\n%d failed" % len(fails) if fails else "\nall ok"); sys.exit(1 if fails else 0)
