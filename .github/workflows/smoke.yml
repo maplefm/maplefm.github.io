@@ -593,6 +593,8 @@ jobs:
         run: node --experimental-sqlite tests/my-items-data.mjs
       - name: Trades and price alerts keep to their own world, and older trades are left as they are
         run: node tests/positions-worlds.cjs
+      - name: What is typed into a price alert stays while the list is drawn again, and is saved whole
+        run: node tests/alert-typing.cjs
       - name: Saved things reach the account, or the page says they did not (failed saves, overlapping edits, two tabs, two people)
         env:
           FIXTURE: market-a

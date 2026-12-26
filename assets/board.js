@@ -3302,6 +3302,30 @@ function holdNote(seen, post, bits, t, open, rec) {
     p.hidden = !p.textContent;
   }
   function noWorldBuy(t) { return TRADES.some(function (b) { return b.side === "buy" && !b.w && b.i === t.i; }); }
+  // The watch list drawn again without taking away what is in use. It used to be thrown away and built anew at every drawing: the
+  // prices arriving took the box from under the fingers, and the half of a price typed so far was saved as the alert. Now a row
+  // stays where its item stays, and only the cells that differ are changed. A box with something typed and not saved yet is left alone.
+  function stayRows(tb, rows) {
+    var old = {}; Array.prototype.forEach.call(tb.children, function (r) { old[r.dataset.item] = r; });
+    rows = rows.map(function (r) {
+      var o = old[r.dataset.item]; if (!o) return r; delete old[r.dataset.item];
+      Array.prototype.slice.call(r.children).forEach(function (c, k) {
+        var d = o.children[k], n = c.querySelector("input"), m = d.querySelector("input");
+        if (!n || !m) { if (!c.isEqualNode(d)) o.replaceChild(c, d); return; }
+        if (m.value === m._was && m.value !== n.value) m.value = n.value;
+        if (m.value === n.value) { m._was = n.value; m.className = n.className; m.title = n.title; if (n.hasAttribute("aria-invalid")) m.setAttribute("aria-invalid", "true"); else m.removeAttribute("aria-invalid"); }
+        while (m.nextSibling) d.removeChild(m.nextSibling);
+        while (n.nextSibling) d.appendChild(n.nextSibling);
+      });
+      return o;
+    });
+    Object.keys(old).forEach(function (n) { tb.removeChild(old[n]); });
+    // the row in use never moves, the others move around it: moving it would close the box
+    var k = rows.findIndex(function (r) { return r.contains(document.activeElement); });
+    function place(l, at) { l.forEach(function (r) { if (r === at) at = at.nextSibling; else tb.insertBefore(r, at); }); }
+    if (k > 0) place(rows.slice(0, k), tb.firstChild);
+    place(rows.slice(k + 1), k < 0 ? tb.firstChild : rows[k].nextSibling);
+  }
   function renderPos() {
     fillNames(); posWorld();
     var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
@@ -3352,7 +3376,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (best && best.pl > 0) card("Best flip", best.pl, showName(best.tr.i));
     if (worst && worst.pl < 0) card("Worst", worst.pl, showName(worst.tr.i));
     if (sold.length) { var hh = held / sold.length / 36e5; card("Average hold", hh < 48 ? Math.round(hh) + " hours" : Math.round(hh / 24) + " days", "from buy to sale"); }
-    var wb = $("watch-rows"); wb.textContent = "";
+    var wb = $("watch-rows"), rows = [];
     watched().forEach(function (name) {
       var i = D.byName[name], tr = el("tr"); tr.dataset.item = name;
       if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, name));
@@ -3365,9 +3389,12 @@ function holdNote(seen, post, bits, t, open, rec) {
         // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
         ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
         if (WATCH[name].under) ai.title = "Notify me at or under " + fmt(WATCH[name].under) + " mesos (100k, 1.5m and 1,500,000 work)";
+        ai._was = ai.value;
         if (UNDERBAD[name] != null) { ai.classList.add("bad"); ai.setAttribute("aria-invalid", "true"); ai.title = "Couldn't read that as a price. Type it like 1500000, 1,500,000 or 1.5m. Your alert is unchanged."; }
         ai.addEventListener("click", function (e) { e.stopPropagation(); });
         ai.addEventListener("change", function () {
+          if (!WATCH[name]) return;   // another tab stopped watching it, and its row is just being taken away
+          ai._was = ai.value;   // from here on the box may show what was saved from it
           var raw = ai.value, v = raw.trim() ? parseMesos(raw) : 0;
           if (isNaN(v) || v < 0) { UNDERBAD[name] = raw; render(); return; }   // unreadable: keep the text and the old alert
           delete UNDERBAD[name];
@@ -3380,8 +3407,9 @@ function holdNote(seen, post, bits, t, open, rec) {
       var rc = el("td");
       if (WATCH[name]) { var rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Stop watching " + name); rm.addEventListener("click", function (e) { e.stopPropagation(); delete WATCH[name]; saveLS("fm-watch", WATCH); render(); }); rc.appendChild(rm); }
       else rc.appendChild(el("small", null, "position"));
-      tr.appendChild(rc); wb.appendChild(tr);
+      tr.appendChild(rc); rows.push(tr);
     });
+    stayRows(wb, rows);
     $("watch-empty").hidden = watched().length > 0;
     rich($("count"), inP.length || hold.length ? (sold.length ? (real >= 0 ? "Up " : "Down ") + M(Math.abs(Math.round(real))) + " on " + sold.length + (sold.length === 1 ? " sale" : " sales") + ", " + pname : "No sales " + (open ? "counted yet" : days ? "in this period" : "logged yet")) + (sure.length ? " · holding " + sure.length : "") : "");
   }
@@ -6906,7 +6934,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     else if (k === "fm-sell") { if (!Array.isArray(L) || v === JSON.stringify(SELL)) return; SELL.length = 0; L.forEach(function (x) { SELL.push(x); }); }
     else if (k === "fm-watch" || k === "fm-sell-hide") { old = k === "fm-watch" ? WATCH : HIDE; if (!L || v === JSON.stringify(old)) return; Object.keys(old).forEach(function (n) { delete old[n]; }); Object.assign(old, L); }
     else return;
-    if (D && (k === "fm-trades" ? state.tab === "pos" : k === "fm-watch" ? state.tab === "watch" : state.tab === "sell")) render();
+    if (D && state.tab === (k === "fm-trades" || k === "fm-watch" ? "pos" : "sell")) render();
   }
   // someone else signed in, in another tab: what this page holds is not theirs, and its next save would put it in their lists
   var PAGE_WHO = getLS("fm-sync-who");
