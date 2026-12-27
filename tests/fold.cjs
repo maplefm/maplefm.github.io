@@ -31,8 +31,9 @@ const PAGES = ["/quests/route/", "/quests.html", "/monsters/", "/how-it-works.ht
     const p = await open(u, CLOSED);
     ok(u + " fits the closed screen", (await over(p)) <= 1, await over(p));
     await p.evaluate(() => scrollTo({ top: Math.min(3000, (document.documentElement.scrollHeight - innerHeight) * .5), behavior: "instant" })); await p.waitForTimeout(600);
-    // the first words in the middle of the screen, named by the element itself
-    await p.evaluate(() => { for (let y = 130; y < innerHeight - 120; y += 8) { const e = document.elementFromPoint(innerWidth / 2, y); if (e && !e.closest(".sitenav,.sn-top") && (e.textContent || "").trim() && e.getBoundingClientRect().height < 160) { window.__e = e; return; } } });
+    // the first words in the upper half of the screen, named by the element itself: further down they need not fit on a turned
+    // phone, which is only 368 high. Under a long paragraph there may be none, then the page moves on a little
+    for (let i = 0; i < 12 && !(await p.evaluate(() => { for (let y = 130; y < 300; y += 8) { const e = document.elementFromPoint(innerWidth / 2, y); if (e && !e.closest(".sitenav,.sn-top") && (e.textContent || "").trim() && e.getBoundingClientRect().height < 160) { window.__e = e; return true; } } })); i++) { await p.evaluate(() => scrollBy({ top: 40, behavior: "instant" })); await p.waitForTimeout(600); }
     for (const [name, steps] of [["opened", [WIDE, OPEN]], ["turned while open", [WIDE]], ["closed again", [CLOSED]], ["turned while closed", [TURNED]]]) {
       for (const s of steps) { await p.setViewportSize(s); await p.waitForTimeout(s === OPEN || steps.length === 1 ? 1700 : 500); }
       const r = await p.evaluate(() => { const q = window.__e && window.__e.getBoundingClientRect(); return q && { top: Math.round(q.top), bottom: Math.round(q.bottom), h: innerHeight }; });
