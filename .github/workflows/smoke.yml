@@ -931,7 +931,10 @@ jobs:
       - name: Signed-in rig, planted faults
         run: python3 tests/signedin/signedin-faults.py
       - name: "Members' head start in the published files, planted faults"
-        run: python3 tests/held-public-faults.py && FAULTS=1 node --experimental-sqlite tests/hold-newest.mjs
+        run: python3 tests/held-public-faults.py
+      - name: "Members' head start follows the newest upload, planted faults"
+        if: ${{ !cancelled() }}
+        run: FAULTS=1 node --experimental-sqlite tests/hold-newest.mjs
       - name: Built-site checker, planted faults
         run: python3 tests/xsurface/xsurfacecheck-faults.py
       - name: Rendered cross-surface checks, planted faults

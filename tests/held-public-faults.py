@@ -24,7 +24,7 @@ FAULTS = [
     ("seeing a listing again restarts its wait", B, "HNOTES = PUMPH.held || {}", "HNOTES = {}",
      "FAIL seen again: public 15 minutes after the first scan"),
     ("the server isn't told that older scans saw a held listing too", B, "HOLDOLD[r.s0 || r.s] = 1;", "",
-     "FAIL the Worker holds back the same listings as the board"),
+     "FAIL Windia: the server takes a held listing out of the uploads of earlier hours too", "FAIL Zenith: the server takes a held listing out of the uploads of earlier hours too"),
     ("one copy sold gives away the one still held", B, "(!r.so || t > young)", "!r.so",
      "FAIL Windia: one copy sold, the same seller still has another at that price"),
     ("Zenith is judged by Windia's record of posts", "tools/snapshot.py", '("_zenith" if ALT else "")', '""',
