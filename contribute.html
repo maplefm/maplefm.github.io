@@ -205,7 +205,13 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .strip b { display: block; font: 700 1.6rem/1.1 var(--display); color: var(--ink); }
 .strip .gold b { color: var(--accent-ink); }
 .strip small { display: block; font: 800 .78rem var(--body); color: var(--muted); margin-top: 2px; }
+.rworld { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 2px 0; font: 800 .9rem var(--body); color: #e8dcff; }
+.rworld b { color: var(--gold-hi); }
+.rworld button { display: inline-flex; align-items: center; gap: 6px; font: 700 .9rem var(--display); padding: 6px 14px; min-height: 44px; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; border: 2px solid var(--gold-hi); cursor: pointer; }
+.rworld button:hover, .rworld button:focus-visible { background: rgba(255,255,255,.2); }
+.rworld .rnote { flex-basis: 100%; font-weight: 700; }
 @media (max-width: 700px) { .strip { grid-template-columns: 1fr 1fr; } .strip b { font-size: 1.3rem; } .strip div:first-child { grid-column: 1 / -1; } }
+@media (max-width: 280px) { .strip { grid-template-columns: minmax(0, 1fr); } }   /* a phone zoomed far in: "Not available" needs the whole row */
 .herobtn { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 .btnx { display: inline-block; text-decoration: none; font: 700 .95rem var(--display); padding: 9px 16px; border-radius: 12px; background: var(--accent); color: #fff; box-shadow: 0 3px 0 rgba(20,6,50,.35); border: 0; cursor: pointer; }
 .btnx.ghost { background: transparent; color: var(--accent-ink); border: 2px solid var(--accent); box-shadow: none; }
@@ -307,10 +313,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div class="herobtn" id="herobtn"><a class="btnx" id="hstart" href="#setup">Start earning</a></div>
   </div>
   <div class="strip" id="strip">
-    <div class="gold"><b id="r100" class="mz">…</b><small>mesos per 100 credits today</small></div>
-    <div><b id="rcap" class="mz">…</b><small>most a person earns a week</small></div>
+    <div class="gold"><b id="r100" class="mz">…</b><small>mesos per 100 credits today<span class="rw" hidden> on <span id="rw1"></span></span></small></div>
+    <div><b id="rcap" class="mz">…</b><small>most a person earns a week<span class="rw" hidden> on <span id="rw2"></span></span></small></div>
     <div><b>Friday</b><small>payday, for the week before</small></div>
   </div>
+  <p class="rworld" id="rworld" hidden><span id="rwsay">Showing <b id="rwname"></b>'s pay</span><button type="button" id="rtog" aria-describedby="rwsay"><img src="/assets/world-zenith.png" alt="" width="24" height="24"><span>See Zenith's</span></button><span class="rnote" id="rnote" hidden></span></p>
   <details class="ratebox" id="ratebox" hidden>
     <summary><b>Meso rate</b> <span id="ratetxt"></span></summary>
     <p>The rate is what Cash Shop items sell for on the Free Market. Every day we take each Cash Shop item with 3 or more sales, work out its price per 1,000 NX, and take the middle, weighted by sales. Friday locks the week's rate from the middle of the last 7 days, and it moves at most 20% from the week before. Each world has its own rate.</p>
@@ -503,16 +510,31 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   }
   function low(x) { return String(x || "").toLowerCase(); }
 
-  // what 100 credits pays today, in mesos, for everyone
-  var RATE = null;
-  fetch(API + "/earn/rate").then(function (r) { return r.json(); }).then(function (j) {
-    RATE = j; var w = j.Windia || {};
-    $("r100").textContent = w.per100 ? M(w.per100) : "…"; $("rcap").textContent = w.cap ? M(w.cap) : "…";
-    var rt = ["Windia", "Zenith"].filter(function (k) { return j[k] && j[k].per1kNX; }).map(function (k) { return "1,000 NX : " + num(j[k].per1kNX) + " mesos on " + k; });
-    if (rt.length) { $("ratetxt").textContent = rt.join(" · "); $("ratebox").hidden = false; }
+  // what 100 credits pays today, in mesos, per world. The figures are one world's, named: the world a tap picked, else
+  // the world the player is paid in, else the site's world (?w= or the World button). They are the rate that world is
+  // paid at. Only the server says where it came from: src "windia" means the world is paid at Windia's rate; with no src,
+  // the page never guesses and shows the server's own note as it is. Missing or failed data shows "Not available", never
+  // another world's numbers. Seeing a world changes nothing saved.
+  var RATE = null, RW = "", PAYW = "";
+  function siteWorld() { try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = String(m ? m[1] : localStorage.getItem("fm-world") || ""); return w.toLowerCase() === "zenith" ? "Zenith" : "Windia"; } catch (e) { return "Windia"; } }
+  function rateWorld() { return RW || PAYW || siteWorld(); }
+  function amt(v) { return typeof v === "number" && isFinite(v) && v > 0; }   // a real amount: not text, true/false, endless or 0
+  function rateOk(w) { return !!w && typeof w === "object" && amt(w.per100) && amt(w.cap); }
+  function rateLent(k, w) { return k !== "Windia" && rateOk(w) && w.src === "windia"; }
+  function showRate() {
+    if (!RATE) return;
+    var k = rateWorld(), other = k === "Windia" ? "Zenith" : "Windia", w = RATE[k], ok = rateOk(w), lent = rateLent(k, w);
+    $("r100").textContent = ok ? M(w.per100) : "Not available"; $("rcap").textContent = ok ? M(w.cap) : "Not available";
+    $("r100").classList.toggle("mz", ok); $("rcap").classList.toggle("mz", ok);   // no meso sign on "Not available"
+    $("rw1").textContent = $("rw2").textContent = $("rwname").textContent = k;
+    [].forEach.call(document.querySelectorAll("#strip .rw"), function (x) { x.hidden = false; });
+    $("rtog").lastChild.textContent = "See " + other + "'s"; $("rtog").firstChild.src = "/assets/world-" + other.toLowerCase() + ".png"; $("rworld").hidden = false;
+    var note = ok && typeof w.note === "string" ? w.note.trim().slice(0, 160) : "";
+    var n = !ok ? k + "'s pay figures aren't available right now." : lent ? k + " currently uses Windia's rate." : note ? (/^(Windia|Zenith)/.test(note) ? "" : k + ": ") + note.replace(/\.$/, "") + "." : "";
+    $("rnote").textContent = n; $("rnote").hidden = !n;
     var o = $("payrules"); o.textContent = "";
-    ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (w.per1kNX ? " (about " + M(w.per1kNX) + " mesos today)" : "") + ".",
-     "100 credits pays " + (w.per100 ? M(w.per100) : "…") + " mesos today, up to " + (w.cap ? M(w.cap) : "…") + " mesos a week per person. The rate follows the market and moves at most 20% a week.",
+    ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (ok && amt(w.per1kNX) ? " (about " + M(w.per1kNX) + " mesos for " + k + " pay today" + (lent ? ", Windia's rate" : "") + ")" : "") + ".",
+     ok ? "On " + k + ", 100 credits pays " + M(w.per100) + " mesos today, up to " + M(w.cap) + " mesos a week per person. The rate follows the market and moves at most 20% a week." : "The rate follows the market and moves at most 20% a week.",
      "Each world is paid in its own mesos at its own rate.",
      "Weeks run Monday to Sunday, Eastern. Friday's message from the Club FM bot has a Claim button; claim within 7 days or that week expires.",
      "Under 50K mesos in a week rolls into the next one.",
@@ -521,7 +543,16 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
      "A sale counts once, when another scanner or a stream also saw it. Your own sales count half. Two scanners on one person count as one.",
      "Maya sends claimed mesos in game to your character within 3 days."].forEach(function (x) { o.appendChild(el("li", null, x)); });
     mzify(document.body);
-  }).catch(function () {});
+  }
+  $("rtog").onclick = function () { RW = rateWorld() === "Windia" ? "Zenith" : "Windia"; showRate(); };
+  function rateFail() { if (RATE) return; $("r100").textContent = $("rcap").textContent = "Not available"; $("r100").classList.remove("mz"); $("rcap").classList.remove("mz"); }
+  fetch(API + "/earn/rate").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || typeof j !== "object") return rateFail();
+    RATE = j;
+    var rt = ["Windia", "Zenith"].filter(function (k) { return rateOk(j[k]) && amt(j[k].per1kNX); }).map(function (k) { return "1,000 NX : " + num(j[k].per1kNX) + " mesos " + (rateLent(k, j[k]) ? "for " + k + " (Windia's rate)" : k === "Windia" || j[k].src === "own" ? "on " + k : "for " + k + " pay"); });
+    if (rt.length) { $("ratetxt").textContent = rt.join(" · "); $("ratebox").hidden = false; }
+    showRate();
+  }).catch(rateFail);
 
   // ---------------------------------------------------------------- crew invites (maplefm.gg/earn?r=CODE)
   var REF = ""; try { var m0 = /[?&]r=([A-Za-z0-9]{4,8})/.exec(location.search); if (m0) { REF = m0[1].toUpperCase(); localStorage.setItem("fm-crew-ref", REF); } else REF = localStorage.getItem("fm-crew-ref") || ""; } catch (e) {}
@@ -533,6 +564,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function draw() {
     var s = ST || { signedIn: false, steps: {} }, k = s.steps || {};
     crewDraw(s);
+    var pw = s.payTo && (s.payTo.world === "Zenith" || s.payTo.world === "Windia") ? s.payTo.world : "";
+    if (pw !== PAYW) { PAYW = pw; showRate(); }
     if (!s.signedIn) { step(1, "now"); step(2, ""); step(3, ""); $("hstart").textContent = "Start earning"; return; }
     var a1 = $("a1"); a1.textContent = "";
     if (!k.discord) { a1.appendChild(Object.assign(el("a", "btnx", "Join the Club FM Discord"), { href: API + "/login?back=earn" })); a1.appendChild(el("span", "note", "Signs you in again and adds you to the server.")); }
@@ -560,7 +593,6 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     step(3, k.character ? "done" : k.scanner ? "now" : "");
     $("party").hidden = !s.ready; $("setupnote").textContent = s.ready ? "All set. Paid to " + s.payTo.ign + " on " + s.payTo.world + "." : "Three steps. Nothing to type or copy.";
     $("hstart").textContent = s.ready ? "Your earnings" : "Finish setup"; $("hstart").href = s.ready ? "#mine" : "#setup";
-    if (s.rate && s.rate.per100) { $("r100").textContent = M(s.rate.per100); $("rcap").textContent = M(s.rate.cap); }
     // earnings and the ranking: only for people whose linked scanner has logged scans
     $("mine").hidden = !s.scanned; $("rank").hidden = !(s.scanned && (s.board || []).length);
     if (!s.scanned) return;
