@@ -19,7 +19,7 @@ With the secret missing every job exits quietly, so the data workflows never fai
 
 STATE.json is kept on the live branch so nothing is posted twice.
 """
-import sys, os, json, math, glob, datetime, socket, subprocess, urllib.request, time, re, hashlib, secrets
+import sys, os, json, math, glob, datetime, socket, subprocess, urllib.request, time, re, hashlib, secrets, statistics, difflib
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path: sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import hold                 # the members' head start: worker/src/hold.js, asked from here
 
@@ -1275,6 +1275,71 @@ def at_base(k, x, b):
     return b if k in ("HP", "MP", "AVOID") and b > 0 and x.get(k + "_b", b) == b and abs(v - b) <= max(1, math.ceil(b * 0.12)) else v
 
 
+def lines_of(it, x):
+    """The item's priced lines this copy's stats equal (hl, with the bases in hb): one when there is no doubt."""
+    base = it.get("hb")
+    if not isinstance(base, dict) or not isinstance(x, dict): return []
+    return [e for e in it.get("hl") or [] if len(e) > 4 and e[1] == x.get("SLOTS") and e[2] == x.get("UP")
+            and all(at_base(k, x, b) == (e[3] or {}).get(k, b) for k, b in base.items())]
+
+
+def resale(typ, u, s, others, now):
+    """What a deal bought at u may bring each, or None when nothing fresh says so (Dec 26 2026). 5% under typical, but no more
+    than the cheapest other shop asks now (seen in the last 2 hours, just under it), and no more than what a quarter of the
+    other sellers took or less in the last day, one vote a seller, when 3 or more sold. Neither known: no estimate.
+    others: {(seller, price, sold): time} of the same item, for equipment of the same line."""
+    asks, by = [], {}
+    for (sl, p, so), t in others.items():
+        if sl == s or p <= 0: continue
+        if so: by.setdefault(sl, []).append(p)
+        elif p >= u and now - t <= 7200 and others.get((sl, p, True), 0) < t: asks.append(p)
+    votes = sorted(statistics.median(v) for v in by.values())
+    low = votes[int((len(votes) - 1) / 4 + 0.5)] if len(votes) >= 3 else None
+    if not asks and low is None: return None
+    return min([typ * (1 - DEAL_FAST)] + ([min(asks) * 0.99] if asks else []) + ([low] if low is not None else []))
+
+
+def who_is(s):
+    """One seller, however the letters were read (Seller, SelIer): the same folding as holdSeller in worker/src/hold.js."""
+    s = str(s or "").lower().replace("rn", "m").replace("vv", "w")
+    return s.replace("l", "i").replace("|", "i").replace("t", "f").replace("v", "w")
+
+
+class Others:
+    """The shop rows of the last day, item by item, for resale(). Only from scanners who may call a deal: what can't make one
+    can't take one away either."""
+    def __init__(self, now): self.now, self.rows, self.last, self.pools = now, {}, {}, {}
+
+    def add(self, r):
+        t = int(r.get("t") or 0)
+        if r.get("k") == "b" or r.get("spot") or not r.get("s") or self.now - t > 86400: return
+        s = who_is(r["s"]); self.rows.setdefault(r.get("i"), []).append((s, t, r)); self.last[s] = max(self.last.get(s, 0), t)
+
+    def pool(self, it, line):
+        """{(seller, price, sold): (time, places)} of one item, for equipment of one line."""
+        k = (it["item"], line)
+        if k not in self.pools:
+            pool, read = {}, {}
+            for s, t, r in self.rows.get(it["item"], []):
+                if line is not None:
+                    fit = lines_of(it, r.get("x"))
+                    if len(fit) != 1 or fit[0][4].get("k") != line: continue
+                c = (s, int(r.get("p") or 0), bool(r.get("so"))); was = pool.get(c, (0, set())); pool[c] = (max(was[0], t), was[1] | {(r.get("r"), r.get("c"))})
+                if not c[2]: read[s] = max(read.get(s, 0), t)
+            # an ask counts as last read: gone when the shop was read again without it (the board's rule, 65 minutes), and an old
+            # price is over once the same seller's item was read at another. Rows within 5 minutes are one look at one shop
+            self.pools[k] = {c: v for c, v in pool.items() if c[2] or (self.last[c[0]] - v[0] <= 3900 and read[c[0]] - v[0] <= 300)}
+        return self.pools[k]
+
+    def back(self, it, line, typ, u, s, place):
+        """line: for equipment, the copy's own; only copies of the same one are compared. None: the item has no lines. The same
+        price in the same room and channel under nearly the same name is this very copy, its seller's name misread. A room holds
+        many shops: under another name it is a neighbour, and a rival."""
+        s = who_is(s)
+        def same(c, at): return not c[2] and c[1] == u and all(place) and place in at and difflib.SequenceMatcher(None, s, c[0]).ratio() >= 0.7
+        return resale(typ, u, s, {c: t for c, (t, at) in self.pool(it, line).items() if not same(c, at)}, self.now)
+
+
 def quick_rolls(it, rows, sold, now):
     """Equipment deals the board hasn't been rebuilt for yet (Dec 22 2026). The board prices each copy's own line and
     lists the deals on it (rd), but only when it is rebuilt, so an equipment deal reached members 6 minutes after its scan
@@ -1296,8 +1361,7 @@ def quick_rolls(it, rows, sold, now):
         if not s or s == str(who).lower() or sold.get((s, r.get("i"), u), 0) >= t - 60: continue
         # a stat with no line in the popup is 0 where the item doesn't come with it, and a missed read where it does
         if any(not isinstance(x.get(k, None if b else 0), int) for k, b in base.items()): continue
-        fit = [e for e in it.get("hl") or [] if len(e) > 4 and e[1] == x["SLOTS"] and e[2] == x["UP"]
-               and all(at_base(k, x, b) == (e[3] or {}).get(k, b) for k, b in base.items())]
+        fit = lines_of(it, x)
         if len(fit) != 1: continue
         price, left, up, _, m = fit[0]
         out.append({"s": r.get("s"), "p": u, "q": 1, "g": m.get("g"), "slots": left, "up": up, "line": m.get("k"), "typ": price, "n": m.get("n"),
@@ -1348,6 +1412,7 @@ def job_deals(data_dir, summary_path, state_path):
         return str(who).lower() in trust and pinged.get(k, 0) < PING_CAP
     # everyone asking for each item in the last day: a price 3+ other sellers also ask is the going rate, not a deal
     asks, docs, chats, fresh, sold = {}, [], [], {}, {}
+    others = Others(now)
     for who, d in scan_docs(data_dir):
         src = str(d.get("src", ""))
         # megaphones read off a stream count like a scanner's chat read: one more reader of the same post
@@ -1356,6 +1421,7 @@ def job_deals(data_dir, summary_path, state_path):
         docs.append((who, d))
         exact = str(who).lower() in partner
         for r in d["rows"]:
+            if exact or str(who).lower() in trust: others.add(r)
             if r.get("so") and now - int(r.get("t") or 0) <= 86400:
                 k = (str(r.get("s")).lower(), r.get("i"), int(r.get("p") or 0)); sold[k] = max(sold.get(k, 0), int(r.get("t") or 0))
             if r.get("so") or r.get("k") == "b" or now - int(r.get("t") or 0) > 86400: continue
@@ -1374,7 +1440,7 @@ def job_deals(data_dir, summary_path, state_path):
     for who, d in chats:
         rows2 = [dict(r, chat=1) for r in d["rows"] if r.get("k") != "b" and not r.get("ns") and (str(r.get("s")).lower() in sellers or len(seenby.get((str(r.get("s")), str(r.get("i")), int(r.get("p") or 0)), ())) >= 2)]
         if rows2: chat_docs.append((who, dict(d, rows=rows2)))
-    hot = []
+    hot, weak = [], {}                                                    # weak: found, but with no estimate or no profit left
     for who, d in docs + chat_docs:
         for r in d["rows"]:
             t = int(r.get("t") or 0)
@@ -1395,7 +1461,9 @@ def job_deals(data_dir, summary_path, state_path):
             if len(near) >= 3: continue
             key = f'{str(r.get("s")).lower()}|{str(r.get("i")).lower()}|{u}'
             if key in seen: continue
-            hot.append((flip, off, r, it, who, key))
+            b = others.back(it, None, typ, u, r.get("s"), (r.get("r"), r.get("c")))
+            if b is None or (b - u) * q < DEAL_MIN: weak[key] = "noest" if b is None else "noprofit"; continue
+            hot.append(((b - u) * q, off, r, it, who, key))
     # Equips: the board prices each roll from its own sales (two or more in two weeks) and lists the listings whose
     # stats were read and sit well under that. A 10 ATT Work Gloves at 11M against 15M for that roll is a ping;
     # a Work Gloves nobody hovered is not, whatever the price. New listings are held against the same lines at once.
@@ -1423,6 +1491,9 @@ def job_deals(data_dir, summary_path, state_path):
             roll += f' ({"+" if g > 0 else ""}{int(g)})' if g else ""
             if d.get("slots") is not None: roll += f', {int(d["slots"])} slots left'
             if d.get("grade"): roll = str(d["grade"])[:60]          # the copy's own line ("clean, +1 crit rate"), priced from its own sales
+            b = others.back(it, d.get("line") or "?", typ, u, d.get("s"), (d.get("r"), d.get("c")))
+            if b is None or (b - u) * q < DEAL_MIN: weak[key] = "noest" if b is None else "noprofit"; continue
+            flip = (b - u) * q
             r = {"i": it["item"], "s": d.get("s"), "p": u, "ask": int(d.get("ask") or u), "q": q, "r": d.get("r"), "c": d.get("c"), "t": t, "x": True, "roll": roll, "rolln": int(d.get("n") or 0), "line": bool(d.get("line"))}
             hot.append((flip, off, r, dict(it, typ=typ), d.get("by") or who_caught(docs, d), key))
     hot.sort(key=lambda x: -x[0])
@@ -1484,7 +1555,7 @@ def job_deals(data_dir, summary_path, state_path):
                           {"name": "Spot", "value": where.strip() or "?", "inline": True},
                           {"name": "Caught by", "value": plain(who, 24), "inline": True}],
                "url": board_link("mega", r.get("i"), t=now, code=lid),
-               "footer": {"text": "Profit assumes you relist 5% under typical. Listed in the last 12 minutes; it may already be gone."}}
+               "footer": {"text": "Profit: 5% under typical, or what other shops ask or got if that is less. Listed in the last 12 minutes; it may already be gone."}}
         ic = icon_url(r.get("i"))
         if ic: emb["thumbnail"] = {"url": ic}
         LAST.clear()
@@ -1517,6 +1588,10 @@ def job_deals(data_dir, summary_path, state_path):
     done = hold.sign(feed, was, summ, int(time.time()), json.dumps(feed) != before)
     if done: save(feed_path, done)
     cutoff = now - 86400
+    # looked at again on every run while the listing is fresh: another shop or sale may turn up. Posted later: no longer skipped
+    for k, w in weak.items():
+        if k not in seen: skips[k] = [now, w]
+    for k in [k for k in skips if skips[k][1] in ("noest", "noprofit") and k in seen]: del skips[k]
     st["deals_seen"] = {k: v for k, v in seen.items() if v >= cutoff}
     st["deals_skip"] = {k: v for k, v in skips.items() if int(v[0]) >= cutoff}
     st.setdefault("deals_full", now)      # from here on the record above is whole (tools/dealcheck.py compares the two)

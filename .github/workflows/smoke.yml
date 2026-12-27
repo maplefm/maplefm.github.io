@@ -488,7 +488,7 @@ jobs:
       - name: Training map simulator checks (hand-made maps with known answers)
         run: node tests/trainsim-check.cjs && node tests/trainruns.cjs
       - name: Mega Deals repeat rules (one post per seller and item a day, a cap per item)
-        run: python3 tests/deals-repeat.py
+        run: python3 tests/deals-repeat.py && python3 tests/deal-resale.py
       # Nov 25: megaphones and smegas read off streams: found by colour, read once, counted once, asks only
       - name: Megaphones (stream reader, Discord, pulse, inbox, the board on a made-up market)
         run: python3 tests/megaphones.py --board

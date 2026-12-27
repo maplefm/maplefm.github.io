@@ -99,6 +99,7 @@ ok("unsure name marked", rb.get("ns") == 1 and rb.get("mg") == "sm", rb)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 os.environ.pop("DISCORD_HOOKS", None); os.environ.pop("DISCORD_HOOK_DEALS", None)
 D = load(os.path.join(ROOT, "tools", "discord.py"), "discord_t")
+D.resale = lambda typ, u, s, others, now: typ * 0.95      # what other shops ask and got: tests/deal-resale.py
 sent = []
 D.post = lambda kind, content=None, embeds=None, **k: sent.append(embeds[0]) or True
 D.icon_url = lambda i: None

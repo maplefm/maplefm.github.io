@@ -3663,10 +3663,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function megaRow(d) {
     var i = D && D.byName[d.item], l = megaListing(d), n = megaNow(d), sp = /^FM(\d+) ch(\d+)$/i.exec(String(d.where || "")), eq = !!(i && i.equip) || !!d.roll;
-    // the board's own typical now, so the list and the item's card never disagree; an equip keeps its line's typical
-    var typ = i && !i.equip && firm(i) && i.typ ? i.typ : d.typ, x = l && l.x && !l.x.SUCCESS ? l.x : null;
+    // The profit is the one members were told when it was posted: it doesn't vanish with the shop's copy, which leaves the board
+    // after a few hours. But never more than 5% under what the item usually sells for now, so a price that fell since shows. An
+    // equip keeps its line's typical as posted. cut: how far under typical the resale is; none where typical fell and isn't sure
+    var nt = i && !i.equip && firm(i) && i.typ ? i.typ : 0, typ = nt || d.typ, back = d.flip > 0 && d.typ > 0 ? d.flip / (d.q || 1) + d.p : 0, cut = back && typ && !(i && !eq && !nt && i.typ && i.typ < d.typ * 0.95) ? 1 - (nt ? Math.min(back, nt * 0.95) : back) / typ : null, x = l && l.x && !l.x.SUCCESS ? l.x : null;
     var px = l || { s: d.s, u: d.p, c: sp ? +sp[2] : 0, r: sp ? "FM" + sp[1] : "", i: d.item };
-    return { id: "m" + d.t + "|" + d.s + "|" + d.item + "|" + d.p, item: d.item, name: showName(d.item), p: d.p, typ: typ, q: d.q || 1, t: d.t * 1000, seen: n.seen, st: n.st, eq: eq, x: eq ? x : null, sure: sure(l),
+    return { id: "m" + d.t + "|" + d.s + "|" + d.item + "|" + d.p, item: d.item, name: showName(d.item), p: d.p, typ: typ, q: d.q || 1, cut: cut, t: d.t * 1000, seen: n.seen, st: n.st, eq: eq, x: eq ? x : null, sure: sure(l),
       roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
   }
   // Why a deal gets no profit estimate, or "" when its resale price stands up (Dec 22 2026). The estimate itself is
@@ -3674,20 +3676,20 @@ function holdNote(seen, post, bits, t, open, rec) {
   // this price, or 3 other sellers' sales in the last day, nothing fresh does. And when the cheapest such shop, or the
   // price a quarter of those sellers took or less, is over 10% under the estimate, a resale would have to beat it. An equip is
   // compared only with copies on its own line.
-  var RSALLOW = 0.1, RSMEMO = null;
+  var RSALLOW = 0.1, RSMEMO = null, RSFEW = "Too few other shops and sales in the last day to estimate a resale.";
   function resaleNo(r) {
     if (r.ask) return "The price rests on asking prices, not sales, so there is no profit estimate.";
-    var at = Math.floor(Date.now() / 6e4), k = r.id + "|" + r.typ; if (!RSMEMO || RSMEMO.d !== D || RSMEMO.at !== at) RSMEMO = { d: D, at: at, v: {} };
+    var at = Math.floor(Date.now() / 6e4), k = r.id + "|" + r.typ + "|" + r.cut; if (!RSMEMO || RSMEMO.d !== D || RSMEMO.at !== at) RSMEMO = { d: D, at: at, v: {} };
     return RSMEMO.v[k] != null ? RSMEMO.v[k] : (RSMEMO.v[k] = resaleWhy(r));
   }
   function resaleWhy(r) {
-    var few = "Too few other shops and sales in the last day to estimate a resale.", i = D && D.byName[r.item], now = Date.now(), l = r.l; if (!i || D.preview) return few;
+    var few = RSFEW, i = D && D.byName[r.item], now = Date.now(), l = r.l; if (!i || D.preview) return few;
     var me = String((l || r.px || {}).s || "").toLowerCase(), eq = !!i.equip, line = eq && l && l.x ? rollKey(i.item, l, slotsUsed(i.item, l)) : "", by = {}, ask = Infinity; if (eq && !line) return few;
     var other = function (x) { return !x.chat && x.u > 0 && String(x.s || "").toLowerCase() !== me && (!eq || !!x.x && rollKey(i.item, x, slotsUsed(i.item, x)) === line); };
     (i.buy || []).forEach(function (x) { if (x.u >= r.p && x.u < ask && x.st !== "gone" && x.st !== "sold" && now - x.t <= 2 * H && other(x)) ask = x.u; });
     (i.sales || []).forEach(function (x) { if (now - x.t <= DAY && other(x)) { var w = String(x.s || "").toLowerCase(); (by[w] = by[w] || []).push(x.u); } });
     // one vote per seller, however many they sold
-    var v = Object.keys(by).map(function (w) { return quant(by[w].sort(function (a, b) { return a - b; }), .5); }).sort(function (a, b) { return a - b; }), low = v.length >= 3 ? v[Math.round((v.length - 1) / 4)] : Infinity, back = r.typ * 0.95 * (1 - RSALLOW);
+    var v = Object.keys(by).map(function (w) { return quant(by[w].sort(function (a, b) { return a - b; }), .5); }).sort(function (a, b) { return a - b; }), low = v.length >= 3 ? v[Math.round((v.length - 1) / 4)] : Infinity, back = r.typ * (1 - (r.cut == null ? 0.05 : Math.max(0, r.cut))) * (1 - RSALLOW);
     if (ask === Infinity && low === Infinity) return few;
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
@@ -3703,8 +3705,9 @@ function holdNote(seen, post, bits, t, open, rec) {
         // what a resale is assumed to bring under typical: the Mega Deals posts' own 5% (tools/discord.py DEAL_FAST),
         // kept in one place because it is being tested against real sales
         // (the method says how sure it is and how long a sale takes: {cut, conf, speed, rank}). A price
-        // that rests on asking prices alone is no reliable valuation, so those deals show no profit
-        value: function (r) { var no = resaleNo(r); return no ? { no: no } : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
+        // that rests on asking prices alone is no reliable valuation, so those deals show no profit. A Mega Deal shows the one it
+        // was posted with, unless other shops or sales now speak against it; a loss is always shown
+        value: function (r) { var no = resaleNo(r); if (r.cut == null) return no ? { no: no } : { cut: 0.05 }; return no && no !== RSFEW && r.typ * (1 - r.cut) > r.p ? { no: no } : { cut: Math.max(0, r.cut) }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
         held: function () { if (cardOpen()) CARD_Y = window.scrollY; },   // the phone was folded with an item open over the list: closing the item goes back to the same deal
         roll: rollLoad, clearTools: function () { $("q").value = ""; state.cat = "All"; state.sub = ""; $("freset").click(); },
         count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = n == null ? "" : fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
@@ -6525,7 +6528,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       } else if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
-        if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
+        if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals if reselling should still make a profit.");
       } else if (i.typ) hstat("Typical", i.typ, null, full);
     }
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
