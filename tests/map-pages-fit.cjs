@@ -1,12 +1,13 @@
 // Map pages where two cards stand side by side on a narrow screen: a tablet held upright, a phone held sideways, an
 // unfolded phone. The exits and drops tables were wider than their card, so the page slid sideways or, in Safari, the
-// Directions buttons and prices were cut off at the edge, and names on the little map hung over it too. Also after turning.
+// Directions buttons and prices were cut off at the edge, and names on the little map hung over it too. Also after turning, and after a window
+// got lower or higher at the same width: a low one has the menu at its side.
 //
 // Run: NODE_PATH=$(npm root -g) node tests/map-pages-fit.cjs     ENGINE=webkit|firefox   ROOT=<checkout>
 const pw = require("playwright"), fs = require("fs"), path = require("path"), ROOT = process.env.ROOT || path.join(__dirname, ".."), ENG = process.env.ENGINE || "chromium";
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2" };
-const SIZES = [[1366, 768], [768, 1024], [834, 1194], [920, 1100], [921, 1100], [844, 390], [926, 428], [871, 585], [951, 585], [390, 664]];
-const MAPS = ["kerning-city", "caution-falling-down", "ant-tunnel-i", "henesys-park", "remains-tomb-iv", "sleepywood-hotel", "utahs-pig-farm", "3-way-road-split", "the-burnt-land-iii", "the-forest-north-of-ellinia"];
+const SIZES = [[1366, 768], [768, 1024], [834, 1194], [850, 1100], [920, 1100], [921, 1100], [844, 390], [926, 428], [871, 585], [951, 585], [951, 700], [951, 585], [780, 360], [700, 760], [700, 600], [500, 700], [500, 460], [390, 664]];
+const MAPS = ["kerning-city", "caution-falling-down", "ant-tunnel-i", "henesys-park", "remains-tomb-iv", "sleepywood-hotel", "utahs-pig-farm", "3-way-road-split", "the-burnt-land-iii", "the-forest-north-of-ellinia", "lith-harbor", "deep-valley-iii", "in-a-small-forest"];
 let bad = 0; const ok = (t, c, n) => { if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + ENG + ": " + t + (c || n === undefined ? "" : " | " + JSON.stringify(n).slice(0, 600))); };
 (async () => {
   const b = await pw[ENG].launch({ proxy: { server: "http://127.0.0.1:9" } }), found = {}, seen = {}, todo = MAPS.slice(), errs = [];
@@ -29,6 +30,6 @@ let bad = 0; const ok = (t, c, n) => { if (!c) bad++; console.log((c ? "ok   " :
       }
     }
   }));
-  for (const [w, h] of SIZES) { const k = w + " x " + h; ok(k + ": tables, buttons and labels stay on their card, each exit says where it is (" + seen[k] + " maps)", !found[k] && seen[k] > 6, found[k] || seen[k]); }
+  for (const k of new Set(SIZES.map((s) => s.join(" x ")))) { ok(k + ": tables, buttons and labels stay on their card, each exit says where it is (" + seen[k] + " maps)", !found[k] && seen[k] > 6, found[k] || seen[k]); }
   ok("no script error", !errs.length, errs); await b.close(); console.log(bad ? bad + " FAILED" : "all ok"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -47,8 +47,10 @@
     if (edge && edge.width) cs.map(function (c) { var r = c.getBoundingClientRect(); return Math.max(edge.left + 6 - r.left, 0) || Math.min(edge.right - 6 - r.right, 0); }).forEach(function (by, i) { if (by) cs[i].style.marginLeft = Math.round(by) + "px"; });
     cs.forEach(function (c) { var r = c.getBoundingClientRect(); if (boxes.some(function (b) { return r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 2 && r.bottom > b.top - 2; })) { c.classList.add("short"); c.style.marginLeft = ""; } else boxes.push(r); });
   }
-  labels(); var LW = window.innerWidth, LT;
-  window.addEventListener("resize", function () { if (window.innerWidth === LW) return; LW = window.innerWidth; clearTimeout(LT); LT = setTimeout(labels, 120); });
+  // the page's own width counts as well as the window's: a low window has the menu at its side
+  function room() { var m = document.querySelector("main"); return window.innerWidth + " " + (m ? m.clientWidth : ""); }
+  labels(); var LW = room(), LT;
+  window.addEventListener("resize", function () { var r = room(); if (r === LW) return; LW = r; clearTimeout(LT); LT = setTimeout(labels, 120); });
   if (mm && EXITS.length) {
     var hint = el("p", "note mhint"); hint.innerHTML = PHONE ? "Tap a portal to open that map." : "Click a portal or press its number to open that map. <kbd>Backspace</kbd> goes back.";
     var lg = mm.parentNode.nextElementSibling, after = lg && lg.classList.contains("lg") ? lg : mm.parentNode; after.parentNode.insertBefore(hint, after.nextSibling);

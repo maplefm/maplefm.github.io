@@ -83,6 +83,8 @@ table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);ma
 /* also where two cards share a screen this wide: the table was wider than its card and pushed the Directions buttons off the side */
 @media (max-width:560px),(min-width:761px) and (max-width:920px),(min-width:761px) and (max-width:1000px) and (max-height:640px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
 @media (min-width:761px) and (max-width:920px),(min-width:761px) and (max-width:1000px) and (max-height:640px){.lay-map table.rows td,.lay-map table.rows th{padding-left:5px;padding-right:5px}.lay-map table.rows th{white-space:normal}.lay-map table.rows a.lv{font-size:0;width:8px;height:8px;padding:6px;margin:-6px -6px -6px -3px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
+/* small phones held sideways, with the menu at the side: a little smaller, or the prices don't fit */
+@media (min-width:761px) and (max-width:811px) and (max-height:640px){.lay-map section.blk{padding-left:12px;padding-right:12px}.lay-map table.rows{font-size:.88rem}.lay-map table.rows td,.lay-map table.rows th{padding-left:4px;padding-right:4px}}
 .qtag{font-size:.7rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 @media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:6px;margin:-6px -6px -6px -3px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
@@ -268,7 +270,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
 
 <div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=1" defer></script>{f'<script src="/assets/fmprice.js?v=4" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=2" defer></script>{f'<script src="/assets/fmprice.js?v=4" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
