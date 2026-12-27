@@ -558,12 +558,9 @@ jobs:
         env:
           FIXTURE: market-a
         run: |
-          node tests/price-by-stat-ux.cjs chromium desktop
-          node tests/price-by-stat-ux.cjs chromium phone
-          node tests/deals-box-still.cjs desktop
-          node tests/deals-box-still.cjs phone
-          node tests/deal-first.cjs phone
-          node tests/deal-first.cjs desk
+          # phone and computer side by side: each opens a browser of its own
+          python3 tests/together.py -j 2 "node tests/price-by-stat-ux.cjs chromium desktop" "node tests/price-by-stat-ux.cjs chromium phone" \
+            "node tests/deals-box-still.cjs desktop" "node tests/deals-box-still.cjs phone" "node tests/deal-first.cjs phone" "node tests/deal-first.cjs desk"
           node tests/patch-items.cjs
       - name: "Deals page: a visitor finds no trace of a deal members still have to themselves, and each world shows only its own"
         env:
@@ -588,13 +585,10 @@ jobs:
           FIXTURE: market-a
         run: |
           node tests/links-worker.mjs
-          node tests/link-landing-ux.cjs chromium desktop
-          node tests/link-landing-ux.cjs chromium phone
-          node tests/world-note-ux.cjs chromium desktop
-          node tests/world-note-ux.cjs chromium phone
+          # phone and computer side by side: each opens a browser of its own. The first prices are timed, so they run alone
+          python3 tests/together.py -j 2 "node tests/link-landing-ux.cjs chromium desktop" "node tests/link-landing-ux.cjs chromium phone" \
+            "node tests/world-note-ux.cjs chromium desktop" "node tests/world-note-ux.cjs chromium phone" "node tests/protected-links-page.cjs desktop" "node tests/protected-links-page.cjs phone"
           node tests/first-prices.cjs chromium
-          node tests/protected-links-page.cjs desktop
-          node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
         env:
           FIXTURE: market-a
@@ -764,7 +758,7 @@ jobs:
     concurrency:
       group: page-report-${{ github.event.pull_request.number || github.run_id }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
