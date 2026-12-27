@@ -111,6 +111,16 @@ def crumbs_html(cr, width):
     parts = [f'<a href="{u}">{n}</a>' for n, u in cr[:-1]] + [f'<span aria-current="page">{cr[-1][0]}</span>']
     return f'<nav class="crumbs" aria-label="You are here" style="max-width:{width}px;margin:0 auto 10px;padding:0 16px;box-sizing:border-box">' + ' <i>›</i> '.join(parts) + '</nav>'
 
+# built pages no daily run writes again: the build guides (builds/tools) and the recaps of past weeks. They get the menu and the footer here
+KEPT = [("builds", "guides"), ("recap", "prices")]
+
+
+def restamp(s, active):
+    s = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html(active), s, count=1, flags=re.S)
+    s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)
+    return re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=14", s)
+
+
 if __name__ == "__main__":
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     for f, (act, home) in PAGES.items():
@@ -125,3 +135,11 @@ if __name__ == "__main__":
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
         s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=14", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)
+    n = 0
+    for top, act in KEPT:
+        for d, _, files in os.walk(os.path.join(root, top)):
+            if "index.html" not in files or d == os.path.join(root, "recap"): continue       # the newest recap is the daily run's
+            p = os.path.join(d, "index.html"); s = open(p, encoding="utf-8").read()
+            if "<!--nav-->" not in s: continue
+            open(p, "w", encoding="utf-8").write(restamp(s, act)); n += 1
+    print("nav", n, "build guides and past recaps")
