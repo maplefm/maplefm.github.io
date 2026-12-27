@@ -22,6 +22,8 @@ const ZEN = [{ at, src: "watcher-shop", who: "ZenScanner", inbox: "zen1", day, r
   // Zenith's own server board (Nov 28 2026) is left out here so the made-up Zenith market below is what Zenith shows;
   // tests/worlds-switch.cjs covers switching between the two server boards
   await ctx.route(/api\.maplefm\.gg\/data\/snap/, (r) => { if (/w=zenith/.test(r.request().url())) return r.fulfill({ status: 404, body: "" }); seen.snap++; return rawOnly ? r.fulfill({ status: 503, body: "" }) : r.continue(); });
+  // and so is Zenith's own small price file, which draws its first prices (Dec 25 2026): tests/first-prices.cjs covers it
+  await ctx.route(/summary-zenith-public\.json/, (r) => r.fulfill({ status: 404, body: "" }));
   await ctx.route(/summary-public\.json/, (r) => { seen.summary++; return rawOnly ? r.fulfill({ status: 404, body: "" }) : r.continue(); });
   await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|kofigoal\.js|world-[a-z]+\.png)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : f.endsWith(".png") ? "image/png" : "text/html", body: fs.readFileSync(R + f) }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
