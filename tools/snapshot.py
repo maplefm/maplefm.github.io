@@ -88,6 +88,10 @@ with sync_playwright() as p:
         s = pg.evaluate("(function(){var t=window.FM_T0||{}; if(!t.live) return null; var at=performance.timeOrigin+t.live; try{var x=localStorage.getItem('" + SKEY + "'); return x&&JSON.parse(x).at>=at?x:null}catch(e){return null}})()")
         if s: break
         time.sleep(0.5)
+    # when the newest row this board counts was read, by kind of source, for the private scan check (tools/scanwatch.py): times
+    # only, and only in the private summary. Read here, from the full board, so a held listing doesn't look left out
+    try: src = pg.evaluate("(function(){var d=window.fmD&&window.fmD(); if(!d||!d.L||d.preview) return null; var o={main:0,players:0,streams:0}; d.L.forEach(function(l){var k=l.stream?'streams':l.who==='Partner'?'main':'players'; if(l.t>o[k]) o[k]=l.t;}); return o})()")
+    except Exception as e: src = None; print("sources", type(e).__name__)
     snap = None
     # From here on, everything read from the page is public. The members' summary above was saved from the full board;
     # fmGoPublic rebuilds the board without the listings still inside the members' 10-minute head start, so the board
@@ -129,7 +133,7 @@ with sync_playwright() as p:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from vault import public_summary, private_summary, public_prices
     if not notes: notes = {"held": before["held"]}
-    json.dump(dict(private_summary(j, jp if PUBLIC_OK else None), **notes), open(OUT, "w", encoding="utf-8"), separators=(",", ":"))
+    json.dump(dict(private_summary(j, jp if PUBLIC_OK else None), **notes, **({"src": src} if src else {})), open(OUT, "w", encoding="utf-8"), separators=(",", ":"))
     if ALT:
         if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-zenith-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
         if PUBLIC_OK: json.dump(public_prices(public_summary(jp)), open(os.path.join(os.path.dirname(OUT) or ".", "prices-zenith.json"), "w", encoding="utf-8"), separators=(",", ":"))
