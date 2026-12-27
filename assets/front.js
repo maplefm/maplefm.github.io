@@ -246,6 +246,9 @@
   // the server's clock: this device's own can be wrong
   function old() {
     var o = $("oldline"), b = $("livepill"), t = +b.dataset.last || 0, d = D(), now = F.now(), at = d && d.preview ? Math.min(d.at, d.kpi && +d.kpi.scan || d.at) : 0, stuck = !t && at && gaveUp && (!now || now - at >= 30 * 6e4), late = (t || stuck) && d && d.list.length;
+    // "Loading" with an age is an old scan being asked about again (the whole board just came, or the page is back). A line that already
+    // says so stays, its age moving on: gone and back a moment later, it pushed the whole page up and down
+    if (!late && d && d.list.length && !o.hidden && b.dataset.say === "Loading" && b.dataset.age && /[23]$/.test(oldWhy) && oldWhy.slice(0, -1) === F.world()) { o.textContent = "Prices may be out of date. " + b.dataset.age; return; }
     if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); }
     if (late) o.textContent = stuck ? "Prices may be out of date. The newest ones haven't loaded." + (now ? " These are from " + F.longAgo(now - at) + "." : "") : (b.dataset.cut ? "This page can't reach the newest scans. " : "Prices may be out of date. ") + b.dataset.age;
     // beside the deals' own Try again there is no need for another; a phone has no deals here, so the line itself offers it

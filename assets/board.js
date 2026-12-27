@@ -7627,7 +7627,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var b = $("livepill"), x = $("livetxt"), tip = $("livetip"); b.classList.toggle("stale", !live); noneSay();
     if (x.textContent !== say) x.textContent = say; if (b.title !== why) b.title = why; if (!tip.hidden && tip.textContent !== why) tip.textContent = why;
     b.dataset.say = say; b.dataset.cut = cut ? 1 : ""; b.dataset.last = say === "Delayed" ? t : 0;
-    b.dataset.age = say === "Delayed" || live ? age + (!live && !cut && streamNew(now) ? " Prices read from streams are newer." : "") : "";   // the front page says it in words instead (front.js)
+    b.dataset.age = age && age + (!live && !cut && streamNew(now) ? " Prices read from streams are newer." : "");   // the front page says it in words instead (front.js)
     // the ranks say LIVE only while scans are landing, the board they are drawn from was built in the last 30 minutes and
     // their own totals (counted about every 2 hours) are recent; the badge keeps its space, so nothing moves
     var rkT = RANKS && Date.parse(RANKS.updated) || 0, built = !D ? 0 : D.snap ? D.snapAt || 0 : D.preview ? D.at || 0 : now || dev;
