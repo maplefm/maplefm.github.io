@@ -175,7 +175,7 @@ const CASES = {
   // ---- quest rewards a player reports
   async report() {
     for (const mode of MODES) {
-      const got = [], st = { mode: "", api: (u, body) => { got.push(body); return { ok: true, status: { exp: "live" } }; } }, p = await open(st, "404.html"); await p.addScriptTag({ path: path.join(SITE, "assets/questreport.js") });
+      const got = [], st = { mode: "", api: (u, body) => { if (!body) return null; /* the header's own questions */ got.push(body); return { ok: true, status: { exp: "live" } }; } }, p = await open(st, "404.html"); await p.addScriptTag({ path: path.join(SITE, "assets/questreport.js") });
       await p.evaluate(() => { document.body.textContent = ""; document.body.appendChild(window.FMQuestReport({ id: 1001, n: "Quest A", exp: 2, meso: 0, fame: 0, get: [] }, { signed: true, acct: "https://api.maplefm.gg" })); });
       await p.click(".qrep-open"); await p.fill("#qrep-exp-1001", "77"); st.mode = mode; await p.click(".qrep-send"); await late(p, mode);
       const s = await until(p, ".qrep-msg", FAIL); ok(mode + ": a quest report that didn't go through says so, keeps the numbers and can be sent again", FAIL.test(s) && !/check the numbers/i.test(s) && (await p.inputValue("#qrep-exp-1001")) === "77" && await p.isEnabled(".qrep-send"), s);

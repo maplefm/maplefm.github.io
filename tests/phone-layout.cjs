@@ -117,7 +117,7 @@ async function batches(b, s) {
   const r = await p.evaluate(async () => {
     const F = (n) => new Promise((ok) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : ok()); f(); }), rows = () => [...document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]")], out = [];
     const calm = async () => { for (let k = 0, n = -1; k < 25; k++) { await F(3); const m = rows().length; if (m !== n) k = 0; n = m; } };
-    const by = [...document.querySelectorAll("#prices-view thead button")].find((x) => /typical/i.test(x.textContent));
+    const by = { click() { const L = [...document.querySelectorAll('#fsort .fchip[data-s^="typ"]')]; (L.find((x) => x.getAttribute("aria-pressed") !== "true") || L[0]).click(); } };   // highest price, then lowest
     for (const wait of [2, 6, 12]) {
       const more = document.querySelector("#prices-view .more-row"); if (!more) { out.push({ wait, all: rows().length }); break; }
       more.scrollIntoView({ block: "end" }); if (innerWidth < 1000) more.querySelector("button").click(); await F(wait); by.click(); await calm(); scrollTo(0, document.documentElement.scrollHeight); await calm();
@@ -128,8 +128,8 @@ async function batches(b, s) {
   });
   ok(s, "a new order while rows are arriving: none missing, none twice, in order, and never the whole list at once", r.length === 3 && r.every((x) => x.n >= 80 && x.n <= 400 && !x.twice && x.order), r);
   if (s === "phone") { const q = await open(b, s, { member: true });   // what is under the list can be read and tapped: it stays put, and the list goes on when asked
-    const at = () => q.evaluate(() => ({ y: Math.round(document.querySelector("#btog").getBoundingClientRect().top), n: document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]").length }));
-    await q.locator("#btog").scrollIntoViewIfNeeded(); await q.waitForTimeout(300); const a = await at(); await q.waitForTimeout(1500); const c = await at(); ok(s, "Scanner Ranks under the list can be reached and stays where it is", a.y > 0 && a.y < q.viewportSize().height && a.y === c.y && a.n === c.n, [a, c]);
+    const at = () => q.evaluate(() => ({ y: Math.round(document.querySelector("#board a").getBoundingClientRect().top), n: document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]").length }));
+    await q.locator("#board a").scrollIntoViewIfNeeded(); await q.waitForTimeout(300); const a = await at(); await q.waitForTimeout(1500); const c = await at(); ok(s, "Scanner Ranks under the list can be reached and stays where it is", a.y > 0 && a.y < q.viewportSize().height && a.y === c.y && a.n === c.n, [a, c]);
     const end = await q.evaluate(async () => { for (let k = 0; k < 90; k++) { scrollBy(0, 300); await new Promise((ok) => setTimeout(ok, 30)); } const f = document.querySelector("#clubfoot").getBoundingClientRect(); return { n: document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]").length, foot: f.top < innerHeight && f.bottom > 0, screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(1) }; }); ok(s, "scrolling on reaches the foot of the page: no price comes by itself", end.foot && end.n === a.n, end);
     await q.evaluate(() => document.querySelector(".rowmore").scrollIntoView({ block: "center" })); await q.waitForTimeout(300); const top = await q.evaluate(() => Math.round(document.querySelector(".more-row").getBoundingClientRect().top)); await q.locator(".rowmore").tap(); await q.waitForTimeout(1500);
     const m = await q.evaluate(() => { const L = [...document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]")]; return { n: L.length, next: Math.round(L[80].getBoundingClientRect().top), more: document.querySelectorAll(".rowmore").length }; }); ok(s, "Show more prices adds the next 80, starting where the button was", m.n === a.n + 80 && Math.abs(m.next - top) < 3 && m.more === 1, [a.n, top, m]);

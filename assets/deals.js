@@ -76,10 +76,11 @@
   // matter for a deal sort by a press too; PLAIN ones are read, not pressed, so the page has fewer things to press
   var QUICK = [["net", -1], ["ret", -1], ["off", -1], ["p", 1], ["t", -1], ["seen", -1]];
   function orderWord(k, dir) { return KEY[k][dir < 0 ? 3 : 4]; }
+  function big(t) { return t.replace(/(^| )([a-z])(?=\w)/g, function (m, a, b, i, all) { return /^(to|in) /.test(all.slice(i + a.length)) ? m : a + b.toUpperCase(); }); }   // the words on a button; the same words in a sentence stay small
   function order(S) { var t = orderWord(S.k, S.dir); return t.indexOf(",") > 0 ? t : t + " first"; }
   // the four number filters: [setting, label, how it reads]
   var RANGE = [["p", "Price", M], ["net", "Est. profit", M], ["ret", "Return", function (v) { return v + "%"; }], ["off", "Under typical", function (v) { return v + "%"; }]];
-  var AGE = [[0, "Any time"], [10, "10m"], [60, "1h"], [360, "6h"]];
+  var AGE = [[0, "Any Time"], [10, "10m"], [60, "1h"], [360, "6h"]];
   var STEPS = [1e4, 2.5e4, 5e4, 1e5, 2.5e5, 5e5, 1e6, 2.5e6, 5e6, 1e7, 2.5e7, 5e7, 1e8, 2.5e8, 5e8, 1e9, 0];
   // an unknown fee is never zero: say whether one was taken off
   function feeWord(short) { var f = H.fee(); return f ? "after " + (short ? "" : "your ") + f + "% fee" : "before fees"; }
@@ -110,7 +111,7 @@
   function build(V) {
     var h = V.host; h.textContent = ""; h.classList.add("dls");
     var bar = E("div", "dl-bar");
-    V.fb = btn("dl-fb", "Sort & filter", function () { V.open = !V.open; if (V.open) paint(V); else draw(V); if (V.open && V.tools) putTools(V); }); V.fb.setAttribute("aria-controls", "dl-fp-" + V.kind); bar.appendChild(V.fb);
+    V.fb = btn("dl-fb", "Sort & Filter", function () { V.open = !V.open; if (V.open) paint(V); else draw(V); if (V.open && V.tools) putTools(V); }); V.fb.setAttribute("aria-controls", "dl-fp-" + V.kind); bar.appendChild(V.fb);
     V.info = E("div", "dl-info"); bar.insertBefore(V.info, V.fb); h.appendChild(bar);
     // Escape closes the box, as on Prices: only while the keyboard is in it, or nowhere, and no shop map or item window is open over the list
     document.addEventListener("keydown", function (e) { var a = document.activeElement; if (e.key !== "Escape" || !V.open || !h.offsetHeight || document.querySelector(".pinpop") || document.body.classList.contains("sheet")) return; if (a !== V.fb && a !== document.body && !V.fp.contains(a)) return; V.open = false; draw(V); V.fb.focus({ preventScroll: true }); });
@@ -120,7 +121,7 @@
     var x = E("th", "c-x"); x.appendChild(E("span", "dl-sr", "Details")); tr.appendChild(x); th.appendChild(tr); t.appendChild(th);
     V.tb = E("tbody"); V.tb.id = V.kind === "mega" ? "mega-rows" : "deal-rows"; t.appendChild(V.tb); h.appendChild(t);
     // more rows as the end of the list comes near; the button is there for a browser that can't watch for it, and for the keyboard
-    V.next = btn("dl-next", "Show more deals", function () { more(V); }); V.next.hidden = true; h.appendChild(V.next);
+    V.next = btn("dl-next", "Show More Deals", function () { more(V); }); V.next.hidden = true; h.appendChild(V.next);
     if (window.IntersectionObserver) { V.io = new IntersectionObserver(function (L) { if (L[L.length - 1].isIntersecting && !V.next.hidden) { more(V); V.io.unobserve(V.next); V.io.observe(V.next); } }, { rootMargin: "900px 0px" }); V.io.observe(V.next); }
     V.none = E("div", "empty dl-none"); V.none.hidden = true; h.appendChild(V.none);
     V.past = E("div", "dl-past"); V.past.hidden = true; h.appendChild(V.past);   // on a narrow phone the way to older and sold deals stands after the ones for sale, so more of those fit the first screen
@@ -169,9 +170,9 @@
   function pick(V, k, dir, shut) { V.S.k = k; V.S.dir = dir; keep(V); if (shut) V.open = false; redo(V); if (shut) V.fb.focus({ preventScroll: true }); }
   function sorts(V) {
     var g = V.so = E("div", "dl-g dl-so"), op = E("div", "dl-op"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Sort by"); g.appendChild(E("b", null, "Sort by"));
-    QUICK.forEach(function (q) { var b = btn("", q[0] === "off" ? "Biggest % under" : orderWord(q[0], q[1]), function () { pick(V, q[0], q[1], true); }); b.dataset.k = q[0]; b.dataset.o = q.join(":"); op.appendChild(b); });
-    var sel = V.sel = E("select"), o0 = E("option", null, "More ways to sort"); sel.setAttribute("aria-label", "More ways to sort"); o0.value = ""; sel.appendChild(o0);
-    COLS.slice(1).concat("item").forEach(function (k) { var d = KEY[k][2]; [d, -d].forEach(function (dir) { if (QUICK.some(function (q) { return q[0] === k && q[1] === dir; })) return; var o = E("option", null, orderWord(k, dir)); o.value = k + ":" + dir; sel.appendChild(o); }); });
+    QUICK.forEach(function (q) { var b = btn("", q[0] === "off" ? "Biggest % Under" : big(orderWord(q[0], q[1])), function () { pick(V, q[0], q[1], true); }); b.dataset.k = q[0]; b.dataset.o = q.join(":"); op.appendChild(b); });
+    var sel = V.sel = E("select"), o0 = E("option", null, "More Ways to Sort"); sel.setAttribute("aria-label", "More Ways to Sort"); o0.value = ""; sel.appendChild(o0);
+    COLS.slice(1).concat("item").forEach(function (k) { var d = KEY[k][2]; [d, -d].forEach(function (dir) { if (QUICK.some(function (q) { return q[0] === k && q[1] === dir; })) return; var o = E("option", null, big(orderWord(k, dir))); o.value = k + ":" + dir; sel.appendChild(o); }); });
     sel.addEventListener("change", function () { var v = sel.value.split(":"); if (v[1]) pick(V, v[0], +v[1], window.matchMedia && matchMedia("(pointer: coarse)").matches); else paint(V); });
     op.appendChild(sel); g.appendChild(op); return g;
   }
@@ -209,7 +210,7 @@
     var q = 0; [].forEach.call(V.so.querySelectorAll("button"), function (b, i) { var on = QUICK[i][0] === S.k && QUICK[i][1] === S.dir; if (on) q = 1; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     V.sel.value = q ? "" : S.k + ":" + S.dir; V.sel.classList.toggle("on", !q);
     COLS.forEach(function (k) { var c = V.heads[k], on = k === S.k && !V.few, b = c.querySelector("button"); [b, c.lastChild].forEach(function (e, n) { if (!e) return; e.hidden = !!b && !n === !!V.few; e.textContent = KEY[k][0] + (on ? ar : ""); if (k === "net" || k === "ret") e.appendChild(E("small", null, feeWord())); }); c.classList.toggle("on", on); if (on) c.setAttribute("aria-sort", S.dir < 0 ? "descending" : "ascending"); else c.removeAttribute("aria-sort"); });
-    V.fb.textContent = "Sort & filter" + (n ? " (" + n + ")" : ""); V.fb.classList.toggle("on", !!n || !!V.open); V.fb.setAttribute("aria-expanded", !!V.open); V.fp.hidden = !V.open;
+    V.fb.textContent = "Sort & Filter" + (n ? " (" + n + ")" : ""); V.fb.classList.toggle("on", !!n || !!V.open); V.fb.setAttribute("aria-expanded", !!V.open); V.fp.hidden = !V.open;
     V.inputs.forEach(function (i) { i.fill(); }); V.ages.forEach(function (b) { var on = +b.dataset.age === S.age; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
   }
   function td(c, kid) { var t = E("td", "c-" + c); if (kid != null) t.appendChild(typeof kid === "string" ? document.createTextNode(kid) : kid); return t; }
@@ -308,7 +309,7 @@
     V.past.textContent = ""; V.past.hidden = S.all || !R.off.length; if (!V.past.hidden) V.past.appendChild(btn("dl-again", "Show " + R.off.length + " older or sold", function () { older(V, true); }));
     V.oldb.hidden = V.past.hidden; V.oldb.textContent = "Show " + R.off.length + " older or sold";
     C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
-    if (C.length) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
+    if (C.length) inf.appendChild(btn("dl-clr", "Clear All", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
     if (held && document.activeElement !== a) { var h = Array.prototype.find.call(inf.querySelectorAll("button"), function (e) { return held.charAt(0) === "." ? e.classList.contains(held.slice(1)) : e.getAttribute("aria-label") === held; }); if (h) h.focus({ preventScroll: true }); }
     inf.hidden = !V.rows.length && !C.length; V.so.hidden = !V.rows.length || V.few; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;

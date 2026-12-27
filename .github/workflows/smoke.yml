@@ -1048,6 +1048,15 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/shared-pages.cjs
+      - name: "Scanner Ranks: the right people and order, the visitor's own place, both lists, every size"
+        run: node tests/ranks-page.cjs
+      - name: "One header on every page: places, Live sign, worlds, account, menu and search, compared with the price board"
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/site-header.cjs look & P=$!
+          node tests/site-header.cjs row,beside,zoomed,world,sign,account,switching,board,clock,menu; D=$?
+          wait $P && exit $D
       - name: "A save that fails is never silent: seen on a phone and a computer, kept, tried again, and saved only when it is"
         env:
           FIXTURE: market-a

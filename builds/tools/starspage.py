@@ -116,7 +116,7 @@ def build():
     title = "Throwing Star and Arrow Prices | MapleStory Classic"
     desc = "Every MapleStory Classic throwing star and arrow: attack, set size, which NPC sells it and today's Free Market price."
     assert len(title) < 60 and len(desc) < 155
-    text = W.page(title, desc, "/items/stars/", [("All items", "/items/"), ("Stars and arrows", "/items/stars/")], body)
+    text = W.page(title, desc, "/items/stars/", [("All Items", "/items/"), ("Stars and arrows", "/items/stars/")], body)
     # it lives under Prices, not Training: take the menu from an existing items page and point the trail at Prices
     ref = open(os.path.join(ROOT, "items", "index.html"), encoding="utf-8").read()
     nav = lambda t: re.search(r"<nav class=\"sitenav.*?<!--/nav-->", t, re.S)

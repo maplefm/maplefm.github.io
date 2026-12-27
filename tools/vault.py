@@ -17,7 +17,7 @@ import base64, gzip, json, os, sys, time
 
 MAGIC = b"FMV1"
 # plain on purpose: what every visitor already sees on the board or the public pages
-PUBLIC = {"itemdb.json", "names.json", "summary-public.json", "cheap-windia.json", "cheap-zenith.json", "prices-windia.json", "prices-zenith.json", "ranks.json", "report.json", "credits.json",
+PUBLIC = {"itemdb.json", "names.json", "summary-public.json", "cheap-windia.json", "cheap-zenith.json", "prices-windia.json", "prices-zenith.json", "scan-windia.json", "scan-zenith.json", "ranks.json", "report.json", "credits.json",
           "maintenance.json", "nexon_news.json", "live.sig", "hoverwanted.json"}
 # what a signed-in member's board loads, in one file
 MEMBER = ["watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", "streams.json",
@@ -78,6 +78,13 @@ def public_prices(pub):
         if isinstance(day, (int, float)): o["mv"] = [day]                          # as it is: rounded, 2.4999% shows as 3% on the item list
         rows.append(o)
     return {k: v for k, v in {"at": pub.get("at"), "world": pub.get("world"), "rows": rows, "public": True}.items() if v is not None}
+
+
+def public_scan(pub):
+    """When a shop of this world was last scanned: a few bytes for the Live sign in the header of every page (assets/head.js).
+    The same time is in the public summary already."""
+    t = (pub.get("kpi") or {}).get("scan")
+    return {"at": pub.get("at"), "scan": t if isinstance(t, (int, float)) and t > 0 else 0}
 
 
 # what is left of an item when the board without held deals isn't there: what its sales say, nothing an open listing does

@@ -34,20 +34,23 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".json": "applicat
     await p.goto("https://maplefm.gg" + page, { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(page === "/" ? 3500 : 1200);
     // Nov 28 2026: a real search box with its own Search button; in the board's header on the home page, at the end of the
     // menu row elsewhere (a round button on a phone there)
-    const g = await p.evaluate((home) => { const f = document.querySelector(".sitenav [data-ssform]"); if (!f) return null;
+    // Dec 27 2026: on a computer it stands in the row under the header; on a phone it shares the header with the Live sign and
+    // the worlds, and takes the sign's place while someone types: that is when it is measured
+    if (PHONE && page !== "/") await p.evaluate(() => { const i = [...document.querySelectorAll(".sitenav [data-ssin]")].find((e) => e.getClientRects().length); if (i) i.focus(); });
+    const g = await p.evaluate((home) => { const f = [...document.querySelectorAll(".sitenav [data-ssform], .hd-2 [data-ssform]")].find((e) => home || e.getClientRects().length); if (!f) return null;
       const inp = f.querySelector("input[data-ssin]"), go = f.querySelector(".ssgo"), r = f.getBoundingClientRect(), ir = inp.getBoundingClientRect();
-      return { w: Math.round(r.width), inputW: Math.round(ir.width), go: go ? go.innerText.trim() : "", goW: go ? Math.round(go.getBoundingClientRect().width) : 0, over: document.documentElement.scrollWidth - innerWidth, inNav: !!f.closest(".sitenav") }; }, page === "/");
+      return { w: Math.round(r.width), inputW: Math.round(ir.width), go: go ? go.innerText.trim() : "", goW: go ? Math.round(go.getBoundingClientRect().width) : 0, over: document.documentElement.scrollWidth - innerWidth, inNav: !!f.closest(".sitenav, .hd-2") }; }, page === "/");
     ok(page + " has the site search box", !!g, JSON.stringify(g));
     if (g) {
       // Dec 1 2026: one box in the menu on every other page, typeable on a phone too (the owner OK'd the mockup)
       ok(page + (page === "/" ? " search box is typeable with a Search button" : " the menu's one search box is typeable"), page === "/" ? g.inputW >= 120 && g.go === "Search" : g.inputW >= 120, JSON.stringify(g));
-      if (page !== "/") ok(page + " only one search box in the menu", await p.evaluate(() => document.querySelectorAll(".sitenav input[type=search]").length === 1));
+      if (page !== "/") ok(page + " only one search box to be seen in the menu", await p.evaluate(() => [...document.querySelectorAll(".sitenav input[type=search], .hd-2 input[type=search]")].filter((e) => e.getClientRects().length).length === 1));
       ok(page + " no sideways scroll", g.over <= 0, g.over + "px");
     }
   }
   await p.goto("https://maplefm.gg/quests.html", { waitUntil: "domcontentloaded", timeout: 60000 }); await p.waitForTimeout(1500);
   const tap = async (sel) => { const l = p.locator(sel).first(); if (PHONE) await l.tap(); else await l.click(); };
-  const BOX = ".sitenav [data-ssform]";
+  const BOX = ":is(.sitenav, .hd-2) [data-ssform]:visible";
   // typing in the header box carries on in the search window
   await tap(BOX + " input[data-ssin]"); await p.keyboard.type("ec", { delay: 80 }); await p.waitForTimeout(1200);
   const typed = await p.evaluate(() => ({ open: !!(document.querySelector("dialog.ss-dlg") || {}).open, v: (document.getElementById("ss-q") || {}).value, focus: document.activeElement && document.activeElement.id }));

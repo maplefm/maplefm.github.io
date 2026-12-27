@@ -72,9 +72,9 @@ const fr = (p) => p.evaluate(() => document.documentElement.classList.contains("
 const only = (L, W) => L.every((x) => W.includes(x));
 // the age by a tap, by Enter and by Space: whole on the screen, closed by Escape, a tap elsewhere or leaving it
 async function tip(s, p) {
-  if (await fr(p)) {   // the front page says it in words, always in sight, instead of a sign to tap
-    const o = p.locator("#oldline"), x = (await o.innerText().catch(() => "")).replace(/\s/g, " "); ok(s + ": the front page says in words how old its prices are, and in which world", x === "Prices may be out of date. Newest shop scan in Windia: 1 hour ago. Prices read from streams are newer.", x);
-    ok(s + ": and has no second sign for it", !(await p.locator("#livepill").isVisible())); return;
+  if (await fr(p)) {   // the sign stands in the header, left of the worlds, and no line about old prices pushes the page down
+    const g = await p.evaluate(() => { const r = (e) => e.getBoundingClientRect(), a = r(document.getElementById("livepill")), w = r(document.getElementById("worldsw")), o = document.getElementById("oldline"); return { left: a.left > 0 && a.right <= w.left + 1, row: a.top < w.bottom && a.bottom > w.top, line: o.getClientRects().length > 0 }; });
+    ok(s + ": the sign stands left of the worlds, in the same row", g.left && g.row, g); ok(s + ": no line about old prices under the header", !g.line, g);
   }
   const b = p.locator("#livepill"), t = p.locator("#livetip"), press = () => s === "desk" ? b.click() : b.tap(), see = () => t.isVisible(), W = p.viewportSize();
   await p.evaluate(() => scrollTo(0, 0)); await press(); const words = await t.innerText().catch(() => ""); ok(s + ": a tap says how old the newest scan is", /^No new shop scans in the last 30 minutes\. Newest shop scan in Windia: 1 hour ago\./.test(words), words);
@@ -83,7 +83,7 @@ async function tip(s, p) {
   await b.focus(); for (const k of ["Enter", "Space"]) { await p.keyboard.press(k); const on = await see(), ex = await b.getAttribute("aria-expanded"); await p.keyboard.press("Escape"); ok(s + ": " + k + " opens it, Escape closes it, the keyboard stays there", on && ex === "true" && !(await see()) && await p.evaluate(() => document.activeElement.id) === "livepill", [on, ex]); }
   const nm = await p.getByRole("button", { name: "Delayed", exact: true }).count(); ok(s + ": it is a button called what it shows", nm === 1, nm);
   // the words against the colour behind them
-  for (const dark of [0, 1]) for (const live of [0, 1]) { const c = await p.evaluate(([d, l]) => { const h = document.documentElement, b = document.getElementById("livepill"), was = [h.dataset.theme, b.className]; h.dataset.theme = d ? "dark" : "light"; b.classList.toggle("stale", !l); const s = getComputedStyle(b), L = (x) => { const v = x.match(/[\d.]+/g).slice(0, 3).map((n) => { n /= 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, a = [L(s.color), L(s.backgroundColor)].sort((x, y) => y - x); if (was[0]) h.dataset.theme = was[0]; else delete h.dataset.theme; b.className = was[1]; return +((a[0] + .05) / (a[1] + .05)).toFixed(2); }, [dark, live]); ok(s + (dark ? " dark" : " light") + (live ? " green" : " yellow") + ": the words stand out at least 4.5 to 1", c >= 4.5, c); }
+  for (const dark of [0, 1]) for (const live of [0, 1]) { const c = await p.evaluate(([d, l]) => { const h = document.documentElement, b = document.getElementById("livepill"), was = [h.dataset.theme, b.className]; b.style.transition = "none"; h.dataset.theme = d ? "dark" : "light"; b.classList.toggle("stale", !l); const s = getComputedStyle(b), L = (x) => { const v = x.match(/[\d.]+/g).slice(0, 3).map((n) => { n /= 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, back = (e) => { const c = getComputedStyle(e).backgroundColor; return /, 0\)$|transparent/.test(c) && e.parentElement ? back(e.parentElement) : c; }, a = [L(s.color), L(back(b))].sort((x, y) => y - x); if (was[0]) h.dataset.theme = was[0]; else delete h.dataset.theme; b.className = was[1]; const r = +((a[0] + .05) / (a[1] + .05)).toFixed(2); b.style.transition = ""; return [r, /, 0\)$|transparent/.test(s.backgroundColor)]; }, [dark, live]); ok(s + (dark ? " dark" : " light") + (live ? " green" : " yellow") + ": the words stand out at least 4.5 to 1", c[0] >= 4.5, c); if (await fr(p)) ok(s + (dark ? " dark" : " light") + (live ? " green" : " yellow") + ": no box of its own color", c[1], c); }
 }
 // the cases that mostly wait (a minute left open, twenty seconds away, a new try after a minute) run beside the others
 async function run(s) { const beside = [away, leftOpen, nothing, clocks, outage, line].map((f) => f(s).then(() => 0, (e) => e)); await sights(s); for (const e of await Promise.all(beside)) if (e) throw e; }
@@ -114,16 +114,15 @@ async function sights(s) {
   ok(s + ": prices kept from an earlier visit say Loading until the server answers, then Delayed", only(L, ["Loading"]) && L2[L2.length - 1] === "Delayed" && only(L2, ["Loading", "Delayed"]), [L, L2]); ok(s + ": and how old those kept prices are can be read meanwhile", /Looking for newer scans\. Newest shop scan in Windia: 3 hours ago/.test(T1), T1); await p.context().close();
   p = await open(s, { w: 60 * MIN, z: 60 * MIN, oldSum: true, snapMs: 5000 }); await p.waitForFunction(() => window.fmD && fmD() && fmD().preview && fmD().list.length > 20, null, { timeout: 30000 }); await wait(700); L = await said(p); await full(p); await until(p, "Delayed", 5000); const L3 = await said(p);
   ok(s + ": a server file without the shop scan's time says Loading, not Live from trade chat", only(L, ["Loading"]) && L3[L3.length - 1] === "Delayed" && only(L3, ["Loading", "Delayed"]), [L, L3]); await p.context().close();
-  // the front page's line about old prices, once there, stays while the whole board (made a few minutes ago) comes and the server is asked
-  // again: gone and back each time, it moved everything under it up and down (seen live, Dec 26 2026). A fresh scan does take it away
+  // old scans are said by the sign alone: a line about them moved everything under it up and down (seen live, Dec 26 2026)
   for (const world of ["Windia", "Zenith"]) {
     p = await open(s, { world, w: 60 * MIN, z: 60 * MIN, built: 300, snapMs: 1500, zenMs: 1500, hold: true }); if (!(await fr(p))) { await p.context().close(); break; }
     await p.evaluate(() => { const o = document.getElementById("oldline"), S = window.__line = []; const f = () => { const v = !o.hidden && o.offsetHeight > 0; if (S[S.length - 1] !== v) S.push(v); requestAnimationFrame(f); }; f(); });
     await full(p); await wait(1500); const mid = await p.evaluate(() => [document.getElementById("livepill").dataset.say, document.getElementById("oldline").textContent, window.__line.slice()]); p.net.hold = false; (p.net.asks || []).forEach((f) => f(true)); await until(p, "Delayed", 12000); await wait(500); const end = await p.evaluate(() => window.__line), up = (x) => x.join().replace(/^false,?/, "");
-    if (world === "Windia") ok(s + ": the line about old prices comes once, when the server has said there is nothing newer", mid[0] === "Loading" && up(mid[2]) === "" && up(end) === "true", [mid, end]);
-    else ok(s + " Zenith: the line about old prices comes once and stays", up(end) === "true", [mid, end]);
+    if (world === "Windia") ok(s + ": the sign asks, then says Delayed, and no line about old prices moves the page", mid[0] === "Loading" && up(mid[2]) === "" && up(end) === "" && /: 1 hour ago/.test(await title(p)), [mid, end, await title(p)]);
+    else ok(s + " Zenith: the same, with Zenith's age", up(end) === "" && /in Zenith: 1 hour ago/.test(await title(p)), [mid, end, await title(p)]);
     p.net.fast = await p.evaluate(() => { const i = fmD().list.find((x) => x.typ > 1000 && !x.equip && (x.asks || []).length); return [{ at: new Date().toISOString(), src: "watcher-shop", who: "Tester", inbox: "fast-line", rows: [{ s: "FreshShop", i: i.item, p: Math.round(i.typ * 2), q: 1, t: Math.floor(Date.now() / 1000) - 20 }] }]; });
-    if (world === "Windia") { const live = await until(p, "Live green", 40000); await wait(300); ok(s + ": and a new shop scan takes it away", live && !(await p.locator("#oldline").isVisible()), await said(p)); }
+    if (world === "Windia") { const live = await until(p, "Live green", 40000); await wait(300); ok(s + ": and a new shop scan makes it Live", live && !(await p.locator("#oldline").isVisible()), await said(p)); }
     await p.context().close();
   }
   // new scans after a break: the quick first prices still know only the old one. The line never comes, so nothing jumps (seen live, Dec 26 2026)
@@ -199,16 +198,16 @@ async function away(s) {
   ok(s + ": away twice before an answer: the older question breaking off says nothing", first === 1 && second === 2 && Z[Z.length - 1] === "Loading" && end, [first, second, Z, zt, await title(p)]);
   await p.context().close();
 }
-// the front page's line never says more than is known: "haven't loaded" goes once they have, also when the server's time never comes, and
-// back after hours away it doesn't give the age from before, not even while the server is being asked
+// the front page never says more than is known: "haven't loaded" goes once they have, also when the server's time never comes, and
+// back after hours away the sign doesn't give the age from before, not even while the server is being asked
 async function line(s) {
   const says = (p) => p.evaluate(() => { const o = document.getElementById("oldline"); return o.hidden ? "" : o.textContent; });
   const p = await open(s, { w: 2 * MIN, z: 2 * MIN, built: 300, snapWait: true, noTime: true }); if (!(await fr(p))) return p.context().close();
   await p.waitForFunction(() => /haven't loaded/.test(document.getElementById("oldline").textContent), null, { timeout: 60000 }).catch(() => {}); const before = await says(p); p.net.snapWait = false; await full(p); await wait(1000); const soon = await says(p); await wait(9500); const later = await says(p);
   ok(s + ": the line that the newest prices haven't loaded goes as soon as they have", /haven't loaded/.test(before) && !/haven't loaded/.test(soon + later), [before, soon, later]); await p.context().close();
-  const q = await open(s, { w: 60 * MIN, z: 60 * MIN, built: 300 }); await full(q); await until(q, "Delayed", 30000); await wait(9000); q.net.hold = true; const was = await says(q);
+  const q = await open(s, { w: 60 * MIN, z: 60 * MIN, built: 300 }); await full(q); await until(q, "Delayed", 30000); await wait(9000); q.net.hold = true; const was = await title(q);
   await q.evaluate(() => { const D = fmD(); Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); D._heard = D.snapAt = Date.now() - 72e5; D._scanF = 0; D._scanT = Date.now() - 3.5 * 36e5; delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
-  await wait(700); const back = await says(q), sign = await q.evaluate(() => document.getElementById("livepill").dataset.say); ok(s + ": back after hours away the line gives today's age, not the one from before", /: 1 hour ago/.test(was) && sign === "Loading" && /: 3 hours ago/.test(back), [was, sign, back]);
+  await wait(700); const back = await title(q), sign = await q.evaluate(() => document.getElementById("livepill").dataset.say); ok(s + ": back after hours away the sign gives today's age, not the one from before", /: 1 hour ago/.test(was) && sign === "Loading" && /: 3 hours ago/.test(back), [was, sign, back]);
   q.net.hold = false; (q.net.asks || []).forEach((f) => f(true)); await q.context().close();
 }
 async function leftOpen(s) {

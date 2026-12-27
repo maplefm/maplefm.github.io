@@ -59,7 +59,7 @@
 
   var bar = document.querySelector(".nb"); if (!bar) return;
   var home = !!$("tab-prices"), more = bar.querySelector('[data-nb="more"]'), sheet = null;
-  var I = { quest: "M6 3h12v18l-6-4-6 4z", train: "M4 18l5-7 4 4 7-10", earn: "M12 3v18M8 7h6a2.5 2.5 0 010 5h-4a2.5 2.5 0 000 5h6", sales: "M4 6h12M4 12h16M4 18h9", marks: "M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4", chat: "M4 5h16v11H9l-5 4z", help: "M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4M12 21a9 9 0 100-18 9 9 0 000 18z", user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6", night: "M20 14a8 8 0 11-10-10 7 7 0 0010 10z", set: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4" };
+  var I = { rank: "M8 4h8v6a4 4 0 01-8 0zM8 6H4c0 3 1.5 5 4 5M16 6h4c0 3-1.5 5-4 5M12 14v4M8 20h8", quest: "M6 3h12v18l-6-4-6 4z", train: "M4 18l5-7 4 4 7-10", earn: "M12 3v18M8 7h6a2.5 2.5 0 010 5h-4a2.5 2.5 0 000 5h6", sales: "M4 6h12M4 12h16M4 18h9", tag: "M4 4h7l9 9-7 7-9-9z", heart: "M12 20s-7-4.500-7-10a4 4 0 017-2.600A4 4 0 0119 10c0 5.500-7 10-7 10z", marks: "M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4", chat: "M4 5h16v11H9l-5 4z", help: "M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4M12 21a9 9 0 100-18 9 9 0 000 18z", user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6", night: "M20 14a8 8 0 11-10-10 7 7 0 0010 10z", set: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4" };
   // the board's own controls do the work, so a phone and a computer always behave the same
   var ACT = {
     sales: function () { var d = $("drawer"); if (d && !d.hidden && !d.classList.contains("open")) $("drawerbtn").click(); },
@@ -70,33 +70,39 @@
     menu: function () { if ($("menu").hidden) $("menubtn").click(); }
   };
   function tiles() {
-    var there = home ? function (a) { return a; } : function (a) { return "/#" + a; }, t = [["Quests", "quest", "/quests.html"], ["Training", "train", "/map.html"], ["Earn", "earn", "/contribute.html"],
+    var there = home ? function (a) { return a; } : function (a) { return "/#" + a; }, t = [["Quests", "quest", "/quests.html"], ["Training", "train", "/map.html"], ["Earn", "earn", "/contribute.html"], ["Scanner Ranks", "rank", "/ranks/"],
       ["Recent sales", "sales", there("sales")], ["Price marks", "marks", home ? "marks" : "/how-it-works.html"], ["Feedback", "chat", there("feedback")],
       ["Help", "help", "/help/"], ["Sign in", "user", there("account")], ["Settings", "set", there("menu")]];
     // signed in: Earn opens the account page and Sign out is in Settings, so a tile named Account would only be a second way to Earn
-    if (home && $("signtxt") && !/sign in/i.test($("signtxt").textContent)) { t.splice(7, 1); t[2][2] += "#earn"; }
+    if (home && $("signtxt") && !/sign in/i.test($("signtxt").textContent)) { t = t.filter(function (x) { return x[0] !== "Sign in"; }); t[2][2] += "#earn"; }
+    if ($("hdme") && $("hdme").dataset.in) t = t.filter(function (x) { return x[0] !== "Sign in"; });
+    if ($("adminpill") || $("hdadm")) t.push(["Admin", "set", "/admin/"]);   // the top row of a phone has no room for it
     if (home) t.splice(t.length - 1, 0, [document.documentElement.getAttribute("data-theme") === "dark" ? "Day mode" : "Night mode", "night", "night"]);
     return t;
   }
-  function shut(back) { if (!sheet) return; sheet.remove(); sheet = null; more.setAttribute("aria-expanded", "false"); if (back) more.focus({ preventScroll: true }); }
-  function open() {
-    sheet = document.createElement("div"); sheet.className = "nbm"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-label", "More");
+  // the menu button of a computer's header opens it too, with what the header itself doesn't show
+  var from = more, WIDE = [["Recent sales", "sales", "/#sales"], ["Scanner Ranks", "rank", "/ranks/"], ["All item prices", "tag", "/items/"], ["Market Close", "earn", "/report.html"], ["How prices work", "help", "/how-it-works.html"], ["Add /price to Discord", "chat", "/bot/"], ["Join the Discord", "chat", "https://discord.gg/cXnVBTUUPk"], ["Support on Ko-fi", "heart", "https://ko-fi.com/maplefm"], ["Send feedback", "chat", "/#feedback"], ["Settings", "set", "/#menu"]];
+  function shut(back) { if (!sheet) return; sheet.remove(); sheet = null; from.setAttribute("aria-expanded", "false"); if (back) from.focus({ preventScroll: true }); }
+  window.FMMORE = function (b) { if (sheet) { shut(true); return; } open(b); };
+  function open(b) {
+    from = b || more;
+    sheet = document.createElement("div"); sheet.className = b ? "nbm hdm" : "nbm"; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-label", b ? "Menu" : "More");
     var lp = $("livepill"); if (lp && lp.title) { var p = document.createElement("p"); p.textContent = lp.dataset.age || lp.title.split(". ").pop(); if (lp.classList.contains("stale")) p.className = "stale"; sheet.appendChild(p); }
     // the board's top row holds its own price search; the search of quests, maps and monsters is here
     var ss = home && document.querySelector("header.top .ssf"); if (ss) { ss = ss.cloneNode(true); ss.querySelector("input").placeholder = "Quests, maps, monsters"; ss.addEventListener("submit", function () { shut(); }); sheet.appendChild(ss); }
-    tiles().forEach(function (x) {
-      var link = x[2].charAt(0) === "/", e = document.createElement(link ? "a" : "button"); if (link) { e.href = x[2]; if (location.pathname === x[2]) e.setAttribute("aria-current", "page"); } else e.type = "button";
+    (b ? WIDE : tiles()).forEach(function (x) {
+      var link = /^(\/|https:)/.test(x[2]), e = document.createElement(link ? "a" : "button"); if (link) { e.href = x[2]; if (location.pathname === x[2]) e.setAttribute("aria-current", "page"); } else e.type = "button";
       e.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[x[1]] + '"/></svg>'; var s = document.createElement("span"); s.textContent = x[0]; e.appendChild(s);
       // after this tap is over, so the page's own "tap outside closes it" doesn't shut what it opens
       if (!link) e.addEventListener("click", function () { shut(); setTimeout(ACT[x[2]], 0); });
       sheet.appendChild(e);
     });
-    bar.parentNode.insertBefore(sheet, bar.nextSibling); more.setAttribute("aria-expanded", "true"); sheet.querySelector("a,button:not(.ssgo)").focus({ preventScroll: true });
+    bar.parentNode.insertBefore(sheet, bar.nextSibling); from.setAttribute("aria-expanded", "true"); sheet.querySelector("a,button:not(.ssgo)").focus({ preventScroll: true });
   }
   more.addEventListener("click", function (e) { e.preventDefault(); if (sheet) shut(true); else open(); });
   more.addEventListener("keydown", function (e) { if (e.key === " ") { e.preventDefault(); more.click(); } });
   document.addEventListener("click", function (e) {
-    if (sheet && !sheet.contains(e.target) && !more.contains(e.target)) shut();
+    if (sheet && !sheet.contains(e.target) && !more.contains(e.target) && !from.contains(e.target)) shut();
     var l = $("legendbox"); if (l && l.classList.contains("nbo") && !e.target.closest(".lg")) l.classList.remove("nbo");
   });
   document.addEventListener("keydown", function (e) { if (e.key !== "Escape") return; shut(true); var l = $("legendbox"); if (l) l.classList.remove("nbo"); });
