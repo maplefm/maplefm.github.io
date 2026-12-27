@@ -225,8 +225,14 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .track li.done h3::after { content: " ✓"; color: var(--ok); }
 .ask { margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--panel2); border: 2px solid var(--accent); }
 .ask b.nm { font: 700 1.2rem var(--display); }
-.ask select { font: 700 .95rem var(--body); padding: 6px 8px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink); }
-.err, .track li p.err { color: var(--no); font-weight: 800; margin: 6px 0 0; }
+.ask .askw { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.ask .askw > span { flex: 1 1 100%; font-weight: 700; }
+.ask .askw button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 104px; padding: 6px 10px 6px 8px; border-radius: 12px; border: 2px solid var(--accent-ink); background: var(--panel); color: var(--accent-ink); font: 700 .95rem var(--display); cursor: pointer; }
+.ask .askw button[aria-checked="true"] { background: var(--accent-ink); color: var(--panel); }
+.ask .askw img { width: 24px; height: 24px; flex: none; }
+.ask .askw button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+#a3 .btnx { min-height: 44px; } #a3 .btnx + .btnx { margin-left: 4px; } #a3 .btnx.ok { color: var(--panel); }
+.err, .track li p.err { color: var(--no); font-weight: 800; margin: 6px 0 0; scroll-margin: 80px 0 calc(var(--bbh, 0px) + 12px); }   /* clear of the menu at the top, and at the bottom on phones */
 .party { margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ok-soft); color: var(--ok); font: 700 1.05rem var(--display); }
 .mine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 12px; }
 .mine div { background: var(--panel2); border-radius: 14px; padding: 10px 12px; }
@@ -471,6 +477,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     var e = el("p", "err"), w = WRONG[k]; e.setAttribute("role", "alert"); e.hidden = !w; e.dataset.k = k; box.appendChild(e);
     if (w) { e.textContent = w.error + " "; if (w.out) e.appendChild(Object.assign(el("a", null, "Sign in"), { href: API + "/login?back=earn" })); }
   }
+  // the words can land below the window or behind the menus: scroll just enough to clear both (.err's scroll-margin); in view already, nothing moves.
+  // Worked out here because scrollIntoView can leave words where they are when they're in the window but behind the bottom menu (Chromium 130)
+  function intoView(e) {
+    var r = e.getBoundingClientRect(), s = getComputedStyle(e), top = r.top - (parseFloat(s.scrollMarginTop) || 0), low = r.bottom + (parseFloat(s.scrollMarginBottom) || 0) - window.innerHeight;
+    if (top < 0) window.scrollBy(0, top); else if (low > 0) window.scrollBy(0, Math.min(low, top));
+  }
   // press: say nothing while it's on its way, then either the page's news or what went wrong. did(status): is it done?
   // Asked whenever the answer wasn't a yes. A save whose answer got lost is done, and pressed again the server refuses it
   // ("You're already in a crew"), which is no failure either. still(status): what holds instead, in words.
@@ -485,6 +497,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
         WRONG[k] = j; draw(); mzify(document.body);
         [].forEach.call(document.querySelectorAll("p.err"), function (e) { if (e.dataset.k === k) e.scrollIntoView({ block: "nearest" }); });   // never under the bar along the bottom of a phone
         var b = document.querySelector('[data-k="' + k + '"]'); if (b) b.focus({ preventScroll: true });   // the redraw made a new button: the keyboard stays where it was
+        var e = b && b.parentNode.querySelector(".err"); if (e) intoView(e);
       });
     });
   }
@@ -528,16 +541,18 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     // step 3: names the linked scanner has read, waiting for a yes
     var a3 = $("a3"); a3.textContent = "";
     if (!k.character && (s.pending || []).length) {
-      s.pending.slice(0, 3).forEach(function (c) {
+      s.pending.slice(0, 3).forEach(function (c, i) {
         var d = el("div", "ask"); d.appendChild(document.createTextNode("Is ")); d.appendChild(el("b", "nm", c.ign)); d.appendChild(document.createTextNode(" yours? "));
-        var sel = el("select"); ["Windia", "Zenith"].forEach(function (w) { var o = el("option", null, w); o.value = w; if ((c.world || "Windia") === w) o.selected = true; sel.appendChild(o); });
-        d.appendChild(sel); d.appendChild(document.createTextNode(" "));
-        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), k = "char:" + c.ign;
-        if (CHOSE[c.ign]) sel.value = CHOSE[c.ign];
+        // the world is always the player's own answer: pay goes there, so nothing is chosen for them and "Yes" waits for it
+        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), k = "char:" + c.ign, q = el("div", "askw"), qt = el("span", null, "Which world is " + c.ign + " in? Your pay is sent there."), ws = [];
+        function pick(w) { CHOSE[c.ign] = w; ws.forEach(function (b) { var on = b.textContent === w; b.setAttribute("aria-checked", on ? "true" : "false"); b.tabIndex = on || (!w && b === ws[0]) ? 0 : -1; }); yes.disabled = !w; }
+        qt.id = "askw" + i; q.setAttribute("role", "radiogroup"); q.setAttribute("aria-labelledby", qt.id); q.appendChild(qt);
+        ["Windia", "Zenith"].forEach(function (w) { var b = el("button"), m = el("img"); m.src = "/assets/world-" + w.toLowerCase() + ".png"; m.alt = ""; m.width = m.height = 24; b.appendChild(m); b.appendChild(document.createTextNode(w)); b.type = "button"; b.setAttribute("role", "radio"); b.onclick = function () { pick(w); keep(); }; ws.push(b); q.appendChild(b); });
+        q.onkeydown = function (e) { if (!/^Arrow/.test(e.key)) return; e.preventDefault(); var b = ws[ws.indexOf(document.activeElement) ? 0 : 1]; b.focus(); b.click(); };
+        d.appendChild(q); pick(/^(Windia|Zenith)$/.test(CHOSE[c.ign]) ? CHOSE[c.ign] : "");
         yes.type = no.type = "button";
-        sel.onchange = function () { CHOSE[c.ign] = sel.value; keep(); };
         yes.dataset.k = k;
-        yes.onclick = function () { yes.disabled = no.disabled = true; var w = sel.value; press(k, "/earn/character", { ign: c.ign, world: w }, function (s) { return (s.chars || []).some(function (x) { return low(x.ign) === low(c.ign) && x.world === w; }); }); };
+        yes.onclick = function () { var w = CHOSE[c.ign]; if (!w) return; yes.disabled = no.disabled = true; press(k, "/earn/character", { ign: c.ign, world: w }, function (s) { return (s.chars || []).some(function (x) { return low(x.ign) === low(c.ign) && x.world === w; }); }); };
         no.onclick = function () { yes.disabled = no.disabled = true; press(k, "/earn/character", { ign: c.ign, mine: false }, function (s) { return !(s.pending || []).concat(s.chars || []).some(function (x) { return low(x.ign) === low(c.ign); }); }); };
         d.appendChild(yes); d.appendChild(document.createTextNode(" ")); d.appendChild(no); wrong(k, d); a3.appendChild(d);
       });
@@ -723,7 +738,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function load() { return fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.json(); }).then(function (j) { ST = j; draw(); mzify(document.body); }).catch(function () { draw(); }); }
   load();
   // the account page counts a scanner as linked a minute or two after its first start: check again while setting up
-  setInterval(function () { if (ST && ST.signedIn && !ST.ready && document.visibilityState === "visible" && !(document.activeElement && $("setup").contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) load(); }, 30000);
+  setInterval(function () { if (ST && ST.signedIn && !ST.ready && document.visibilityState === "visible" && !(document.activeElement && $("setup").contains(document.activeElement) && (/INPUT|SELECT/.test(document.activeElement.tagName) || $("a3").contains(document.activeElement)))) load(); }, 30000);
   if (/^#signed-in/.test(location.hash)) { history.replaceState(null, "", "#setup"); var e = $("setup"); if (e) e.scrollIntoView(); }
   $("dlbtn").addEventListener("click", function (ev) { if (!(ST && ST.signedIn)) { ev.preventDefault(); location.href = API + "/login?back=earn"; } });
 
