@@ -4524,25 +4524,28 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (stats.length) {
       var pLo = up != null ? up : 0, pHi = up != null ? up : su, opts = {}, nGrades = 0;
       lines.forEach(function (ln) { ln[1].forEach(function (g) { nGrades++; var v = stats.map(function (k) { return g[1][k] || 0; }); if (v.some(Boolean)) opts[v.join(",")] = v; }); });
+      var cap = stats.map(function (k) { return tot[k] + natRange(b[k] || 0); }), n = stats.length;
       var ov = Object.keys(opts).map(function (k) { return opts[k]; }), zero = ov.length < nGrades || !lines.length;
-      var cap = stats.map(function (k) { return tot[k] + natRange(b[k] || 0); });
-      var nat = {}, gain = {}, any = false, pass = [99, -1], cur = {};
-      cur[stats.map(function () { return 0; }).join(",")] = 1;
+      ov = ov.filter(function (o) { return o.every(function (a, i) { return a <= cap[i]; }); });   // one pass already too much: never part of a fit
+      // Every sum of gains is met once per number of passes. It is told apart by one number instead of a line of text:
+      // text took a quarter of a second for one overall with a few hundred copies (Dec 25 2026). Past what a number
+      // can hold exactly, text again.
+      var mul = [], span = 1; cap.forEach(function (c) { mul.push(span); span *= Math.floor(c) + 1; });
+      var big = !(span < 9e15), code = function (v) { if (big) return v.join(","); var c = 0; for (var i = 0; i < n; i++) c += v[i] * mul[i]; return c; };
+      var nat = {}, gain = {}, any = false, pass = [99, -1], cur = [stats.map(function () { return 0; })];
       for (var p = 0; p <= pHi; p++) {
-        if (p >= pLo) Object.keys(cur).forEach(function (key) {
-          var v = key.split(",").map(Number);
-          for (var i = 0; i < stats.length; i++) if (Math.abs(tot[stats[i]] - v[i]) > natRange(b[stats[i]] || 0)) return;
+        if (p >= pLo) cur.forEach(function (v) {
+          for (var i = 0; i < n; i++) if (Math.abs(tot[stats[i]] - v[i]) > natRange(b[stats[i]] || 0)) return;
           any = true; pass[0] = Math.min(pass[0], p); pass[1] = Math.max(pass[1], p);
-          stats.forEach(function (k, i) { var n = tot[k] - v[i]; nat[k] = nat[k] ? [Math.min(nat[k][0], n), Math.max(nat[k][1], n)] : [n, n]; gain[k] = gain[k] ? [Math.min(gain[k][0], v[i]), Math.max(gain[k][1], v[i])] : [v[i], v[i]]; });
+          stats.forEach(function (k, i) { var d = tot[k] - v[i]; nat[k] = nat[k] ? [Math.min(nat[k][0], d), Math.max(nat[k][1], d)] : [d, d]; gain[k] = gain[k] ? [Math.min(gain[k][0], v[i]), Math.max(gain[k][1], v[i])] : [v[i], v[i]]; });
         });
         if (p === pHi) break;
-        var nx = {};
-        Object.keys(cur).forEach(function (key) {
-          var v = key.split(",").map(Number);
-          if (zero) nx[key] = 1;           // a pass on a stat this copy's popup didn't show leaves the stats read as they were
-          ov.forEach(function (o) { var w = v.map(function (a, i) { return a + o[i]; }); for (var i = 0; i < w.length; i++) if (w[i] > cap[i]) return; nx[w.join(",")] = 1; });
+        var nx = [], met = new Set(), add = function (w) { var c = code(w); if (!met.has(c)) { met.add(c); nx.push(w); } };
+        cur.forEach(function (v) {
+          if (zero) add(v);           // a pass on a stat this copy's popup didn't show leaves the stats read as they were
+          ov.forEach(function (o) { for (var i = 0; i < n; i++) if (v[i] + o[i] > cap[i]) return; add(v.map(function (a, j) { return a + o[j]; })); });
         });
-        cur = nx; if (!Object.keys(cur).length) break;
+        cur = nx; if (!cur.length) break;
       }
       res = { ok: any && !badStats.length, nat: nat, gain: gain, passed: any ? pass : null, su: su, drop: drop, badStats: badStats };
     } else if (drop.length || badStats.length) res = { ok: !badStats.length, nat: {}, gain: {}, passed: null, su: su, drop: drop, badStats: badStats };
@@ -4609,14 +4612,27 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (LADQS.has(i)) return; LADQS.add(i); LADQ.push(i);
     if (!LADQ_T) LADQ_T = setTimeout(ladRun, 0);
   }
+  var LADI = null, LADN = 0;   // the item being read, and how far: a copy is looked at once, so it always comes to an end
+  function ladRead(i, end) {
+    if (LADI !== i) { LADI = i; LADN = 0; }
+    for (var both = (i.buy || []).concat(i.sales || []); LADN < both.length; LADN++) {
+      var l = both[LADN]; if (!l || !l.x || l.chat || l.x._ss) continue;
+      if (performance.now() >= end) return false;
+      scrollSplit(i.item, l);
+    }
+    LADI = null; return true;
+  }
   function ladRun() {
     // never while the page is being scrolled: one item's ladder can take 150 ms on a slow phone, and the redraw at the
     // end rebuilds the whole table (speed plan, Nov 28 2026)
     if (document.documentElement.classList.contains("fm-scrolling")) { LADQ_T = setTimeout(ladRun, 250); return; }
     var end = performance.now() + 12, moved = false;
     while (LADQ.length && performance.now() < end) {
-      var i = LADQ.shift(); LADQS.delete(i);
-      if (!D || !D.byName || D.byName[i.item] !== i) continue;   // a newer board replaced this item
+      var i = LADQ[0], here = D && D.byName && D.byName[i.item] === i;
+      // an item with hundreds of copies has them read a few at a time, across turns (each copy keeps its answer)
+      if (here && !ladRead(i, end)) break;
+      LADQ.shift(); LADQS.delete(i);
+      if (!here) continue;   // a newer board replaced this item
       var was = i.ltop, L = ladderOf(i), top = L && L.top && L.top.basis === "sold" ? L.top : null;
       i.ltop = top; if ((was && was.mid) !== (top && top.mid) || !was !== !top) moved = true;
     }
