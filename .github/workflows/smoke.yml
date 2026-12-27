@@ -1040,7 +1040,10 @@ jobs:
         run: node tests/fitline-same.cjs && node tests/prices-file.cjs
       - name: "Report only: an item with hundreds of copies never stops the page, and its answers stay the same"
         continue-on-error: true
-        run: node tests/item-freeze.cjs
+        run: |
+          node tests/item-freeze.cjs
+          node tests/redraw-beside.cjs
+          node tests/fresh-merge.cjs
       - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
         # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
         env:

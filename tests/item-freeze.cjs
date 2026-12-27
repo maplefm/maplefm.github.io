@@ -85,7 +85,7 @@ ok("the made-up copies hold both kinds, those that fit and misreads", fit > 300 
 { const item = (name, k) => ({ item: name, equip: 1, buy: Array.from({ length: k >> 1 }, () => ({ x: { SLOTS: 3 } })), sales: Array.from({ length: k - (k >> 1) }, () => ({ x: { SLOTS: 3 } })) });
   const big = item("big", 300), small = item("small", 3), gone = item("gone", 50), plainItem = { item: "bare", equip: 1 }, reads = [], graded = []; big.buy.push({ x: null }, null, { x: { g: 2 } }, { chat: 1, x: {} });
   const D = { byName: { big, small, gone: item("gone", 50), bare: plainItem } }; let drawn = 0;
-  Object.assign(box, { D, ENGINE: false, LADQ: [gone, big, small, plainItem], LADQS: new Set([gone, big, small, plainItem]), LADQ_T: 1, LADQ_MOVED: false, LADI: null, LADN: 0, quietRender: () => { drawn++; },
+  Object.assign(box, { D, ENGINE: false, BUILDING: 0, LADQ: [gone, big, small, plainItem], LADQS: new Set([gone, big, small, plainItem]), LADQ_T: 1, LADQ_MOVED: false, LADI: null, LADN: 0, quietRender: () => { drawn++; },
     scrollSplit: (name, l) => { if (l.x.g != null) return null; clock.t += 1; reads.push(name); l.x._ss = { k: "", v: null }; return null; },
     ladderOf: (i) => { graded.push([i.item, [].concat(i.buy || [], i.sales || []).filter((l) => l && l.x && !l.chat && l.x.g == null && !l.x._ss).length]); return { top: { basis: "sold", mid: 5 } }; } });
   vm.runInContext(["ladRead", "ladRun"].map(fn).join("\n") + "\nthis.run = ladRun;", box);
@@ -111,5 +111,9 @@ ok("the made-up copies hold both kinds, those that fit and misreads", fit > 300 
   Object.assign(box, { LADQ: [again], LADQS: new Set([again]), LADQ_T: 1, LADI: null, LADN: 0, scrollSplit: (n, l) => { clock.t += 1; reads.push(n); l.x._ss = { k: "", v: null }; return null; } });
   const all = () => { turns = 0; timers.length = 0; timers.push(box.run); while (timers.length && turns < 400) { turn(); turns++; } };
   all(); again.buy.push(...item("again", 60).buy); box.LADQ.push(again); box.LADQS.add(again); box.LADQ_T = 1; all();
-  ok("an item that comes again with new copies has those read first", !timers.length && reads.length === 70 && graded.length === 2 && graded.every((g) => !g[1]), reads.length + " reads, " + graded.map((g) => g[1]).join(" and ") + " unread when graded"); }
+  ok("an item that comes again with new copies has those read first", !timers.length && reads.length === 70 && graded.length === 2 && graded.every((g) => !g[1]), reads.length + " reads, " + graded.map((g) => g[1]).join(" and ") + " unread when graded");
+  // while the list is being built beside the old one (buildBeside), the reading waits: the prices come first
+  const late = item("late", 40); reads.length = graded.length = 0; D.byName.late = late; Object.assign(box, { LADQ: [late], LADQS: new Set([late]), LADQ_T: 1, BUILDING: 7 }); timers.length = 0; timers.push(box.run); for (let k = 0; k < 5 && timers.length; k++) turn();
+  const held = reads.length; box.BUILDING = 0; for (let k = 0; k < 50 && timers.length; k++) turn();
+  ok("nothing is read while the rows are on their way, all of it after", held === 0 && reads.length === 40 && graded.length === 1, held + " and " + reads.length + " reads"); }
 console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);
