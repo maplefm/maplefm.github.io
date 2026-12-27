@@ -898,12 +898,12 @@ def main():
                 desc = (desc[:cut] + " " + zs + desc[cut:]) if cut > 0 else desc + " " + zs
             if b1: desc = fit_desc(re.split(r"(?<=\.) ", desc))
         # priced the new way (Dec 2 2026): Sells for, with List at and Good buy under beside it, like the card
-        v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) == 2 and all(r["v2p"]) else None
+        v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) in (2, 3) and all(r["v2p"]) else None
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
 {OTHER_WORLD}{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else ("Sells for" if v2p else "Typical") if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
-{f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
+{f'<p class="note v2p">{"Sell to an NPC for" if len(v2p) == 3 else "List at"} <b id="la" class="mz">{meso(v2p[2] if len(v2p) == 3 else v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in lines)}</ul>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
 <div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Sells for" if v2p else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>Sales seen</span><b id="sn">{full(r.get('salesN') or 0)}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
@@ -920,7 +920,7 @@ def main():
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=10" defer onerror="{OTHER_WORLD_ERR}"></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=11" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},

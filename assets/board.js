@@ -1913,6 +1913,9 @@
           it.typ = sf2; it.lo = it.v2.bundle ? sf2 : Math.min(it.v2.q1 || sf2, sf2); it.hi = it.v2.bundle ? sf2 : Math.max(it.v2.q3 || sf2, sf2);
           it.basis = it.v2.d1 >= 5 ? "24h" : it.v2.d3 >= 3 ? "3d" : "old"; it.typN = it.basis === "24h" ? it.v2.d1 : it.basis === "3d" ? it.v2.d3 : it.v2.n;
           it.capped = !!it.v2.capped; it.moved = false; it.v2.live = true;
+          // an NPC pays as much as List at, or more: no advice to list it, the NPC is the better sale (what an NPC pays for
+          // one; with two items of one name the lower, as in NPC_FLOOR)
+          var npc = vendorLow(it.item); if (npc && (it.v2.la || sf2) <= npc) it.v2.npc = npc;
         }
       }
       // Equips: one name, very different items. Prices split into low, average and high rolls; known rolls
@@ -6623,7 +6626,8 @@ function holdNote(seen, post, bits, t, open, rec) {
         hstat("No sure typical yet", nsr, null, "The range is what was seen. " + full);
       } else if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
-        if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
+        if (i.v2.npc) hstat("Sell to an NPC", i.v2.npc, null, "An NPC pays this for one, as much as List at would be or more, so don't list it for less.");
+        else if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals if reselling should still make a profit.");
       } else if (i.typ) hstat("Typical", i.typ, null, full);
     }
