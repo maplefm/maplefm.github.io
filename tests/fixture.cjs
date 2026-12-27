@@ -102,7 +102,9 @@ async function use(ctx, opts) {
       if (own && fs.existsSync(path.join(SITE, own))) return r.fulfill({ status: 200, contentType: SITE_TYPE[own.split(".").pop()] || "application/octet-stream", body: fs.readFileSync(path.join(SITE, own)) });
       // the same for the site's own cut-out pictures: none is known, so the page shows an item without one
       if (/\/live\/data\/icons\/[a-z0-9]+\.json$/.test(new URL(req.url()).pathname) && !ix.entries[k]) return r.fulfill({ status: 200, contentType: "application/json", body: /index\.json$/.test(new URL(req.url()).pathname) ? "[]" : "{}", headers: { "access-control-allow-origin": "*" } });
-      const e = ix.entries[k];
+      // the second place the page looks for the item list, only when the first answer was cut off (a page closed or loaded
+      // again in that moment): the site's own copy, which is the same list, so it is no gap in the pack
+      const e = ix.entries[k] || (new URL(req.url()).host === "maplefm.gg" && new URL(req.url()).pathname === "/data/itemdb.json" && ix.entries["https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/itemdb.json"]);
       const cors = { "access-control-allow-origin": req.headers().origin || "https://maplefm.gg", "access-control-allow-credentials": "true", "cache-control": "no-store" };
       // the server's own time, asked for since Dec 23 2026 when a page opens (assets/board.js, clockAsk). It is never market
       // data, so no pack holds it: the server would have given the time it was, which here is the pack's clock
