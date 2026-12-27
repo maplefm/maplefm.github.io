@@ -671,13 +671,15 @@ def publish(state, world=None):
     """The site's copy: one document per watcher, day and kind, with the watcher's name as who. world=None gives
     Windia's rows (no "w"), world="Zenith" gives only that world's rows."""
     names, taken = {}, {}
+    # linked names are taken from the start, whatever order the scanners come in
+    theirs = {clean_name(v, k, True).lower() for k, v in LINKS.items()}
     for sid in sorted(state.get("ids", {})):
         linked = LINKS.get(sid[:4])
         nm = clean_name(linked or state["ids"][sid].get("nm"), sid, bool(linked))
         # two scanners can share a name only when both are linked to the same Discord account (FM Watcher and the
         # browser scanner, or two PCs); any other clash gets the scanner's tag, so nobody shows under someone else's name
         owner = "link:" + linked.lower() if linked else sid
-        if nm.lower() in taken and taken[nm.lower()] != owner:
+        if (nm.lower() in taken and taken[nm.lower()] != owner) or (not linked and nm.lower() in theirs):
             nm = nm[:11] + "-" + sid[:4]
         taken.setdefault(nm.lower(), owner)
         names[sid] = nm

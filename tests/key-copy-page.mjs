@@ -21,7 +21,8 @@ const sealed = F("sealed.json", JSON.stringify(await sealKey(KEY, [owner.pub], {
 const build = (n, ...a) => { execFileSync("node", [root + "tools/keycopy/page.mjs", join(d, n), sample, "December 11, 2026", ...a]); return "file://" + join(d, n); };
 const b = await chromium.launch(), seen = [];
 const open = async (url) => { const p = await (await b.newContext({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 2 })).newPage(); p.on("request", (r) => { if (!r.url().startsWith("file:")) seen.push(r.url()); }); p.on("pageerror", (e) => seen.push(e.message)); await p.goto(url); return p; };
-const said = async (p, id) => { await p.waitForFunction((i) => { const e = document.getElementById(i); return !e.hidden && !e.textContent.includes("Checking"); }, id); return p.locator("#" + id).innerText(); };
+// Asked again from here, not with waitForFunction: its second look runs inside the page, where the page's own policy stops it.
+const said = async (p, id) => { for (const end = Date.now() + 30000; !(await p.evaluate((i) => { const e = document.getElementById(i); return !e.hidden && !e.textContent.includes("Checking"); }, id)); await new Promise((r) => setTimeout(r, 50))) if (Date.now() > end) throw new Error("no answer in #" + id + " after 30 s"); return p.locator("#" + id).innerText(); };
 try {
   let p = await open(build("find.html")), t;
   const at = (k) => p.locator("#s-" + k).innerText();

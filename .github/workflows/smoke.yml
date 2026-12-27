@@ -181,6 +181,14 @@ jobs:
       - name: Game fact pages say how old their facts are
         # 872 pages said "refreshed daily" while the wiki had been down since Nov 30 (Dec 22 2026)
         run: python3 tests/facts-date.py /tmp/ip /tmp/world.json
+      # the quest route is the same each time it is built from the same data, and keeps the published order of a step
+      # that does the same things on the same map, so the ticks players made still show. Uses /tmp/*.json from above.
+      - name: Quest route builds the same twice and keeps ticked steps
+        run: python3 tests/questroute-stable.py && python3 tests/questroute-stable.py faults
+      # two route steps that shared a tick key (a pick-up and its hand-in on one map) are ticked apart; old ticks and
+      # an older copy of the page in another tab keep working. Chromium, made-up route plus the real one's keys
+      - name: Quest route never ticks a hand-in with its pick-up
+        run: node tests/route-ticks.cjs && node tests/route-ticks.cjs faults
       # Nov 28 2026: the accuracy report counts rows by the board's own limits; fixed cases catch a limit that drifts
       - name: Accuracy checks
         run: python3 tests/accuracy.py
@@ -455,6 +463,7 @@ jobs:
         run: |
           node tests/shop-copy-page.cjs chromium
           node tests/shop-still.cjs chromium
+          node tests/shop-look-again.cjs chromium
           node tests/market-unsure-price.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
@@ -985,7 +994,7 @@ jobs:
     concurrency:
       group: stability-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 55       # Dec 27 2026: 39 to 44 min on slow machines. More time, no test dropped. Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
+    timeout-minutes: 65       # Dec 27 2026: 52 min on a slow machine, and four more page tests. More time, no test dropped. Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -1031,7 +1040,13 @@ jobs:
         run: node tests/fitline-same.cjs && node tests/prices-file.cjs
       - name: "Report only: an item with hundreds of copies never stops the page, and its answers stay the same"
         continue-on-error: true
-        run: node tests/item-freeze.cjs
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/item-freeze.cjs
+          node tests/redraw-beside.cjs
+          node tests/fresh-merge.cjs
+          node tests/world-press.cjs
       - name: An out-of-date tab or a late device never brings back what a player removed (the page with the server code of this checkout)
         # Dec 22 2026: beside the version of the site from before any of the save repairs, kept here by its commit
         env:
@@ -1071,6 +1086,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/small-fixes.cjs
+      - name: Links from Discord open what they name (item, seller, price, world, on the screen; possible matches said)
+        env:
+          FIXTURE: market-a
+        run: python3 tests/together.py -j 2 "node tests/link-target.cjs desktop" "node tests/link-target.cjs phone"
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:

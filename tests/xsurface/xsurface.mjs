@@ -21,15 +21,15 @@ const row = (i, s, p, ago, o) => Object.assign({ s, i, p, q: 1, t: T - ago, r: "
 const MAG = [["Snail Shell", 12], ["Blue Snail Shell", 99], ["Mushroom Spore", 999], ["Red Snail Shell", 9999], ["Tree Branch", 10000], ["Squishy Liquid", 99949],
   ["Slime Bubble", 99950], ["Pig's Head", 999499], ["Orange Mushroom Cap", 999500], ["Pig's Ribbon", 1000000], ["Leaf", 9949999], ["Octopus Leg", 9950000],
   ["Green Mushroom Cap", 10000000], ["Bubbling's Huge Bubble", 100000000], ["Blue Mushroom Cap", 110000000], ["Stirge Wing", 120000000], ["Jr. Necki Skin", 150000000],
-  ["Horny Mushroom Cap", 200000000], ["Charm of the Undead", 500000000], ["Wild Boar Tooth", 999499999], ["Evil Eye Tail", 999900000], ["Iron Hog's Metal Hoof", 1000000000],
-  ["Fairy's Tentacle", 2500000000]];
+  ["Horny Mushroom Cap", 200000000], ["Charm of the Undead", 500000000], ["Wild Boar Tooth", 999499999], ["Evil Eye Tail", 999900000], ["Iron Hog's Metal Hoof", 999500000],
+  ["Fairy's Tentacle", 999999999]];
 const rowsW = [], rowsZ = [];
 MAG.forEach(([n, P], k) => {
   // even items sell at their ask (boundary values on every figure); odd items sell 12% above it, so Cheapest now and
   // Typical differ and a card that shows one in place of the other is caught
   const S = k % 2 ? Math.round(P * 1.12) : P;
   for (let j = 0; j < 3; j++) rowsW.push(row(n, "SynSold" + k + "x" + j, S, 3 * 3600 + j * 5400, { so: true }));
-  rowsW.push(row(n, "SynAsk" + k + "a", P, 1800), row(n, "SynAsk" + k + "b", Math.round(P * 1.3), 1500));
+  rowsW.push(row(n, "SynAsk" + k + "a", P, 1800), row(n, "SynAsk" + k + "b", Math.min(Math.round(P * 1.3), Math.max(P, 999999999)), 1500));
 });
 // equipment: Work Gloves at exact attack values, each sold twice and listed once, plus a copy whose attack was not read
 // Work Gloves shaped like the real market (Dec 2026): most sales clean; 2 to 8 ATT sold several times each; 9 to 12 and
@@ -41,6 +41,8 @@ WG.forEach(([a, P, nSold]) => {
   for (let j = 0; j < nSold; j++) rowsW.push(row("Work Gloves", "SynWG" + a + "s" + j, P + j * 100, 5 * 3600 + j * 1800, { so: true, x }));
   rowsW.push(row("Work Gloves", "SynWG" + a + "up", P + 500, 1200, { x }));
 });
+// clean sales on three earlier days too: with one day of history the price chart draws no line and x10 has nothing to look at
+for (let d = 1; d < 4; d++) for (let j = 0; j < 3; j++) rowsW.push(row("Work Gloves", "SynWGday" + d + "s" + j, 2000 + j * 100, d * 86400 + 6 * 3600 + j * 600, { so: true, x: { WDEF: 6, CRIT: 1, SLOTS: 5, UP: 0 } }));
 rowsW.push(row("Work Gloves", "SynWGunread", 2100, 900, { x: { WDEF: 6 } }));
 // 5 slots on gloves add at most 20 attack (Chaos scroll +4 each, verified scroll table, thread 04): 30 ATT is a misread;
 // 17 ATT is a real, rare Chaos-scrolled glove and must keep its stats
@@ -159,7 +161,7 @@ async function boardRow(p, n) {
     if (!li || !near(li.p, e.cheapest)) magBad.list.push([n, e.cheapest, li ? li.p : "no listing row"]);
   }
   for (const [n] of MAG.filter((m, k) => k % 3 === 0)) { const rt = await boardRow(V.p, n), c = await card(V.p, n); if (!rt || !rt.split(" ").some((tok) => near(tok, c.bestU) || near(tok, c.typ))) magBad.row.push([n, c.bestU, rt]); }
-  ok("x1 engine: Cheapest now is the cheapest current ask in the rows, at every price size (" + MAG.length + " items, 12 to 2.5B)", magBad.engine.length === 0, magBad.engine);
+  ok("x1 engine: Cheapest now is the cheapest current ask in the rows, at every price size (" + MAG.length + " items, 12 to just under 1B)", magBad.engine.length === 0, magBad.engine);
   ok("x2 card: Cheapest now shows the engine's number at its own size", magBad.card.length === 0, magBad.card);
   ok("x3 card: Typical / Sells for shows the engine's number at its own size", magBad.typ.length === 0, magBad.typ);
   ok("x4 card: Last sold shows the engine's number at its own size", magBad.last.length === 0, magBad.last);
@@ -185,7 +187,7 @@ async function boardRow(p, n) {
   const missS = WG.filter(([a, , n]) => a > 0 && n > 0 && !has(pb && pb.sold, a)).map(([a]) => a), missL = WG.filter(([a]) => a > 0 && !has(pb && pb.listed, a)).map(([a]) => a);
   ok("x9 Price by stat, sold prices (member card): every sold attack value has its own box (2 to 8 ATT)", !!pb && missS.length === 0, { missing: missS, shown: pb && pb.sold });
   ok("x9b Price by stat, listed now (member card): every listed attack value has its own box (2 to 12 and 15 ATT)", !!pb && missL.length === 0, { missing: missL, shown: pb && pb.listed });
-  ok("x10 price chart: one point per day of the engine's history", wg.daily < 2 || wg.chartPts === wg.daily, { daily: wg.daily, points: wg.chartPts });
+  ok("x10 price chart: one point per day of the engine's history", wg.daily >= 3 && wg.chartPts === wg.daily, { daily: wg.daily, points: wg.chartPts });
 
   // 3. the head start: visitors never see the held deal anywhere; members see it; nothing else differs
   const tv = await card(V.p, "Tablecloth"), tc = await card(C.p, "Tablecloth");

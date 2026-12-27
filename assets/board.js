@@ -890,7 +890,7 @@
         else if (n < 4) setTimeout(function () { getAbbr(n + 1); }, 1500 * (n + 1));
       });
     })(0);
-    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) afterPress(redraw); } }).catch(function () {});
+    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) afterPress(ownRedraw); } }).catch(function () {});
     // items no source has an icon for (i/missing.json, tools/iconmirror.py): never asked for, so no failed requests
     var noIcon = fetch("/i/missing.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) (Array.isArray(j) ? j : Object.keys(j)).forEach(function (i) { NOICON[i] = 1; }); }).catch(function () {});
     // the weekly refreshed list lives with the price data; the copy next to the page is the fallback
@@ -971,7 +971,10 @@
     var tier = "";
     ql = ql.replace(/(^|[^0-9])(100|60|10)\s*%/, function (m, a, n) { tier = TIERPCT[n]; return a + " "; });
     if (!tier) { var bm = /(^|\s)(100|60|10)(\s|$)/.exec(ql); if (bm && ql.replace(bm[0], " ").trim()) { tier = TIERPCT[bm[2]]; ql = ql.replace(bm[0], " "); } }
-    var cs = /\bchaos\b/.test(ql); if (cs) { tier = "chaos"; ql = ql.replace(/\bchaos\b/, " "); }
+    // "chaos" is a scroll's kind, unless it is part of an item's own name (Blue Chaos Robe): a link or a search for the
+    // four Chaos Robes opened Blue Sauna Robe (Dec 22 2026)
+    var cw = ql.split(/[^a-z0-9]+/).filter(Boolean), cs = cw.indexOf("chaos") >= 0 && !(cw.length > 1 && searchIndex().some(function (e) { return !e.tier && e.w.indexOf("chaos") >= 0 && cw.every(function (t) { return e.w.some(function (w) { return w.indexOf(t) === 0; }); }); }));
+    if (cs) { tier = "chaos"; ql = ql.replace(/\bchaos\b/, " "); }
     ql = ql.replace(/\s+/g, " ").trim();
     var nq = nrm(ql), toks = ql.split(/[^a-z0-9]+/).filter(Boolean);
     var to = nq && ABBR[nq] ? ABBR[nq].toLowerCase() : "";
@@ -1151,7 +1154,7 @@
     });
     return { at: now, world: WORLD, items: out };
   };
-  window.fmQA = { statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
+  window.fmQA = { search: function (q, k) { return searchItems(q, k); }, statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
   // the server runs this same page and publishes the tidied spelling of every raw name it saw; seeded here, the
   // first build only has to tidy names that are new since
   // only for the same item list: a name worked out before the list knew its item (a new patch's Snowman Cape) is worked
@@ -2815,7 +2818,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!force && Date.now() - GONE_AT < 60e3) return; GONE_AT = Date.now();
     fetch(ACCT + "/public/gone").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.items) return; var sig = JSON.stringify(j); if (sig === JSON.stringify(GONE)) return;
-      GONE = j; if (D) { applyMarks(D); DIRTY = true; afterPress(redraw); }
+      GONE = j; if (D) { applyMarks(D); DIRTY = true; afterPress(ownRedraw); }
     }).catch(function () {});
   }
   // your marks: seller|item|price[|copy] -> when you reported it, or minus the time you took the report back
@@ -2824,7 +2827,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     try { localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
   }
   // another tab of this browser reported or undid one
-  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; afterPress(redraw); } });
+  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; afterPress(ownRedraw); } });
   // a report on its way, or one that failed, by copy: the list is redrawn on every live update, so the button can't hold it
   var B1H = null, REPS = {}, SHOWMINE = false, DOCKT = 0;
   // how many identical copies in that shop you say are sold: the server keeps that one number per player
@@ -3167,9 +3170,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     w.appendChild(t); td.appendChild(w); return td;
   }
 
-  var priceIO = null;
+  var priceIO = null, BESIDE = false, BESIDES = 0, BUILDING = 0, PRESSES = 0;   // BUILDING: the turn of buildBeside on its way (0: none), PRESSES: how many times anything was pressed
+  ["pointerdown", "click"].forEach(function (t) { document.addEventListener(t, function () { PRESSES++; }, true); });
   function renderPrices() {
-    if (D && D.list.length) { mark("rows"); if (!D.preview) mark("live"); }
     var basel = visible(); renderChips(basel);
     var shown = basel.filter(function (i) { return inCat(i) && (!state.wonly || WATCH[i.item]); }); MATCH = shown.length;
     // equips show (and sort by) the price of their busiest grade once it has 3+ sales; the rest keep the typical
@@ -3191,11 +3194,19 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (k === "chg" || k === "trend") { var ax = x === -9, bx = y === -9; if (ax !== bx) return ax ? 1 : -1; }   // rows with no data sit last either way
       return dir * (x - y) || b.n - a.n || a.item.localeCompare(b.item);
     });
+    // a redraw nobody asked for (BESIDE) builds its rows a few at a time and only then puts them in place of the old ones
+    var tb = $("rows"), tbl = tb.parentNode, kept = keepRows, gen = 0, upto = Math.max(PAGE, keepRows, BACKAT ? BACKAT.n : 0), countLine = D.list.length ? "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items" : "";
+    var beside = BESIDE && !BACKAT && shown.length > 0 && !document.hidden && !!tb.querySelector("tr[data-item]");
+    function place(made) {
+    if (D && D.list.length) { mark("rows"); if (!D.preview) mark("live"); }
     // a redraw (prices update every 20 seconds) puts the keyboard back on the row, star or button it was on
     var foc = document.activeElement, fr = foc && foc.closest ? foc.closest("#rows > tr, .rowg > tr") : null, fk = fr ? [fr.dataset.item || "", foc === fr ? "" : foc.classList.contains("star") ? ".star" : "button"] : null;
-    var tb = $("rows"), tbl = tb.parentNode; tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
+    tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
     if (priceIO) priceIO.disconnect();
-    var upto = tb.__upto = Math.max(PAGE, keepRows, BACKAT ? BACKAT.n : 0), countLine = D.list.length ? "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items" : "";
+    gen = tb.__gen = (tb.__gen || 0) + 1; tb.__upto = upto;   // from here on this list's rows count, the one before gets no more
+    addRows(0, upto, false, made); if (tb.firstChild && tb.firstChild.dataset.item) tb.firstChild.tabIndex = 0;
+    if (fk) { var fn = [].filter.call(document.querySelectorAll("#rows > tr, .rowg > tr"), function (e) { return (e.dataset.item || "") === fk[0]; })[0]; if (fn && fk[1]) fn = fn.querySelector(fk[1]); if (fn) fn.focus({ preventScroll: true }); }
+    }
     function row(i) {
       var tr = el("tr"); if (i.n < MIN) tr.className = "thin"; if (state.sel === i.item) tr.classList.add("sel");
       tr.tabIndex = -1; tr.dataset.item = i.item;   // one Tab stop for the whole list: arrow keys go through it (assets/front.js)
@@ -3224,7 +3235,6 @@ function holdNote(seen, post, bits, t, open, rec) {
     // Rows that arrive while scrolling are built a few to a frame, off the page, then put on it together (Dec 22 2026).
     // Building and adding 80 at once held a slow phone for 230 ms (speed plan, Nov 28 2026); adding 16 a frame made the
     // browser lay out and paint the whole table five frames in a row. Someone already at the end gets them faster.
-    var gen = tb.__gen = (tb.__gen || 0) + 1;
     function addRows(a, b, chunked, made) {
       if (tb.__gen !== gen) return; b = Math.min(b, shown.length);
       var frag = made || document.createDocumentFragment(), n = a + frag.childNodes.length, n0 = n, t0 = performance.now(), old = tbl.querySelector(".more-row"), ms = old && old.getBoundingClientRect().top < innerHeight ? 30 : 3;
@@ -3263,13 +3273,30 @@ function holdNote(seen, post, bits, t, open, rec) {
         }
       }
     }
-    addRows(0, upto); if (tb.firstChild && tb.firstChild.dataset.item) tb.firstChild.tabIndex = 0;
-    if (fk) { var fn = [].filter.call(document.querySelectorAll("#rows > tr, .rowg > tr"), function (e) { return (e.dataset.item || "") === fk[0]; })[0]; if (fn && fk[1]) fn = fn.querySelector(fk[1]); if (fn) fn.focus({ preventScroll: true }); }
+    // Building 80 rows at once held a phone each time new scans came in, and a tap in that moment waited (Dec 27 2026).
+    // The old list stands and works until all new rows are ready: it also goes on growing. Any other
+    // redraw takes this one's place; after a press (a star, an item opened) or when the old list has grown it starts over, so
+    // a row never comes back as it was before the press and the list never gets shorter. Nothing is swapped under a finger.
+    function buildBeside() {
+      var frag = document.createDocumentFragment(), n = Math.min(upto, shown.length), d = D, was = shownRows(), at = PRESSES + "|" + state.sel, turn = BUILDING = ++BESIDES;
+      (function step() {
+        if (BUILDING !== turn) return;   // drawn anew meanwhile, or a newer redraw is on its way
+        if (D !== d) { BUILDING = 0; return; }   // these rows are of a board that is gone
+        if (document.documentElement.classList.contains("fm-scrolling")) { setTimeout(step, 250); return; }
+        if (at !== PRESSES + "|" + state.sel || shownRows() !== was) { BUILDING = 0; quietRender(); return; }
+        if (frag.childNodes.length < n) { for (var end = performance.now() + 20; frag.childNodes.length < n && performance.now() < end;) frag.appendChild(row(shown[frag.childNodes.length])); setTimeout(step, 0); return; }
+        if (pressed() || tb.__at != null || tb.__next) { setTimeout(step, 40); return; }
+        BUILDING = 0; place(frag); after(); tint();
+      })();
+    }
+    if (beside) { buildBeside(); return; }
+    var cut = BUILDING; BUILDING = 0; place(); after(); if (cut) tint();   // it took the place of one that was still being built
+    function after() {
     $("empty").hidden = shown.length > 0;
     // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
     var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); var eqOff = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); });
       // never put in above someone who is reading further down: it would push the row under their eyes away. The next redraw at the top brings it
-      if (eqOff || !eqn.hidden || !keepRows || tb.getBoundingClientRect().top > 0) eqn.hidden = eqOff; }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
+      if (eqOff || !eqn.hidden || !kept || tb.getBoundingClientRect().top > 0) eqn.hidden = eqOff; }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
     if (!shown.length && hasQ) {
       var qh = searchItems(boardQ(), 3);
       if (qh.length && !qh[0].it) {
@@ -3285,6 +3312,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!shown.length) $("count").textContent = countLine;
     fitBoard();
     document.querySelectorAll("#prices-view thead [data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === state.sortK) th.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
+    }
   }
 
   // ---------- positions and watchlist
@@ -3967,7 +3995,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       Object.keys(BASEMAP).forEach(function (k) { if (j.metaInfo[k] != null) b[BASEMAP[k]] = j.metaInfo[k]; });
       b.cash = !!j.metaInfo.cash; b.job = j.metaInfo.reqJob || 0; b.sub = j.typeInfo ? j.typeInfo.subCategory : "";
       BASE[name] = b;
-      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; afterPress(redraw); }      // rolls can be worked out now; the list keeps the rows already scrolled in
+      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; afterPress(ownRedraw); }      // rolls can be worked out now; the list keeps the rows already scrolled in
       else if (state.sel === name) afterPress(function () { if (state.sel === name) renderItem(); });
       if (hovName === name) showHov(name);
       var gi = GTIP_ON && TIPL && TIPL.get(GTIP_ON); if (gi && gi.n === name) { var t = $("gtip"); t.textContent = ""; t.appendChild(gameTip(gi.l, gi.n)); }
@@ -4570,7 +4598,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (n !== QR_N) return;
       var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : pressed() ? 40 : QR_HOLD - Date.now();
       if (wait > 0) { QR_T = setTimeout(go, wait); return; }
-      QR_T = 0; if (!D) return; redraw(); tint();
+      QR_T = 0; if (!D) return; ownRedraw(); if (!BUILDING) tint();
     };
     QR_T = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go(); }, 0);
   }
@@ -4594,6 +4622,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // never while the page is being scrolled: one item's ladder can take 150 ms on a slow phone, and the redraw at the
     // end rebuilds the whole table (speed plan, Nov 28 2026)
     if (document.documentElement.classList.contains("fm-scrolling")) { LADQ_T = setTimeout(ladRun, 250); return; }
+    if (BUILDING) { LADQ_T = setTimeout(ladRun, 20); return; }   // the rows on their way go first
     var end = performance.now() + 12, moved = false;
     while (LADQ.length && performance.now() < end) {
       var i = LADQ[0], here = D && D.byName && D.byName[i.item] === i;
@@ -7824,7 +7853,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!ALTW) { saveLS("fm-summary", sm); SUMUB = null; }
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
       var pv = previewFrom(sm); if (!pv) return;
-      D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; redraw(); mark("pv");
+      D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; ownRedraw(); mark("pv");
     }).catch(function () {});
   }
   // how many item rows the price table shows now (not the "Loading more" row), so a refresh keeps the reader's place
@@ -7834,6 +7863,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   // drawn again because something changed, not because the reader asked for another list: the rows they loaded stay.
   // Every redraw that comes by itself (newer prices, a listing marked sold, ranks) goes through here
   function redraw() { keepRows = shownRows(); render(); keepRows = 0; }
+  // the same when no reader asked for it: the page is never held for it (buildBeside)
+  function ownRedraw() { BESIDE = true; try { redraw(); } finally { BESIDE = false; keepRows = 0; } }
   function hasRaw() { return scans.length > base.length; }
   function render(rebuild) {
     if (ENGINE) return;   // the engine only builds; the page draws
@@ -8612,6 +8643,16 @@ function holdNote(seen, post, bits, t, open, rec) {
     d.addEventListener("click", function (e) { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
   });
   window.addEventListener("focus", function () { clearInterval(titleTimer); document.title = baseTitle; });
+  // The item a link names (Dec 22 2026). Until the game's item list has arrived, the board leaves rarely seen names out of
+  // its search, and a link to one of them opened the nearest other name: Red Candle opened Red Potion on a slow phone.
+  // So: that very item when it is known, "wait" while the item list is still on its way (15 seconds at most), else "".
+  function linkItem(name, tries) {
+    var x = String(name).trim(), k = x.toLowerCase(), i;
+    if (D.byName && D.byName[x]) return { n: x };
+    for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === k) return { n: D.list[i].item };
+    if (DB[k]) return { n: DB[k][0] };
+    return !DBN && tries < 60 ? "wait" : "";
+  }
   // the menu's search on every other page lands here as /?q=...: fill the search and open the best match
   (function qParam() {
     var q = "", sel = "", pr = 0, sold = false;
@@ -8648,9 +8689,14 @@ function holdNote(seen, post, bits, t, open, rec) {
     var tries = 0, t = setInterval(function () {
       if (++tries > 120) return clearInterval(t);
       if (!D || !D.list || !D.list.length) return;
+      var box = document.getElementById("q"), named = linkItem(q, tries);
+      if (named === "wait") { if (cardOpen() || (box && box.value && document.activeElement === box)) clearInterval(t); return; }   // the visitor went on by themselves
       clearInterval(t);
-      var box = document.getElementById("q"); if (box) box.value = q;
-      var hits = searchItems(q, 8);
+      if (box) box.value = q;
+      var hits = named ? [{ n: named.n, score: 1000, it: D.byName[named.n] || null }] : searchItems(q, 8);
+      // a link to one listing never opens a different item: with no such name here, the search shows what is close. Only a
+      // name our bot had to cut (it cuts at 64 letters) may be the start of a longer one
+      if (!named && (sel || lcode)) { var lq = nrm(q); hits = hits.filter(function (h) { var hn = nrm(h.n); return hn === lq || q.length >= 64 && hn.indexOf(lq) === 0; }); }
       if (hits.length) {
         if (hits.length === 1 || hits[0].score - (hits[1] ? hits[1].score : 0) >= 100 || hits[0].it) {
           // a link straight to one item (a Discord deal or sale): open its card, leave the search closed, and show
@@ -8674,16 +8720,20 @@ function holdNote(seen, post, bits, t, open, rec) {
   // truly gone says it's gone. An old link with no world looks in the other world before saying either.
   var LHL = null, LHL_MS = 6500;
   function linkOn(i, sold) { return LHL && LHL.n === i.item && !!LHL.sold === !!sold; }
+  // a post's price can be rounded, so a price very near it counts too, but never beside a listing at exactly that price
+  function linkExact(x) { return x.u === LHL.p || Math.round(x.u) === LHL.p || x.p === LHL.p || x.q > 1 && Math.round(x.p / x.q) === LHL.p; }
   function linkHit(x) {
     if (!LHL || !LHL.s || String(x.s || "").toLowerCase() !== LHL.s) return false;
     if (!LHL.p) return true;
+    if (LHL.exact) return linkExact(x);
     var tol = function (v) { return v > 0 && Math.abs(v - LHL.p) <= Math.max(1, LHL.p * 0.002); };
     return tol(x.u) || tol(x.p) || tol(x.q > 1 ? x.p / x.q : 0);
   }
   function linkFirst(i, rows, sold) {
     if (!linkOn(i, sold)) return rows;
+    if (LHL.p && !LHL.exact) LHL.exact = rows.some(function (x) { return linkHit(x) && linkExact(x); });
     var hit = rows.filter(linkHit);
-    LHL.found = LHL.found || hit.length > 0;
+    LHL.found = LHL.found || hit.length > 0; LHL.many = hit.length;
     return hit.length ? hit.concat(rows.filter(function (x) { return hit.indexOf(x) < 0; })) : rows;
   }
   function linkMark(i, x, li, sold) {
@@ -8692,10 +8742,35 @@ function holdNote(seen, post, bits, t, open, rec) {
     // 6.5 s, often before a phone had finished opening the link). It pulses twice, then holds, labelled "From Discord"
     var age = Date.now() - LHL.at;
     LHL.marked = true;
-    li.classList.add("linkhit"); li.style.animationDelay = (-Math.min(age, 4000) / 1000).toFixed(2) + "s";
-    if (!LHL.scrolled) { LHL.scrolled = true; setTimeout(function () { try { li.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" }); } catch (e) {} }, 60); }
+    li.classList.add("linkhit"); if (LHL.many > 1) li.classList.add("linkmaybe"); li.style.animationDelay = (-Math.min(age, 4000) / 1000).toFixed(2) + "s";
+    if (!LHL.scrolled) { LHL.scrolled = true; LINKMOVED = Date.now(); setTimeout(function () { try { li.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" }); } catch (e) {} }, 60); }
+    linkHold();
+    if (!LHL.ro && window.ResizeObserver) { LHL.ro = true; var ro = new ResizeObserver(function () { var on = linkHolds(); LINKMOVED = Date.now(); if (on) linkHold(); else ro.disconnect(); }); ro.observe($("ip")); }   // the card grew or shrank
   }
+  // The equipment view is drawn above the list a moment later, and a redraw stops a scroll that is still moving: either
+  // could leave the linked listing far below the screen. So once the card has
+  // settled, a linked row that is off the screen is brought back, until the visitor touches anything, the page has been
+  // still for 20 seconds, or a minute has passed (a slow phone can take 20 seconds to draw the equipment view).
+  var LINKT = 0, LINKMOVED = 0;   // LINKMOVED: when this page last moved or grew by itself
+  function linkHolds() { var t = Date.now(); return !!(LHL && LHL.marked && !LHL.moved && t - LHL.at < 60000 && t - Math.max(LHL.at, LINKMOVED) < 20000); }
+  function linkHold() {
+    if (!linkHolds()) return;
+    clearTimeout(LINKT); LINKT = setTimeout(function () {
+      var r = LHL && !LHL.moved && document.querySelector("#side .li.linkhit"); if (!r) return;
+      var b = r.getBoundingClientRect(), m = r.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+      LHL.settled = true;
+      if (!m) { LINKMOVED = Date.now(); try { r.scrollIntoView({ block: "center" }); } catch (e) {} }
+    }, 700);
+  }
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (ev) { window.addEventListener(ev, function () { if (LHL) LHL.moved = true; }, { passive: true, capture: true }); });
+  // a screen reader, or a search in the page, scrolls without any of those: a scroll this page didn't cause is the visitor's
+  window.addEventListener("scroll", function () { if (LHL && LHL.settled && Date.now() - LINKMOVED > 1200) LHL.moved = true; }, { passive: true, capture: true });
   function linkNote(i, ls, rows, sold) {
+    if (linkOn(i, sold) && LHL.found && LHL.many > 1) {
+      // one seller, one price, more than one copy: the link can't tell them apart, so the page doesn't pretend to
+      var mn = el("div", "li dealgone linkmany"); mn.appendChild(el("small", null, LHL.many + (sold ? " sales" : " listings") + " fit this link: same seller" + (LHL.p ? ", same price" : "") + "." + (i.equip ? " Compare the stats with the Discord post." : "")));
+      ls.insertBefore(mn, ls.firstChild); return;
+    }
     if (!linkOn(i, sold) || !LHL.ready || LHL.found) return;
     var held = !sold && !DEALS_ON && (LHL.coded === "held" || (LHL.t && Date.now() / 1000 - LHL.t < 11 * 60));
     var note = el("div", "li dealgone"), sm = el("small"), who = oddName(i, LHL.seller) ? "That seller" : LHL.seller;
@@ -8796,14 +8871,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       var now = /item=([^&]+)/.exec(location.hash), nn = ""; try { nn = now ? decodeURIComponent(now[1]) : ""; } catch (e) {}
       if (nn !== name) { first = false; return clearInterval(t); }
       if (!D || !D.list || !D.list.length) return;
-      var hit = null, lk = name.toLowerCase();
-      for (var i = 0; i < D.list.length; i++) if (D.list[i].item === name) { hit = name; break; }
-      if (!hit && !DBN && tries < 40) return;   // the list of every known item usually follows the prices within seconds
+      // a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave Glowing Mushroom Spore
+      // and its prices). linkItem opens the item itself; only a name no list knows goes to the nearest match.
+      var named = linkItem(name, tries); if (named === "wait") return;
       clearInterval(t);
-      // a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave
-      // Glowing Mushroom Spore and its prices). It opens itself; only a name no list knows goes to the nearest match.
-      if (!hit) for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === lk) { hit = D.list[i].item; break; }
-      if (!hit && DB[lk]) hit = DB[lk][0];
+      var hit = named ? named.n : null;
       // Dec 22 2026: a name nobody knows opened the nearest item as if that had been asked for, or nothing at all.
       // The card now says it is the closest name; with nothing close, the name goes into the search, which says nothing matches.
       var near = false; if (!hit) { var h = searchItems(name, 1); if (h.length) { hit = h[0].n; near = true; } }
@@ -9083,10 +9155,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function poll() {
     loadGone();
-    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; afterPress(redraw); }
+    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; afterPress(ownRedraw); }
     getJSON("data/maintenance.json").then(function (m) { if (m && m.notices) { MAINT = m; renderMaint(); try { localStorage.setItem("fm-maint", JSON.stringify(m)); } catch (e) {} } });
     lifeLoad();
-    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; afterPress(redraw); } } });
+    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; afterPress(ownRedraw); } } });
     // Visitors on the server's finished board (the snap) never download the raw listings: they are 6 MB and
     // building the board from them froze phones for 10 seconds. The snap refreshes itself; club members, a
     // missing or stale snap, and anyone already on raw listings keep the old path.
@@ -9099,7 +9171,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       var changed = sig !== lastSig; lastSig = sig; scans = all;
       loadGame().then(function () {
-        if (changed) { DIRTY = true; afterPress(redraw); } else livePill();
+        if (changed) { DIRTY = true; afterPress(ownRedraw); } else livePill();
         armed = true; wArmed = true;
       });
     });
@@ -9164,7 +9236,7 @@ function holdNote(seen, post, bits, t, open, rec) {
           if (!d || !DEALS_ON || seq !== ENG.seq) return;   // a newer board came in while this one was unpacked
           d.engine = true; clearTimeout(ENG_WAIT); ENG_ON = true; mark("engine");
           D = d; MEMBER = true; $("gate").hidden = true; lastBuild = Date.now(); DIRTY = false; SIDX = null;
-          redraw();
+          ownRedraw();
         });
       } else if (m.type === "sell") { ENG_SELL = m.sell || {}; if (state.tab === "sell") loadGame().then(function () { render(); }); }
       else if (m.type === "denied") { engineStop(true); MEMBER = false; gateText(!!ME_ACCT); $("gate").hidden = false; }
@@ -9307,8 +9379,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
   // Where the browser can't keep the pick, the address carries it over the reload; the page takes "picked" out at once,
   // so a copied address is a plain link
+  var GOING = false;   // the page is on its way to another world
+  window.addEventListener("pageshow", function (e) { if (e.persisted) GOING = false; });
   function worldGo(w) {
-    try { localStorage.setItem("fm-world", w); } catch (e) {}
+    GOING = true; try { localStorage.setItem("fm-world", w); } catch (e) {}
     location.href = "/" + (savedWorld() !== w ? "?w=" + w.toLowerCase() + "&picked=1" : w === "Windia" ? "" : "?w=" + w.toLowerCase());
   }
   function worldBoard(w) {
@@ -9344,12 +9418,13 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function thinLine() { var c = navigator.connection; return !!(c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || ""))); }   // only some browsers say
   function switchWorld(w, visit) {
-    if (w === WORLD) return;
-    if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
+    // the world the page is in, pressed while another one is still on its way: the last press counts (Dec 27 2026)
+    if (w === WORLD) { if (GOING) worldGo(w); else if (WWAIT) { WSWITCH++; WWAIT = false; livePill(); } return; }
+    if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { GOING = true; location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
     var seq = ++WSWITCH; WBOARD[WORLD] = D;
     var apply = function (d) {
       if (seq !== WSWITCH) return; WWAIT = false;
-      if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
+      if (!d) { if (visit) { GOING = true; location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; } else worldGo(w); return; }
       var left = WORLD; WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); MKT.L = null; MKT.at = 0; megaClear(); lifeWorld(left);   // the player market is per world too
       if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
@@ -9431,6 +9506,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   function freshApply(docs) {
     if (!D || !D.snap || D.engine || hasRaw() || !Array.isArray(docs)) return 0;
     var now = Date.now(), touched = [], added = 0;
+    // an item's listings by price, sorted out once: every scanned row used to look through all listings of its item and
+    // write a key for each (Dec 27 2026)
+    var BYU = new Map();
+    function at(i, u) { var ls = i.buy || i.asks, e = BYU.get(i); if (!e || e.ls !== ls) { e = { ls: ls, u: new Map() }; ls.forEach(function (x) { var a = e.u.get(x.u); if (a) a.push(x); else e.u.set(x.u, [x]); }); BYU.set(i, e); } return e.u.get(u) || []; }
     // each world's board takes only its own fast rows: Windia's have no world label, Zenith's say Zenith (Nov 29 2026)
     docs.forEach(function (d) {
       if (!d || d.src !== "watcher-shop" || !Array.isArray(d.rows)) return;
@@ -9450,7 +9529,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (i.typ > 0 && u > i.typ * 1000) return;                                      // a placeholder price (111,111,111,111): the build hides these too
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
-        var same = null; (i.buy || i.asks).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
+        var same = null; at(i, u).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
         if (same) { if (t > same.t) { same.t = t; same.st = "up"; markOne(same); touched.push(i); } return; }   // seen in the shop again: still up, also after a report older than this scan
         if (!DEALS_ON && heldBy(i, { i: name, u: u, t: t, x: r.x || null, xt: r.xt || null, xj: r.xj || "", xn: r.xn || "" }, now)) return;           // the members' head start (a listing already here was public before)
         if (FRESH_KEYS[k]) return;
@@ -9571,7 +9650,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
     if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { lastUp(WORLD, d.snapAt); getBundle(); return; }   // stale copy: build it here instead
-    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); if (CARD) redraw(); else afterPress(redraw); mark("live");
+    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); if (CARD) redraw(); else afterPress(ownRedraw); if (!BUILDING) mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
     // the other world's board, fetched once this one is up and the page is quiet, so the switch is instant. A phone
