@@ -2,259 +2,263 @@
 "note": "sitemap pages other than item and world pages: [hash of the text without dates, the day it last changed]",
 "pages": {
 "https://maplefm.gg/bot/": [
-"d73c23c8b2d5",
+"da9d5cfb1efd",
 "2026-12-27"
 ],
 "https://maplefm.gg/builds/": [
-"43bcb5adce2f",
-"2026-12-22"
+"37e7796cfead",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/assassin/": [
-"e58552a77125",
-"2026-12-22"
+"4b84b5f65135",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/bowman/": [
-"5ab44aeafb5d",
-"2026-12-22"
+"042d77aa63d3",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/cleric-staff/": [
-"2c92ee15c1c2",
-"2026-12-22"
+"49bd2b7df7b1",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/cleric/": [
-"2719fc084e51",
-"2026-12-22"
+"92f08cc3ae9c",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/crossbowman/": [
-"686bba136712",
-"2026-12-22"
+"7f4895f2a7c9",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/fighter-axe-1h/": [
-"fc65a590fe52",
-"2026-12-22"
+"d8ec6182a6e0",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/fighter-axe/": [
-"1efaee387b41",
-"2026-12-22"
+"8c52c831eae4",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/fighter-sword-1h/": [
-"e31d3019b0a9",
-"2026-12-22"
+"3f6dca8652c1",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/fighter-sword/": [
-"8a9a237a57e6",
-"2026-12-22"
+"9be563813db9",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/fire-poison-staff/": [
-"09c75c72f299",
-"2026-12-22"
+"d15ca7a98dbc",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/fire-poison/": [
-"c33b7e64bc88",
-"2026-12-22"
+"decc7085075b",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/hunter/": [
-"43192e1d4b50",
-"2026-12-22"
+"0c2bddc2c7f5",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/ice-lightning-staff/": [
-"18c2b9ce83b1",
-"2026-12-22"
+"ab5e90db937a",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/ice-lightning/": [
-"9772fe252797",
-"2026-12-22"
+"d80e69d73ab8",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/magician/": [
-"f287833f26db",
-"2026-12-22"
+"6022824d31a3",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/page-blunt-1h/": [
-"a66057c5378a",
-"2026-12-22"
+"ba74d94544ca",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/page-blunt/": [
-"11298b1b9059",
-"2026-12-22"
+"2941b006196a",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/page-sword-1h/": [
-"93383e0af1fa",
-"2026-12-22"
+"dd50e70bfebf",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/page-sword/": [
-"d2499df2f0e1",
-"2026-12-22"
+"dec53c1d561f",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/pure-bandit/": [
-"1625c54086f7",
-"2026-12-22"
+"f0b4dc5b082d",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/sindit/": [
-"3f3dbe41381c",
-"2026-12-22"
+"ef14b8e3b5d2",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/spearman-polearm/": [
-"be95be6ed655",
-"2026-12-22"
+"6c7a027910b0",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/spearman-spear/": [
-"8dddd069fbed",
-"2026-12-22"
+"96cb8df7018a",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/str-bandit/": [
-"85627c98108f",
-"2026-12-22"
+"d62d30bc70dd",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/thief/": [
-"75253572c381",
-"2026-12-22"
+"5269289b5289",
+"2026-12-27"
 ],
 "https://maplefm.gg/builds/warrior/": [
-"0c03d050e681",
-"2026-12-22"
+"2b30eadcebc4",
+"2026-12-27"
 ],
 "https://maplefm.gg/contribute.html": [
-"cc81f55e92a5",
+"5c5a73331d29",
 "2026-12-27"
 ],
 "https://maplefm.gg/guides/": [
-"629d704b100c",
+"27b3dbcbcea1",
 "2026-12-27"
 ],
 "https://maplefm.gg/guides/make-mesos/": [
-"98998b52296b",
+"d34c443eab2b",
 "2026-12-27"
 ],
 "https://maplefm.gg/guides/price-an-item/": [
-"4372766d3dd7",
+"e630b6576a6c",
 "2026-12-27"
 ],
 "https://maplefm.gg/guides/read-the-board/": [
-"3cb5895b953a",
+"fb28c2b60f13",
 "2026-12-27"
 ],
 "https://maplefm.gg/guides/scan-and-earn/": [
-"78fbb5a1d8f9",
+"a36bf5c96b3b",
 "2026-12-27"
 ],
 "https://maplefm.gg/guides/what-sells-by-level/": [
-"6f601d27f1e3",
+"4fea378bbe71",
 "2026-12-27"
 ],
 "https://maplefm.gg/help/": [
-"621ea9b4da54",
+"b798ca224766",
 "2026-12-27"
 ],
 "https://maplefm.gg/how-it-works.html": [
-"903df222500a",
+"f792c120f377",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/": [
-"4a37f1c9900c",
+"98866c958e8c",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/cash-shop/": [
-"04a901eb7872",
+"f3573a449bf3",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/class/": [
-"fc69c0723887",
+"305fc806f17c",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/class/bowman/": [
-"421ac48f40b7",
+"03748c1fed41",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/class/magician/": [
-"12f4c9601450",
+"b97bcd62231c",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/class/thief/": [
-"91fda2c66a35",
+"77f4ad11578c",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/class/warrior/": [
-"9047a437f64a",
+"7fab47792ea5",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/equipment/": [
-"8e2c98ac4504",
+"a1a32695342c",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/etc/": [
-"379db4e557f7",
+"8c109355969a",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/potions/": [
-"19cdbac70270",
+"7c6f721971f4",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/scrolls/": [
-"cdc90be3fa35",
+"8b7eb66e6647",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/stars/": [
-"d7ef0b8c34d1",
+"efec5a7b8fc7",
 "2026-12-27"
 ],
 "https://maplefm.gg/items/weapons/": [
-"c810e92ee8ce",
+"9969a147d775",
 "2026-12-27"
 ],
 "https://maplefm.gg/map.html": [
-"9601acb7c9d6",
+"44b62650bd9c",
 "2026-12-27"
 ],
 "https://maplefm.gg/market.html": [
-"831a126b2648",
+"40335c9d692c",
 "2026-12-27"
 ],
 "https://maplefm.gg/quests.html": [
-"f09bde7a0412",
+"5e15c6657764",
 "2026-12-27"
 ],
 "https://maplefm.gg/quests/route/": [
-"7ac12b1e5007",
+"54a72d1def7d",
+"2026-12-27"
+],
+"https://maplefm.gg/ranks/": [
+"caa0b7978d65",
 "2026-12-27"
 ],
 "https://maplefm.gg/recap/": [
-"ff0e0d8a2466",
+"ccbec976a074",
 "2026-12-27"
 ],
 "https://maplefm.gg/report.html": [
-"3bda16a163b7",
+"23ac3578242c",
 "2026-12-27"
 ],
 "https://maplefm.gg/scan/": [
-"808246195906",
+"7d328c74770d",
 "2026-12-27"
 ],
 "https://maplefm.gg/scan/help.html": [
-"d7150263ec8b",
+"f15229e7f334",
 "2026-12-27"
 ],
 "https://maplefm.gg/shop.html": [
-"c542109b3de6",
+"89dff3910378",
 "2026-12-27"
 ],
 "https://maplefm.gg/shortcuts.html": [
-"cef3a7bfb8ff",
+"1517a0c3c3ee",
 "2026-12-27"
 ],
 "https://maplefm.gg/streamers.html": [
-"abc8499512bd",
+"3ce5d62a1ad5",
 "2026-12-27"
 ],
 "https://maplefm.gg/terms.html": [
-"7846b6d0a105",
+"ec6d641b426d",
 "2026-12-27"
 ],
 "https://maplefm.gg/windia/": [
-"4071f613ad9e",
+"e18cc00ca946",
 "2026-12-27"
 ],
 "https://maplefm.gg/zenith/": [
-"bcd7bdafc22e",
+"7bde8c7aed0a",
 "2026-12-27"
 ]
 }
