@@ -3,6 +3,7 @@
 //   - no page is wider than the screen, closed or open
 //   - open and held sideways, logo, search and menu share one row
 //   - the Top button never rests on a small button or box
+//   - a box being typed in stays clear of what lies at the bottom, and the bar about unsaved changes can be pressed at every width
 // Pages are served from this checkout. Nothing else is reached.
 //
 // Run: NODE_PATH=$(npm root -g) node tests/fold.cjs     ENGINE=webkit   ROOT=<checkout>
@@ -30,8 +31,9 @@ const PAGES = ["/quests/route/", "/quests.html", "/monsters/", "/how-it-works.ht
     const p = await open(u, CLOSED);
     ok(u + " fits the closed screen", (await over(p)) <= 1, await over(p));
     await p.evaluate(() => scrollTo({ top: Math.min(3000, (document.documentElement.scrollHeight - innerHeight) * .5), behavior: "instant" })); await p.waitForTimeout(600);
-    // the first words in the middle of the screen, named by the element itself
-    await p.evaluate(() => { for (let y = 130; y < innerHeight - 120; y += 8) { const e = document.elementFromPoint(innerWidth / 2, y); if (e && !e.closest(".sitenav,.sn-top") && (e.textContent || "").trim() && e.getBoundingClientRect().height < 160) { window.__e = e; return; } } });
+    // the first words in the upper half of the screen, named by the element itself: further down they need not fit on a turned
+    // phone, which is only 368 high. Under a long paragraph there may be none, then the page moves on a little
+    for (let i = 0; i < 12 && !(await p.evaluate(() => { for (let y = 130; y < 300; y += 8) { const e = document.elementFromPoint(innerWidth / 2, y); if (e && !e.closest(".sitenav,.sn-top") && (e.textContent || "").trim() && e.getBoundingClientRect().height < 160) { window.__e = e; return true; } } })); i++) { await p.evaluate(() => scrollBy({ top: 40, behavior: "instant" })); await p.waitForTimeout(600); }
     for (const [name, steps] of [["opened", [WIDE, OPEN]], ["turned while open", [WIDE]], ["closed again", [CLOSED]], ["turned while closed", [TURNED]]]) {
       for (const s of steps) { await p.setViewportSize(s); await p.waitForTimeout(s === OPEN || steps.length === 1 ? 1700 : 500); }
       const r = await p.evaluate(() => { const q = window.__e && window.__e.getBoundingClientRect(); return q && { top: Math.round(q.top), bottom: Math.round(q.bottom), h: innerHeight }; });
@@ -53,6 +55,33 @@ const PAGES = ["/quests/route/", "/quests.html", "/monsters/", "/how-it-works.ht
       ok("typing in a box, " + t + ": the text stays and the box is in sight", r.v === "30" && r.top > 0 && r.top < r.h - 40, r);
     }
     await p.context().close();
+  }
+  for (const tall of [90, 140]) {   // the box being typed in stays clear of what lies at the bottom, however short the screen gets
+    const p = await open("/quests.html", CLOSED), q = p.locator("input:not(.sitenav input):not([type=checkbox]):not([type=radio])").locator("visible=true").last();
+    await p.evaluate((h) => { const e = document.createElement("div"); e.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#7a1c10;height:" + h + "px"; document.body.append(e); }, tall);
+    await q.evaluate((e) => scrollBy({ top: e.getBoundingClientRect().top - 300, behavior: "instant" })); await q.tap(); await q.pressSequentially("30"); await q.evaluate((e) => { window.__q = e; }); await p.waitForTimeout(500);
+    for (const z of [TURNED, { width: 568, height: 320 }, CLOSED, OPEN]) {
+      await p.setViewportSize(z); await p.waitForTimeout(1500);
+      const r = await p.evaluate(() => { const e = window.__q, q = e.getBoundingClientRect(); return { free: [.2, .8].every((f) => e.contains(document.elementFromPoint(q.left + 8, q.top + q.height * f))), top: Math.round(q.top), bottom: Math.round(q.bottom), h: innerHeight }; });
+      ok("typing above a bar of " + tall + " at " + z.width + " x " + z.height + ": the box is free", r.free, r);
+    }
+    await p.context().close();
+  }
+  { // the bar about unsaved changes is measured again when its words take another number of lines
+    const p = await open("/", CLOSED), wrong = [];
+    await p.evaluate(() => { const b = document.getElementById("savebar"); b.hidden = false; b.innerHTML = '<p><b>Not saved to your account yet</b><span>Changes to your trades are kept in this browser. We keep trying. Waiting since 1:28 AM.</span></p><button class="sbtn">Try again</button><button class="sbx">x</button>'; });
+    for (const w of [393, 594, 320, 669, 382]) { await p.setViewportSize({ width: w, height: 640 }); await p.waitForTimeout(300); const r = await p.evaluate(() => [document.getElementById("savebar").offsetHeight, parseFloat(document.documentElement.style.getPropertyValue("--savebar"))]); if (!(Math.abs(r[0] - r[1]) <= 1)) wrong.push([w, ...r]); }
+    ok("the page knows the height of the bar about unsaved changes after every turn", !wrong.length, wrong); await p.context().close();
+  }
+  { // the bar about unsaved changes: its button and its x can both be pressed, on every phone width
+    const p = await open("/", CLOSED), wrong = [];
+    for (const w of [320, 360, 382, 393, 412, 430, 480, 540, 594, 669, 700]) {
+      await p.setViewportSize({ width: w, height: w > 500 && w < 669 ? 368 : 640 });
+      const r = await p.evaluate(() => { const b = document.getElementById("savebar"), says = [["Not saved", "Your change is kept on this device."], ["Not saved to your account yet", "Changes to your trades are kept in this browser. We keep trying. Waiting since 1:28 AM."]], hit = (s) => { const e = b.querySelector(s), q = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)); };
+        b.hidden = false; return says.every(([t, u]) => { b.innerHTML = "<p><b>" + t + "</b><span>" + u + '</span></p><button class="sbtn">Try again</button><button class="sbx">x</button>'; const q = b.querySelector("p"); return hit(".sbtn") && hit(".sbx") && q.scrollWidth <= q.clientWidth + 1; }); });
+      if (!r) wrong.push(w);
+    }
+    ok("the bar about unsaved changes: button and x are free and the words whole at 11 widths", !wrong.length, wrong); await p.context().close();
   }
   if (!fs.readFileSync(path.join(ROOT, "assets/navback.js"), "utf8").includes("small.matches ||")) { // not where phones have the bar along the bottom, which holds Top itself. The Top button against a small button placed under it, and against a whole row
     const p = await open("/terms.html", CLOSED); await p.evaluate(() => scrollTo({ top: 2500, behavior: "instant" })); await p.waitForTimeout(600);

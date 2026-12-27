@@ -331,7 +331,7 @@ jobs:
       - name: New listings since a time are streamed, only what changed
         run: node tests/live-delta-worker.mjs
       - name: One player, one rank row
-        run: python3 tests/ranks-fold.py
+        run: python3 tests/ranks-fold.py && python3 tests/ranks-names.py && python3 tests/lifetime-once.py && node tests/ranks-pictures.cjs
       - name: Inbox state kept one file per scanner
         run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-both.py && python3 tests/inbox-relisted.py --faults && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
       - name: "Every scan upload is kept with its real times, or counted with the reason it was not"
@@ -490,7 +490,7 @@ jobs:
       - name: Training map simulator checks (hand-made maps with known answers)
         run: node tests/trainsim-check.cjs && node tests/trainruns.cjs
       - name: Mega Deals repeat rules (one post per seller and item a day, a cap per item)
-        run: python3 tests/deals-repeat.py
+        run: python3 tests/deals-repeat.py && python3 tests/deal-resale.py
       # Nov 25: megaphones and smegas read off streams: found by colour, read once, counted once, asks only
       - name: Megaphones (stream reader, Discord, pulse, inbox, the board on a made-up market)
         run: python3 tests/megaphones.py --board
@@ -625,6 +625,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-b1.cjs
+      - name: A seller's name that wasn't read for certain is said nowhere
+        env:
+          FIXTURE: market-a
+        run: node tests/unsure-names.cjs
       - name: Every item card has Watch, Sell list and Log a trade, and equipment Stat alert
         env:
           FIXTURE: market-a
@@ -642,6 +646,28 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/price-parse.cjs assets/board.js && node tests/price-same.cjs
+      - name: The prices someone loaded with "Show more prices" stay, and Back from another page finds the same place
+        env:
+          FIXTURE: market-a
+        run: node tests/show-more-prices.cjs
+      - name: Signing out also clears what the page showed to a member
+        env:
+          FIXTURE: market-a
+        run: |
+          ONLY=front,own,two node tests/sign-out-clears.cjs desk Windia & P=$!
+          VIEWS=tab-prices,tab-mega ONLY=views,loading node tests/sign-out-clears.cjs phone Zenith; Z=$?
+          wait $P && [ $Z = 0 ]
+      - name: A press counts even when new prices, or the answer to the last one, come before the button is let go
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/press-kept.cjs phone & P=$!
+          node tests/press-kept.cjs desk; D=$?
+          wait $P && [ $D = 0 ]
+      - name: The equipment card's shop list has Report sold, the shop's map, recent sales, side by side and the stream link
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-card-shops.cjs phone,desk
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a

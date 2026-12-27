@@ -99,7 +99,7 @@ def foot_html():
 NAV_CSS = '<link rel="stylesheet" href="/assets/nav.css?v=14">'
 PAGES = {"index.html": ("prices", True), "market.html": ("market", False), "shop.html": ("market", False), "map.html": ("training", False), "quests.html": ("quests", False), "contribute.html": ("earn", False),
          "report.html": ("prices", False), "streamers.html": ("earn", False), "how-it-works.html": ("prices", False), "shortcuts.html": ("prices", False),
-         "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False), "quests/route/index.html": ("qroute", False), "help/index.html": ("help", False)}
+         "terms.html": ("", False), "404.html": ("", False), "bot/index.html": ("prices", False), "scan/index.html": ("earn", False), "scan/help.html": ("earn", False), "quests/route/index.html": ("qroute", False), "help/index.html": ("help", False)}
 # the help pages say where they sit, like every built page: Prices › How prices work. Width matches each page's column.
 CRUMBS = {"how-it-works.html": ([("Prices", "/"), ("How prices work", "")], 720), "streamers.html": ([("Earn by scanning", "/contribute.html"), ("For streamers", "")], 720),
           "shortcuts.html": ([("Prices", "/"), ("Shortcuts", "")], 892), "terms.html": ([("Club FM", "/"), ("Terms of use", "")], 792),
@@ -110,6 +110,19 @@ CRUMBS = {"how-it-works.html": ([("Prices", "/"), ("How prices work", "")], 720)
 def crumbs_html(cr, width):
     parts = [f'<a href="{u}">{n}</a>' for n, u in cr[:-1]] + [f'<span aria-current="page">{cr[-1][0]}</span>']
     return f'<nav class="crumbs" aria-label="You are here" style="max-width:{width}px;margin:0 auto 10px;padding:0 16px;box-sizing:border-box">' + ' <i>›</i> '.join(parts) + '</nav>'
+
+# built pages no daily run writes again: the build guides (builds/tools) and the recaps of past weeks. As in the page
+# builders, a single guide has its way back and no row of places. They get the menu and the footer here
+KEPT = [("builds", "guides"), ("recap", "prices")]
+
+
+def restamp(s, active, sub_row):
+    s = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html(active, sub_row=sub_row), s, count=1, flags=re.S)
+    own = '<script src="/assets/sitesearch.js?v=2" defer></script>'; a, b = s.split("<!--/nav-->", 1)      # four recaps load the search's script beside the menu, which brings it now
+    if own in a: s = a + "<!--/nav-->" + b.replace(own, "")
+    s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)
+    return re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=14", s)
+
 
 if __name__ == "__main__":
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -125,3 +138,11 @@ if __name__ == "__main__":
         if "/assets/nav.css" not in s: s = s.replace("</head>", NAV_CSS + "</head>", 1)
         s = re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=14", s)
         open(p, "w", encoding="utf-8").write(s); print("nav", f)
+    n = 0
+    for top, act in KEPT:
+        for d, _, files in os.walk(os.path.join(root, top)):
+            if "index.html" not in files or d == os.path.join(root, "recap"): continue       # the newest recap is the daily run's
+            p = os.path.join(d, "index.html"); s = open(p, encoding="utf-8").read()
+            if "<!--nav-->" not in s: continue
+            open(p, "w", encoding="utf-8").write(restamp(s, act, d == os.path.join(root, top))); n += 1
+    print("nav", n, "build guides and past recaps")

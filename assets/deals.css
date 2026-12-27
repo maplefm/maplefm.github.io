@@ -131,6 +131,7 @@
 @media (hover: hover) { .dls tbody tr[data-item]:hover { background: var(--panel2); } }
 @media (prefers-reduced-motion: reduce) { .dl-x svg { transition: none; } }
 /* fees are unknown until confirmed: the words sit beside every figure */
+.dl-tw .c-ret .dl-f1, .dl-sm .dl-tw .c-ret .dl-rw { display: block; } .dl-sm .dl-tw .c-ret .dl-f1 { display: none; } .dls .dl-t tr.dl-tw[data-item] td.c-off { white-space: normal; }   /* no room beside a long price: two short lines each */
 .dl-fw { white-space: nowrap; } .dl-w3 .dl-fw { display: none; } .dl-w3 thead .c-net small, .dl-w3 thead .c-ret small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 
 @media (max-width: 280px) { .dl-w1 .dl-info { flex-basis: 100%; } }

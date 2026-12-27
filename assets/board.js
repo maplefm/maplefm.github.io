@@ -135,6 +135,8 @@
   var live = {}, scans = base.slice(), D = null;
   var BUYSORT = "price";   // every card opens on Where to buy, cheapest shop first (since Dec 22 2026; most recently seen first before that)
   var state = { tab: "prices", cat: "All", sub: "", sortK: "vol", sortDir: -1, sel: null, chart: "time", list: "buy", actDays: 7 };
+  var BACKAT = null; try { BACKAT = JSON.parse(sessionStorage.getItem("fm-board-at") || "null"); if (!BACKAT || !(BACKAT.n > 0) || BACKAT.h !== location.hash || BACKAT.w !== WORLD || performance.getEntriesByType("navigation")[0].type !== "back_forward") BACKAT = null; } catch (e) { BACKAT = null; }
+  if (BACKAT) { state.cat = BACKAT.c || "All"; state.sub = BACKAT.u || ""; state.sortK = BACKAT.k || "vol"; state.sortDir = BACKAT.d === 1 ? 1 : -1; }
   // Names the watcher already knows, plus full Classic names that shop windows cut short.
   var KNOWN = ["Adamantium Ore","Amethyst Ore","Angel Halo","Angel Wand","Animal Fur Bundle","Aquamarine","Aquamarine Ore","Arrows for Bows","Arrows for Crossbows","Baby Angel Wings","Battle Axe","Beetle Long Sleeve","Beige Nitty","Beige Plain Robe","Beret","Black Bandana","Black Cat Beanie","Black Enamel Shoes","Black Kitty","Black Knucklevest Pants","Black Pig","Black Sneak Pants","Black Sunglasses","Blue Bucket Hat","Blue Cap","Blue Guise","Blue Hawkeye","Blue Headband","Blue Jewelry Boots","Blue Lappy Boots","Blue Mushroom Cap","Blue Pao","Blue Qi Pao","Blue Qi Pao Pants","Blue Snail Shell","Blue Training Shirt","Blue Watch","Blue Wizardry Hat","Blue Woodsman Boots","Bronze Aroa Boots","Bronze Helmet","Bronze Ingot","Bronze Koif","Bronze Ore","Brown Bamboo Hat","Brown Doloress Robe","Brown Hard Leather Boots","Brown Kitty","Brown Lamelle","Brown Puppy","Bubbling's Huge Bubble","Bunny Earmuffs","Bunny Ears","Butterfly Skirt","Cake","Cape STR Scroll: Lesser","Cat Hat","Cat Suit","Charm of the Undead","Cherub's Bow","Chocolate Chat Ring","Chocolate Label Ring","Claw Attack Scroll: Intermediate","Composite Bow","Crossbow Attack Scroll: Intermediate","Cutlus","Dagger Attack Scroll: Intermediate","Dark Master Sergeant","Diamond Ore","Dollish Pink","Double Axe","Eagle Crow","Earring DEX Scroll: Intermediate","Earring INT Scroll: Intermediate","Earring LUK Scroll: Intermediate","Earring STR Scroll: Intermediate","Emerald Ore","Emerald Staff","Evil Eye Tail","Firewood","Fish Spear","Fork on a Stick","Fragment of Magic","Fruit Knife","Garnet","Garnet Ore","Gloves Magic Attack Scroll: Greater","Gold Kitty Slippers","Gold Ore","Green Armine Skirt","Green Bamboo Hat","Green Bennis Chainmail","Green Feather Hat","Green Mushroom Cap","Green Woodsman Boots","Grey Able Armor","Hardwood Wand","Hat Accuracy Scroll: Greater","Hat Accuracy Scroll: Intermediate","Hat Accuracy Scroll: Lesser","Heart Sunglasses","Holy Water","Horny Mushroom Cap","Ink-and-Wash Chat Ring","Ink-and-Wash Label Ring","Iron Ball","Iron Dagger","Iron Ingot","Iron Ore","Jr. Necki Skin","Kitty Chat Ring","Leaf","Leaf Earrings","Leather","Lemon","Lemona","Lined Hip-Hop Pants","Long Sword","Mace","Magic Potion","Meba","Meshcap","Metal Axe","Metal Gear","Metal Wand","Mithril Ore","Mithril Pole Arm","Mushroom Spore","Mystery Face Coupon","Mystery Hair Coupon","Nakamaki","Octopus Leg","Opal Ore","Orange Baseball Jacket","Orange Hooded Shirt","Orange Mushroom Balloon","Orange Mushroom Cap","Orange Split Piece","Orange Toy Hammer","Orihalcon Ore","Overall Armor INT Scroll: Greater","Pan Lid","Patissier Hat","Patissier Uniform","Pet Equip Speed Scroll: Intermediate","Pet Equip Speed Scroll: Lesser","Pig & Mushroom Omok Set","Pig & Octopus Omok Set","Pig Illustrated","Pig's Head","Pig's Ribbon","Pink Allstar","Pink Bunny","Pink Bunny Sweater","Pole Arm","Polearm Attack Scroll: Intermediate","Processed Cloth","Processed Leather","Processed Wood","Pure Water","Purple Dorothy Dress","Rainbow Knit","Red Bandana","Red Check Rider","Red Hwarang Shirt","Red Loosecap","Red Ninja Sandals","Red Potion","Red Sailor Shirt","Red Sailor Skirt","Red Snail Shell","Red Thief Hood","Red Trainer Jacket","Red Trainer Pants","Reggae Hat","Ribboned Pig Headband","Ripped Jeans","Sailor Hat","Sailor Outfit","Sandblasted Jeans","Sap of Ancient Tree","Sapphire Ore","Screw","Selective 5-slot Coupon","Set of Match Cards","Shoes Jump Scroll: Greater","Shoes Speed Scroll: Intermediate","Signature Hair Coupon","Silver Ore","Slime & Octopus Omok Set","Slime & Pig Omok Set","Slime Bubble","Slime Earrings","Slime Slippers","Slime T-Shirt","Snail Shell","Spear","Spear Attack Scroll: Intermediate","Splash Choco Boy","Splash Choco Girl","Squishy Liquid","Staff Magic Attack Scroll: Intermediate","Steel Fingerless Gloves","Steel Igor","Steel Shield","Stiff Feather","Stirge Wing","Sword","Toga","Topaz Ore","Topwear DEF Scroll: Lesser","Tourist T","Tree Branch","Triangular Zamadar","Unagi","Warrior Potion","Weighted Earrings","White Bunny","White Gomushin","White Hooded Vest","White Jeans","White Label Ring","White Rabbit","Wizard Staff","Wooden Buckler","Wooden Club","Wooden Mallet","Wooden Staff","Work Gloves","Yellow Bandana","Yellow Rainbow Sneaks","Yellow Spatula","Yellow Square"].concat(["Ink-and-Wash Thought Bubble Ring", "Ink-and-Wash Painting Name Tag Ring", "Ink-and-Wash Chat Ring", "Ink-and-Wash Label Ring", "Founder's Mystery Fashion Crate", "White Ribboned Sailor Dress", "Soft Chocolate Fondue Scepter", "Starlight Heart Scepter", "Arwen's Glass Shoe", "Selective 5-slot Coupon", "Kumbi Throwing Stars", "Mokbi Throwing Stars", "Wooden Top"]);
 
@@ -453,7 +455,7 @@
     var sec = $("side").querySelector(".pbs"); if (!sec) return;
     var note = sec.querySelector(".jumpnote") || sec.appendChild(el("p", "jumpnote"));
     note.textContent = ""; note.appendChild(el("b", null, (ks === "SUCCESS" ? v + "%" : ks + " " + v) + ": "));
-    note.appendChild(document.createTextNode((newest.so ? "sold by " : "asked by ") + newest.s + (where(newest) ? " · " + where(newest) : "") + " · " + ago(pubT(newest)) + " · "));
+    note.appendChild(document.createTextNode((newest.so ? "sold by " : "asked by ") + swho(newest, "someone") + (where(newest) ? " · " + where(newest) : "") + " · " + ago(pubT(newest)) + " · "));
     note.appendChild(money(newest.u));
     if (newest.stream) { note.appendChild(document.createTextNode(" · seen on ")); note.appendChild(streamLink(newest)); }
     if (!li) note.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -469,7 +471,7 @@
     var note = sec.querySelector(".jumpnote") || sec.appendChild(el("p", "jumpnote"));
     var label = lab || (base != null ? ks + " " + (base + g) : (g === 0 ? "Average roll" : (g > 0 ? "+" : "") + g));
     note.textContent = ""; note.appendChild(el("b", null, label + ": "));
-    note.appendChild(document.createTextNode((newest.chat ? "posted by " : newest.so ? "sold by " : "asked by ") + newest.s + (where(newest) ? " · " + where(newest) : "") + " · " + ago(pubT(newest)) + " · "));
+    note.appendChild(document.createTextNode((newest.chat ? "posted by " : newest.so ? "sold by " : "asked by ") + swho(newest, "someone") + (where(newest) ? " · " + where(newest) : "") + " · " + ago(pubT(newest)) + " · "));
     note.appendChild(money(newest.u));
     if (newest.stream) { note.appendChild(document.createTextNode(" · seen on ")); note.appendChild(streamLink(newest)); }
     if (!li) note.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -481,19 +483,22 @@
   function listRank(l) { return l.chat ? 3 : placed(l) ? 0 : l.c && !l.ci ? 1 : 2; }
   // a stream seller the reader couldn't confirm: never shown as a name (a misread name sends buyers to the wrong
   // player); the broadcast link lets them read it off the video themselves
-  function sname(l) { return (l.stream && l.ns) || l.nu ? "name not read" : l.s; }
+  // The saved board writes "?" for such a name
+  function sname(l) { return l.ns || l.nu || l.s === "?" ? "name not read" : l.s; }
   // the same inside a sentence, on screen or read aloud: other words stand in for the name
   function swho(l, other) { return sname(l) === l.s ? l.s : other; }
+  // what tells two rows apart in the page itself: an unsure name isn't written there either
+  function sid(l) { return sname(l) === l.s ? l.s : sumOf(l.s); }
   function sellerEl(l, tag, cls) {
-    if (l.nu && !l.stream) { var u = el("span", "unk", "seller name not read clearly"); u.title = "This shop was read under two different names. Check the name at the shop."; return u; }
-    if (!(l.stream && l.ns)) { var sb = el(tag || "b", cls || null, l.s); var st = shopTip(l); if (st) sb.title = st; return sb; }
+    if (sname(l) !== l.s && !l.stream) { var u = el("span", "unk", "name not read"); u.title = l.nu ? "This shop was read under two different names. Check the name at the shop." : "The name wasn't read for certain. Check it " + (l.chat ? "in the chat." : "at the shop."); return u; }
+    if (sname(l) === l.s) { var sb = el(tag || "b", cls || null, l.s); var st = shopTip(l); if (st) sb.title = st; return sb; }
     var w = el("span", "unk"); w.appendChild(document.createTextNode("name not read · ")); var a = streamLink(l); a.textContent = "see it on " + a.textContent; w.appendChild(a); return w;
   }
   // the shop's title and spot on the map, when the scanner sent them (partner feed: store_name, x, y)
   function shopTip(l) { return [l.sh ? "Shop: " + l.sh : "", typeof l.sx === "number" ? "at x " + l.sx + ", y " + l.sy : ""].filter(Boolean).join(" · "); }
   function megaWord(l) { return l.mg === "sm" ? "smega" : l.mg === "im" ? "item megaphone" : l.mg === "m" ? "megaphone" : "chat"; }
   function buyWhere(l) {
-    if (l.chat) return "whisper them, posted " + (l.mg ? "by " + megaWord(l) + (l.c ? " from CH " + l.c : "") : "in chat") + (l.sn > 1 ? " · seen by " + l.sn + " readers" : "") + (l.ns ? " (name may be misread: check it in chat)" : "");
+    if (l.chat) return (sname(l) === l.s ? "whisper them, posted " : "posted ") + (l.mg ? "by " + megaWord(l) + (l.c ? " from CH " + l.c : "") : "in chat") + (l.sn > 1 ? " · seen by " + l.sn + " readers" : "") + (sname(l) === l.s ? "" : " (the name is in the chat)");
     var room = /^FM\d+$/.test(l.r || "") || l.r === "FM Entrance" || isMap(l.r) ? roomLabel(l.r) + (l.ri ? " (likely)" : "") : "";
     var ch = l.c ? "CH " + l.c + (l.ci ? " (likely)" : "") : "";
     var warn = "";
@@ -871,7 +876,7 @@
         else if (n < 4) setTimeout(function () { getAbbr(n + 1); }, 1500 * (n + 1));
       });
     })(0);
-    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) render(); } }).catch(function () {});
+    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) afterPress(redraw); } }).catch(function () {});
     // items no source has an icon for (i/missing.json, tools/iconmirror.py): never asked for, so no failed requests
     var noIcon = fetch("/i/missing.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) (Array.isArray(j) ? j : Object.keys(j)).forEach(function (i) { NOICON[i] = 1; }); }).catch(function () {});
     // the weekly refreshed list lives with the price data; the copy next to the page is the fallback
@@ -899,7 +904,7 @@
       });
       DBN = Object.keys(DB).length;
       ICONWAIT.splice(0).forEach(function (w) { loadIcon(w[0], w[1]); });
-      CN = {}; SBC = {}; SB = null; SIDX = null; DIRTY = true; tieredCache = {}; mark("db"); seedNames(); if (D && scans.length) render();   // before any prices are in, the poll's render is the first real one
+      CN = {}; SBC = {}; SB = null; SIDX = null; DIRTY = true; tieredCache = {}; mark("db"); seedNames(); if (D && scans.length) redraw();   // before any prices are in, the poll's render is the first real one
     }).catch(function () {});
   }
 
@@ -2193,9 +2198,10 @@
     scans.forEach(function (s) { if (s.inbox && s.who && latest[s.inbox] && latest[s.inbox].n.toLowerCase() !== String(s.who).toLowerCase()) { ALIAS[String(s.who).toLowerCase()] = latest[s.inbox].n.toLowerCase(); ALIASTO[String(s.who).toLowerCase()] = latest[s.inbox].n; } });
     var fold = {}, canonN = function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(); if (k !== n.toLowerCase()) n = ALIASTO[n.toLowerCase()] || n; if (!fold[k] || (/^[A-Z]/.test(n) && !/^[A-Z]/.test(fold[k]))) fold[k] = n; return k; };
     Object.keys(RANKS && RANKS.who || {}).forEach(function (n) { if (n !== "VioletScanner" && n !== "Partner") canonN(n); }); Object.keys(live).forEach(canonN);
-    var merge = function (src) { var o = {}; Object.keys(src).forEach(function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(), d = o[k] || (o[k] = {}); Object.keys(src[n]).forEach(function (day) { var a = src[n][day], b = d[day]; if (!b) { d[day] = Array.isArray(a) ? a.slice() : a; return; } if (Array.isArray(a) && Array.isArray(b)) { b[0] += a[0]; if (typeof a[1] === "object" && typeof b[1] === "object") Object.keys(a[1]).forEach(function (x) { b[1][x] = 1; }); else b[1] += a[1]; b[2] += a[2]; } }); }); return o; };
+    // the ledger's rows of one scanner hold the same scans twice (ranks.py joins them too): the bigger count of a day, never the sum
+    var merge = function (src, same) { var o = {}; Object.keys(src).forEach(function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(), d = o[k] || (o[k] = {}); Object.keys(src[n]).forEach(function (day) { var a = src[n][day], b = d[day]; if (!b) { d[day] = Array.isArray(a) ? a.slice() : a; return; } if (Array.isArray(a) && Array.isArray(b)) { if (same) { for (var q = 0; q < 3; q++) b[q] = Math.max(b[q], a[q]); return; } b[0] += a[0]; if (typeof a[1] === "object" && typeof b[1] === "object") Object.keys(a[1]).forEach(function (x) { b[1][x] = 1; }); else b[1] += a[1]; b[2] += a[2]; } }); }); return o; };
     var ledSrc = Object.assign({}, (RANKS && RANKS.who) || {}); ["VioletScanner", "Partner"].forEach(function (n) { delete ledSrc[n]; });
-    var led = merge(ledSrc), names = {}, wk = etDay(Date.now() - 7 * 864e5); live = merge(live);
+    var led = merge(ledSrc, true), names = {}, wk = etDay(Date.now() - 7 * 864e5); live = merge(live);
     Object.keys(led).forEach(function (n) { names[n] = 1; }); Object.keys(live).forEach(function (n) { names[n] = 1; });
     var streamSetL = {}; Object.keys(streamSet).forEach(function (n) { streamSetL[n.toLowerCase()] = 1; }); streamSet = streamSetL;
     var out = Object.keys(names).map(function (n) {
@@ -2255,21 +2261,38 @@
     b.title = t.name + ": " + fmt(w.sales) + " sales caught" + (t.next ? ". " + t.next[1] + " at " + fmt(t.next[0]) : ". The top tier.");
     return b;
   }
-  // scanner pictures: the character's sprite from classicrank.com's public API (names are IGNs now), looked up
-  // in batches of 20 and remembered for a day; the letter avatar stays when there is none
-  var PHOTOS = loadLS("fm-photos", {}), PHOTO_Q = [], PHOTO_T = null, PHOTO_WAIT = {};
+  // scanner pictures: the character's sprite from classicrank.com's public API, looked up by name in batches of 20 and
+  // remembered for a day. A name alone can belong to somebody else, and no picture beats a wrong one, so only a scanner
+  // whose name is a character's is looked up (a stream's is a channel's name), in the world its scans come from
+  // (ranks.json "world": none said = Windia, "both" = only when one character has that name). The letter stays otherwise.
+  // NOPIC: names whose picture there is known to be wrong
+  var PHOTOS = loadLS("fm-photos2", {}), PHOTO_Q = [], PHOTO_T = null, PHOTO_WAIT = {}, NOPIC = { maya: 1 };
+  try { localStorage.removeItem("fm-photos"); } catch (e) {}
+  function photoWorld(k) {
+    var w = (RANKS && RANKS.world) || {}, n = Object.keys(w).filter(function (x) { return x.toLowerCase() === k; })[0];
+    return (n && String(w[n])) || "windia";
+  }
+  function photoPick(list, k) {
+    var w = photoWorld(k), same = list.filter(function (c) { return c && c.photo && String(c.name || "").toLowerCase() === k && (w === "both" || c.world === w); });
+    return same.length === 1 ? same[0].photo : "";
+  }
+  function photoOk(k) {
+    if (NOPIC[k] || !RANKS || !RANKS.who) return false;
+    return !(RANKS.stream || []).some(function (n) { return String(n).toLowerCase() === k; }) && !scans.some(function (s) { return s.by && String(s.by).toLowerCase() === k; });
+  }
   function photoFlush() {
     PHOTO_T = null; var names = PHOTO_Q.splice(0, 20); if (!names.length) return;
-    fetch("https://classicrank.com/api/v1/characters?names=" + encodeURIComponent(names.join(",")) + "&fields=name,photo").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      var got = {}; ((j && j.data) || []).forEach(function (c) { if (c.name) got[c.name.toLowerCase()] = c.photo || ""; });
-      names.forEach(function (n) { var k = n.toLowerCase(); PHOTOS[k] = { u: got[k] || "", t: Date.now() }; (PHOTO_WAIT[k] || []).forEach(function (cb) { cb(PHOTOS[k].u); }); delete PHOTO_WAIT[k]; });
-      saveLSRaw("fm-photos", JSON.stringify(PHOTOS));
+    fetch("https://classicrank.com/api/v1/characters?names=" + encodeURIComponent(names.join(",")) + "&fields=world,name,photo").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.data)) throw new Error("no answer");      // asked again on the next visit, not remembered as "no picture"
+      names.forEach(function (n) { var k = n.toLowerCase(); PHOTOS[k] = { u: photoPick(j.data, k), t: Date.now() }; (PHOTO_WAIT[k] || []).forEach(function (cb) { cb(PHOTOS[k].u); }); delete PHOTO_WAIT[k]; });
+      saveLSRaw("fm-photos2", JSON.stringify(PHOTOS));
     }).catch(function () { names.forEach(function (n) { delete PHOTO_WAIT[n.toLowerCase()]; }); });
     if (PHOTO_Q.length) PHOTO_T = setTimeout(photoFlush, 2500);
   }
   function charPhoto(name, cb) {
     if (!/^[A-Za-z0-9]{3,13}$/.test(name)) return;
     var k = name.toLowerCase(), c = PHOTOS[k];
+    if (!photoOk(k)) return;
     if (c && Date.now() - c.t < 864e5) { if (c.u) cb(c.u); return; }
     if (!PHOTO_WAIT[k]) { PHOTO_WAIT[k] = []; PHOTO_Q.push(name); }
     PHOTO_WAIT[k].push(cb);
@@ -2735,7 +2758,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!force && Date.now() - GONE_AT < 60e3) return; GONE_AT = Date.now();
     fetch(ACCT + "/public/gone").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.items) return; var sig = JSON.stringify(j); if (sig === JSON.stringify(GONE)) return;
-      GONE = j; if (D) { applyMarks(D); DIRTY = true; render(); }
+      GONE = j; if (D) { applyMarks(D); DIRTY = true; afterPress(redraw); }
     }).catch(function () {});
   }
   // your marks: seller|item|price[|copy] -> when you reported it, or minus the time you took the report back
@@ -2744,7 +2767,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     try { localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
   }
   // another tab of this browser reported or undid one
-  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; render(); } });
+  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; afterPress(redraw); } });
   // a report on its way, or one that failed, by copy: the list is redrawn on every live update, so the button can't hold it
   var B1H = null, REPS = {}, SHOWMINE = false, DOCKT = 0;
   // how many identical copies in that shop you say are sold: the server keeps that one number per player
@@ -2771,18 +2794,18 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (document.hidden && PRESSED) PRESSED.go(); });
   function sendSold(x) {
     var q = myKey(x); REPS[q] = "busy"; redrawItem(); if (!PRESSED) dock();
-    sendGone(x, myCount(x) + 1).then(function (z) {
+    sendGone(x, myCount(x) + 1).then(function (z) { afterPress(function () {   // the next report may be under the finger when this answer comes
       var i = D.byName[x.i], was = i && i.best;
       if (z !== "ok") { REPS[q] = "bad"; redrawItem(); if (!PRESSED) dock(x.i, z === "wait" ? "Too many reports at once. Try again in a few minutes." : z === "lost" ? "No answer from the server. Still on your list." : "Not reported. The listing is unchanged.", z === "wait" ? "" : "Retry", function () { reportSold(x); }, true); return; }
       delete REPS[q]; MYSOLD[q] = Math.max(Date.now(), x.t + 1);   // a computer whose clock runs behind the scans still counts
-      saveSold(); applyMarks(D); loadGone(true); DIRTY = true; render(); i = D.byName[x.i];
+      saveSold(); applyMarks(D); loadGone(true); DIRTY = true; redraw(); i = D.byName[x.i];
       var same = i ? (i.buy || []).filter(function (y) { return y !== x && soldKey(y) === soldKey(x) && y.st !== "sold" && y.st !== "gone"; }).length : 0;
       if (!PRESSED) dock(x.i, "Reported sold." + (same ? " This shop has " + same + " more at this price." : i && !cleanTyp(i) && i.best && i.best !== was ? " Cheapest is now " + short(i.best) + "." : ""), "Undo", function () { undoSold(x); });
-    });
+    }); });
   }
   // back on your list at once; the server is told too, and only a server that can take a report back (v2) is said to have
   function undoSold(x) {
-    var q = myKey(x); MYSOLD[q] = -Date.now(); saveSold(); applyMarks(D); DIRTY = true; render();
+    var q = myKey(x); MYSOLD[q] = -Date.now(); saveSold(); applyMarks(D); DIRTY = true; redraw();
     if (!(GONE.v >= 2)) { dock(x.i, "Back on your list. The report already sent expires within 2 days."); return; }
     sendGone(x, myCount(x), true).then(function (z) { if (z === "ok") { loadGone(true); dock(x.i, "Back on your list."); } else dock(x.i, "Back on your list, but the report wasn't taken back.", "Retry", function () { undoSold(x); }, true); });
   }
@@ -3101,7 +3124,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var foc = document.activeElement, fr = foc && foc.closest ? foc.closest("#rows > tr, .rowg > tr") : null, fk = fr ? [fr.dataset.item || "", foc === fr ? "" : foc.classList.contains("star") ? ".star" : "button"] : null;
     var tb = $("rows"), tbl = tb.parentNode; tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
     if (priceIO) priceIO.disconnect();
-    var upto = Math.max(PAGE, keepRows), countLine = D.list.length ? "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items" : "";
+    var upto = tb.__upto = Math.max(PAGE, keepRows, BACKAT ? BACKAT.n : 0), countLine = D.list.length ? "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items" : "";
     function row(i) {
       var tr = el("tr"); if (i.n < MIN) tr.className = "thin"; if (state.sel === i.item) tr.classList.add("sel");
       tr.tabIndex = -1; tr.dataset.item = i.item;   // one Tab stop for the whole list: arrow keys go through it (assets/front.js)
@@ -3116,10 +3139,10 @@ function holdNote(seen, post, bits, t, open, rec) {
       var bc = el("td", "c col-src clubonly");
       // an equip priced clean: the cheapest clean copy up, tagged Clean (owner's call, Nov 30 2026)
       var CB = CL ? cleanCheap(i) : null;
-      if (CL && CB) { var csp = el("span", "srcp"); csp.appendChild(el("span", "mz", short(CB.u))); csp.title = "Cheapest clean copy · " + CB.s + (where(CB) ? ", " + where(CB) : "") + ", " + ago(pubT(CB)); bc.appendChild(csp); var ct = el("small", "lgt", "clean"); ct.title = "The cheapest clean copy up now. Scrolled and failed copies are in Where to buy."; bc.insertBefore(ct, csp); }
+      if (CL && CB) { var csp = el("span", "srcp"); csp.appendChild(el("span", "mz", short(CB.u))); csp.title = "Cheapest clean copy · " + sname(CB) + (where(CB) ? ", " + where(CB) : "") + ", " + ago(pubT(CB)); bc.appendChild(csp); var ct = el("small", "lgt", "clean"); ct.title = "The cheapest clean copy up now. Scrolled and failed copies are in Where to buy."; bc.insertBefore(ct, csp); }
       else if (CL && i.buy) bc.appendChild(el("span", "srcp none", "None clean"));
       else if (CL && i._cb === undefined && i.bestL) { var psp = el("span", "srcp"); psp.appendChild(el("span", "mz", "…")); bc.appendChild(psp); }
-      else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = i.bestL.s + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
+      else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = sname(i.bestL) + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
       else bc.appendChild(el("span", "srcp none", "None for sale"));
       tr.appendChild(bc);
       var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", "Too few days")); tr.appendChild(trc);
@@ -3152,15 +3175,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (b < shown.length) {
         var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
-          if (!more.isConnected || on) return; on = true; if (priceIO) priceIO.disconnect();
+          if (!more.isConnected || on) return; on = true; tb.__upto = b + PAGE; if (priceIO) priceIO.disconnect();
           if (more.getBoundingClientRect().top < innerHeight) { mb.disabled = true; mb.textContent = "Loading more…"; }   // only where it can be read: a new word in the table is a new layout of the table, and scrolling showed it
           addRows(b, b + PAGE, true);
         };
-        mb.addEventListener("click", function () { tb.__next = document.activeElement === mb; if (!ownScroll) tb.__at = more.getBoundingClientRect().top; go(); });
+        mb.addEventListener("click", function (e) { tb.__quiet = e.timeStamp + 400; tb.__next = document.activeElement === mb; if (!ownScroll) tb.__at = more.getBoundingClientRect().top; go(); });
         // On a computer the list scrolls in its own box and goes on by itself. Where the page scrolls (phones, tablets) only
         // the button brings more: rows that came by themselves pushed the popular items, Scanner Ranks and the footer away
         // for as long as anyone scrolled, about 100 screens (Dec 22 2026)
-        var tbx = tb.closest(".tbox"), ownScroll = tbx && (getComputedStyle(tbx).maxHeight !== "none" || !matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px)").matches && tbx.scrollHeight > tbx.clientHeight + 99);   // a phone never scrolls the list in a box of its own, and a small overflow is a hidden label
+        var tbx = tb.closest(".tbox"), ownScroll = !!listBox();
         if (!ownScroll && state.tab === "prices") $("count").textContent = "Showing " + fmt(b) + " of " + fmt(shown.length) + " items";   // what is on the page, since the rest waits for the button
         if (ownScroll && "IntersectionObserver" in window) {
           mb.tabIndex = -1;   // more rows come as the arrow keys near the end; a Tab stop here only moved away as it was reached
@@ -3173,7 +3196,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (fk) { var fn = [].filter.call(document.querySelectorAll("#rows > tr, .rowg > tr"), function (e) { return (e.dataset.item || "") === fk[0]; })[0]; if (fn && fk[1]) fn = fn.querySelector(fk[1]); if (fn) fn.focus({ preventScroll: true }); }
     $("empty").hidden = shown.length > 0;
     // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
-    var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); }); }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
+    var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); var eqOff = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); });
+      // never put in above someone who is reading further down: it would push the row under their eyes away. The next redraw at the top brings it
+      if (eqOff || !eqn.hidden || !keepRows || tb.getBoundingClientRect().top > 0) eqn.hidden = eqOff; }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
     if (!shown.length && hasQ) {
       var qh = searchItems(boardQ(), 3);
       if (qh.length && !qh[0].it) {
@@ -3532,7 +3557,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var patient = p75 || askMed || fair * 1.15;
     if (patient < fair) patient = fair;
     var why = [];
-    if (low) why.push("Cheapest up now " + M(low) + " from " + i.bestL.s);
+    if (low) why.push("Cheapest up now " + M(low) + " from " + swho(i.bestL, "a shop"));
     if (su.length >= 3) why.push("sales usually " + short(p25) + " to " + M(p75)); else why.push(su.length ? "only " + su.length + " sale seen, priced from asking prices" : "no sales seen yet, priced from asking prices");
     if (under) why.push("that is below what it normally sells for, so the quick price stays at the low end of sales instead of matching it");
     var sellers = {}; (i.buy || []).forEach(function (x) { sellers[x.s] = 1; });
@@ -3637,8 +3662,13 @@ function holdNote(seen, post, bits, t, open, rec) {
       MEGA = x.st === 200 ? (x.j.deals || []) : x.st === 401 || x.st === 403 ? null : MEGA;
       MEGA_AGAIN = x.st !== 200 && x.st !== 401 && x.st !== 403;
       MEGA_ERR = x.st === 401 ? "Sign in with Discord to see your Mega Deals here." : x.st === 403 ? "Mega Deals are for the Club and Mega Deals roles." : x.st === 200 ? "" : "Mega Deals couldn't load";
-      if (state.tab === "mega") renderMega(true);
-    }).catch(function () { if (n !== MEGA_N) return; MEGA_ERR = "Mega Deals couldn't load"; MEGA_AGAIN = true; if (state.tab === "mega") renderMega(true); });
+      afterPress(megaIn);
+    }).catch(function () { if (n !== MEGA_N) return; MEGA_ERR = "Mega Deals couldn't load"; MEGA_AGAIN = true; afterPress(megaIn); });
+  }
+  // a name that reached the page by itself, in a link or a post: unsure when the board has it and never for certain
+  function oddName(i, s) {
+    var k = String(s || "").toLowerCase(), g = (i && i.all || []).concat(i && i.buy || [], i && i.sales || []).filter(function (x) { return String(x.s || "").toLowerCase() === k; });
+    return s === "?" || (g.length > 0 && g.every(function (x) { return sname(x) !== x.s; }));
   }
   function megaListing(d) {
     var i = D && D.byName[d.item]; if (!i) return null; var s = String(d.s || "").toLowerCase();
@@ -3663,36 +3693,38 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function megaRow(d) {
     var i = D && D.byName[d.item], l = megaListing(d), n = megaNow(d), sp = /^FM(\d+) ch(\d+)$/i.exec(String(d.where || "")), eq = !!(i && i.equip) || !!d.roll;
-    // the board's own typical now, so the list and the item's card never disagree; an equip keeps its line's typical
-    var typ = i && !i.equip && firm(i) && i.typ ? i.typ : d.typ, x = l && l.x && !l.x.SUCCESS ? l.x : null;
-    var px = l || { s: d.s, u: d.p, c: sp ? +sp[2] : 0, r: sp ? "FM" + sp[1] : "", i: d.item };
-    return { id: "m" + d.t + "|" + d.s + "|" + d.item + "|" + d.p, item: d.item, name: showName(d.item), p: d.p, typ: typ, q: d.q || 1, t: d.t * 1000, seen: n.seen, st: n.st, eq: eq, x: eq ? x : null, sure: sure(l),
-      roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: l ? sname(l) : d.s, c: px.c, r: px.r, px: px, l: l };
+    // The profit is the one members were told when it was posted: it doesn't vanish with the shop's copy, which leaves the board
+    // after a few hours. But never more than 5% under what the item usually sells for now, so a price that fell since shows. An
+    // equip keeps its line's typical as posted. cut: how far under typical the resale is; none where typical fell and isn't sure
+    var nt = i && !i.equip && firm(i) && i.typ ? i.typ : 0, typ = nt || d.typ, back = d.flip > 0 && d.typ > 0 ? d.flip / (d.q || 1) + d.p : 0, cut = back && typ && !(i && !eq && !nt && i.typ && i.typ < d.typ * 0.95) ? 1 - (nt ? Math.min(back, nt * 0.95) : back) / typ : null, x = l && l.x && !l.x.SUCCESS ? l.x : null;
+    var px = l || { s: d.s, u: d.p, c: sp ? +sp[2] : 0, r: sp ? "FM" + sp[1] : "", i: d.item, nu: oddName(i, d.s) };
+    return { id: "m" + d.t + "|" + sid(px) + "|" + d.item + "|" + d.p, item: d.item, name: showName(d.item), p: d.p, typ: typ, q: d.q || 1, cut: cut, t: d.t * 1000, seen: n.seen, st: n.st, eq: eq, x: eq ? x : null, sure: sure(l),
+      roll: eq ? String(d.roll || "").replace(/\b(\d+) of (\d+) slots used\b/g, function (m, u, z) { return z - u + (z - u === 1 ? " slot left" : " slots left"); }) : "", s: sname(px), c: px.c, r: px.r, px: px, l: l };
   }
   // Why a deal gets no profit estimate, or "" when its resale price stands up (Dec 22 2026). The estimate itself is
   // unchanged, 5% under typical; what other sellers are doing right now has to back it. Without another shop open at or above
   // this price, or 3 other sellers' sales in the last day, nothing fresh does. And when the cheapest such shop, or the
   // price a quarter of those sellers took or less, is over 10% under the estimate, a resale would have to beat it. An equip is
   // compared only with copies on its own line.
-  var RSALLOW = 0.1, RSMEMO = null;
+  var RSALLOW = 0.1, RSMEMO = null, RSFEW = "Too few other shops and sales in the last day to estimate a resale.";
   function resaleNo(r) {
     if (r.ask) return "The price rests on asking prices, not sales, so there is no profit estimate.";
-    var at = Math.floor(Date.now() / 6e4), k = r.id + "|" + r.typ; if (!RSMEMO || RSMEMO.d !== D || RSMEMO.at !== at) RSMEMO = { d: D, at: at, v: {} };
+    var at = Math.floor(Date.now() / 6e4), k = r.id + "|" + r.typ + "|" + r.cut; if (!RSMEMO || RSMEMO.d !== D || RSMEMO.at !== at) RSMEMO = { d: D, at: at, v: {} };
     return RSMEMO.v[k] != null ? RSMEMO.v[k] : (RSMEMO.v[k] = resaleWhy(r));
   }
   function resaleWhy(r) {
-    var few = "Too few other shops and sales in the last day to estimate a resale.", i = D && D.byName[r.item], now = Date.now(), l = r.l; if (!i || D.preview) return few;
+    var few = RSFEW, i = D && D.byName[r.item], now = Date.now(), l = r.l; if (!i || D.preview) return few;
     var me = String((l || r.px || {}).s || "").toLowerCase(), eq = !!i.equip, line = eq && l && l.x ? rollKey(i.item, l, slotsUsed(i.item, l)) : "", by = {}, ask = Infinity; if (eq && !line) return few;
     var other = function (x) { return !x.chat && x.u > 0 && String(x.s || "").toLowerCase() !== me && (!eq || !!x.x && rollKey(i.item, x, slotsUsed(i.item, x)) === line); };
     (i.buy || []).forEach(function (x) { if (x.u >= r.p && x.u < ask && x.st !== "gone" && x.st !== "sold" && now - x.t <= 2 * H && other(x)) ask = x.u; });
     (i.sales || []).forEach(function (x) { if (now - x.t <= DAY && other(x)) { var w = String(x.s || "").toLowerCase(); (by[w] = by[w] || []).push(x.u); } });
     // one vote per seller, however many they sold
-    var v = Object.keys(by).map(function (w) { return quant(by[w].sort(function (a, b) { return a - b; }), .5); }).sort(function (a, b) { return a - b; }), low = v.length >= 3 ? v[Math.round((v.length - 1) / 4)] : Infinity, back = r.typ * 0.95 * (1 - RSALLOW);
+    var v = Object.keys(by).map(function (w) { return quant(by[w].sort(function (a, b) { return a - b; }), .5); }).sort(function (a, b) { return a - b; }), low = v.length >= 3 ? v[Math.round((v.length - 1) / 4)] : Infinity, back = r.typ * (1 - (r.cut == null ? 0.05 : Math.max(0, r.cut))) * (1 - RSALLOW);
     if (ask === Infinity && low === Infinity) return few;
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "a9012bdb", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "27b57e37", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3703,8 +3735,9 @@ function holdNote(seen, post, bits, t, open, rec) {
         // what a resale is assumed to bring under typical: the Mega Deals posts' own 5% (tools/discord.py DEAL_FAST),
         // kept in one place because it is being tested against real sales
         // (the method says how sure it is and how long a sale takes: {cut, conf, speed, rank}). A price
-        // that rests on asking prices alone is no reliable valuation, so those deals show no profit
-        value: function (r) { var no = resaleNo(r); return no ? { no: no } : { cut: 0.05 }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
+        // that rests on asking prices alone is no reliable valuation, so those deals show no profit. A Mega Deal shows the one it
+        // was posted with, unless other shops or sales now speak against it; a loss is always shown
+        value: function (r) { var no = resaleNo(r); if (r.cut == null) return no ? { no: no } : { cut: 0.05 }; return no && no !== RSFEW && r.typ * (1 - r.cut) > r.p ? { no: no } : { cut: Math.max(0, r.cut) }; }, fee: function () { return Math.max(0, Math.min(50, +loadLS("fm-fee", 0) || 0)); }, setFee: function (v) { saveLS("fm-fee", v); var f = $("pf-fee"); if (f) f.value = v; },
         held: function () { if (cardOpen()) CARD_Y = window.scrollY; },   // the phone was folded with an item open over the list: closing the item goes back to the same deal
         roll: rollLoad, clearTools: function () { $("q").value = ""; state.cat = "All"; state.sub = ""; $("freset").click(); },
         count: function (kind, n) { if (state.tab === (kind === "mega" ? "mega" : "deals")) $("count").textContent = n == null ? "" : fmt(n) + (n === 1 ? " deal" : " deals") + " available"; } });
@@ -3748,7 +3781,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
+  window.FMFRONT = { after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
     sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return [state.sortK, state.sortDir]; }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
@@ -3762,7 +3795,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var DWAIT = 0;
   function dealsWait() {
     if (!D || DWAIT < 0 || !(D.preview || !D.list.length && !D.snap && performance.now() < 1e4)) return false;
-    if (!DWAIT) DWAIT = setTimeout(function () { DWAIT = -1; if (state.tab === "deals" || state.tab === "mega") render(); }, 1e4); return true;
+    if (!DWAIT) DWAIT = setTimeout(function () { DWAIT = -1; afterPress(function () { if (state.tab === "deals" || state.tab === "mega") render(); }); }, 1e4); return true;
   }
   // the words in the search box, on Mega Deals: the same items they find on the other lists
   function megaFind(L) {
@@ -3773,6 +3806,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // from Deals to every price: the words stay in the box, only the list changes
   function lookWord() { var q = boardQ().trim(); return "See \u201c" + (q.length > 24 ? q.slice(0, 23) + "\u2026" : q) + "\u201d in all prices"; }
   function lookAll() { NBAT.prices = { t: "prices", y: 0 }; window.FMNAV("prices", function () {}); var v = $("prices-view"); v.tabIndex = -1; v.style.outline = "none"; v.focus({ preventScroll: true }); }
+  function megaIn() { if (state.tab === "mega") renderMega(true); }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     $("count").textContent = "";
@@ -3781,8 +3815,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function bestRows(basel, all) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
-    var out = [], top = all ? null : state.dealTop, row = function (i, l, u, typ, d, pin) { var x = l || {}; return { id: "b" + i.item + "|" + (x.s || "") + "|" + u, item: i.item, name: showName(i.item), p: u, typ: typ, q: x.q > 1 ? x.q : 1, t: pubT(x.t ? x : d || x), seen: x.t || (d && d.t) || 0, st: l ? copySt(l) : ageSt(d ? d.t : 0),
-      eq: !!i.equip, x: i.equip && x.x ? x.x : null, sure: sure(l), roll: "", k: d && d.g != null ? d.k : "", s: l ? sname(l) : d ? d.s : "", c: x.c || (d && d.c) || 0, r: x.r || (d && d.r) || "", px: l || Object.assign({ i: i.item, u: u }, d), l: l, pin: !!pin, ask: i.kind === "ask", ev: d && d.n ? fmt(d.n) + " sales of this exact roll in 14 days" : i.kind === "ask" ? "asking prices" : i.salesN ? fmt(i.salesN) + " sales" : "" }; };
+    var out = [], top = all ? null : state.dealTop, row = function (i, l, u, typ, d, pin) { var x = l || {}, ds = !l && d && d.s ? { s: d.s, nu: oddName(i, d.s) } : null; return { id: "b" + i.item + "|" + (x.s ? sid(x) : "") + "|" + u, item: i.item, name: showName(i.item), p: u, typ: typ, q: x.q > 1 ? x.q : 1, t: pubT(x.t ? x : d || x), seen: x.t || (d && d.t) || 0, st: l ? copySt(l) : ageSt(d ? d.t : 0),
+      eq: !!i.equip, x: i.equip && x.x ? x.x : null, sure: sure(l), roll: "", k: d && d.g != null ? d.k : "", s: l ? sname(l) : ds ? sname(ds) : "", c: x.c || (d && d.c) || 0, r: x.r || (d && d.r) || "", px: l || Object.assign({ i: i.item, u: u }, d), l: l, pin: !!pin, ask: i.kind === "ask", ev: d && d.n ? fmt(d.n) + " sales of this exact roll in 14 days" : i.kind === "ask" ? "asking prices" : i.salesN ? fmt(i.salesN) + " sales" : "" }; };
     basel.forEach(function (i) {
       if ((!all && !inCat(i)) || i.n < MIN || i.deal < 0.15 || (all && (i.kind === "ask" || /\u2026$|^Scroll: /.test(i.item)))) return;
       if (i.equip) { if (i.rd && i.rd.length) out.push(row(i, i.rd[0].l, i.rd[0].p, i.rd[0].typ, i.rd[0])); }
@@ -3844,8 +3878,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       Object.keys(BASEMAP).forEach(function (k) { if (j.metaInfo[k] != null) b[BASEMAP[k]] = j.metaInfo[k]; });
       b.cash = !!j.metaInfo.cash; b.job = j.metaInfo.reqJob || 0; b.sub = j.typeInfo ? j.typeInfo.subCategory : "";
       BASE[name] = b;
-      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; keepRows = shownRows(); render(); keepRows = 0; }      // rolls can be worked out now; the list keeps the rows already scrolled in
-      else if (state.sel === name) renderItem();
+      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; afterPress(redraw); }      // rolls can be worked out now; the list keeps the rows already scrolled in
+      else if (state.sel === name) afterPress(function () { if (state.sel === name) renderItem(); });
       if (hovName === name) showHov(name);
       var gi = GTIP_ON && TIPL && TIPL.get(GTIP_ON); if (gi && gi.n === name) { var t = $("gtip"); t.textContent = ""; t.appendChild(gameTip(gi.l, gi.n)); }
     }).catch(function () { if (!BASE[name]) BASE[name] = {}; });
@@ -4175,7 +4209,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the previous card (shared links, ?equip=cur) doesn't load the new one: fetch the reference once, then draw again
     if (!window.FMEQB && !BREF_ASKED) {
       BREF_ASKED = true;
-      b1Load().then(function (B) { return B && B.ref ? B.ref() : null; }).then(function () { try { if (state.sel) renderItem(); } catch (er) {} }, function () {});
+      b1Load().then(function (B) { return B && B.ref ? B.ref() : null; }).then(function () { afterPress(function () { try { if (state.sel) renderItem(); } catch (er) {} }); }, function () {});
     }
     var e = null; try { e = window.FMEQB && window.FMEQB.baseNow ? window.FMEQB.baseNow(name) : null; } catch (er) {}
     if (e && e.known) return e.base[k] != null ? e.base[k] : 0;
@@ -4426,13 +4460,25 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Right after a world switch it waits a second more, and a switch made while one is waiting takes its place (Dec 24 2026):
   // the switch has just drawn the whole board, and a tap straight back to the other world stood behind the extra redraws.
   var QR_T = 0, QR_N = 0, QR_HOLD = 0;
+  // A redraw between pressing a button and letting go swaps the button, and the browser then reports no click at all: what
+  // redraws by itself waits until the press is over (its click came, or it became a scroll), three seconds at the most
+  var PRESS_TILL = 0;
+  [["pointerdown", 3000], ["pointerup", 120], ["pointercancel", 0], ["click", 0]].forEach(function (e) {
+    document.addEventListener(e[0], function () { PRESS_TILL = e[1] ? Date.now() + e[1] : 0; }, { capture: true, passive: true });
+  });
+  // the Space key presses a button the same way: it counts when the key comes up
+  [["keydown", 3000], ["keyup", 120]].forEach(function (e) {
+    document.addEventListener(e[0], function (k) { if (k.key === " " && !k.repeat && k.target.closest && k.target.closest("button, [role=button]")) PRESS_TILL = Date.now() + e[1]; }, { capture: true, passive: true });
+  });
+  function pressed() { return Date.now() < PRESS_TILL; }
+  function afterPress(f) { if (pressed()) setTimeout(function () { afterPress(f); }, 40); else f(); }
   function quietRender() {
     if (QR_T) return;
     var n = QR_N, go = function () {
       if (n !== QR_N) return;
-      var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : QR_HOLD - Date.now();
+      var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : pressed() ? 40 : QR_HOLD - Date.now();
       if (wait > 0) { QR_T = setTimeout(go, wait); return; }
-      QR_T = 0; if (!D) return; keepRows = shownRows(); render(); keepRows = 0; tint();
+      QR_T = 0; if (!D) return; redraw(); tint();
     };
     QR_T = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go(); }, 0);
   }
@@ -5306,6 +5352,37 @@ function holdNote(seen, post, bits, t, open, rec) {
   var CARD_Y = 0, CARD_Q = "";
   function boardQ() { return cardOpen() ? CARD_Q : $("q").value; }
   window.addEventListener("pagehide", function () { try { sessionStorage.setItem("fm-board-q", boardQ() || ""); } catch (e) {} });
+  // Back to the prices from another page: the kind of item and the order picked, as many prices as were on the page, and
+  // the same price at the same height. A browser that kept the page does it all by itself; this is for one that let it go.
+  // The search comes back on its own (fm-board-q). The reader's own scrolling always wins.
+  function listRows() { return [].slice.call(document.querySelectorAll("#rows > tr[data-item], .rowg > tr[data-item]")); }
+  // the box the list scrolls in by itself, on a computer. A phone never does, and a small overflow is a hidden label
+  function listBox() { var x = $("rows").closest(".tbox"); return x && (getComputedStyle(x).maxHeight !== "none" || !matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px)").matches && x.scrollHeight > x.clientHeight + 99) ? x : null; }
+  function keepPlace() {
+    if (ENGINE || BACKAT || state.tab !== "prices" || $("prices-view").hidden) return;
+    var L = listRows(), x = listBox(), r = L.filter(function (e) { return e.getBoundingClientRect().top >= (x ? x.getBoundingClientRect().top : 0) + 60; })[0], t = r ? r.getBoundingClientRect().top : 0;
+    try { sessionStorage.setItem("fm-board-at", JSON.stringify({ n: L.length, y: Math.round(scrollY), b: x ? Math.round(x.scrollTop) : 0, i: r && t < innerHeight ? r.dataset.item : "", t: Math.round(t), h: location.hash, w: WORLD, c: state.cat, u: state.sub, k: state.sortK, d: state.sortDir })); } catch (e) {}
+  }
+  window.addEventListener("pagehide", keepPlace);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") keepPlace(); });
+  (function () {
+    if (!BACKAT) return; var A = BACKAT, t0 = Date.now(), still = 0;
+    var stop = function () { BACKAT = null; ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (k) { removeEventListener(k, stop, true); }); };
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (k) { addEventListener(k, stop, { passive: true, capture: true }); });
+    try { history.scrollRestoration = "manual"; } catch (e) {}
+    (function go() {
+      if (BACKAT !== A) return; if (Date.now() - t0 > 12000) return stop();
+      var L = listRows(), ready = D && D.list && D.list.length && L.length >= Math.min(A.n, PAGE);
+      if (ready) {
+        var x = listBox(), r = A.i ? L.filter(function (e) { return e.dataset.item === A.i; })[0] : null, y0 = scrollY, b0 = x ? x.scrollTop : 0;
+        if (x) { if (Math.abs(scrollY - A.y) > 1) scrollTo({ top: A.y, behavior: "instant" }); if (r) x.scrollTop += Math.round(r.getBoundingClientRect().top - A.t); else x.scrollTop = A.b; }
+        else scrollTo({ top: r ? scrollY + r.getBoundingClientRect().top - A.t : A.y, behavior: "instant" });
+        if (cardOpen()) CARD_Y = scrollY;
+        still = !D.preview && Math.abs(scrollY - y0) < 2 && (!x || Math.abs(x.scrollTop - b0) < 2) ? still + 1 : 0; if (still > 12) return stop();   // 1.5 seconds without a move
+      }
+      setTimeout(go, 120);
+    })();
+  })();
   function cardOpen() { var b = document.body.classList; return b.contains("bigcard") || b.contains("sheet"); }
   function showCard() {
     var b = document.body, hs = $("hsearch"), ph = $("hsph"), wide = window.innerWidth > (CARD ? 860 : 1180);
@@ -5342,7 +5419,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     keepY(); requestAnimationFrame(keepY); setTimeout(keepY, 250);   // the board redraws its rows a moment later
     if (KFROM) { var kf = KFROM.isConnected ? KFROM : [].filter.call(document.querySelectorAll("tbody tr[data-item]"), function (t) { return KFROM.dataset.id ? t.dataset.id === KFROM.dataset.id : t.dataset.item === KFROM.dataset.item && t.offsetHeight; })[0]; if (KFROM === $("q") && matchMedia("(pointer: coarse)").matches) { kf = $("q").parentNode; kf.tabIndex = -1; kf.style.outline = "none"; } (kf || $("q")).focus({ preventScroll: true });   // on a touch screen the search box itself would bring the keyboard up: the place around it keeps a real keyboard one Tab away
       KFROM = null; $("side").setAttribute("aria-label", "Item"); }
-    state.sel = null; hideHov();
+    state.sel = null; hideHov(); closePin();
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     if (nav) return;
     if (history.state && history.state.fmcard) { try { history.back(); return; } catch (e) {} }
@@ -5720,7 +5797,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function loadGuide() {
     if (guideAsked) return; guideAsked = true;
     afterFirst(function () { return fetch(LIVE + "data/itemguide.json?h=" + Math.floor(Date.now() / 36e5)); }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-      .then(function (j) { if (j && j.items) { GUIDE = j; GUIDE.low = {}; Object.keys(j.items).forEach(function (k) { GUIDE.low[k.toLowerCase()] = j.items[k]; }); if (state.sel) renderItem(); } });
+      .then(function (j) { if (j && j.items) { GUIDE = j; GUIDE.low = {}; Object.keys(j.items).forEach(function (k) { GUIDE.low[k.toLowerCase()] = j.items[k]; }); afterPress(function () { if (state.sel) renderItem(); }); } });
   }
   function guideFor(name) {
     if (!GUIDE || !name) return null;
@@ -6363,7 +6440,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // pressed again it opens the list: it used to add a second one without a word
       add("sell", listed ? "In sell list · Open" : "+ Sell list", listed ? "On your sell list. Opens the list" : "Add one to your sell list", function () {
         if (SELL.some(function (s) { return s.i === i.item; })) { fromCard("sell"); return; }
-        addSell(i.item, 1); render(); sayIt(showName(i.item) + " is on your sell list");
+        addSell(i.item, 1); redraw(); sayIt(showName(i.item) + " is on your sell list");
       });
       if (i.equip) add("alert", "🔔 Stat alert", "Get a Discord DM when this item is read with the stats you want (Mega Deals)", function () { alertDlg(i.item); });
       add("trade", "+ Log a trade", "Log that you bought or sold this, to track your profit in My positions", function () { fromCard("pos", function () { showForm("buy", i.item, 1, 0); }); });
@@ -6381,7 +6458,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
-        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) / (parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1) >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon }).catch(function () { EQB1 = false; renderItem0(); });
+        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) / (parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1) >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
       });
       return;
     }
@@ -6525,7 +6602,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       } else if (i.v2 && i.v2.live && i.typ) {
         hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
         if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
-        if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals.");
+        if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals if reselling should still make a profit.");
       } else if (i.typ) hstat("Typical", i.typ, null, full);
     }
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
@@ -7135,6 +7212,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var say = $("savesay"), words = k ? (still ? "Still not saved" : S[0]) + ". " + (S[1] ? saveLine(k) : "") : ""; clearTimeout(saveSaid); say.textContent = ""; if (words) saveSaid = setTimeout(function () { say.textContent = words; }, 80);
   }
   function saveTall() { var b = $("savebar"); document.documentElement.style.setProperty("--savebar", b.hidden ? "0px" : b.offsetHeight + "px"); }
+  if (window.ResizeObserver && $("savebar")) new ResizeObserver(saveTall).observe($("savebar"));   // a turned or unfolded phone: its words take more or fewer lines
   // the player's own try: the lists in this browser first, then the account
   function saveAgain(x) {
     if (SYNC_OFF) { location.reload(); return; }
@@ -7241,7 +7319,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var meWait = 0, meTimer = 0, meAsked = false;
   function acctLoad(done) {
     var first = !meAsked, late = function () { if (!ME_ACCT && getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("can't reach your account"); if (typeof done === "function") { var f = done; done = null; f(); } }, slow = setTimeout(late, 10000);
-    meAsked = true; clearTimeout(meTimer); tokGone(); var outs = OUTS, told = getLS("fm-out-at");
+    meAsked = true; clearTimeout(meTimer); tokGone(); OUTS = OUTS || 0; var outs = OUTS, told = getLS("fm-out-at");   // the page asks before its script has come to OUTS
     ask("/me").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
       meWait = 0;
       // signed out, here or in another tab, while this answer was on its way: it is asked again
@@ -7299,7 +7377,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (on && state.wantMega) { state.tab = "mega"; state.wantMega = false; }
     if (!on && state.list === "buy") state.list = "sales";
     $("m-club").textContent = on ? "Club member · sign out" : "Club member sign in";
-    if (D) { DIRTY = true; render(); }
+    if (D) { DIRTY = true; redraw(); }
   }
   function tryClub(k, quiet) {
     if (!k || !window.crypto || !crypto.subtle) return Promise.resolve(false);
@@ -7390,7 +7468,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var itx = el("span", "it", showName(l.i) + ((l.q || 1) > 1 ? " ×" + fmt(l.q) : "")); var sc = l.x ? statChip(l.i, l.x, l.xj) : null; if (sc) itx.appendChild(sc);
       li.appendChild(el("span", "n", ago(pubT(l)))); li.appendChild(itx); li.appendChild(el("span", "pr", MF(l.u) + ((l.q || 1) > 1 ? " ea" : "")));
       li.appendChild(pc);
-      var whs = el("span", "wh", [l.s, where(l)].filter(Boolean).join(", "));
+      var whs = el("span", "wh", [sname(l), where(l)].filter(Boolean).join(", "));
       if (l.stream) { whs.appendChild(document.createTextNode(" · ")); whs.appendChild(streamLink(l)); }
       li.appendChild(whs);
       ul.appendChild(li);
@@ -7487,7 +7565,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function summaryOf() {
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
-    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = i.bestL.s; o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = cb0.s; } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) { o.hl = holdLines(i); if (o.hl.length) o.hb = lineBase(i); } }
+    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = swho(i.bestL, "?"); o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = swho(cb0, "?"); } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) { o.hl = holdLines(i); if (o.hl.length) o.hb = lineBase(i); } }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
@@ -7531,12 +7609,16 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!ALTW) { saveLS("fm-summary", sm); SUMUB = null; }
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
       var pv = previewFrom(sm); if (!pv) return;
-      D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; render(); mark("pv");
+      D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; redraw(); mark("pv");
     }).catch(function () {});
   }
   // how many item rows the price table shows now (not the "Loading more" row), so a refresh keeps the reader's place
-  // without growing the table by the extra rows each time
-  function shownRows() { var r = $("rows"); return r ? r.parentNode.querySelectorAll("tr[data-item]").length : 0; }
+  // without growing the table by the extra rows each time.
+  // Rows still on their way count as shown: a redraw in between would drop them
+  function shownRows() { var r = $("rows"), n = r ? r.parentNode.querySelectorAll("tr[data-item]").length : 0; return n && Math.max(n, r.__upto || 0); }
+  // drawn again because something changed, not because the reader asked for another list: the rows they loaded stay.
+  // Every redraw that comes by itself (newer prices, a listing marked sold, ranks) goes through here
+  function redraw() { keepRows = shownRows(); render(); keepRows = 0; }
   function hasRaw() { return scans.length > base.length; }
   function render(rebuild) {
     if (ENGINE) return;   // the engine only builds; the page draws
@@ -7662,7 +7744,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!f.hidden && !(e && (f.contains(e.target) || $("fbtn").contains(e.target)))) { f.hidden = true; $("fbtn").setAttribute("aria-expanded", "false"); }
   }
   document.addEventListener("click", function (e) {
-    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && !e.target.closest("button, .dls")) pick(tr.dataset.item);   // .dls: a deal opens itself, on its own shop
+    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && e.timeStamp < $("rows").__quiet) tr = null;   // the second tap of a double tap on "Show more prices": a price lies under the finger by then
+    if (tr && !e.target.closest("button, .dls")) pick(tr.dataset.item);   // .dls: a deal opens itself, on its own shop
     closeMenus(e);
   });
   document.addEventListener("keydown", function (e) {
@@ -7670,7 +7753,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); return; }
     var tr = e.target.closest && e.target.closest("tbody tr[data-item]");
     // Enter on a row opens its item and moves there; on a control inside the row it does only what that control does
-    if (tr && e.key === "Enter" && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; if (tr.closest(".dls")) tr.click(); else pick(tr.dataset.item); cardFocus(tr, tr.dataset.item); }
+    if (tr && e.key === "Enter" && !(e.timeStamp < $("rows").__quiet) && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; if (tr.closest(".dls")) tr.click(); else pick(tr.dataset.item); cardFocus(tr, tr.dataset.item); }
   });
   $("menubtn").addEventListener("click", function () { var m = $("menu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden)); });
   var PHONE = "(max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px)";
@@ -7904,7 +7987,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     NBAT[NBK[state.tab]] = { y: window.scrollY, t: state.tab };
     var was = NBAT[NBK[t]]; navShow(t, was && was.t === t ? was.y : s && s.y || 0);
   }
-  $("tab-prices").addEventListener("click", function () { state.tab = "prices"; try { history.replaceState(null, "", state.sel ? "#item=" + encodeURIComponent(state.sel) : "#"); } catch (e) {} render(); });
+  $("tab-prices").addEventListener("click", function () { state.tab = "prices"; try { history.replaceState(null, "", state.sel ? "#item=" + encodeURIComponent(state.sel) : "#"); } catch (e) {} redraw(); });
   $("tab-deals").addEventListener("click", function () { state.tab = "deals"; state.dealTop = null; try { history.replaceState(null, "", "#deals"); } catch (e) {} render(); });
   $("tab-mega").addEventListener("click", openMega);
   $("tab-sell").addEventListener("click", function () { state.tab = "sell"; try { history.replaceState(null, "", "#sell"); } catch (e) {} render(); });
@@ -8504,7 +8587,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function linkNote(i, ls, rows, sold) {
     if (!linkOn(i, sold) || !LHL.ready || LHL.found) return;
     var held = !sold && !DEALS_ON && (LHL.coded === "held" || (LHL.t && Date.now() / 1000 - LHL.t < 11 * 60));
-    var note = el("div", "li dealgone"), sm = el("small");
+    var note = el("div", "li dealgone"), sm = el("small"), who = oddName(i, LHL.seller) ? "That seller" : LHL.seller;
     if (LHL.coded === "unknown" || LHL.coded === "unreachable") {
       // a coded link the server doesn't know (or couldn't be asked about): never a guess at which listing it was
       sm.appendChild(document.createTextNode(LHL.coded === "unknown" ? "We couldn't find the listing this link was for. Here are the others." : "We couldn't look up the listing this link was for just now. Here are the others."));
@@ -8516,8 +8599,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     } else if (sold && LHL.t && Date.now() / 1000 - LHL.t < 30 * 60) {
       // a sale posted minutes ago reaches the board with its next rebuild, a few minutes after the Discord post
       // (Dec 5 2026: "isn't in the recent sales here any more" for a sale that simply hadn't arrived yet)
-      sm.appendChild(document.createTextNode(LHL.seller + "'s sale" + (LHL.p ? " at " + short(LHL.p) : "") + " was caught a few minutes ago and shows here with the next update, usually within 10 minutes. Here are the others."));
-    } else sm.appendChild(document.createTextNode(LHL.seller + (sold ? "'s sale" : "'s listing") + (LHL.p ? " at " + short(LHL.p) : "") + (sold ? " isn't in the recent sales here any more. Here are the others." : " isn't up any more, or wasn't seen again. Here's everyone else selling it.")));
+      sm.appendChild(document.createTextNode(who + "'s sale" + (LHL.p ? " at " + short(LHL.p) : "") + " was caught a few minutes ago and shows here with the next update, usually within 10 minutes. Here are the others."));
+    } else sm.appendChild(document.createTextNode(who + (sold ? "'s sale" : "'s listing") + (LHL.p ? " at " + short(LHL.p) : "") + (sold ? " isn't in the recent sales here any more. Here are the others." : " isn't up any more, or wasn't seen again. Here's everyone else selling it.")));
     note.appendChild(sm); ls.insertBefore(note, ls.firstChild);
   }
   var REDUCED = (function () { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
@@ -8884,15 +8967,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       var all = base.slice(); FILES.forEach(function (f) { if (live[f[0]]) all = all.concat(live[f[0]]); });
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       if (sig === lastSig) return;
-      lastSig = sig; scans = all; DIRTY = true; keepRows = shownRows(); render(); keepRows = 0;
+      lastSig = sig; scans = all; DIRTY = true; redraw();
     });
   }
   function poll() {
     loadGone();
-    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; render(); }
+    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; afterPress(redraw); }
     getJSON("data/maintenance.json").then(function (m) { if (m && m.notices) { MAINT = m; renderMaint(); try { localStorage.setItem("fm-maint", JSON.stringify(m)); } catch (e) {} } });
     lifeLoad();
-    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; render(); } } });
+    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; afterPress(redraw); } } });
     // Visitors on the server's finished board (the snap) never download the raw listings: they are 6 MB and
     // building the board from them froze phones for 10 seconds. The snap refreshes itself; club members, a
     // missing or stale snap, and anyone already on raw listings keep the old path.
@@ -8905,7 +8988,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       var changed = sig !== lastSig; lastSig = sig; scans = all;
       loadGame().then(function () {
-        if (changed) { DIRTY = true; keepRows = shownRows(); render(); keepRows = 0; } else livePill();
+        if (changed) { DIRTY = true; afterPress(redraw); } else livePill();
         armed = true; wArmed = true;
       });
     });
@@ -8970,7 +9053,7 @@ function holdNote(seen, post, bits, t, open, rec) {
           if (!d || !DEALS_ON || seq !== ENG.seq) return;   // a newer board came in while this one was unpacked
           d.engine = true; clearTimeout(ENG_WAIT); ENG_ON = true; mark("engine");
           D = d; MEMBER = true; $("gate").hidden = true; lastBuild = Date.now(); DIRTY = false; SIDX = null;
-          keepRows = shownRows(); render(); keepRows = 0;
+          redraw();
         });
       } else if (m.type === "sell") { ENG_SELL = m.sell || {}; if (state.tab === "sell") loadGame().then(function () { render(); }); }
       else if (m.type === "denied") { engineStop(true); MEMBER = false; gateText(!!ME_ACCT); $("gate").hidden = false; }
@@ -9008,12 +9091,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   // shell shows at once and the data lands in one pass instead of three.
   // ---------- stat search results and the Advanced filters: assets/advsearch.js, fetched the first time a search asks for
   // a stat or Advanced is opened, so the board's first load never carries it
-  var ADVV = "c1a70ea8", ADV_P = null;
+  var ADVV = "aa12e17e", ADV_P = null;
   // the equipment view: assets/equip-view.js with its evidence rules and registry, fetched the first time an equip opens
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "c794e143", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "9f7d5fe3", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
@@ -9296,7 +9379,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var b = tr.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight;
     }).forEach(function (tr) { tr.classList.add("justin"); });
   }
-  var FRESH_T = 0, CLUBQ_T = 0, OUTS = 0;   // OUTS counts sign-outs
+  var FRESH_T = 0, CLUBQ_T = 0, OUTS = OUTS || 0;   // OUTS counts sign-outs
   function freshPoll() {
     if (!D || !D.snap || hasRaw() || document.hidden || Date.now() - FRESH_T < (DEALS_ON ? 12e3 : 18e3)) return;
     var asked = FRESH_T = Date.now(), w0 = WORLD, out = OUTS, club = DEALS_ON && !!ME_ACCT;
@@ -9375,7 +9458,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
     if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { lastUp(WORLD, d.snapAt); getBundle(); return; }   // stale copy: build it here instead
-    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
+    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); if (CARD) redraw(); else afterPress(redraw); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
     // the other world's board, fetched once this one is up and the page is quiet, so the switch is instant. A phone

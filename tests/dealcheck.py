@@ -49,6 +49,7 @@ def job(world, keep=None, lose_feed=False):
     if keep: os.remove(d + "/tools/hold.py"); open(d + "/tools/hold.py", "w").write(keep)
     code = '''import sys, time, json, os
 sys.path.insert(0, sys.argv[1] + "/tools"); os.environ.pop("DISCORD_HOOKS", None); import discord as D
+D.resale = lambda typ, u, s, others, now: typ * 0.95      # what other shops ask and got: tests/deal-resale.py
 D.post = lambda *a, **k: (D.LAST.update(status="delivered"), True)[1]; D.scan_docs = lambda p: iter(()); D.icon_url = lambda i: None; real = time.time; now = int(real())
 data, sfx, lose = sys.argv[1] + "/data", sys.argv[2], sys.argv[3] == "1"
 for k in range(26):

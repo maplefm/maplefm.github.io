@@ -2,9 +2,11 @@
   python tools/ranks.py DATA_DIR OUT.json
 Per scanner and per day (Eastern): sales caught, shops opened, rows read. A day already in the ledger keeps the
 bigger of the old and new counts, so a file that has trimmed its old days never lowers anyone.
+One scanner, one row: a scanner whose name changed (corrected, linked or typed anew) takes its days along (renamed),
+and two spellings of one name are one row (spelled). The names each scanner went by stay in DATA_DIR/ranks-names.json.
 """
 import sys, os, re, json, datetime
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog, hold; quietlog.install()   # public job logs: no exception messages
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog, hold, credits; quietlog.install()   # public job logs: no exception messages
 try:
     from zoneinfo import ZoneInfo
     ET = ZoneInfo("America/New_York")     # Eastern with daylight time: a day starts at local midnight all year
@@ -52,6 +54,60 @@ FOLDED = {}   # "Name-tag" -> Name folded this run; written to the ledger so the
 # name, never by install tag: ranks.json is public (Dec 20 2026, P8)
 AS_NAMES = {}
 
+OLD_NAMES = credits.ALIAS   # an older name of the same scanner, from before its names were kept
+SPELL = {}    # a name in small letters -> the one spelling its row has
+WORLD = {}    # ladder name -> the worlds its scans of this run come from (scanners only, a stream has none)
+FILED = {}    # install tag -> [the name its scans are filed under this run, the days they cover]
+
+def spelled(who):
+    """One row for one name, however it is written: the spelling with a capital, else the one seen first."""
+    who = OLD_NAMES.get(who.lower(), who); k = who.lower(); cur = SPELL.get(k)
+    if cur is None or (who[:1].isupper() and not cur[:1].isupper()): SPELL[k] = who
+    return SPELL[k]
+
+def bigger(led_who, to, day, v):
+    d = led_who.setdefault(to, {}); d[day] = [max(a, b) for a, b in zip(d.get(day, [0, 0, 0]), v)]
+
+def one_spelling(led_who):
+    """The feeds changed how they write a name (Quillan, quillan), and the days still in the files were then counted under
+    both. The same scans: the bigger count of each day stays, never the sum."""
+    for who in list(led_who): spelled(who)
+    for who in [w for w in led_who if spelled(w) != w]:
+        for day, v in led_who.pop(who).items(): bigger(led_who, spelled(who), day, v)
+
+def one_look(scans):
+    """Both spellings of a name in the files of one run: different looks, so they add up."""
+    for who in [w for w in scans if spelled(w) != w]:
+        for day, c in scans.pop(who).items():
+            to = scans.setdefault(spelled(who), {}).setdefault(day, {"s": 0, "r": 0, "h": set()})
+            to["s"] += c["s"]; to["r"] += c["r"]; to["h"] |= c["h"]
+
+def renamed(led_who, past, kept, links={}):
+    """A scanner that shows under a new name brings the days it already had. inbox.py files all its days in the files
+    under the name it has now, so those days stood in the ledger twice: once under each name. Only days this scanner
+    itself still has in the files move, and never from a name someone else uses or used: another scanner, an account, a
+    stream. A scanner that shows under the same new name is the same player's second computer, not someone else."""
+    for tag, (now, days) in sorted(FILED.items()):
+        other = lambda t: t != tag and FILED.get(t, [""])[0].lower() != now.lower()
+        for old in past.get(tag) or []:
+            k = old.lower()
+            if k == now.lower() or k in kept: continue
+            if any(t != tag and n.lower() == k for t, (n, _) in FILED.items()): continue
+            if any(other(t) and str(n).lower() == k for t, n in list(OWNER.items()) + list(links.items())): continue
+            if any(other(t) and k in (n.lower() for n in ns) for t, ns in past.items()): continue   # two scanners showed it: whose days are they?
+            row = next((w for w in led_who if w.lower() == k), None)
+            if not row: continue
+            for day in [d for d in led_who[row] if d in days]: bigger(led_who, now, day, led_who[row].pop(day))
+            if not led_who[row]: del led_who[row]
+
+def names_file(data_dir): return os.path.join(data_dir, "ranks-names.json")
+
+def past_names(data_dir):
+    """Install tag -> the names it went by. Private: it stays in the archive, ranks.json never holds a tag."""
+    try: j = json.load(open(names_file(data_dir), encoding="utf-8"))
+    except Exception: return {}
+    return {str(t): [str(n) for n in ns if isinstance(n, str)] for t, ns in j.items() if isinstance(ns, list)} if isinstance(j, dict) else {}
+
 def tally(data_dir):
     out = {}
     for f, name in FILES.items():
@@ -68,7 +124,9 @@ def tally(data_dir):
             else: who = name or d.get("by") or d.get("who") or "Guest"
             who = fold(str(who)[:24])
             if fp(who) == OLDOWN: who = "Maya"
+            who = spelled(who); mine = None
             if f.startswith("streams"): STREAMS.add(who)
+            elif not name and tag and tag not in RANK_AS: mine = FILED.setdefault(tag, [who, set()]); mine[0] = who; WORLD.setdefault(who, set()).add("zenith" if "zenith" in f else "windia")
             try: st = datetime.datetime.fromisoformat(d["at"]).timestamp()
             except Exception: continue
             chat = "chat" in str(d.get("src", ""))
@@ -76,6 +134,7 @@ def tally(data_dir):
                 if own(str(r.get("s", ""))): continue
                 t = r.get("t") or st
                 day = datetime.datetime.fromtimestamp(t, ET).date().isoformat()
+                if mine: mine[1].add(day)
                 c = out.setdefault(who, {}).setdefault(day, {"s": 0, "r": 0, "h": set()})
                 c["r"] += 1
                 if r.get("so") and r.get("k") != "b": c["s"] += 1
@@ -135,7 +194,13 @@ def main():
         m = led["who"].setdefault(to, {})
         for day, v in days.items():
             m[day] = [max(x, y) for x, y in zip(m.get(day, [0, 0, 0]), v)]
+    one_spelling(led["who"])
     scans = tally(data_dir)
+    one_spelling(led["who"])                   # a scan of this run can bring the spelling with a capital
+    one_look(scans)
+    past = past_names(data_dir)
+    streams = {str(n).lower() for n in set(led.get("stream", [])) | STREAMS}
+    renamed(led["who"], past, streams | {str(n).lower() for n in list(FILES.values()) + list(RANK_AS.values()) if n}, links)
     if led.get("tz") != "America/New_York":
         retz(led["who"], scans); led["tz"] = "America/New_York"
     for who, days in scans.items():
@@ -145,7 +210,13 @@ def main():
             old = w.get(day, [0, 0, 0])
             w[day] = [max(a, b) for a, b in zip(old, new)]
     for k in [k for k in led["who"] if k in OFF_NAMES]: del led["who"][k]
-    led["stream"] = sorted(set(led.get("stream", [])) | STREAMS)
+    led["stream"] = sorted({spelled(str(n)) for n in set(led.get("stream", [])) | STREAMS})
+    # which world a name's character is in, for its picture: written only when it isn't Windia, kept through a quiet spell
+    seen = {spelled(n): ("both" if len(w) > 1 else min(w)) for n, w in WORLD.items()}
+    led["world"] = {n: w for n, w in sorted({**(led.get("world") or {}), **seen}.items()) if w != "windia" and n in led["who"]}
+    now = {t: past.get(t, []) + ([n] if n not in past.get(t, []) else []) for t, (n, _) in FILED.items()}
+    if {**past, **now} != past:
+        json.dump({**past, **now}, open(names_file(data_dir), "w", encoding="utf-8"), separators=(",", ":"), sort_keys=True)
     # the board adds today's scans to the ledger itself: it folds the same names and counts the same tags under their ladder name
     # names from earlier runs stay, so a quiet spell doesn't drop one; a ledger from before Dec 20 2026 was keyed by tag
     keep = {k: v for k, v in (led.get("as") or {}).items() if not re.fullmatch(r"[0-9a-f]{4}", str(k))}

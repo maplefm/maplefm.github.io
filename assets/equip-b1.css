@@ -136,3 +136,42 @@
 @media (pointer: coarse) {
   .b2-seg button, .b2-fbtn, .b2-more { position: relative; } .b2-seg button::after, .b2-fbtn::after, .b2-more::after { content: ""; position: absolute; inset: -6px 0; }
 }
+/* Dec 22 2026: shops or recent sales, the board's own pin on each shop, copies side by side */
+.b2-tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 2px 0; border-bottom: 1px solid var(--line); }
+.b2-tabs > div { display: flex; gap: 18px; }
+.b2-tabs [role="tab"] { border: 0; background: transparent; padding: 0 1px; min-height: 40px; font-size: .92rem; font-weight: 700; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.b2-tabs [role="tab"] b { font-size: .78rem; font-weight: 700; margin-left: 2px; }
+.b2-tabs [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--b-sel); }
+.b2-tabs > .b2-link { min-height: 40px; }
+.b2-ctl { margin-bottom: 8px; }
+.b2-wh > .pin, .b2-cmpt .pin { min-height: 30px; padding: 2px 9px 2px 6px; font-size: .84rem; position: relative; }
+.b2-wh > .pin::after, .b2-cmpt .pin::after { content: ""; position: absolute; inset: -9px 0; }
+.b2-who .tv { position: relative; text-decoration: none; font-size: .86rem; line-height: 1.2; }
+.b2-who .tv::after { content: ""; position: absolute; inset: -14px -12px; }
+.b2-who .tv:focus-visible { outline: 2.5px solid var(--b-sel); outline-offset: 2px; border-radius: 4px; }
+.b2-who { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 2px; }
+.b2-seen { white-space: nowrap; }
+.b2-shop .b2-seen small { display: inline; }
+.b2-av { display: flex; flex-direction: column; align-items: flex-end; }
+.b2-plainb::before { display: none !important; }
+.b2-pick { cursor: pointer; }
+.b2 .b2-shop.b2-pick { grid-template-columns: 26px 64px 1fr auto; }
+.b2-pick.on { background: var(--b-sel-s); box-shadow: inset 4px 0 0 var(--b-sel); }
+.b2-tick { width: 22px; height: 22px; margin: 0; accent-color: var(--b-sel); }
+li > .b2-shop { border-top: 0; } li + li > .b2-shop { border-top: 1px solid var(--line); }
+.b2-cbar { position: sticky; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 8px 8px 14px; border: 1.5px solid var(--b-sel); border-radius: 14px; background: var(--panel); font-size: .86rem; font-weight: 700; }
+.b2-cbar > span { margin-right: auto; } .b2-cbar button { white-space: nowrap; min-height: 40px; }
+.b2-cbar .b2-done:disabled { opacity: .45; cursor: default; }
+.b2-desktop { scroll-margin-top: 70px; }
+.b2-shead { scroll-margin-top: 130px; display: flex; justify-content: space-between; margin-bottom: 6px; }
+.b2-shead .b2-link { min-height: 44px; font-size: .88rem; }
+.b2-cmpt { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
+.b2-cmpt table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.b2-cmpt th, .b2-cmpt td { padding: 9px 6px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-size: .84rem; font-weight: 600; overflow-wrap: anywhere; white-space: normal; height: auto; }
+.b2-cmpt .b2-v { flex-wrap: wrap; padding: 1px 5px; } .b2-cmpt .pinic { display: none; } .b2-phone .b2-cmpt th { width: 58px; } .b2-phone .b2-cmpt td { padding: 9px 5px; }
+.b2-cmpt tr:first-child > * { border-top: 0; }
+.b2-cmpt th { width: 66px; font-size: .74rem; font-weight: 800; color: var(--muted); }
+.b2-best { display: block; margin-top: 2px; font-size: .72rem; font-weight: 800; color: var(--b-hi); }
+.b2-same { margin: 8px 4px 0; font-size: .82rem; font-weight: 600; color: var(--muted); }
+.b2-seenby { margin-bottom: 8px; }
+@media (max-width: 360px) { .b2-shop .b2-seen small { display: block; } .b2-ctl .b2-seg button { padding: 5px 9px; } .b2-fbtn { padding: 5px 10px; } .b2-cmpt th { width: 58px; } }

@@ -40,6 +40,9 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
     ok(n + ": the note says so", s.note.startsWith("Showing " + link + " From the link you opened. Your board stays on " + home + ".") && s.note.includes("Back to " + home) && (s.saved || "Windia") === home, s);
     ok(n + ": fits the screen", s.wide <= 0, s);
     const x = await p.evaluate(() => { const r = document.getElementById("worldnotex").getBoundingClientRect(); return [r.width, r.height]; }); ok(n + ": × is easy to hit", Math.min(...x) >= 36, x);
+    if (PHONE) {   // an open folding phone: the × stays at the right end, not alone on a line of its own (seen live, Dec 26 2026)
+      const was = p.viewportSize(); await p.setViewportSize({ width: 669, height: 867 }); await p.waitForTimeout(200);
+      const g = await p.evaluate(() => { const n = document.getElementById("worldnote").getBoundingClientRect(), r = document.getElementById("worldnotex").getBoundingClientRect(); return [Math.round(n.right - r.right), Math.round(r.top - n.top)]; }); ok(n + ": on an open folding phone the × is at the note's top right", g[0] < 24 && g[1] < 24, g); await p.setViewportSize(was); }
     await tap(p, "#worldnotex"); s = await see(p); ok(n + ": × closes it and stays on " + link, !s.note && s.world === link && (s.saved || "Windia") === home, s);
     await p.reload(); await ready(p, link); await p.waitForTimeout(600); s = await see(p); ok(n + ": closed stays closed when the page loads again", !s.note, s);
     await p.evaluate(() => sessionStorage.clear()); await p.reload(); await ready(p, link); await p.waitForTimeout(600);

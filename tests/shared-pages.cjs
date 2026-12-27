@@ -11,6 +11,8 @@
 //   Opening a second item link within about 250 ms of the first could put the card and the address back on the
 //          first item: the first link's wait wasn't dropped when the address changed. Two quick presses
 //          of Back are checked the same way.
+//   The scanner's help page wasn't in the menu builder's list, so it kept the old menu when every other page changed.
+//   So did the build guides and past recaps, which no daily run writes again: on a phone held sideways their bottom menu was cut.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/shared-pages.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -21,6 +23,16 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
 (async () => {
   const { browser, context } = await S.start();
   try {
+    // every page written by hand has the menu of today: the same places as its neighbours, none left out of the builder's list
+    {
+      const pages = ["", "bot", "help", "scan", "quests/route"].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith(".html")).map((f) => (d ? d + "/" : "") + f));
+      const places = (f) => { const n = /<nav class="sitenav[\s\S]*?<\/nav>/.exec(read(f)); return n && [...n[0].matchAll(/<a href="([^"]*)"/g)].map((m) => m[1]).join(" "); };
+      const want = places("scan/index.html"), old = pages.filter((f) => { const x = places(f); return x !== null && x !== want; });
+      // the build guides and the recaps of past weeks: built once, and no daily run writes them again
+      const kept = ["builds", "recap"].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).map((x) => d + "/" + x + "/index.html").concat(d + "/index.html")).filter((f) => f !== "recap/index.html" && fs.existsSync(path.join(ROOT, f)) && places(f) !== null);
+      const stale = kept.filter((f) => places(f) !== want); ok("and so have the build guides and past recaps, " + (kept.length > 30 ? "all of them" : "but only " + kept.length + " were found"), kept.length > 30 && !stale.length, stale.join(", "));
+      ok("every page written by hand has the same places in its menu", want && !old.length, old.join(", "));
+    }
     // the crew link keeps its place; other addresses still land on #earn
     for (const [from, want] of [["/earn#crew", "#crew"], ["/earn.html#crew", "#crew"], ["/earn", "#earn"], ["/earn#anything", "#earn"]]) {
       const c = await context("phone"), p = await c.newPage();

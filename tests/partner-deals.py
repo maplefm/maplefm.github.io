@@ -4,6 +4,7 @@ import json, os, sys, tempfile, time, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import discord as dc
+dc.resale = lambda typ, u, s, others, now: typ * 0.95      # what other shops ask and got: tests/deal-resale.py
 fails = []
 def ok(name, cond, extra=""):
     print(("ok   " if cond else "FAIL ") + name + ("" if cond else " | " + str(extra)))

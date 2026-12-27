@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 os.environ.pop("DISCORD_HOOKS", None); os.environ.pop("DISCORD_HOOK_DEALS", None)
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "discord.py")
 sp = importlib.util.spec_from_file_location("discord_deals", os.environ.get("DISCORD_PY") or SRC); D = importlib.util.module_from_spec(sp); sp.loader.exec_module(D)
+D.resale = lambda typ, u, s, others, now: typ * 0.95      # what other shops ask and got: tests/deal-resale.py
 sent = []
 D.post = lambda kind, content=None, embeds=None, **k: sent.append(embeds[0]["description"]) or True
 D.scan_docs = lambda data_dir: iter(())

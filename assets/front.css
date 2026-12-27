@@ -400,3 +400,5 @@
 .fr .addbtn, .fr .cta, .fr .guide .gtag { background: var(--fill); color: var(--on-fill); } .fr .addbtn:hover, .fr .cta:hover { background: var(--fill-hover); }
 .fr #ip .glk.gg { color: var(--up) !important; } .fr[data-theme="dark"] #ip .glk.gb { color: #7aa7ff !important; } .fr .gbox .src { opacity: 1; }
 .fr :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }   /* example words in a box: Safari's own grey is 2.4 to 1 */
+/* an open folding phone: the note about the other world keeps its × at the right, never alone at the start of a new line */
+@media (min-width: 600px) and (max-width: 767px) { .fr .worldnote { position: relative; padding-right: 60px; } .fr .worldnote #worldnotex { position: absolute; top: 8px; right: 14px; } }

@@ -46,7 +46,7 @@ async function open(s, o) {
   // net.snapWait: the whole board waits until the test lets it go
   // net.hold: an ask for new scans waits until the test answers it (net.asks: let(true) answers, let(false) breaks it off)
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/fast/, async (r) => { if (net.hold && !(await new Promise((answer) => (net.asks = net.asks || []).push(answer)))) return r.abort().catch(() => {}); return J(r, net.fastMs, () => JSON.stringify({ at: net.noTime ? undefined : clk(), docs: /zenith/.test(r.request().url()) ? [] : net.fast })); });
-  await c.route(/live\/data\/summary-public\.json/, (r) => J(r, net.sumMs, () => JSON.stringify(early(net.w, clk, { old: net.oldSum }))));
+  await c.route(/live\/data\/summary-public\.json/, (r) => J(r, net.sumMs, () => JSON.stringify(early(net.sum || net.w, clk, { old: net.oldSum }))));
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/(sig|live)/, (r) => { const g = /sig/.test(r.request().url()); if (net.refuse && !g) return r.fulfill({ status: 503, headers: HDR, body: "{}" }); if (net.dead || (g ? net.noTime : !net.raw)) return r.abort(); return J(r, net.sigMs, () => g ? JSON.stringify({ v: 1, at: clk() }) : JSON.stringify(net.raw(clk))); });
   if (o.empty) await c.route(/\/live\/data\/icons\//, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: "{}" }));   // the made-up item has no picture in the pack
   if (o.empty) await c.route(/^https:\/\/(raw\.githubusercontent\.com\/.*summary|api\.maplefm\.gg\/data\/snap(\?|$))/, (r) => r.fulfill({ status: 404, headers: HDR, body: "" }));
@@ -120,12 +120,17 @@ async function sights(s) {
     p = await open(s, { world, w: 60 * MIN, z: 60 * MIN, built: 300, snapMs: 1500, zenMs: 1500, hold: true }); if (!(await fr(p))) { await p.context().close(); break; }
     await p.evaluate(() => { const o = document.getElementById("oldline"), S = window.__line = []; const f = () => { const v = !o.hidden && o.offsetHeight > 0; if (S[S.length - 1] !== v) S.push(v); requestAnimationFrame(f); }; f(); });
     await full(p); await wait(1500); const mid = await p.evaluate(() => [document.getElementById("livepill").dataset.say, document.getElementById("oldline").textContent, window.__line.slice()]); p.net.hold = false; (p.net.asks || []).forEach((f) => f(true)); await until(p, "Delayed", 12000); await wait(500); const end = await p.evaluate(() => window.__line), up = (x) => x.join().replace(/^false,?/, "");
-    if (world === "Windia") ok(s + ": the line about old prices stays while the page asks again", mid[0] === "Loading" && /^Prices may be out of date\. Newest shop scan in Windia: 1 hour ago\./.test(mid[1]) && up(mid[2]) === "true" && up(end) === "true", [mid, end]);
+    if (world === "Windia") ok(s + ": the line about old prices comes once, when the server has said there is nothing newer", mid[0] === "Loading" && up(mid[2]) === "" && up(end) === "true", [mid, end]);
     else ok(s + " Zenith: the line about old prices comes once and stays", up(end) === "true", [mid, end]);
     p.net.fast = await p.evaluate(() => { const i = fmD().list.find((x) => x.typ > 1000 && !x.equip && (x.asks || []).length); return [{ at: new Date().toISOString(), src: "watcher-shop", who: "Tester", inbox: "fast-line", rows: [{ s: "FreshShop", i: i.item, p: Math.round(i.typ * 2), q: 1, t: Math.floor(Date.now() / 1000) - 20 }] }]; });
     if (world === "Windia") { const live = await until(p, "Live green", 40000); await wait(300); ok(s + ": and a new shop scan takes it away", live && !(await p.locator("#oldline").isVisible()), await said(p)); }
     await p.context().close();
   }
+  // new scans after a break: the quick first prices still know only the old one. The line never comes, so nothing jumps (seen live, Dec 26 2026)
+  p = await open(s, { sum: 60 * MIN, w: 2 * MIN, z: 60 * MIN, snapMs: 3000 }); if (await fr(p)) {
+    await p.evaluate(() => { const o = document.getElementById("oldline"); window.__line = 0; (function f() { if (!o.hidden && o.offsetHeight) window.__line++; requestAnimationFrame(f); })(); });
+    await p.waitForFunction(() => window.fmD && fmD() && fmD().preview && fmD().list.length > 20, null, { timeout: 30000 }); await until(p, "Delayed", 2000); const first = await said(p); await full(p); await until(p, "Live green", 12000); await wait(300);
+    const n = await p.evaluate(() => window.__line); ok(s + ": new scans after a break, with older first prices: the line about old prices never comes", n === 0 && first.includes("Delayed") && (await said(p)).slice(-1)[0] === "Live green", [n, first, await said(p)]); } await p.context().close();
   // the other world, while its board is on the way
   p = await open(s, { w: 2 * MIN, z: 60 * MIN, zenMs: 15000 }); await full(p); await until(p, "Live green", 5000); await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Zenith"]').click(); });
   await p.waitForFunction(() => document.body.classList.contains("altworld") && fmD().snap, null, { timeout: 60000 }); await until(p, "Delayed", 3000); await wait(500); L = await said(p);

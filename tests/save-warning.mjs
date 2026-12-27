@@ -23,7 +23,7 @@ async function browser(rig, st) {
   const c = await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 }, hasTouch: phone, isMobile: phone && process.env.ENGINE !== "firefox", acceptDownloads: true });
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
   await c.route(/api\.maplefm\.gg\/(hit|speed)/, (r) => r.fulfill({ status: 204, body: "" }));
-  await c.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/(assets\/|data\/(itemdb|abbr|mapnames|nx_prices)\.json)/, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname === "/" ? "index.html" : u.pathname); return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+  await c.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/(assets\/|data\/((itemdb|abbr|mapnames|nx_prices|fmrooms)\.json|fmmini\/))/, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname === "/" ? "index.html" : u.pathname); return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
   await c.route(/^https:\/\/api\.maplefm\.gg\/(me|logout)/, async (route) => {
     const q = route.request(), u = new URL(q.url()), post = q.method() === "POST", set = /settings/.test(u.pathname), say = (status, o) => route.fulfill({ status, headers: HEAD(), body: JSON.stringify(o) });
     if (set) (st.asked = st.asked || []).push(q.method());
