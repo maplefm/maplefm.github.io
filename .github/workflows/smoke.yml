@@ -495,7 +495,7 @@ jobs:
     concurrency:
       group: market-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 55       # Dec 26 2026: 29-33 min, and some 10 more with the saved quests step from the smoke job. Dec 22 2026: the job ran 24-25 min and the limit alone cut the report-only steps at its end on several PRs. More time, no test dropped; a hung step still stops at 55
+    timeout-minutes: 65       # Dec 26 2026, evening: on a slow machine every required step passed and 55 cut the report-only steps at the end. More time, no test dropped; a hung step still stops at 65. Before that: 29-33 min, and some 10 more with the saved quests step from the smoke job. Dec 22 2026: the job ran 24-25 min and the limit alone cut the report-only steps at its end on several PRs. More time, no test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
