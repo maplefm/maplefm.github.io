@@ -16,21 +16,24 @@
     }
     return a;
   }
-  function update(el) {
-    var max = el.scrollWidth - el.clientWidth;
-    el.classList.toggle("hs-on", max > 4);
-    el.classList.toggle("hs-l", max > 4 && el.scrollLeft > 4);
-    el.classList.toggle("hs-r", max > 4 && max - el.scrollLeft > 4);
+  function update(el) { show(el, el.scrollWidth - el.clientWidth, el.scrollLeft); }
+  function show(el, max, x) {
+    el.classList.toggle("hs-on", max > 4); if (max > 4 && !el.hasAttribute("tabindex")) { el.tabIndex = 0; el.__ht = 1; } else if (max <= 4 && el.__ht) { el.removeAttribute("tabindex"); el.__ht = 0; }   // the arrow keys can move it too; a row that fits is no stop
+    el.classList.toggle("hs-l", max > 4 && x > 4);
+    el.classList.toggle("hs-r", max > 4 && max - x > 4);
   }
   // the fade under an arrow takes the colour actually behind the row, so no text ever shows through around the arrow
   function solid(c) { var m = /rgba?\(([^)]+)\)/.exec(c || ""); if (!m) return c && c !== "transparent" ? c : null; var p = m[1].split(","); return p.length < 4 || +p[3] >= 0.85 ? "rgb(" + p.slice(0, 3).join(",") + ")" : null; }
   function bgOf(el) { for (var x = el; x && x.nodeType === 1; x = x.parentElement) { var c = solid(getComputedStyle(x).backgroundColor); if (c) return c; } return "#fff"; }
-  function setup(el) {
-    // a row that is hidden for a moment (the phone menu while an item is open) reports no display at all: keep what it was
-    var flex = el.__hs ? el.classList.contains("hsf") : /flex/.test(getComputedStyle(el).display);
-    var head = !flex && el.querySelector("thead th, thead tr, thead"); el.style.setProperty("--hsbg", (head && solid(getComputedStyle(head).backgroundColor)) || bgOf(el));
-    // a sticky arrow stops at the row's padding; push it out to the real edge so no text peeks out beyond it
-    var ecs = getComputedStyle(el); el.style.setProperty("--hspl", ecs.paddingLeft); el.style.setProperty("--hspr", ecs.paddingRight);
+  // what a row needs is read for every row first and written after: a write between two reads made the browser work the
+  // whole page's style and layout out again, once per row, each time the price list grew (Dec 22 2026)
+  // a row that is hidden for a moment (the phone menu while an item is open) reports no display at all: keep what it was
+  function look(el) {
+    var cs = getComputedStyle(el), flex = el.__hs ? el.classList.contains("hsf") : /flex/.test(cs.display), head = !flex && el.querySelector("thead th, thead tr, thead");
+    return { flex: flex, v: { "--hsbg": (head && solid(getComputedStyle(head).backgroundColor)) || bgOf(el), "--hspl": cs.paddingLeft, "--hspr": cs.paddingRight } };   // a sticky arrow stops at the row's padding; push it out to the real edge so no text peeks out beyond it
+  }
+  function setup(el, l) {
+    var flex = l.flex; for (var k in l.v) if (el.style.getPropertyValue(k) !== l.v[k]) el.style.setProperty(k, l.v[k]);
     // the page may rebuild a row (new tabs, new chips): put the arrows back
     if (flex) {
       if (!el.querySelector(":scope > .hsl")) el.insertBefore(arrow("l", el), el.firstChild);
@@ -43,12 +46,14 @@
       el.__hs = 1; el.classList.add(flex ? "hsf" : "hsk");
       // at most once a frame: reading the widths on every scroll event forced a layout each time (speed plan, Nov 28 2026)
       var q = 0; el.addEventListener("scroll", function () { if (!q) { q = 1; requestAnimationFrame(function () { q = 0; update(el); }); } }, { passive: true });
-      if (window.ResizeObserver) new ResizeObserver(function () { update(el); }).observe(el);
+      if (window.ResizeObserver) new ResizeObserver(function () { if (!q) { q = 1; requestAnimationFrame(function () { q = 0; update(el); }); } }).observe(el);   // next frame: Safari reports a loop when the callback itself changes the layout
     }
-    update(el);
   }
   var t = 0;
-  function scan() { t = 0; [].forEach.call(document.querySelectorAll(SEL), setup); }
+  function scan() {
+    t = 0; var all = [].slice.call(document.querySelectorAll(SEL)), seen = all.map(look); all.forEach(function (el, i) { setup(el, seen[i]); });
+    var size = all.map(function (el) { return [el.scrollWidth - el.clientWidth, el.scrollLeft]; }); all.forEach(function (el, i) { show(el, size[i][0], size[i][1]); });
+  }
   function later() { if (!t) t = setTimeout(scan, 120); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scan); else scan();
   window.addEventListener("load", scan);

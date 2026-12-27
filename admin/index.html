@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>Admin · Club FM</title>
+<link rel="preconnect" href="https://api.maplefm.gg"><link rel="preconnect" href="https://api.maplefm.gg" crossorigin>
+<script>
+// The first two questions leave while the rest of the page is still on its way: on a slow line that is most of the wait.
+// They are the same questions, with the same sign-in, that call() below would ask; it takes these answers over, each once.
+var EARLY = {};
+(function () {
+  if (/[#&]fmt=/.test(location.hash) || !window.fetch) return;   // just signed in: the page stores the new sign-in first
+  var t = ""; try { t = localStorage.getItem("fm-tok") || ""; } catch (e) {}
+  ["/admin/hub", "/admin/overview"].forEach(function (path) {
+    var c = window.AbortController ? new AbortController() : null, p = fetch("https://api.maplefm.gg" + path, { credentials: "include", cache: "no-store", headers: t ? { Authorization: "Bearer " + t } : {}, signal: c ? c.signal : undefined });
+    p.catch(function () {}); EARLY[path] = { answer: p, stop: c };
+  });
+})();
+</script>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <style>
 :root{--bg:#f6f4fb;--card:#fff;--fg:#1d1830;--mut:#6b6684;--line:#e4dff2;--acc:#6d3fd1;--acc2:#5a2fc0;--on:#fff;--ok:#16794a;--okbg:#e6f6ee;--warn:#9a5b00;--warnbg:#fff3d9;--bad:#b42318;--badbg:#fde8e6;--hi:#efe8ff;--gold:#b7791f;color-scheme:light}
@@ -152,8 +166,9 @@ details.more>summary::-webkit-details-marker{display:none}
   function call(path, body) {
     var h = {}; if (TOK) h.Authorization = "Bearer " + TOK; if (body) h["Content-Type"] = "application/json";
     // a question the server never answers is given up after three minutes and can be asked again; something being saved never is
-    var c = !body && window.AbortController ? new AbortController() : null, stop = c && setTimeout(function () { c.abort(); }, 18e4), end = function () { clearTimeout(stop); };
-    var p = fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined, signal: c ? c.signal : undefined })
+    var early = !body && EARLY[path]; if (early) delete EARLY[path];
+    var c = early ? early.stop : !body && window.AbortController ? new AbortController() : null, stop = c && setTimeout(function () { c.abort(); }, 18e4), end = function () { clearTimeout(stop); };
+    var p = (early ? early.answer : fetch(API + path, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: h, body: body ? JSON.stringify(body) : undefined, signal: c ? c.signal : undefined }))
       .then(function (r) { if (r.status === 403 || r.status === 401) throw new Error("gate"); return r.text().then(function (t) { var j; try { j = JSON.parse(t); } catch (e) { j = t; } if (!r.ok) throw new Error((j && j.error) || "error " + r.status); return j; }); })
       .catch(function (e) { throw e.name === "AbortError" ? new Error("nothing came for three minutes") : e.name === "TypeError" ? new Error("no connection") : e; });
     p.then(end, end); return p;
@@ -195,9 +210,17 @@ details.more>summary::-webkit-details-marker{display:none}
     "scanner health": [4, "info", "A scanner is quiet or reads badly", "Nothing. Doubtful reads are held back."],
     "jobs still failing": [4, "warn", "A job keeps failing", "Nothing so far."], "jobs on schedule": [4, "warn", "A job is late", "Nothing so far."], "weekly fact check": [4, "warn", "The weekly fact check couldn't finish", "Nothing."],
     "scheduled jobs": [4, "info", "A test or job needed a second try", "Nothing."], "search basics": [4, "info", "The search check found something", "Nothing."] };
-  function about(c) { return CHECKS[String(c.name).toLowerCase()] || (/^status \d+|missing '|^loads/.test(c.detail || "") ? [1, "warn", c.name + " doesn't open", "Players can't open that page."] : [4, "warn", "Check failing: " + c.name, ""]); }
-  function staleW() { return !W || Date.now() / 1000 - W.at > 10800; }   // it runs about every 15 minutes; after 3 hours nobody knows
-  function areas() { return AREAS.map(function (n, i) { var o = { name: n, level: "off", bad: [] }; W.checks.forEach(function (c) { var a = about(c); if (a[0] !== i) return; if (o.level === "off") o.level = "ok"; if (c.ok || a[1] === "info") return; o.bad.push([a[2], a[3], c.detail || "", String(c.name).toLowerCase()]); if (o.level !== "bad") o.level = a[1]; }); return o; }); }
+  // the check of Discord's posts takes the name of what went wrong: "Discord feeds: market close refused"
+  function checkName(n) { return String(n).toLowerCase().replace(/^discord feeds: .*/, "discord feeds: posts"); }
+  function about(c) { return /^scanner health$/i.test(c.name) && /last ran/.test(c.detail || "") ? [4, "warn", "The check of the scanners is late", "Nothing."] : CHECKS[checkName(c.name)] || (/^status \d+|missing '|^loads/.test(c.detail || "") ? [1, "warn", c.name + " doesn't open", "Players can't open that page."] : [4, "warn", "Check failing: " + c.name, ""]); }
+  function staleW() { return !W || Date.now() / 1000 - W.at > 10800; }   // it runs about every hour; after 3 hours nobody knows
+  function lateW() { return !W || Date.now() / 1000 - W.at > 7200; }   // two missed looks: what it says is told as past
+  // a check that couldn't look says so in its words and still counts as passed in the file: here that is not known, never fine
+  function unread(c) { return c.ok && about(c)[1] !== "info" && /not read this time|did ?n[o'\u2019]t answer|^not known|^no beacon counts/i.test(c.detail || ""); }
+  // every check above that can be a trouble is in a whole report. One that is left out means nobody looked, so its part is not
+  // known. "Board in a browser" is only there instead of the two board checks
+  function missing(n, seen) { return CHECKS[n][1] !== "info" && n !== "board in a browser" && seen.indexOf(n) < 0 && !(/^board on a/.test(n) && seen.indexOf("board in a browser") >= 0); }
+  function areas() { var seen = W.checks.map(function (c) { return checkName(c.name); }), gap = Object.keys(CHECKS).filter(function (n) { return missing(n, seen); }).map(function (n) { return CHECKS[n][0]; }); return AREAS.map(function (n, i) { var o = { name: n, level: "off", bad: [] }; W.checks.forEach(function (c) { var a = about(c); if (a[0] !== i) return; if (o.level === "off") o.level = "ok"; if (unread(c)) o.part = 1; if (c.ok || a[1] === "info") return; o.bad.push([a[2], a[3], c.detail || "", String(c.name).toLowerCase()]); if (o.level !== "bad") o.level = a[1]; }); if (gap.indexOf(i) >= 0 && o.level !== "off") o.part = 1; if (o.part && o.level === "ok") o.level = "off"; return o; }); }
   function health() {
     WON = true; var c = window.AbortController ? new AbortController() : null, stop = c && setTimeout(function () { c.abort(); }, 2e4);
     return fetch(LIVE + "?b=" + Math.floor(Date.now() / 6e4), { cache: "no-store", signal: c ? c.signal : undefined }).then(function (r) { if (!r.ok) throw new Error("error " + r.status); return r.json(); })
@@ -220,21 +243,25 @@ details.more>summary::-webkit-details-marker{display:none}
     if (!old) l.filter(function (a) { return a.bad.length; }).sort(function (a, b) { return (b.level === "bad") - (a.level === "bad"); }).forEach(function (a) {
       var li = el("li"); add(li, ico(a.level), el("b", null, a.name), el("span", "t", a.bad.length > 1 ? a.bad.length + " problems" : ""));
       a.bad.forEach(function (x) { add(li, el("span", "n w", x[0]), el("span", "n", (x[1] ? x[1].replace(/^Nothing/, "Players notice nothing") + " " : "") + "The check says: " + x[2])); });
-      if (FEED) li.appendChild(told(a)); u.appendChild(li); });
-    if (old || good.length) u.appendChild(add(el("li"), ico(old ? "off" : "ok"), el("b", null, old ? "Not Known" : good.length === l.length ? "Everything Works" : "Working"), el("span", "n", (old ? l : good).map(function (a) { return a.name; }).join(", "))));
-    if (!old && dim.length) u.appendChild(add(el("li"), ico("off"), el("b", null, "Not Known"), el("span", "n", dim.map(function (a) { return a.name; }).join(", ") + ". The last check didn't look at " + (dim.length === 1 ? "it." : "them."))));
+      if (a.part) li.appendChild(el("span", "n", "The last check couldn't read everything there.")); if (FEED) li.appendChild(told(a)); u.appendChild(li); });
+    if (old || good.length) u.appendChild(add(el("li"), ico(old ? "off" : "ok"), el("b", null, old ? "Not Known" : good.length === l.length ? (lateW() ? "Everything Worked" : "Everything Works") : lateW() ? "Worked" : "Working"), el("span", "n", (old ? l : good).map(function (a) { return a.name; }).join(", "))));
+    if (!old && dim.length) u.appendChild(add(el("li"), ico("off"), el("b", null, "Not Known"), el("span", "n", dim.map(function (a) { return a.name; }).join(", ") + (dim.some(function (a) { return a.part; }) ? ". The last check couldn't read everything there." : ". The last check didn't look at " + (dim.length === 1 ? "it." : "them.")))));
     var info = old ? [] : W.checks.filter(function (c) { return !c.ok && about(c)[1] === "info"; });
     if (info.length) u.appendChild(add(el("li"), ico("info"), el("b", null, "Nothing to Do"), el("span", "n", info.map(function (c) { return about(c)[2]; }).join(". ") + ".")));
     c.appendChild(u); return c;
   }
   // player reports that came since the inbox was last opened on this device
   function reports() { if (!FEED || FKIND) return 0; var s = seenId(); return FEED.items.filter(function (x) { return x.kind === "report" && x.id > s; }).length; }
+  // troubles the server told by itself since then (the check's own messages have the footer "Watchdog", and Health shows them)
+  function ownNews() { if (!FEED || FKIND) return 0; var s = seenId(); return FEED.items.filter(function (x) { return x.id > s && (x.kind === "alert" ? x.footer !== "Watchdog" : x.kind === "reddit" && /^Reddit watch can't/.test(x.title || "")); }).length; }
+  // the morning summary the server sends to the owner's phone because something in it wants a look; the health check doesn't cover all of it
+  function flagged() { if (!FEED || FKIND) return 0; var m = FEED.items.filter(function (x) { return /^morning/.test(x.kind); })[0]; return m && m.kind === "morning-flag" && m.id > seenId() ? 1 : 0; }
   // one line that answers "is all well, and does anything need me". It never says "all is well" about a part it couldn't read
   function stateBar() {
-    var known = W && !staleW(), l = known ? areas() : [], bad = l.filter(function (a) { return a.level === "bad"; }), warn = l.filter(function (a) { return a.level === "warn"; }), dim = l.filter(function (a) { return a.level === "off"; }), n = O ? O.needs.length + (reports() ? 1 : 0) : -1;
-    var need = n < 0 ? (OERR ? "What needs you can't be read." : "What needs you is on its way.") : (n ? n + (n === 1 ? " thing needs" : " things need") + " you." : bad.length || warn.length ? "" : "Nothing needs you.") + (OMISS && (n || !(bad.length || warn.length)) ? " That was " + ago(OAT / 1000) + "." : "") + (FEEDERR && !FEED ? " The inbox can't be read." : "");
-    var say = known ? (bad.length ? "Something is wrong." : warn.length ? "The site works, with " + (warn.length === 1 ? "one thing" : warn.length + " things") + " to look at." : dim.length ? "What was checked works, but not everything was checked." : "Everything works.") : !W && !WERR ? "Checking the site." : "The site's health isn't known right now.";
-    var s = el("section", "card state"); s.setAttribute("role", "status"); return add(s, ico(bad.length ? "bad" : known && !warn.length && !dim.length && !n && !OMISS && !FEEDERR ? "ok" : known || W || WERR ? "warn" : "off"), add(el("div"), el("b", null, (say + " " + need).replace(/ +/g, " ").trim()), bad.length || warn.length ? el("p", "sub", bad.concat(warn).map(function (a) { return a.name; }).join(", ")) : null));
+    var known = W && !staleW(), l = known ? areas() : [], bad = l.filter(function (a) { return a.level === "bad"; }), warn = l.filter(function (a) { return a.level === "warn"; }), dim = l.filter(function (a) { return a.level === "off"; }), n = O ? O.needs.length + (reports() ? 1 : 0) + (ownNews() ? 1 : 0) + (flagged() ? 1 : 0) : -1, late = lateW() || !!WERR, was = OMISS || Date.now() - OAT > 36e5;
+    var need = n < 0 ? (OERR ? "What needs you can't be read." : "What needs you is on its way.") : (n ? n + (n === 1 ? " thing needs" : " things need") + " you." : bad.length || warn.length ? "" : "Nothing needs you.") + (was && (n || !(bad.length || warn.length)) ? " That was " + ago(OAT / 1000) + "." : "") + (FMISS || (FEEDERR && !FEED) ? " The inbox can't be read." : "");
+    var say = known ? (bad.length ? "Something is wrong." : warn.length ? "The site works, with " + (warn.length === 1 ? "one thing" : warn.length + " things") + " to look at." : dim.length ? (late ? "What was checked " + ago(W.at) + " worked" : "What was checked works") + ", but not everything was checked." : ownNews() ? "The health check found nothing wrong" + (late ? " " + ago(W.at) : "") + "." : late ? "Everything worked at the last check, " + ago(W.at) + "." : "Everything works.") : !W && !WERR ? "Checking the site." : "The site's health isn't known right now.";
+    var s = el("section", "card state"); s.setAttribute("role", "status"); return add(s, ico(bad.length ? "bad" : known && !warn.length && !dim.length && !n && !late && !was && !FEEDERR && !FMISS ? "ok" : known || W || WERR ? "warn" : "off"), add(el("div"), el("b", null, (say + " " + need).replace(/ +/g, " ").trim()), bad.length || warn.length ? el("p", "sub", bad.concat(warn).map(function (a) { return a.name; }).join(", ")) : null));
   }
 
   // ---------------------------------------------------------------- Home
@@ -248,8 +275,8 @@ details.more>summary::-webkit-details-marker{display:none}
     tile("Next Payday", O.nextPayday ? new Date(O.nextPayday * 1000).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "Friday", pv.rows.length ? pvN.length + " claims, " + M(pvN.reduce(function (t, r) { return t + r.mesos; }, 0)) + " mesos" : (pv.note || "Nothing to pay yet"), "pay");
     tile("Scanners Set Up", c.ready + " of " + c.linked, "finished all 3 setup steps", "scanners");
     tile("This Week's Credits", N(O.week ? O.week.credits : 0), O.week ? "week of " + wk(O.week.start) : "", "scanners");
-    var n = card("Needs You", null), R = reports(), list = O.needs.concat(R ? [{ tab: "inbox", text: R + (R === 1 ? " new player report" : " new player reports") }] : []);
-    if (!list.length) n.appendChild(add(el("div", "calm"), el("span", null, FEED ? "No claims, scanners or new reports are waiting." : "No claims or scanners are waiting." + (FEEDERR ? " The inbox can't be read." : ""))));
+    var n = card("Needs You", null), R = reports(), S = ownNews(), list = O.needs.concat(S ? [{ tab: "inbox", text: S + (S === 1 ? " new message" : " new messages") + " about a problem" }] : [], flagged() ? [{ tab: "inbox", text: "The morning summary has something to look at" }] : [], R ? [{ tab: "inbox", text: R + (R === 1 ? " new player report" : " new player reports") }] : []);
+    if (!list.length) n.appendChild(add(el("div", "calm"), el("span", null, FEED ? "No claims, scanners or new reports are waiting." + (FMISS ? " That was " + ago(FEEDAT / 1000) + "." : "") : "No claims or scanners are waiting." + (FEEDERR ? " The inbox can't be read." : ""))));
     else { var ul = el("ul", "needs"); list.forEach(function (x) { var li = el("li"), b = el("button", "btn sm", "Open"); b.type = "button"; b.setAttribute("aria-label", "Open: " + x.text); b.onclick = function () { go(x.tab); }; add(li, el("span", "dot"), el("span", "tx", x.text), b); ul.appendChild(li); }); n.appendChild(ul); }
     add(two, n, healthCard()); v.appendChild(tiles);
     vGo(v);
@@ -541,7 +568,16 @@ details.more>summary::-webkit-details-marker{display:none}
     var a = ago(at / 1000);
     if (BUSY) f.textContent = "Refreshing. These numbers are from " + a; else if (miss || old) f.appendChild(pill((miss ? "Could not refresh. " : "") + "Old numbers, from " + a, "warn")); else f.textContent = "Updated " + a;
   }
-  setInterval(stamp, 3e4); document.addEventListener("visibilitychange", function () { if (!document.hidden) stamp(); });
+  // Home left open: its first line and Health grow old with the clock, they never go on saying "works"
+  function tick() {
+    stamp(); if (CUR !== "home" || !(W || WERR) || $("app").hidden) return;
+    [[".state", stateBar], [".health", healthCard]].forEach(function (x) {
+      var a = document.querySelector("#view " + x[0]), b, c, d; a = a && a.closest(".card"); if (!a) return; b = x[1](); if (a.textContent === b.textContent) return;
+      // only "Checked 8 min ago" is new: the rest stays, with what is marked or pressed in it
+      c = a.querySelector(".health"); d = b.querySelector(".health"); if (c && d && c.textContent === d.textContent) a.querySelector(".sub").textContent = b.querySelector(".sub").textContent; else if (!a.contains(document.activeElement)) a.replaceWith(b);
+    });
+  }
+  setInterval(tick, 3e4); document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
   function render() {
     var t = tabs().filter(function (x) { return x.id === CUR; })[0] || tabs()[0]; CUR = t.id;
     side(); $("title").textContent = t.id === "home" ? "Today at Club FM" : t.title; stamp();

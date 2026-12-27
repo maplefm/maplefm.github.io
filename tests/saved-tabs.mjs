@@ -52,7 +52,10 @@ const open = async (c) => { const p = await c.newPage(); await p.goto("https://m
 const again = async (p) => { await p.evaluate(() => history.replaceState(null, "", "#positions")); await p.reload(); await ready(p); await wait(PUSH); await ready(p); };
 // does something and has the page save it at once instead of after its usual 2.5 seconds
 const quick = async (p, act) => { await p.evaluate(() => { window.__fast = 1; }); const done = p.waitForResponse((r) => /me\/settings/.test(r.url()) && r.request().method() === "POST" && r.status() === 200, { timeout: 15000 }); await act(); await done; await wait(60); await p.evaluate(() => { window.__fast = 0; }); };
-const tab = (p, t) => p.click("#tab-" + t);
+// a view of another place is reached the way a player does: the place in the top row first, then its view (older pages
+// kept every view in one row)
+const PLACE = { prices: "prices", deals: "deals", mega: "deals", sell: "items", pos: "items" };
+const tab = async (p, t) => { if (!(await p.locator("#tab-" + t).isVisible())) await p.locator(`[data-nb="${PLACE[t]}"]:visible`).first().click(); if (await p.locator("#tab-" + t).isVisible()) await p.click("#tab-" + t); };
 const trade = async (p, n) => { await tab(p, "pos"); await p.fill("#pos-item", n); await p.fill("#pos-paid", "1m"); await p.click("#pos-add"); };
 const untrade = async (p, n) => { await tab(p, "pos"); await p.click("#trade-rows tr:has-text('" + n + "') .rm", { timeout: 8000 }); };
 const sell = async (p, n, q) => { await tab(p, "sell"); await p.fill("#sell-item", n); await p.fill("#sell-qty", String(q)); await p.click("#sell-add"); };
@@ -213,7 +216,7 @@ const CASES = {
   },
   // site data cleared under an open page (a cleaner, the browser's own button): what is missing was not removed by the player
   async cleared(root) {
-    const all = { trades: B + "," + A, sell: C + " 5," + KN + " 14" }, star = async (p) => { await tab(p, "prices"); await p.waitForSelector(".star"); await p.evaluate(() => document.querySelector(".star").click()); };
+    const all = { trades: B + "," + A, sell: C + " 5," + KN + " 14" }, star = async (p) => { await tab(p, "prices"); await p.waitForSelector(".star", { state: "attached" }); await p.evaluate(() => document.querySelector(".star").click()); };
     for (const [when, slow] of [["then the page saves something else", 0], ["while a save's answer is on its way", 1], ["the same, and the page is refreshed before it saves again", 2]]) {
       const rig = await rigOf(root), st = { who: "member" }, c = await browser(rig, st), p = await open(c); await start(rig, p);
       if (slow) { st.slow = 1500; await star(p); while (!st.held) await wait(50); }

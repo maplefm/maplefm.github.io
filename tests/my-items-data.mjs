@@ -70,9 +70,9 @@ const cA = await ctx(), cPC = await ctx(), cPH = await ctx(), cC = await ctx({ "
   await add("Work Gloves"); ok("F. with room, nothing is said", !(await says("pf-hint")) && same(await kept(), ["Work Gloves"]), await kept());
   await p.evaluate(() => { for (let s = "x".repeat(1 << 20), k = 0; s.length;) { try { localStorage.setItem("zz" + k, s); k++; } catch (e) { s = s.slice(0, s.length >> 1); } } });
   await add("Steel Slain"); ok("F. no room: the trade that can't be kept is not passed off as saved", same(await kept(), ["Work Gloves"]) && await says("pf-hint"), [await kept(), await says("pf-hint")]);
-  await p.click("#tab-sell"); ok("F. Sell my items says so too", await says("sell-help"));
+  await p.evaluate(() => document.getElementById("tab-sell").click()); ok("F. Sell my items says so too", await says("sell-help"));
   await p.evaluate(() => Object.keys(localStorage).filter((k) => /^zz/.test(k)).forEach((k) => localStorage.removeItem(k)));
-  await p.click("#tab-pos"); await add("Pan Lid"); ok("F. room again: all three are kept and the warning is gone", same(await kept(), ["Work Gloves", "Steel Slain", "Pan Lid"]) && !(await says("pf-hint")), await kept());
+  await p.evaluate(() => document.getElementById("tab-pos").click()); await add("Pan Lid"); ok("F. room again: all three are kept and the warning is gone", same(await kept(), ["Work Gloves", "Steel Slain", "Pan Lid"]) && !(await says("pf-hint")), await kept());
 }
 // B. one account, a PC left open and a phone
 {

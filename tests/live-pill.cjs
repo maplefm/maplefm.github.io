@@ -56,7 +56,7 @@ async function open(s, o) {
   // every word the pill ever shows, and whether it was green
   await p.addInitScript((saved) => {
     window.__said = []; if (saved) try { localStorage.setItem("fm-summary", saved); } catch (e) {}
-    const see = () => { const l = document.getElementById("livetxt"); if (!l) return; const s = l.textContent + (document.getElementById("livepill").classList.contains("stale") ? "" : " green"), a = window.__said; if (a[a.length - 1] !== s) { a.push(s); window.__at = Date.now(); } };
+    const see = () => { const l = document.getElementById("livetxt"); if (!l || (!l.textContent && document.readyState === "loading")) return; /* the browser can stop reading the page between the tag and its word: not something it says */ const s = l.textContent + (document.getElementById("livepill").classList.contains("stale") ? "" : " green"), a = window.__said; if (a[a.length - 1] !== s) { a.push(s); window.__at = Date.now(); } };
     new MutationObserver(see).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
   }, o.saved ? JSON.stringify(early(o.saved, clk, { built: o.saved, old: o.oldSum })) : "");
   if (s === "slow" && !process.env.ENGINE) await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -67,9 +67,14 @@ const said = (p) => p.evaluate(() => window.__said), full = (p) => p.waitForFunc
 const until = (p, w, ms) => p.waitForFunction((w) => { const a = window.__said; return a[a.length - 1] === w; }, w, { timeout: ms }).then(() => true, () => false);
 const at = (p) => p.evaluate(() => [window.__said, document.getElementById("livepill").title, Math.round(performance.now() / 1000), document.hidden]);
 const title = (p) => p.evaluate(() => document.getElementById("livepill").title);
+const fr = (p) => p.evaluate(() => document.documentElement.classList.contains("fr"));   // the redesigned front page, which says it in words
 const only = (L, W) => L.every((x) => W.includes(x));
 // the age by a tap, by Enter and by Space: whole on the screen, closed by Escape, a tap elsewhere or leaving it
 async function tip(s, p) {
+  if (await fr(p)) {   // the front page says it in words, always in sight, instead of a sign to tap
+    const o = p.locator("#oldline"), x = (await o.innerText().catch(() => "")).replace(/\s/g, " "); ok(s + ": the front page says in words how old its prices are, and in which world", x === "Prices may be out of date. Newest shop scan in Windia: 1 hour ago. Prices read from streams are newer.", x);
+    ok(s + ": and has no second sign for it", !(await p.locator("#livepill").isVisible())); return;
+  }
   const b = p.locator("#livepill"), t = p.locator("#livetip"), press = () => s === "desk" ? b.click() : b.tap(), see = () => t.isVisible(), W = p.viewportSize();
   await p.evaluate(() => scrollTo(0, 0)); await press(); const words = await t.innerText().catch(() => ""); ok(s + ": a tap says how old the newest scan is", /^No new shop scans in the last 30 minutes\. Newest shop scan in Windia: 1 hour ago\./.test(words), words);
   for (const w of s === "desk" ? [1024, W.width] : [320, 360, W.width]) { await p.setViewportSize({ width: w, height: W.height }); await wait(150); const r = await t.evaluate((e) => { const a = e.getBoundingClientRect(), top = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); return [Math.round(a.left), Math.round(a.right), innerWidth, e.contains(top), document.documentElement.scrollWidth - innerWidth]; }); ok(s + " " + w + " px: that line is whole and on top of the page", r[0] >= 0 && r[1] <= r[2] && r[3] && r[4] <= 0, r); }
@@ -114,7 +119,9 @@ async function sights(s) {
   ok(s + ": changing world never carries the old world's Live over: Loading until the new world's own time is there", L[0] === "Loading" && !L.includes("Live green") && L[L.length - 1] === "Delayed", L);
   await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Windia"]').click(); }); ok(s + ": and back again it is that world's own Live", await until(p, "Live green", 5000), await said(p)); await p.context().close();
   // the server answers and has none
-  p = await open(s, { empty: true, w: 0, z: 0, newWorld: true, raw: () => ({}) }); const none = await until(p, "No prices", 30000); L = await said(p); ok(s + ": No prices only when the server answered and has none", none && only(L, ["Loading", "No prices"]) && (await title(p)) === "There are no prices for Windia yet.", [L, await title(p)]); await p.context().close();
+  p = await open(s, { empty: true, w: 0, z: 0, newWorld: true, raw: () => ({}) }); const none = await until(p, "No prices", 30000); L = await said(p); ok(s + ": No prices only when the server answered and has none", none && only(L, ["Loading", "No prices"]) && (await title(p)) === "There are no prices for Windia yet.", [L, await title(p)]); 
+  if (await fr(p)) { await p.locator("#empty", { hasText: "yet" }).waitFor({ timeout: 12000 }).catch(() => {}); const x = await p.locator("#empty").innerText(); ok(s + ": and the front page says there are none yet, not that they failed to load", /^No Windia prices yet\s+Prices show here as players scan/.test(x) && !/loading|down/.test(x), x); }
+  await p.context().close();
   // a page that builds the board itself from the scans: a row without a time of its own carries its upload's, seconds old,
   // and is no proof that a shop was just scanned (the price job leaves such rows out before that: tests/scan-time.py)
   const doc = (clk, inbox, sec, rows) => ({ at: new Date(clk() - sec * 1e3).toISOString(), src: "watcher-shop", who: "Tester", inbox, rows }), old = (clk) => Array.from({ length: 9 }, (x, k) => ({ s: "Shop" + k, i: "Steel Plate", p: 1e5 + k, q: 1, t: Math.floor(clk() / 1000) - 3600 - k * 4000, r: "FM3", c: 2 }));
@@ -179,13 +186,18 @@ async function leftOpen(s) {
   const p = await open(s, { w: 29 * MIN + 20, z: 29 * MIN }); await full(p); const was = await until(p, "Live green", 15000); const T = await p.evaluate(() => Math.max(...fmD().L.filter((l) => !l.chat && !l.stream && l.t < Date.now()).map((l) => l.t))); p.net.dead = true;
   const went = was && await until(p, "Delayed", 75000), late = await p.evaluate((T) => window.__at - T - 30 * 6e4, T); ok(s + ": a page left open turns to Delayed when the scans stop, with nothing new arriving", went, await at(p)); ok(s + ": exactly at 30 minutes, not at the next look", late >= 0 && late < 2500, late);
   // cut off for longer: it can't know that nobody scanned, so it doesn't say so
-  await p.evaluate(() => { const D = fmD(); D._heard = D.snapAt = Date.now() - 18e4; document.dispatchEvent(new Event("visibilitychange")); }); await wait(9000); const cut = await title(p); ok(s + ": cut off from the server it says it can't reach the newest scans, not that there were none", /^This page can't reach the newest scans right now\. Newest shop scan in Windia: \d+ minutes ago\.$/.test(cut), cut); await p.context().close();
+  await p.evaluate(() => { const D = fmD(); D._heard = D.snapAt = Date.now() - 18e4; document.dispatchEvent(new Event("visibilitychange")); }); await wait(9000); const cut = await title(p); ok(s + ": cut off from the server it says it can't reach the newest scans, not that there were none", /^This page can't reach the newest scans right now\. Newest shop scan in Windia: \d+ minutes ago\.$/.test(cut), cut);
+  if (await fr(p)) { const x = (await p.locator("#oldline").innerText()).replace(/\s/g, " "); ok(s + ": and so does the line on the front page", /^This page can't reach the newest scans\. Newest shop scan in Windia: \d+ minutes ago\.$/.test(x), x); }
+  await p.context().close();
 }
 async function outage(s) {
   // the server is up but can't reach its own store: it answers with an empty list, the same as for a world nobody has scanned.
   // "yet" only for a world the server never had a finished board for (owner, Dec 24 2026). All others: missing right now, with the last update where it is known
   const E = (w) => () => ({ ["data/inbox" + (w === "Zenith" ? "-zenith" : "") + ".json"]: [] }), ago = (h) => (clk) => ({ at: clk() - h * 36e5, ok: true, bytes: 5e6 }), N = " right now. The page tries again every minute.", list = (p) => p.evaluate(() => { const e = document.getElementById("empty"); return e.offsetHeight ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
-  const one = async (w, status, word, box, words, o = {}) => { const p = await open(s, Object.assign({ world: w, empty: true, w: 0, z: 0, raw: E(w), status }, o)); const there = await until(p, word, 60000); if (word === "Loading") await wait(12000); else await wait(1500); const got = [await said(p), await title(p), await list(p)]; return [p, there && only(got[0], ["Loading", word]) && got[1] === box && got[2] === words, got]; };
+  const one = async (w, status, word, box, words, o = {}) => { const p = await open(s, Object.assign({ world: w, empty: true, w: 0, z: 0, raw: E(w), status }, o)); const there = await until(p, word, 60000); if (word === "Loading") await wait(12000); else await wait(1500); const got = [await said(p), await title(p), await list(p)]; 
+    // the redesigned page has the way to try again beside the words, and says in its own words that nothing loads
+    if (await fr(p)) words = (word === "Loading" ? "Prices aren't loading right now Your connection or our price server may be down. This page keeps trying." + words.slice(words.indexOf(" Last ")) : words) + " Try again";
+    return [p, there && only(got[0], ["Loading", word]) && got[1] === box && got[2] === words, got]; };
   await Promise.all(["Windia", "Zenith"].map(async (w) => {
     const L2 = " Last successful update: 2 hours ago."; let p, y, g;
     [p, y, g] = await one(w, ago(2), "No prices", "No prices for " + w + N + L2, "No " + w + " prices right now This page tries again every minute." + L2); ok(s + " " + w + ": an empty answer for a world that has had prices: missing right now, with the last update, never none yet", y, g);
@@ -201,6 +213,7 @@ async function nothing(s) {
   // nothing arrives at all: that is not the same as having no prices
   const p = await open(s, { dead: true, w: 0, z: 0 }); await wait(12500); const L = await said(p); const why = await title(p);
   ok(s + ": with no answer from the server it stays Loading, never No prices, Live or No scans yet", only(L, ["Loading"]), L); ok(s + ": and says that the prices didn't load and that it tries again", why === "Prices didn't load. The page tries again every minute.", why);
+  if (await fr(p)) { const x = await p.locator("#empty").innerText(); ok(s + ": and the front page says they aren't loading, not that there are none", /^Prices aren't loading right now/.test(x), x); }
   p.net.dead = false; p.net.raw = (clk) => ({ "data/inbox.json": [{ at: new Date(clk() - 5e3).toISOString(), src: "watcher-shop", who: "Tester", inbox: "aaaa", rows: Array.from({ length: 9 }, (x, k) => ({ s: "Shop" + k, i: "Steel Plate", p: 1e5 + k, q: 1, t: Math.floor(clk() / 1000) - 60 - k * 4000, r: "FM3", c: 2 })) }] });
   if (s !== "slow") ok(s + ": it does try again: Live once a new scan arrives", await until(p, "Live green", 80000), await at(p)); await p.context().close();
 }

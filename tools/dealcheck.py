@@ -42,6 +42,9 @@ def one(data, sfx, now):
     out["small"] = len({x.get("key") for x in part if x.get("ping") is False})
     out["unposted"] = len({x.get("key") for x in part if x.get("tries")})
     out["skipped"] = {w: sum(1 for v in skip.values() if v == w) for w in sorted(set(skip.values()))}
+    # posts past an item's daily limit, let through for a much higher profit: how many, and their profit together
+    ex = [x for x in st.get("deals_extra") or [] if since <= int(x[0]) <= until]
+    out["extra"] = {"n": len(ex), "profit": sum(int(x[3]) for x in ex)}
     out["doubled"] = len(big) - len({x.get("key") for x in big})
     wait = sorted(int(x["sent"]) - int(x["scan"]) for x in big if x.get("sent") and x.get("scan") and x["sent"] >= x["scan"])
     if wait: out["wait"] = {"n": len(wait), "half": round(wait[len(wait) // 2] / 60, 1), "most": round(wait[min(len(wait) - 1, len(wait) * 9 // 10)] / 60, 1), "p95": round(wait[min(len(wait) - 1, len(wait) * 95 // 100)] / 60, 1)}      # minutes: half within, 9 in 10 within, 95 in 100 within

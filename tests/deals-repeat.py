@@ -2,11 +2,14 @@
   python3 tests/deals-repeat.py
 1. one seller's three copies of an item post once, not three times in 18 seconds (LoNaim, Nov 22);
 2. a repriced listing posts again only when the price drops 25% or more (Chimte's fan: 110K then 65K);
-3. no item posts more than ITEM_CAP times a day."""
-import json, os, sys, tempfile, time
+3. no item posts more than ITEM_CAP times a day, except one with ITEM_BEAT times the profit of the item's best post (Dec 25
+   2026: the first three of a day aren't its best three).
+Then it plants faults in a copy. DISCORD_PY=<file> checks another copy of tools/discord.py."""
+import importlib.util, json, os, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 os.environ.pop("DISCORD_HOOKS", None); os.environ.pop("DISCORD_HOOK_DEALS", None)
-import discord as D
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "discord.py")
+sp = importlib.util.spec_from_file_location("discord_deals", os.environ.get("DISCORD_PY") or SRC); D = importlib.util.module_from_spec(sp); sp.loader.exec_module(D)
 sent = []
 D.post = lambda kind, content=None, embeds=None, **k: sent.append(embeds[0]["description"]) or True
 D.scan_docs = lambda data_dir: iter(())
@@ -41,6 +44,18 @@ ok("why a deal found was not posted is on record: the seller's item was posted t
 sent.clear()
 for k in range(6): run({"Blue Sauna Robe": [rd("seller%d" % k, 200000)]})
 ok("no item posts more than ITEM_CAP times a day", len(sent) == D.ITEM_CAP, len(sent)); ok("... and the ones over it are on record", [why().get("seller%d" % k) for k in range(6)] == [None] * 3 + ["cap"] * 3, why())
+# a much better one still goes out: best so far 370K profit (typ 600K less 5%, at 200K); twice that is 740K
+def more(s, p, q=1): n = len(sent); run({"Blue Sauna Robe": [dict(rd(s, p), q=q)]}); return len(sent) - n
+ok("over the limit, a little better isn't enough", (more("bit", 100000), why().get("bit")) == (0, "cap"), why())
+ok("over the limit, half as much again isn't enough", (more("half", 170000, 1), more("half2", 290000, 2), why().get("half2")) == (0, 0, "cap"), why())
+ok("nothing on record as an extra post yet", json.load(open(state)).get("deals_extra") == [], json.load(open(state)).get("deals_extra"))
+ok("over the limit, twice the best profit is posted", more("much", 200000, 2) == 1, why())
+ex = json.load(open(state))["deals_extra"]
+ok("... and on record with its profit and the best before it", [x[1:] for x in ex] == [["Blue Sauna Robe", 200000, 740000, 370000]], ex)
+ok("... and the next has to be twice that one", (more("same", 190000, 3), why().get("same")) == (0, "cap"), why())
+ok("... its own seller's repeat rule stays", (more("seller0", 190000, 4), why().get("seller0")) == (0, "repeat"), why())
+run({"Red Cape": [rd("r1", 200000)]}); st0 = json.load(open(state)); [st0["deals_item"].__setitem__(k, 3) for k in st0["deals_item"] if k.endswith("red cape")]; del st0["deals_top"]; json.dump(st0, open(state, "w")); n = len(sent); run({"Red Cape": [dict(rd("r2", 100000), q=9)]})
+ok("on the day this starts, with no best on record: the plain limit", len(sent) == n, len(sent) - n)
 n0 = len(sent); D.hold.ask, ask = lambda op, rows, *a, **k: [{"start": 0, "ok": False} for _ in rows], D.hold.ask; run({"Later Cape": [rd("latest", 200000)]}); D.hold.ask = ask
 ok("one whose 12 minutes are over is not posted, and on record as late", len(sent) == n0 and why().get("latest") == "late", why())
 # 4. the day is an Eastern one: the limit starts again at midnight there, not at 7 PM (UTC's midnight), clock changes included
@@ -65,4 +80,13 @@ D.job_deals(tmp, summ, state); D.scan_docs = lambda p: iter(())
 fd = [x for x in D.hold.deals(json.load(open(fp))) if x["s"] == "TwiceSeen"]; ok("a small deal two scanners read in one run is listed once", len(fd) == 1 and fd[0]["ping"] is False, len(fd))
 st = json.load(open(state))
 ok("state keeps the repeat memory", "deals_last" in st and "deals_item" in st, sorted(st))
+if not fails and not os.environ.get("DISCORD_PY"):
+    src = open(SRC, encoding="utf-8").read(); d = os.path.dirname(os.path.abspath(SRC))
+    for name, a, b, want in (("the limit is gone", ">= ITEM_CAP and not", ">= 99 and not", "no item posts more than"), ("any better one goes out", "flip >= ITEM_BEAT *", "flip >=", "a little better isn't enough"),
+                             ("nothing gets past the limit", "flip >= ITEM_BEAT *", "flip >= 99 *", "twice the best profit"), ("the best isn't kept up", "max(int(flip), topped.get(ik, 0))", "topped.get(ik) or int(flip)", "has to be twice that one"),
+                             ("the extra posts aren't written down", "extra.append(", "list().append(", "on record with its profit")):
+        f = os.path.join(d, "planted-%d.py" % os.getpid()); open(f, "w", encoding="utf-8").write(src.replace(a, b))
+        try: o = subprocess.run([sys.executable, os.path.abspath(__file__)], env=dict(os.environ, DISCORD_PY=f), capture_output=True, text=True)
+        finally: os.remove(f)
+        ok("planted: " + name, src.count(a) == 1 and "Traceback" not in o.stderr and any(l.startswith("FAIL") and want in l for l in o.stdout.splitlines()), (src.count(a), o.stdout[-300:], o.stderr[-200:]))
 print(fails and "%d failed" % fails or "all passed"); sys.exit(1 if fails else 0)

@@ -49,7 +49,7 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
   p = await visit("", true); await go(p, "/", "Windia"); await tap(p, '#worldsw [data-world="Zenith"]'); await ready(p, "Zenith"); await p.waitForTimeout(600);
   s = await see(p); ok("a browser that keeps nothing: Zenith picked, no note", !s.note, s); await p.context().close();
   // the same tap before the finished board is in: the page loads again, and must still know the world was picked
-  const top = (p) => p.evaluate(() => [...document.querySelectorAll("#rows tr[data-item]")].slice(0, 15).map((r) => r.innerText.replace(/\s+/g, " ").trim()));
+  const top = (p) => p.evaluate(() => [...document.querySelectorAll("#rows tr[data-item]")].slice(0, 15).map((r) => [...r.cells].filter((c) => !c.matches(".col-trend,.col-vol")).map((c) => c.innerText).join(" ").replace(/\s+/g, " ").trim()));   // name, prices, change and sales; whether the last two columns fit beside them depends on the letters, not on the world
   const full = (p, w) => p.waitForFunction((w) => window.fmQA && document.querySelector('#worldsw [aria-pressed="true"]').dataset.world === w && !/Loading/.test(document.getElementById("livetxt").textContent), w, { timeout: 60000 });
   const want = {}; for (const w of ["Windia", "Zenith"]) { p = await visit(w); await go(p, "/?w=" + w.toLowerCase(), w); await full(p, w); await p.waitForTimeout(3000); want[w] = await top(p); await p.context().close(); }
   for (const [was, pick, name] of [["", "Zenith", "keeps nothing"], ["Zenith", "Windia", "can't save any more, Zenith saved before"]]) {

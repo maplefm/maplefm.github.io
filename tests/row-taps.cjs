@@ -1,4 +1,4 @@
-// A tap on a row of a list opens that row's own item, map or monster, and a tap anywhere else doesn't (SA-76, Dec 22 2026).
+// A tap on a row of a list opens that row's own item, map or monster, and a tap anywhere else doesn't (Dec 22 2026).
 // Safari before its spring 2026 repair ignores position:relative on a table row. The links' invisible tap areas then covered
 // the whole first screen, so any tap opened the last row's link. The site checks have no Safari, so Chromium is made to behave
 // like that one: rows can't be positioned, and the rules meant for Safari's engine apply. Pages come from this checkout.
