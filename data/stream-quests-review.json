@@ -1,5 +1,5 @@
 {
- "at": 1798292973,
+ "at": 1798377443,
  "review": [
   {
    "id": 10103,
@@ -312,35 +312,6 @@
    "why": "fewer lines than the guide"
   },
   {
-   "id": 10514,
-   "n": "Faces in the Dark",
-   "guide": {
-    "need": [
-     [
-      "Cold Eye Tail",
-      30
-     ]
-    ],
-    "kill": [
-     [
-      "Cold Eye",
-      50
-     ]
-    ]
-   },
-   "stream": {
-    "need": [
-     [
-      "Cold Eye Tail",
-      30
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 2,
-   "why": "fewer lines than the guide"
-  },
-  {
    "id": 10707,
    "n": "One Teacher, Two Stalls",
    "guide": {
@@ -363,6 +334,38 @@
    },
    "channels": 1,
    "why": "looks like a misread slash"
+  },
+  {
+   "id": 80002,
+   "n": "Make a Slime & Mushroom Omok Set",
+   "guide": {
+    "need": [
+     [
+      "Omok Piece: Mushroom",
+      1
+     ],
+     [
+      "Omok Piece: Slime",
+      1
+     ],
+     [
+      "Omok Table",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Omok Table",
+      1
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
   },
   {
    "id": 80004,
