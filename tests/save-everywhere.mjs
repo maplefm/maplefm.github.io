@@ -88,11 +88,12 @@ const CASES = {
   // is told "didn't save" about something that is done. When it can't look either, it says so and doesn't guess.
   async lost() {
     const LOOK = /^Club FM didn't answer\. Reload to see if it went through before you try again\.$/;
+    const world = (p, w) => p.locator("#a3 .ask").first().getByRole("radio", { name: w });   // the player says which world first; "Yes" waits for it
     const all = [
       ["claim", {}, "#claimbox button", PAY, (p) => p.click("#claimbox button"), (p) => /claimed, Maya/.test(document.getElementById("claimbox").textContent), (E) => E.claims[0].status === "claimed"],
       ["paid to", {}, "#paytobox select", PAY, (p) => p.selectOption("#paytobox select", "MadeUpTwo|Zenith"), () => { const s = document.querySelector("#paytobox select"); return s && s.value === "MadeUpTwo|Zenith"; }, (E) => E.payTo.ign === "MadeUpTwo"],
       ["crew code", {}, "#crewjoin input", CREW, async (p) => { await p.fill("#crewjoin input", "ABC234"); await p.click("#crewjoin button"); }, () => document.getElementById("crewjoin").hidden, (E) => !!E.in],
-      ["Yes, that's me", { fresh: true }, "#a3 button", CHAR, (p) => p.locator("#a3 button", { hasText: "Yes, that's me" }).click(), () => !document.querySelector("#a3 .ask"), (E) => !E.fresh],
+      ["Yes, that's me", { fresh: true }, "#a3 button", CHAR, async (p) => { await world(p, "Zenith").click(); await p.locator("#a3 button", { hasText: "Yes, that's me" }).click(); }, () => !document.querySelector("#a3 .ask"), (E) => !E.fresh],
       ["No", { fresh: true }, "#a3 button", CHAR, (p) => p.locator("#a3 button", { hasText: /^No$/ }).click(), () => !document.querySelector("#a3 .ask"), (E) => !E.asked.length],
     ];
     for (const [name, o, first, sel, act, shown, did] of all) {
@@ -132,11 +133,11 @@ const CASES = {
     await inp.waitFor(); await inp.fill("ABC234"); st.mode = "off"; await p.locator("#crewjoin button").click(); await until(p, CREW, FAIL); await p.reload(); await inp.waitFor(); ok("a crew code that didn't go through is still there after a reload", (await inp.inputValue()) === "ABC234", await inp.inputValue());
     who = "someone else"; await p.reload(); await inp.waitFor(); ok("someone else signs in here: they don't see it", (await inp.inputValue()) === "", await inp.inputValue()); who = "made up"; await p.reload(); await inp.waitFor(); ok("the first player again: it is there", (await inp.inputValue()) === "ABC234", await inp.inputValue());
     st.mode = "blind"; await p.locator("#crewjoin button").click(); await until(p, CREW, /Reload to see/); st.mode = ""; st.lost = false; await p.reload(); await p.waitForFunction(() => /MadeUp|Made Up Friend/.test(document.body.textContent) && document.getElementById("crewjoin").hidden).catch(() => {}); ok("joined with the answer lost: after the reload they're in, once", await p.evaluate(() => document.getElementById("crewjoin").hidden) && st.sent.filter((x) => x[0] === "/earn/crew/join").length === 2 && !!st.E.in, st.sent); await p.context().close();
-    const s2 = earn({ fresh: true }), q = await open(s2, "contribute.html"), sel = q.locator("#a3 select"); await sel.waitFor(); await sel.selectOption("Zenith"); s2.mode = "off"; await q.locator("#a3 button", { hasText: "Yes, that's me" }).click(); await until(q, CHAR, FAIL); await q.reload(); await sel.waitFor(); ok("the world picked for a character is still picked after a reload", (await sel.inputValue()) === "Zenith", await sel.inputValue()); await q.context().close();
+    const s2 = earn({ fresh: true }), q = await open(s2, "contribute.html"), zen = q.locator("#a3 .ask").first().getByRole("radio", { name: "Zenith" }), on = () => zen.getAttribute("aria-checked"); await zen.waitFor(); const before = await on(); await zen.click(); s2.mode = "off"; await q.locator("#a3 button", { hasText: "Yes, that's me" }).click(); await until(q, CHAR, FAIL); await q.reload(); await zen.waitFor(); ok("the world picked for a character is still picked after a reload", before === "false" && (await on()) === "true", [before, await on()]); await q.context().close();
   },
   async character() {
     for (const which of ["Yes, that's me", "No"]) for (const mode of MODES) {
-      const st = earn({ fresh: true }), p = await open(st, "contribute.html"), btn = p.locator("#a3 button", { hasText: which }).first(); await btn.waitFor(); await btn.scrollIntoViewIfNeeded(); st.mode = mode; await btn.click(); await late(p, mode);
+      const st = earn({ fresh: true }), p = await open(st, "contribute.html"), btn = p.locator("#a3 button", { hasText: which }).first(); await btn.waitFor(); await btn.scrollIntoViewIfNeeded(); if (which !== "No") await p.locator("#a3 .ask").first().getByRole("radio", { name: "Zenith" }).click(); st.mode = mode; await btn.click(); await late(p, mode);
       const s = await until(p, CHAR, FAIL); ok(mode + ": \"" + which + "\" didn't go through: it says so and can be pressed again", FAIL.test(s) && !/^\(/.test(s) && await says(p, CHAR) && await red(p, CHAR) && await btn.isEnabled().catch(() => false), s);
       st.mode = ""; await btn.click().catch(() => {}); await wait(500); ok(mode + ": pressed again it works", which === "No" ? !st.E.asked.length : !st.E.fresh, st.E); await p.context().close();
     }
