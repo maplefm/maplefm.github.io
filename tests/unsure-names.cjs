@@ -8,7 +8,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 let bad = 0; const ok = (t, c, more) => { if (!c) bad++; console.log((c ? "ok   " : "FAIL ") + t + (c ? "" : " | " + JSON.stringify(more))); };
 (async () => {
   const b = await pw[ENG].launch();
-  for (const [s, w, h] of process.env.ONLY === "board" ? [] : [["phone", 390, 664], ["computer", 1366, 768]]) {
+  for (const [s, w, h] of [["phone", 390, 664], ["computer", 1366, 768]].filter((x) => !process.env.ONLY || process.env.ONLY === x[0])) {
     const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
     await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fallback(); });
     await FX.use(c, {}); const J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(j) });

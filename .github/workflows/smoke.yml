@@ -566,16 +566,15 @@ jobs:
         env:
           FIXTURE: market-a
         run: |
-          node tests/deals-head-start.cjs phone
-          node tests/mega-world.cjs phone
+          python3 tests/together.py -j 2 "node tests/deals-head-start.cjs phone" "node tests/mega-world.cjs phone"
       - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
         env:
           FIXTURE: market-a
-        run: node tests/phone-taps.cjs phone,side,desk
+        run: python3 tests/together.py -j 2 "node tests/phone-taps.cjs phone,side" "node tests/phone-taps.cjs desk"
       - name: The search box can be cleared, and in Deals it searches the deals
         env:
           FIXTURE: market-a
-        run: node tests/search-box.cjs phone,desk
+        run: python3 tests/together.py -j 2 "node tests/search-box.cjs phone" "node tests/search-box.cjs desk"
       - name: The tabs on a phone page don't push the cards down when they arrive
         run: |
           node tests/phone-tabs-still.cjs
@@ -593,8 +592,8 @@ jobs:
         env:
           FIXTURE: market-a
         run: |
-          node tests/frontdoor-ux.cjs chromium phone
-          node tests/frontdoor-ux.cjs chromium desktop
+          # the header check measures movement while the page loads, so it runs alone
+          python3 tests/together.py -j 2 "node tests/frontdoor-ux.cjs chromium phone" "node tests/frontdoor-ux.cjs chromium desktop"
           node tests/header-cls.cjs
       - name: Controlled market variations (empty, one, several, 300, missing fields, expired, other world)
         env:
@@ -614,17 +613,20 @@ jobs:
           FIXTURE: market-a
         run: node --experimental-sqlite tests/my-items-data.mjs
       - name: Trades and price alerts keep to their own world, and older trades are left as they are
-        run: node tests/positions-worlds.cjs
+        run: python3 tests/together.py -j 2 "node tests/positions-worlds.cjs phone" "node tests/positions-worlds.cjs desktop"
       - name: What is typed into a price alert stays while the list is drawn again, and is saved whole
         run: node tests/alert-typing.cjs
       - name: Saved things reach the account, or the page says they did not (failed saves, overlapping edits, two tabs, two people)
         env:
           FIXTURE: market-a
-        run: node --experimental-sqlite tests/settings-save.mjs
+        # its own six parts, each in a process of its own as before, but two at a time
+        run: |
+          s="node --experimental-sqlite tests/settings-save.mjs"
+          python3 tests/together.py -j 2 "$s share" "$s two" "$s one" "$s old" "$s page" "$s race"
       - name: A long-time player's saves stay under the server's size limit (old "moves seen" marks trimmed, scanner tiers kept in the browser)
         env:
           FIXTURE: market-a
-        run: node --experimental-sqlite tests/settings-size.mjs && node --experimental-sqlite tests/saved-size.mjs
+        run: python3 tests/together.py -j 2 "node --experimental-sqlite tests/settings-size.mjs" "node --experimental-sqlite tests/saved-size.mjs"
       - name: The item prices index hides what search, categories and Show all leave out (computer and phone)
         run: node tests/items-index-filter.cjs
       - name: The B1 equipment card (value and difference from base, no "?", seller names, Cheapest / Most recent, fallback)
@@ -635,7 +637,7 @@ jobs:
       - name: A seller's name that wasn't read for certain is said nowhere
         env:
           FIXTURE: market-a
-        run: node tests/unsure-names.cjs
+        run: python3 tests/together.py -j 2 "ONLY=phone node tests/unsure-names.cjs" "ONLY=computer node tests/unsure-names.cjs" "ONLY=board node tests/unsure-names.cjs"
       - name: Every item card has Watch, Sell list and Log a trade, and equipment Stat alert
         env:
           FIXTURE: market-a
@@ -644,7 +646,7 @@ jobs:
       - name: The buttons under an item card do what they say (Log a trade opens in front, Back returns to the item)
         env:
           FIXTURE: market-a
-        run: node tests/item-card-actions.cjs phone desktop
+        run: python3 tests/together.py -j 2 "node tests/item-card-actions.cjs phone" "node tests/item-card-actions.cjs desktop"
       - name: Every price suggested under "Sell my items" is the one its own words describe
         env:
           FIXTURE: market-a
@@ -678,7 +680,7 @@ jobs:
       - name: The equipment card's shop list has Report sold, the shop's map, recent sales, side by side and the stream link
         env:
           FIXTURE: market-a
-        run: node tests/equip-card-shops.cjs phone,desk
+        run: python3 tests/together.py -j 2 "node tests/equip-card-shops.cjs phone" "node tests/equip-card-shops.cjs desk"
       - name: The equipment card says what an NPC shop pays, and only when that is certain
         env:
           FIXTURE: market-a
@@ -697,8 +699,7 @@ jobs:
         env:
           FIXTURE: market-a
         run: |
-          node tests/item-link-world.cjs phone
-          node tests/item-link-world.cjs desktop
+          python3 tests/together.py -j 2 "node tests/item-link-world.cjs phone" "node tests/item-link-world.cjs desktop"
       # Dec 22 2026: reporting a listing sold confirmed before the server answered and left it "Likely still up"; a shop
       # window crop drew at 76 px over the next Mega Deals row. New, so report only (owner's H10/M14 rule)
       - name: "The quest log and training build are still there afterwards (two devices, two tabs, failed saves, a shared computer)"
