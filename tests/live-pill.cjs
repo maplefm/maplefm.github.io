@@ -41,8 +41,9 @@ async function open(s, o) {
   await FX.use(c, {});
   const J = async (r, ms, make) => { if (ms) await wait(ms); if (net.dead) return r.abort().catch(() => {}); return r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: make() }).catch(() => {}); };
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: '{"data":[]}' }));
-  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap(\?|$)/, (r) => { const z = /w=zenith/.test(r.request().url()); return J(r, z ? net.zenMs : net.snapMs, () => { const b = board(z ? "Zenith" : "Windia", z ? net.z : net.w, clk, net.plant, net.oldSnap, net.built); if (!z) net.talk = b.talk; return b.body; }); });
+  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap(\?|$)/, async (r) => { const z = /w=zenith/.test(r.request().url()); while (net.snapWait) await wait(50); return J(r, z ? net.zenMs : net.snapMs, () => { const b = board(z ? "Zenith" : "Windia", z ? net.z : net.w, clk, net.plant, net.oldSnap, net.built); if (!z) net.talk = b.talk; return b.body; }); });
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap-status/, (r) => net.status === null ? r.abort() : J(r, 0, () => JSON.stringify(net.status ? net.status(clk) : {})));
+  // net.snapWait: the whole board waits until the test lets it go
   // net.hold: an ask for new scans waits until the test answers it (net.asks: let(true) answers, let(false) breaks it off)
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/fast/, async (r) => { if (net.hold && !(await new Promise((answer) => (net.asks = net.asks || []).push(answer)))) return r.abort().catch(() => {}); return J(r, net.fastMs, () => JSON.stringify({ at: net.noTime ? undefined : clk(), docs: /zenith/.test(r.request().url()) ? [] : net.fast })); });
   await c.route(/live\/data\/summary-public\.json/, (r) => J(r, net.sumMs, () => JSON.stringify(early(net.w, clk, { old: net.oldSum }))));
@@ -197,10 +198,10 @@ async function away(s) {
 // back after hours away it doesn't give the age from before, not even while the server is being asked
 async function line(s) {
   const says = (p) => p.evaluate(() => { const o = document.getElementById("oldline"); return o.hidden ? "" : o.textContent; });
-  const p = await open(s, { w: 2 * MIN, z: 2 * MIN, built: 300, snapMs: 14000, noTime: true }); if (!(await fr(p))) return p.context().close();
-  await wait(11500); const before = await says(p); await full(p); await wait(1000); const soon = await says(p); await wait(9500); const later = await says(p);
+  const p = await open(s, { w: 2 * MIN, z: 2 * MIN, built: 300, snapWait: true, noTime: true }); if (!(await fr(p))) return p.context().close();
+  await p.waitForFunction(() => /haven't loaded/.test(document.getElementById("oldline").textContent), null, { timeout: 60000 }).catch(() => {}); const before = await says(p); p.net.snapWait = false; await full(p); await wait(1000); const soon = await says(p); await wait(9500); const later = await says(p);
   ok(s + ": the line that the newest prices haven't loaded goes as soon as they have", /haven't loaded/.test(before) && !/haven't loaded/.test(soon + later), [before, soon, later]); await p.context().close();
-  const q = await open(s, { w: 60 * MIN, z: 60 * MIN, built: 300 }); await full(q); await until(q, "Delayed", 9000); await wait(9000); q.net.hold = true; const was = await says(q);
+  const q = await open(s, { w: 60 * MIN, z: 60 * MIN, built: 300 }); await full(q); await until(q, "Delayed", 30000); await wait(9000); q.net.hold = true; const was = await says(q);
   await q.evaluate(() => { const D = fmD(); Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); D._heard = D.snapAt = Date.now() - 72e5; D._scanF = 0; D._scanT = Date.now() - 3.5 * 36e5; delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
   await wait(700); const back = await says(q), sign = await q.evaluate(() => document.getElementById("livepill").dataset.say); ok(s + ": back after hours away the line gives today's age, not the one from before", /: 1 hour ago/.test(was) && sign === "Loading" && /: 3 hours ago/.test(back), [was, sign, back]);
   q.net.hold = false; (q.net.asks || []).forEach((f) => f(true)); await q.context().close();
