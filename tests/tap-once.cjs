@@ -76,6 +76,12 @@ const TYPE = { js: "application/javascript", css: "text/css", png: "image/png", 
     await p.evaluate(() => history.back()); await p.waitForFunction(() => !/sheet|bigcard/.test(document.body.className), null, { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(700);
     r = await p.evaluate(() => [window.scrollY, document.getElementById("q").value, document.body.className]); ok(n + "closing puts the board and its search back", Math.abs(r[0] - y0) <= 1 && r[1] === "work gloves", [y0, r]);
     // a roll typed with the item still reaches the card; without one there is none
+    // a second opening: now the chart is drawn by the tap alone (the first is drawn again when the item's own stats arrive).
+    // Three sales are marked as copies off the line, which the recorded market has none of: they are the faint dots
+    await p.evaluate(() => { const l = fmD().byName["Work Gloves"].sales.slice().sort((a, b) => a.u - b.u), m = l.length >> 1; l.slice(m - 1, m + 2).forEach((x) => { x.ol = true; }); });
+    await open(p, "work gloves", "Work Gloves"); r = await p.evaluate(() => { const s = document.querySelector("#ip svg.bchart"), c = (q) => s.querySelectorAll('circle[r="' + q + '"]').length; return s ? { dots: c("3.2"), faint: c("2.8") } : {}; });
+    ok(n + "opened a second time the chart has its dots, the faint ones too", r.dots > 2 && r.faint === 3, r);
+    await p.evaluate(() => { fmD().byName["Work Gloves"].sales.forEach((x) => { delete x.ol; }); history.back(); }); await p.waitForFunction(() => !/sheet|bigcard/.test(document.body.className), null, { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(500);
     for (const [words, want] of [["work gloves", ""], ["3 att work gloves", "ATT3"], ["clean work gloves", "CLEAN0"]]) {
       await p.evaluate(() => { window.__ladroll = null; }); await type(p, words); const at = await place(p, "Work Gloves"); await p.evaluate(() => { let v = null; window.__seen = ""; Object.defineProperty(window, "__ladroll", { configurable: true, get: () => v, set: (x) => { v = x; if (x) window.__seen = x.k + x.v; } }); });
       await press(p, at); await p.waitForTimeout(700); r = await p.evaluate(() => { const s = window.__seen; delete window.__ladroll; return s; }); ok(n + '"' + words + '" opens ' + (want ? "with that roll" : "without a roll"), r === want, r);
