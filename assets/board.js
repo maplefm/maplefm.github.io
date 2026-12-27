@@ -532,7 +532,8 @@
     ids.forEach(function (o) { low = Math.min(low, NPCID[o] > 1 ? NPCID[o] : 0); });
     return low;
   }
-  function vendor(name) { return VEND[String(name).toLowerCase()] || 0; }
+  // the 1 meso the list writes for items without a price is no price here either
+  function vendor(name) { var v = VEND[String(name).toLowerCase()]; return v > 1 ? v : 0; }
   // Cash Shop prices in NX (data/nx_prices.json, from Nexon's shop update). With the typical meso sale of the same
   // items this gives the going rate: how many mesos a thousand NX fetches on the Free Market.
   var NX = {}, NXRATE = 0;

@@ -25,6 +25,7 @@ ok("13,888,888 is suggested as 13.9M, not 13M", nice(13888888) === 13899999, nic
     const near = (a, b) => Math.abs(a - b) <= b * 0.011 + 1.5, wrong = (f) => R.filter((r) => !f(r)).map((r) => r); const sales = R.filter((r) => r.lo);
     ok(`${world}, ${view}: ${n} items with a price are asked, ${sales.length} of them with sales`, R.length === n && n > 200 && sales.length > 50, [n, R.length, sales.length]);
     let w = wrong((r) => near(r.fast, Math.max(r.typ * (1 - pct / 100), r.npc))); ok(`  Sell fast is ${pct}% under typical, as the page says`, !w.length, [w.length, w.slice(0, 3)]);
+    w = R.filter((r) => r.npc === 1); ok("  the 1 meso the game data holds where it has no price is never called an NPC price", !w.length, [w.length, w.slice(0, 3)]);
     w = R.filter((r) => !r.lo && [r.under, r.fair, r.pat].some((v) => v !== null && v <= 1)); ok("  no suggestion of 1 meso where no sales say so", !w.length, [w.length, w.slice(0, 3)]);
     w = R.filter((r) => r.fair === null && (r.under !== null || r.pat !== null || r.lo)); ok("  with nothing to go by there is no suggestion at all", !w.length, [w.length, w.slice(0, 3)]);
     w = sales.filter((r) => r.fair < r.lo * 0.985 || r.fair > r.hi * 1.015); ok("  Fair lies inside what it usually sells for", !w.length, [w.length, w.slice(0, 3)]);
@@ -32,6 +33,9 @@ ok("13,888,888 is suggested as 13.9M, not 13M", nice(13888888) === 13899999, nic
     // where the cheapest listing is below the low end of sales the page says so and stays with the sales; everywhere else it goes no higher
     w = R.filter((r) => r.low && !r.below && r.under > r.low); ok("  Undercut is never over the cheapest listing", !w.length, [w.length, w.slice(0, 3)]);
     w = sales.filter((r) => r.low > r.lo * 1.03 && r.under < Math.max(r.lo, r.low * 0.99) * 0.989); ok("  and not far under it", !w.length, [w.length, w.slice(0, 3)]);
+    // Snail Shell has no NPC price, only that 1 in the list: its card names none and doesn't send the player to an NPC
+    await p.evaluate(() => { location.hash = "#item=" + encodeURIComponent("Snail Shell"); }); await p.waitForFunction(() => /Snail Shell/.test((document.querySelector("#cbody") || document.body).innerText), null, { timeout: 30000 });
+    w = await p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => !e.children.length || e.classList.contains("vend") || e.classList.contains("cred")).filter((e) => /^Vendor price 1\b(?!,)/.test(e.textContent.trim()) || /NPC shop pays 1 each/.test(e.title)).map((e) => e.textContent.trim().slice(0, 80))); ok("  nor on the card of an item", !w.length, w);
     ok("  no page error, and nothing is sent to a server", !errs.length && !wrote.length, [errs, wrote]); await ctx.close();
   }
   await site.browser.close(); console.log(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);
