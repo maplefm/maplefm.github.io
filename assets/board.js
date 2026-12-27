@@ -1359,21 +1359,50 @@
   function iconSrc(name) { return iconSrcs(name)[0] || ""; }
   // try each source in turn, then a shop window crop, until one loads
   var ICONWAIT = [];   // pictures asked for before the item list loaded: drawn once it has, so no crop stands in for a known item
+  // A picture address that was refused, and until when it isn't asked again. Lists are drawn again and again while prices
+  // arrive; without this every drawing asked every refused address once more, hundreds of times a minute (Dec 27 2026).
+  // The first refusal is often a busy moment: one more try 2.5 seconds later, shared by every copy of the picture on the
+  // page. Refused again: five minutes. Losing the connection says nothing about an address, so that is not remembered: with a weak
+  // signal the browser still calls itself online, so our own host is asked one small question, and no answer means no line.
+  var REFUSED = {}, ICONSOON = 2500, ICONLATER = 5 * 60e3;
+  function iconHold(src) { var r = REFUSED[src]; return r ? Math.max(0, r.until - performance.now()) : 0; }
+  function iconRefused(src) {
+    if (navigator.onLine === false || iconHold(src)) return;   // another copy of the same picture has already said so
+    var r = REFUSED[src]; REFUSED[src] = { n: r ? r.n + 1 : 1, until: performance.now() + (r ? ICONLATER : ICONSOON) };
+    if (r) lineAsk();
+  }
+  var LINEASK = -1e3;   // when it was last asked: once for a whole list of pictures
+  function lineAsk() {
+    if (performance.now() - LINEASK < 1e3) return;
+    LINEASK = performance.now(); fetch("/i/missing.json?line", { method: "HEAD", cache: "no-store" }).catch(function () { REFUSED = {}; });
+  }
+  window.addEventListener("online", function () { REFUSED = {}; });
+  // shows the first address of the list that answers, going round once more after a busy moment; end() when none does
+  function iconTry(im, list, end, crop) {
+    var k = -1, src = "", again = false;
+    function next() {
+      while (++k < list.length) if (!iconHold(list[k])) {
+        src = list[k]; var r = REFUSED[src];
+        // a crop from a shop window is marked, so it can be drawn as a full tile. It is a screenshot of the game's item slot
+        // (slot background, sometimes a sliver of the window's edge), not a clean sprite, and it looked clipped sitting
+        // small inside the icon box (Dec 15 2026). Seven new patch items had only a crop.
+        if (src === crop) im.classList.add("cap");
+        im.src = src + (r && /^\/i\//.test(src) ? "?r=" + r.n : ""); return;
+      }
+      var wait = list.map(iconHold).filter(function (t) { return t <= ICONSOON; });
+      if (again || !wait.length) return end();
+      again = true; k = -1; setTimeout(next, (Math.max.apply(null, wait) || ICONSOON) + 20);   // a timer may ring a moment early
+    }
+    im.onerror = function () { iconRefused(src); next(); };
+    im.addEventListener("load", function () { delete REFUSED[src]; });
+    next();
+  }
   function loadIcon(im, name) {
     if (!DBN) { ICONWAIT.push([im, name]); return true; }
-    var list = iconSrcs(name), k = 0, triedCap = false, again = false;
-    // a crop from a shop window is only for items with no icon anywhere; a known item that failed to load (a busy
-    // moment on the network) tries its icon once more instead of showing a crop from someone's screen
-    function cap() {
-      if (list.length) { if (!again) { again = true; k = 0; setTimeout(function () { im.src = list[0] + (list[0].indexOf("?") < 0 ? "?r=1" : ""); }, 2500); } else im.remove(); return; }
-      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) { im.classList.add("cap"); im.src = src; } else im.remove(); });
-    }
-    // Stage 5 (Dec 15 2026): a crop cut from a shop window is marked, so it can be drawn as a full tile. It is a
-    // screenshot of the game's item slot (slot background, sometimes a sliver of the window's edge), not a clean
-    // sprite, and it looked clipped sitting small inside the icon box. Seven new patch items had only a crop.
-    function put(src) { if (src === ICONS[name] && typeof src === "string") im.classList.add("cap"); im.src = src; }
-    im.onerror = function () { k++; if (k < list.length) put(list[k]); else cap(); };
-    if (list.length) put(list[0]); else cap();
+    var list = iconSrcs(name), gone = function () { Promise.resolve().then(function () { im.remove(); }); };   // once the caller has put it in its place
+    // a crop from a shop window is only for items with no icon anywhere: a known item whose icon is refused shows none
+    if (list.length) iconTry(im, list, gone, ICONS[name]);
+    else { im.onerror = gone; capturedAsync(name).then(function (src) { if (src) { im.classList.add("cap"); im.src = src; } else gone(); }); }
     return true;
   }
   // eager: board rows. Rows are added 600px before they scroll into view; lazy icons there each finished loading on
@@ -3038,7 +3067,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var k = c[0]; if (k !== "All" && !cnt[k] && state.cat !== k) return; var on = state.cat === k || (k !== "All" && !CATS.some(function (x) { return x[0] === state.cat; }) && catIn(state.cat, k));
       var nm = CATNAME[k] || k;
       var b = el("button", "cchip" + (k === "All" ? " all" : "")); b.type = "button"; b.dataset.k = k; b.tabIndex = on ? 0 : -1; b.setAttribute("aria-pressed", on); b.title = on && k !== "All" ? "Show everything again" : nm + ": " + (cnt[k] || 0) + " items"; b.setAttribute("aria-label", on && k !== "All" ? (k === "Cash" ? "Cash Shop" : k) + ", " + (cnt[k] || 0) + " items, chosen. Press to show everything" : k === "All" ? "All, " + (cnt[k] || 0) + " items" : (k === "Cash" ? "Cash Shop" : k) + ", " + (cnt[k] || 0) + " items");
-      if (k !== "All") { var im = new Image(); im.alt = ""; im.src = IO + c[1] + "/icon"; b.appendChild(im); }
+      if (k !== "All") { var im = new Image(); im.alt = ""; iconTry(im, [IO + c[1] + "/icon"], function () {}); b.appendChild(im); }
       b.appendChild(el("span", "kl", k)); b.appendChild(el("em", null, cnt[k] || 0));
       if (on && k !== "All") { var kx = el("span", "kx", "\u00d7"); kx.setAttribute("aria-hidden", "true"); b.appendChild(kx); }
       b.addEventListener("click", function () { state.cat = on && k !== "All" ? "All" : k; state.sub = ""; renderView(); });   // the chosen kind pressed again: everything
