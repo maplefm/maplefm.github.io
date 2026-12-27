@@ -78,6 +78,18 @@ for s in R["stops"]:
     stops.append({"k": "quest", "band": bi, "map": s["map"], "walk": s.get("walk", 0), "do": do})
     pos = s["map"]
 
+# a step that does the same things on the same map as a step of the route already published keeps the order players saw
+# there: the page knows a ticked step by its level stretch, its map and the first thing it does, so a new order would
+# untick it
+def _sig(st): return (st["band"], st["map"], tuple(sorted(json.dumps(d, ensure_ascii=False) for d in st["do"])))
+try: _before = json.load(open(OUT, encoding="utf-8")).get("stops") or []
+except (OSError, ValueError): _before = []
+_seen = collections.defaultdict(list)
+for _st in _before:
+    if _st.get("k") == "quest" and _st.get("map") and _st.get("do"): _seen[_sig(_st)].append(_st["do"])
+for _st in stops:
+    if _st["k"] == "quest" and _seen.get(_sig(_st)): _st["do"] = _seen[_sig(_st)].pop(0)
+
 # names the page links: maps (map pages), monsters, items (pictures by game id), quests (the quest log)
 items = sorted({d[1] for st in stops if st["k"] == "quest" for d in st["do"] if d[0] == "keep"}
                | {it for st in stops if st["k"] == "quest" for d in st["do"] if d[0] == "pick" for it, c, how in d[3]}
