@@ -34,6 +34,14 @@ if all(os.path.exists(f) for f in _b1):
     _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
     _bs2 = re.sub(r'var B1V = "[^"]*"', 'var B1V = "' + _m.hexdigest()[:8] + '"', _bs, count=1)
     if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
+# the deals list (Mega Deals and Best deals) loads the first time a deals tab opens: one hash over both files, as DLV
+_dl = [os.path.join(A, "deals.js"), os.path.join(A, "deals.css")]
+if all(os.path.exists(f) for f in _dl):
+    _m = hashlib.md5()
+    for f in _dl: _m.update(open(f, "rb").read())
+    _bp = os.path.join(A, "board.js"); _bs = open(_bp, encoding="utf-8").read()
+    _bs2 = re.sub(r'var DLV = "[^"]*"', 'var DLV = "' + _m.hexdigest()[:8] + '"', _bs, count=1)
+    if _bs2 != _bs: open(_bp, "w", encoding="utf-8").write(_bs2)
 for src, dst, loader in (("board.js", "board.min.js", "js"), ("board.css", "board.min.css", "css")):
     s, d = os.path.join(A, src), os.path.join(A, dst)
     try:
@@ -44,4 +52,7 @@ p = os.path.join(R, "index.html"); s = open(p, encoding="utf-8").read()
 for f in ("board.min.css", "board.min.js"):
     h = hashlib.md5(open(os.path.join(A, f), "rb").read()).hexdigest()[:8]
     s = re.sub(r"/assets/board(?:\.min)?\." + f.split(".")[-1] + r"\?v=[0-9a-f]+", f"/assets/{f}?v={h}", s)
+for f in ("front.css", "front.js"):   # the front page's own two files, served as written
+    h = hashlib.md5(open(os.path.join(A, f), "rb").read()).hexdigest()[:8]
+    s = re.sub(r"/assets/" + re.escape(f) + r"\?v=[0-9a-f]+", f"/assets/{f}?v={h}", s)
 open(p, "w", encoding="utf-8").write(s); print("built and stamped")

@@ -27,7 +27,7 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
     await p.waitForFunction(() => document.body && document.querySelector("nav") && getComputedStyle(document.documentElement).getPropertyValue("--bbh"), null, { timeout: 20000 });
     const half = await p.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => f(document.body.getBoundingClientRect().bottom < innerHeight)))));
     rest(); await came; await p.waitForTimeout(500);
-    const r = await p.evaluate(() => { window.scrollTo(0, 1e6); const bar = document.querySelector(".sitenav .sn-links").getBoundingClientRect(), last = Math.max(...[...document.body.children].filter((e) => getComputedStyle(e).position === "static" && e.getBoundingClientRect().height).map((e) => e.getBoundingClientRect().bottom)); return { strip: window.__strip, bar: bar.top, last, room: parseFloat(getComputedStyle(document.body, "::after").height) || 0 }; });
+    const r = await p.evaluate(() => { window.scrollTo(0, 1e6); const bar = [...document.querySelectorAll(".nb, .sitenav .sn-links")].find((e) => e.getClientRects().length).getBoundingClientRect(), last = Math.max(...[...document.body.children].filter((e) => getComputedStyle(e).position === "static" && e.getBoundingClientRect().height).map((e) => e.getBoundingClientRect().bottom)); return { strip: window.__strip, bar: bar.top, last, room: parseFloat(getComputedStyle(document.body, "::after").height) || 0 }; });
     ok(pg + ": half the page was drawn first", half, half);
     ok(pg + ": the empty strip at the foot is not a move of the page", !r.strip.length, r.strip);
     ok(pg + ": the last line ends above the bar", r.room >= 58 && r.last <= r.bar + 1, r); await c.close();
