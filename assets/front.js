@@ -160,12 +160,15 @@
   function words() {
     document.body.classList.toggle("fq", !!q.value.trim());
     var s = F.sort(), n = $("fby"), k = s[0] + s[1], base = k === "vol-1"; var fn = $("fnow").firstElementChild; fn.textContent = ""; basis(fn, k); fn.parentNode.classList.toggle("ct", COUNTED.test(k)); period();
-    n.textContent = ""; if (base) { n.appendChild(document.createTextNode("\u00b7 ")); basis(n, k); } else { var b = btn("fback", "Back to mesos asked", function () { F.sort("vol", -1); }); n.appendChild(b); }
+    var back = n.querySelector(".fback"), held = back && back === document.activeElement;   // new prices write these words again: the button stays the same one, so the keyboard and a press under way keep it
+    if (base) { n.textContent = ""; n.appendChild(document.createTextNode("\u00b7 ")); basis(n, k); if (held) $("fbtn").focus({ preventScroll: true }); } else if (!back) { n.textContent = ""; n.appendChild(btn("fback", "Back to mesos asked", function () { F.sort("vol", -1); })); }
     [].forEach.call(document.querySelectorAll("#fsort .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.s === k); }); [].forEach.call(document.querySelectorAll("#fkinds .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.k === F.cat()); });
     var tags = document.body.dataset.tab === "prices" ? F.tags().filter(function (t) { return t[0].indexOf("Search: "); }) : [], h = $("ftags"), wo = $("wonly").getAttribute("aria-pressed") === "true"; if (wo) tags.push(["Watchlist only", function () { $("wonly").click(); }]);
     // a kind whose own button is lit in the row above needs no tag
     if (!PHONE.matches || ["Scrolls", "Equips", "Weapons"].indexOf(F.cat()) >= 0) tags = tags.filter(function (t) { return F.cat() === "All" || t !== tags[0]; });
-    h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
+    var L = [].slice.call(h.children), names = function (x) { return x.map(function (t) { return t.textContent || t[0]; }).join("\n"); }; if (names(L) !== names(tags)) {
+      var at = L.indexOf(document.activeElement); h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
+      if (at >= 0) (h.children[Math.min(at, tags.length - 1)] || $("fbtn")).focus({ preventScroll: true }); }   // one taken away: the keyboard goes on from the next
     var c = F.found(); $("fdone").textContent = c == null ? "Show prices" : "Show " + c.toLocaleString("en-US") + (c === 1 ? " price" : " prices");
     if (D() && $("fbtn")) $("fbtn").querySelector(".fbl").textContent = innerWidth < 350 ? "Filter" : "Sort & filter";
   }

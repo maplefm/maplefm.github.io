@@ -15,6 +15,8 @@
 //          "Full price history" on Windia's items.
 //   On a computer the line over the list kept saying "Sorted by mesos asked" after another order was chosen, in browsers that
 //          report nothing when the same text is written again (Chrome up to 133 does). Every browser is made to do that here.
+//   "Back to mesos asked" and the filter tags over the list were made anew at every new price: the keyboard fell back to the
+//          top of the page and a press at that moment was lost.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/small-fixes.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -274,6 +276,24 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
         got.push(await p.evaluate((o) => [o, document.getElementById("fnow").firstElementChild.textContent.toLowerCase().startsWith("sorted by " + o.toLowerCase()), document.querySelector('#fsort [aria-pressed="true"]').innerText === o, !!document.querySelector("#fby #fback, #fby button") === (o !== "Mesos asked")], o));
       }
       ok(dev + ": the line over the list names the order chosen, and the way back stands there only when it leads somewhere", got.every((g) => g[1] && g[2] && g[3]), JSON.stringify(got)); await c.close();
+    }
+    // new prices leave the buttons over the list alone, and a button that goes hands the keyboard on
+    for (const dev of ["desktop", "phone"]) {
+      const c = await context(dev), p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr[data-item]"), null, { timeout: 30000 }); await p.waitForTimeout(800);
+      const r = await p.evaluate(async () => {
+        const w = () => new Promise((f) => setTimeout(f, 400)), $ = (s) => document.querySelector(s), again = async () => { const s = FMFRONT.sort(); FMFRONT.sort(s[0], s[1]); await w(); }, at = () => document.activeElement.textContent.trim(), o = {};
+        FMFRONT.sort("typ", -1); await w();
+        const c = document.getElementById("cls"); c.selectedIndex = 1; c.dispatchEvent(new Event("change", { bubbles: true })); const f = document.getElementById("f-sold"); f.checked = true; f.dispatchEvent(new Event("change", { bubbles: true })); await w();
+        const back = $(".fback"), tag = $("#ftags .ftag"), n = document.querySelectorAll("#ftags .ftag").length; o.there = !!back && back.getClientRects().length > 0; o.tags = n;
+        if (o.there) { back.focus(); await again(); o.back = document.activeElement === back && back.isConnected; }
+        tag.focus(); await again(); o.tag = document.activeElement === tag && tag.isConnected;
+        const next = document.querySelectorAll("#ftags .ftag")[1]; o.next = next ? next.textContent : ""; tag.click(); await w(); o.on = at() === o.next && document.querySelectorAll("#ftags .ftag").length === n - 1;
+        document.activeElement.click(); await w(); o.last = document.activeElement.id; o.gone = !$("#ftags .ftag");
+        if (o.there) { $(".fback").focus(); $(".fback").click(); await w(); o.home = document.activeElement.id; }
+        return o;
+      });
+      ok(dev + ": new prices don't take the keyboard from the filter tags or the way back", r.tags === 2 && r.tag && (dev === "phone" || r.there && r.back), JSON.stringify(r));
+      ok(dev + ": a tag or the way back that goes hands the keyboard to the next button", r.on && r.gone && r.last === "fbtn" && (!r.there || r.home === "fbtn"), JSON.stringify(r)); await c.close();
     }
     // every share picture the quest route names exists in this checkout
     {
