@@ -9379,8 +9379,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   function savedWorld() { try { var w = localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : "Windia"; return WORLDS.indexOf(w) >= 0 ? w : "Windia"; } catch (e) { return "Windia"; } }
   // Where the browser can't keep the pick, the address carries it over the reload; the page takes "picked" out at once,
   // so a copied address is a plain link
+  var GOING = false;   // the page is on its way to another world
+  window.addEventListener("pageshow", function (e) { if (e.persisted) GOING = false; });
   function worldGo(w) {
-    try { localStorage.setItem("fm-world", w); } catch (e) {}
+    GOING = true; try { localStorage.setItem("fm-world", w); } catch (e) {}
     location.href = "/" + (savedWorld() !== w ? "?w=" + w.toLowerCase() + "&picked=1" : w === "Windia" ? "" : "?w=" + w.toLowerCase());
   }
   function worldBoard(w) {
@@ -9416,12 +9418,13 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function thinLine() { var c = navigator.connection; return !!(c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || ""))); }   // only some browsers say
   function switchWorld(w, visit) {
-    if (w === WORLD) return;
-    if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
+    // the world the page is in, pressed while another one is still on its way: the last press counts (Dec 27 2026)
+    if (w === WORLD) { if (GOING) worldGo(w); else if (WWAIT) { WSWITCH++; WWAIT = false; livePill(); } return; }
+    if (!SNAP_OK || hasRaw() || !D || !D.snap || ENGINE) { if (visit) { GOING = true; location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; return; } worldGo(w); return; }
     var seq = ++WSWITCH; WBOARD[WORLD] = D;
     var apply = function (d) {
       if (seq !== WSWITCH) return; WWAIT = false;
-      if (!d) { if (visit) location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; else worldGo(w); return; }
+      if (!d) { if (visit) { GOING = true; location.href = "/?" + (typeof visit === "string" ? visit + "&" : "") + "w=" + w.toLowerCase() + location.hash; } else worldGo(w); return; }
       var left = WORLD; WORLD = w; ALTW = w !== "Windia"; D = d; WBOARD[w] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); MKT.L = null; MKT.at = 0; megaClear(); lifeWorld(left);   // the player market is per world too
       if (!visit) PICKED = w;
       try { if (!visit) localStorage.setItem("fm-world", w); history.replaceState(history.state, "", "/" + (visit || w !== "Windia" ? "?w=" + w.toLowerCase() : "") + location.hash); } catch (e) {}
