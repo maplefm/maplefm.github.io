@@ -31,7 +31,7 @@
   [].forEach.call(W, function (b) { b.addEventListener("click", function () { go(b.dataset.hw); }); });
 
   // ---------- Live: a shop scan of this world in the last 30 minutes, by the server's clock. Never a guess: without both it says so
-  var sign = $("hdlive"), tip = $("hdtip"), scan = 0, skew = null, skewAt = 0, off = 0, seq = 0, asked = 0, turn = 0, failed = false;
+  var sign = $("hdlive"), tip = $("hdtip"), scan = 0, skew = null, skewAt = 0, off = 0, seq = 0, asked = 0, turn = 0, failed = false, quiet = false;
   // How far this device's clock is off is asked once and handed on from page to page for half an hour, but only while nobody can have
   // set the clock: not on the page before (its clock and its stopwatch still agree) nor between the two (one follows the other at once)
   var born = performance.timeOrigin;   // read once: in Safari it follows the device's clock
@@ -44,9 +44,10 @@
   window.addEventListener("pagehide", function () { have("fm-hs", skew == null || moved() ? null : { at: skewAt, k: skew, end: Date.now() }); });
   function clock() { return skew == null ? 0 : Date.now() + skew; }
   function ago(ms) { var m = Math.max(0, Math.round(ms / MIN)); return m < 1 ? "just now" : m < 60 ? m + (m === 1 ? " minute ago" : " minutes ago") : m < 60 * 48 ? Math.round(m / 60) + (Math.round(m / 60) === 1 ? " hour ago" : " hours ago") : Math.round(m / 1440) + " days ago"; }
+  // quiet: the server answered that no shop scan came in lately, and nothing says how old the newest is. That is Delayed, not Loading
   function show() {
-    var now = clock(), s = !scan || !now ? "wait" : now - scan < 30 * MIN ? "live" : "late", word = s === "live" ? "Live" : s === "late" ? "Delayed" : "Loading";
-    var why = s === "wait" ? (failed ? "This page can't tell how old the newest shop scan is." : "Looking for the newest shop scan.") : (s === "late" ? "No new shop scans in the last 30 minutes. " : "") + "Newest shop scan in " + WORLD + ": " + ago(now - scan) + ".";
+    var now = clock(), s = !scan || !now ? quiet ? "late" : "wait" : now - scan < 30 * MIN ? "live" : "late", word = s === "live" ? "Live" : s === "late" ? "Delayed" : "Loading";
+    var why = s === "late" && !(scan && now) ? "No new shop scan in " + WORLD + " in the last few minutes." : s === "wait" ? (failed ? "This page can't tell how old the newest shop scan is." : "Looking for the newest shop scan.") : (s === "late" ? "No new shop scans in the last 30 minutes. " : "") + "Newest shop scan in " + WORLD + ": " + ago(now - scan) + ".";
     if (sign.dataset.s !== s) sign.dataset.s = s; var t = sign.lastElementChild; if (t.textContent !== word) t.textContent = word;
     sign.title = why; if (!tip.hidden && tip.textContent !== why) tip.textContent = why;
     clearTimeout(turn); if (s === "live") turn = setTimeout(show, Math.max(50, scan + 30 * MIN - now + 20));
@@ -62,14 +63,14 @@
     });
   }
   function ask() {
-    var my = ++seq, w = WORLD; asked = Date.now(); scan = 0; failed = false;
+    var my = ++seq, w = WORLD; asked = Date.now(); scan = 0; failed = quiet = false;
     var t0 = Date.now(), time = null; if (moved()) skew = null;
     if (skew == null || t0 < skewAt || t0 - skewAt > 30 * MIN) time = json(API + "/data/sig", { cache: "no-store" }).then(function (j) { if (+j.at > 0) { skewAt = Date.now(); skew = +j.at - (t0 + skewAt) / 2; off = drift(); } }).catch(function () {});
     var file = json(RAW + "scan-" + w.toLowerCase() + ".json?m=" + Math.floor(Date.now() / 3e5)).then(function (j) { return +j.scan || 0; }).catch(function () { return 0; });
     Promise.all([time, file]).then(function (a) {
       if (my !== seq) return; var t = a[1], now = clock(); if (now && t > now + 2 * MIN) t = 0;
       if (t && now && now - t < 20 * MIN) return t;
-      return fresh(w).then(function (f) { return Math.max(t, f); }, function () { return t; });
+      return fresh(w).then(function (f) { if (my === seq) quiet = !t && !f; return Math.max(t, f); }, function () { return t; });
     }).then(function (t) { if (my !== seq) return; scan = t || 0; failed = !scan || !clock(); show(); });
   }
   function again() { if (!document.hidden && (moved() || Math.abs(Date.now() - asked) > 5 * MIN)) ask(); else show(); }
