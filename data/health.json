@@ -1,5 +1,5 @@
 {
- "at": 1798393378631,
+ "at": 1798398722103,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -132,16 +132,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 66712,
-   "room24": 66712,
-   "ch24": 66712,
-   "rows7": 143357,
-   "room7": 143357,
+   "rows24": 66011,
+   "room24": 66011,
+   "ch24": 66011,
+   "rows7": 142855,
+   "room7": 142855,
    "late7": 0,
    "chat24": 0,
-   "last": 1798393342,
+   "last": 1798398686,
    "ver": "",
-   "eq24": 25633,
+   "eq24": 25545,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -322,27 +322,51 @@
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 0.0
+  },
+  "Guest-d3e6": {
+   "rows24": 10,
+   "room24": 7,
+   "ch24": 10,
+   "rows7": 10,
+   "room7": 7,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1798394302,
+   "ver": "2026.12.24.5",
+   "eq24": 3,
+   "equnread24": 2,
+   "equnread_items": {
+    "Red Cross Earrings": 1,
+    "Fairy Wand": 1
+   },
+   "equnread_elsewhere24": 1,
+   "lag_median_min": 2.2,
+   "room_rate24": 0.7,
+   "room_rate7": 0.7,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.667
   }
  },
  "stream": {
-  "age_h": 1.0,
+  "age_h": 0.4,
   "service": "active",
-  "watching": 10,
-  "live_classic": 34,
-  "shops_last_hour": 246
+  "watching": 9,
+  "live_classic": 38,
+  "shops_last_hour": 134
  },
  "unread": {
-  "eq24": 25637,
-  "equnread24": 0,
+  "eq24": 25552,
+  "equnread24": 2,
   "rate24": 0.0,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 4,
-    "equnread24": 0,
-    "unread_rate24": 0.0
+    "eq24": 7,
+    "equnread24": 2,
+    "unread_rate24": 0.286
    },
    "partner tool": {
-    "eq24": 25633,
+    "eq24": 25545,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -368,7 +392,7 @@
    "bad row: 7dae (p range)": 5948
   },
   "2026-12-27": {
-   "bad row: 7dae (p range)": 4325
+   "bad row: 7dae (p range)": 4558
   }
  },
  "rejects": {},
