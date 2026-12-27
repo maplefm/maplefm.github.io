@@ -150,7 +150,7 @@
     if (multi) nm.appendChild(B.el("span", "ax-it", B.showName(i.item)));
     nm.appendChild(statChips(i, l, want));
     var mt = m && m.meta.get(l) || {};
-    var wh = B.el("span", "ax-wh"), seller = l.ns || l.nu || mt.nameOdd ? "seller name not read clearly" : l.s;
+    var wh = B.el("span", "ax-wh"), seller = l.ns || l.nu || mt.nameOdd ? "name not read" : l.s;
     if (l.so) wh.appendChild(B.el("b", "ax-sold", "Sold"));
     if (unsure) wh.appendChild(B.el("b", "ax-uns", "Unsure read"));
     // a shop with a room read: its map pin says where (Ch and FM), so the words don't repeat it

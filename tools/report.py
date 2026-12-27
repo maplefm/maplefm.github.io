@@ -103,7 +103,8 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
             if stream and SW.row_world(ch, r.get("s")) != "Windia":
                 if r.get("so") and SW.ok: left_out[day] = left_out.get(day, 0) + 1   # a stale file proves nothing
                 continue
-            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], r.get("s") or "", t))
+            # su: a stream reader wasn't sure of the seller's name, so the biggest sale is told without one
+            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], "" if r.get("su") else r.get("s") or "", t))
 
 # ---- each item's price per day, junk and spot-holder prices left out
 daily, sales = {}, {}

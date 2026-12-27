@@ -1603,7 +1603,7 @@ td:has(> .lgt) { white-space: nowrap; }
 
 /* the listing a Discord deal or sale post linked to */
 .li.dealhit { background: var(--gold-soft); box-shadow: inset 4px 0 0 var(--gold); animation: bhit 1.6s ease-out 2; }
-.li.dealgone small { color: var(--muted); font-style: italic; }
+.li.dealgone small { color: var(--muted); font-style: italic; } .ip .li.dealgone > small { grid-column: 1 / -1; }
 /* a Discord link's listing or sale (Nov 29 2026): first in its list, a gold bar and wash that fade over 6.5 s. The
    board's redraws re-add the class with a negative delay, so the fade carries on where it was instead of restarting */
 /* Dec 5 2026: it stays lit while the card is open, labelled From Discord, after two pulses */
@@ -1928,6 +1928,14 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .ip .li .lshop { grid-area: s; } .ip .li .lwhere { grid-area: w; } .ip .li .lseen { grid-area: n; font-size: .7rem; } .ip .li .lact { grid-area: a; margin-top: 6px; }
   .pin { min-height: 44px; }
   .hstat { gap: 8px 16px; }
+}
+/* a listing with words in place of a pin: the words get their own line, so the seller's name keeps its room */
+@media (min-width: 281px) and (max-width: 350px) {   /* two columns there (front.css): price, words, seller, each on its own line */
+  html .ip :is(.lbuy, .lsales) .li:has(> .lwhere > .unk) { grid-template-areas: "p p" "w w" "s s" "q q" "n a"; } html .ip :is(.lbuy, .lsales).nostk .li:has(> .lwhere > .unk) { grid-template-areas: "p p" "w w" "s s" "n a"; }
+}
+@media (min-width: 351px) and (max-width: 640px) {
+  .ip :is(.lbuy, .lsales) .li:has(> .lwhere > .unk) { grid-template-areas: "p s a" "q w w" "n w w"; } .ip :is(.lbuy, .lsales).nostk .li:has(> .lwhere > .unk) { grid-template-areas: "p s a" "n w w"; }
+  .ip .li:has(> .lwhere > .unk) > .lact { margin-top: 0; }
 }
 /* a phone zoomed to 200%: price, place, seller, stock one under the other, then when it was seen beside Report sold. Three columns left the seller no room at all */
 @media (max-width: 280px) {

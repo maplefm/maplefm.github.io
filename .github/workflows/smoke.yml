@@ -625,6 +625,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-b1.cjs
+      - name: A seller's name that wasn't read for certain is said nowhere
+        env:
+          FIXTURE: market-a
+        run: node tests/unsure-names.cjs
       - name: Every item card has Watch, Sell list and Log a trade, and equipment Stat alert
         env:
           FIXTURE: market-a
