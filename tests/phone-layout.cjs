@@ -24,6 +24,7 @@ async function open(b, s, o = {}) {
   await c.route(/api\.maplefm\.gg\/(market\?mine=1|me\/quests|earn\/)/, (r) => J(r, {})); if (o.page) await c.route(/summary-public\.json\?m=/, (r) => r.fulfill({ status: 404, headers: cors, body: "" }));
   if (o.member) { await c.route(/^https:\/\/api\.maplefm\.gg\/me$/, (r) => J(r, { signedIn: true, account: { id: "900000000000000002", name: "sample", club: true, watchers: [] } })); await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, (r) => J(r, { settings: {}, updated: 0 })); await c.route(/^https:\/\/api\.maplefm\.gg\/deals\/mega/, (r) => J(r, { world: "Windia", deals: [] })); }
   if (o.plain) { await c.route(/^https:\/\/api\.maplefm\.gg\/me$/, (r) => J(r, { signedIn: true, account: { id: "900000000000000003", name: "sample", club: false, watchers: [] } })); await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, (r) => J(r, { id: "900000000000000003", settings: o.plain, updated: Date.now() })); }
+  if (o.before) await o.before(c);
   if (o.init) await c.addInitScript(o.init, o.initArg);
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); await p.goto("https://maplefm.gg/" + (o.page || "") + (o.hash || ""), { waitUntil: "domcontentloaded" });
   if (!o.page) await p.waitForFunction((h) => window.fmD && fmD() && fmD().snap && (h || document.querySelector("#rows tr")), o.hash === "#mega", { timeout: 60000 }); await p.waitForTimeout(600); return p;
@@ -158,6 +159,17 @@ async function still(b, s) {
   for (const [u, closed] of [["", false], ["", true], ["quests/", false], ["contribute.html", false]]) {
     const p = await open(b, s, { page: u, init: (cl) => { if (cl) localStorage.setItem("fm-eqnote", "1"); window.__mv = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) __mv.push([+e.value.toFixed(3), Math.round(e.startTime), e.sources.slice(0, 2).map((x) => (x.node && x.node.nodeType === 1 ? x.node.tagName + "#" + x.node.id : "blank") + " " + Math.round(x.previousRect.y) + " to " + Math.round(x.currentRect.y)).join(", ")]); }).observe({ type: "layout-shift", buffered: true }); }, initArg: closed });
     await p.waitForTimeout(1200); const m = await p.evaluate(() => __mv), sum = m.reduce((a, x) => a + x[0], 0); moves(s, (u || (closed ? "the front page with its note closed" : "the front page")) + " doesn't jump while it loads", sum < 0.03, [sum.toFixed(3), m.filter((x) => x[0] > 0.01)]); await p.context().close();
+  }
+  // the Earn page with real pay figures that come late, once the page's own letters are here: nothing below them moves,
+  // whatever letters the machine has. Failed figures leave no empty box behind
+  for (const good of [true, false]) {
+    const w = (n) => ({ per1kNX: n, per100: n / 4, cap: n * 25, note: "" }); let answer; const held = new Promise((z) => { answer = z; });
+    const p = await open(b, s, { page: "contribute.html", before: (c) => c.route(/api\.maplefm\.gg\/earn\/rate/, async (r) => { await held; return good ? J(r, { Windia: w(46111), Zenith: w(52000) }) : r.abort(); }) });
+    await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300); const at = () => p.evaluate(() => Math.round(document.getElementById("setup").getBoundingClientRect().top + scrollY)), a = await at(); answer();
+    await p.waitForFunction((g) => g ? /\d/.test(document.getElementById("r100").textContent) : /Not/.test(document.getElementById("r100").textContent), good); await p.waitForTimeout(300);
+    const v = await p.evaluate(() => { const e = document.getElementById("ratebox"); return { box: !!e.offsetHeight, seen: getComputedStyle(e).visibility, says: document.getElementById("ratetxt").textContent }; }), z = await at();
+    if (good) ok(s, "the Earn page stays where it is when the pay figures come in, and shows both worlds' rate", Math.abs(z - a) <= 2 && v.box && v.seen === "visible" && /46,111 mesos on Windia .* 52,000 mesos for Zenith pay$/.test(v.says), [a, z, v]);
+    else ok(s, "without pay figures the Earn page has no box for the rate", !v.box, v); await p.context().close();
   }
   // a link that searches for one plain item: the note about equipment never shows, not even for a moment
   const p = await open(b, s, { page: "?q=elixir", init: () => { window.__eq = 0; const go = () => { const e = document.getElementById("eqnote"); if (e && e.offsetHeight) __eq++; requestAnimationFrame(go); }; go(); } });
