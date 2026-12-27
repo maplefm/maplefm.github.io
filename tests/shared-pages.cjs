@@ -35,20 +35,23 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const stale = kept.filter((f) => places(f) !== want); ok("and so have the build guides and past recaps, " + (kept.length > 30 ? "all of them" : "but only " + kept.length + " were found"), kept.length > 30 && !stale.length, stale.join(", "));
       ok("every page written by hand has the same places in its menu", want && !old.length, old.join(", "));
     }
-    // small phones held sideways, and an unfolded one held upright: no build guide slides sideways, and no place lies under its price
+    // phones held sideways, and an unfolded one held upright, also with larger letters: no build guide slides sideways, and no place lies under its price
     {
       const guides = fs.readdirSync(path.join(ROOT, "builds")).filter((d) => fs.existsSync(path.join(ROOT, "builds", d, "index.html")) && /\.ways\{/.test(read("builds/" + d + "/index.html")));
       const c = await context("phone"), p = await c.newPage(), slid = []; let seen = 0;
-      for (const [w, h] of [[667, 375], [736, 414], [669, 867]]) {
+      for (const [w, h] of [[667, 375], [736, 414], [669, 867], [844, 390]]) {
         await p.setViewportSize({ width: w, height: h });
         for (const g of guides) {
           await p.goto("https://maplefm.gg/builds/" + g + "/", { waitUntil: "domcontentloaded" });
           await p.waitForSelector(".way", { timeout: 5000 }).catch(() => {});
           const by = await p.evaluate(() => { const d = document.documentElement; return [d.scrollWidth - d.clientWidth, Math.max(0, ...[...document.querySelectorAll(".way .t")].map((t) => t.scrollWidth - t.clientWidth))]; });
+          const big = await p.evaluate(() => { const L = [...document.querySelectorAll(".way, .way *")], f = L.map((e) => parseFloat(getComputedStyle(e).fontSize)); L.forEach((e, k) => { e.style.fontSize = f[k] * 1.5 + "px"; });   // letters half as large again
+            return Math.max(0, ...[...document.querySelectorAll(".way")].map((e) => { const x = e.querySelector(".t"), y = e.querySelector(".p"); return Math.max(x.scrollWidth - x.clientWidth, y ? y.getBoundingClientRect().right - e.getBoundingClientRect().right : 0); })); });
+          if (big > 0) slid.push(g + " " + w + " px, large letters: " + Math.round(big));
           if (await p.locator(".way").count()) seen++; if (Math.max(...by) > 0) slid.push(g + " " + w + " px: " + by.join(" and under the price "));
         }
       }
-      ok("small phones held sideways and an unfolded one: no build guide slides, and no place lies under its price, " + (seen > 60 ? "all of them tried" : "but only " + seen + " were tried"), seen > 60 && !slid.length, slid.length + ": " + slid.join(", "));
+      ok("phones held sideways and an unfolded one: no build guide slides, and no place lies under its price, " + (seen > 60 ? "all of them tried" : "but only " + seen + " were tried"), seen > 60 && !slid.length, slid.length + ": " + slid.join(", "));
       await c.close();
     }
     // the crew link keeps its place; other addresses still land on #earn

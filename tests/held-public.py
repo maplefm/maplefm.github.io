@@ -239,6 +239,20 @@ r = subprocess.run(["node", "--input-type=module", "-e", JS, "file://" + root + 
 try: wk = {k: sorted(v) for k, v in json.loads(r.stdout).items()}
 except Exception: wk = {}
 ok("the Worker holds back the same listings as the board, and nothing else", wk == {B: sorted(SELLERS), C: [], E: sorted(SELLERS), G: [], R: sorted((EQ_S, ROLL_S)), S: sorted(c["s"] for c in CASES if not c["show"]), ZS: sorted(c["s"] for c in CASES if not c["show"])}, wk or r.stderr[-300:])
+# The server hands out the uploads of earlier hours too, and opens one only when the summary names a seller of it (mayHold,
+# worker/src/index.js). So an old look at a held listing has to be asked about the way the server does it: in an upload of its own
+JS = """import { readFileSync as f } from "node:fs"; const H = await import(process.argv[1]); const out = {};
+for (const d of process.argv.slice(2)) { const j = (n) => JSON.parse(f(d + "/" + n, "utf8")); const z = d.includes("zenith") ? ["-zenith", "_zenith"] : ["", ""], t = H.holdTable(j("summary.json")), doc = j("data/inbox" + z[0] + ".json")[0], now = Math.floor(Date.parse(doc.at) / 1000) + 10, p = H.holdPosts(j("data/discord_dealfeed" + z[1] + ".json"), now);
+  const rows = doc.rows.filter((r) => !r.so && now - r.t > 3600), at = Math.max(...rows.map((r) => r.t)) * 1000, old = Object.assign({}, doc, { at: new Date(at).toISOString(), u: at / 1000, rows }), looks = H.listings([doc], now), open = H.mayHold(JSON.stringify(old), at, t, now * 1000);
+  const was = rows.map((r) => r.s); if (open) H.holdDeals([old], t, p, now * 1000, looks);
+  out[d] = [was.length, was.filter((s) => !old.rows.some((r) => r.s === s))]; } console.log(JSON.stringify(out));"""
+r = subprocess.run(["node", "--input-type=module", "-e", JS, "file://" + root + "/worker/src/hold.js", S, ZS], capture_output=True, text=True)
+try: wk = json.loads(r.stdout)
+except Exception: wk = {}
+hid = sorted(c["s"] for c in CASES if not c["show"] for m, x, so in c["looks"] if m > 60)
+for w, d in (("Windia", S), ("Zenith", ZS)):
+    n, gone = wk.get(d) or (0, [])
+    ok(f"{w}: the server takes a held listing out of the uploads of earlier hours too, and nothing else", hid and n > len(hid) and sorted(gone) == hid, (n, gone, r.stderr[-300:]))
 # when the public board can't be built, the private summary keeps nothing the price command could quote
 sys.path.insert(0, root + "/tools")
 try:

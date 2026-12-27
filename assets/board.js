@@ -1359,21 +1359,50 @@
   function iconSrc(name) { return iconSrcs(name)[0] || ""; }
   // try each source in turn, then a shop window crop, until one loads
   var ICONWAIT = [];   // pictures asked for before the item list loaded: drawn once it has, so no crop stands in for a known item
+  // A picture address that was refused, and until when it isn't asked again. Lists are drawn again and again while prices
+  // arrive; without this every drawing asked every refused address once more, hundreds of times a minute (Dec 27 2026).
+  // The first refusal is often a busy moment: one more try 2.5 seconds later, shared by every copy of the picture on the
+  // page. Refused again: five minutes. Losing the connection says nothing about an address, so that is not remembered: with a weak
+  // signal the browser still calls itself online, so our own host is asked one small question, and no answer means no line.
+  var REFUSED = {}, ICONSOON = 2500, ICONLATER = 5 * 60e3;
+  function iconHold(src) { var r = REFUSED[src]; return r ? Math.max(0, r.until - performance.now()) : 0; }
+  function iconRefused(src) {
+    if (navigator.onLine === false || iconHold(src)) return;   // another copy of the same picture has already said so
+    var r = REFUSED[src]; REFUSED[src] = { n: r ? r.n + 1 : 1, until: performance.now() + (r ? ICONLATER : ICONSOON) };
+    if (r) lineAsk();
+  }
+  var LINEASK = -1e3;   // when it was last asked: once for a whole list of pictures
+  function lineAsk() {
+    if (performance.now() - LINEASK < 1e3) return;
+    LINEASK = performance.now(); fetch("/i/missing.json?line", { method: "HEAD", cache: "no-store" }).catch(function () { REFUSED = {}; });
+  }
+  window.addEventListener("online", function () { REFUSED = {}; });
+  // shows the first address of the list that answers, going round once more after a busy moment; end() when none does
+  function iconTry(im, list, end, crop) {
+    var k = -1, src = "", again = false;
+    function next() {
+      while (++k < list.length) if (!iconHold(list[k])) {
+        src = list[k]; var r = REFUSED[src];
+        // a crop from a shop window is marked, so it can be drawn as a full tile. It is a screenshot of the game's item slot
+        // (slot background, sometimes a sliver of the window's edge), not a clean sprite, and it looked clipped sitting
+        // small inside the icon box (Dec 15 2026). Seven new patch items had only a crop.
+        if (src === crop) im.classList.add("cap");
+        im.src = src + (r && /^\/i\//.test(src) ? "?r=" + r.n : ""); return;
+      }
+      var wait = list.map(iconHold).filter(function (t) { return t <= ICONSOON; });
+      if (again || !wait.length) return end();
+      again = true; k = -1; setTimeout(next, (Math.max.apply(null, wait) || ICONSOON) + 20);   // a timer may ring a moment early
+    }
+    im.onerror = function () { iconRefused(src); next(); };
+    im.addEventListener("load", function () { delete REFUSED[src]; });
+    next();
+  }
   function loadIcon(im, name) {
     if (!DBN) { ICONWAIT.push([im, name]); return true; }
-    var list = iconSrcs(name), k = 0, triedCap = false, again = false;
-    // a crop from a shop window is only for items with no icon anywhere; a known item that failed to load (a busy
-    // moment on the network) tries its icon once more instead of showing a crop from someone's screen
-    function cap() {
-      if (list.length) { if (!again) { again = true; k = 0; setTimeout(function () { im.src = list[0] + (list[0].indexOf("?") < 0 ? "?r=1" : ""); }, 2500); } else im.remove(); return; }
-      if (triedCap) { im.remove(); return; } triedCap = true; capturedAsync(name).then(function (src) { if (src) { im.classList.add("cap"); im.src = src; } else im.remove(); });
-    }
-    // Stage 5 (Dec 15 2026): a crop cut from a shop window is marked, so it can be drawn as a full tile. It is a
-    // screenshot of the game's item slot (slot background, sometimes a sliver of the window's edge), not a clean
-    // sprite, and it looked clipped sitting small inside the icon box. Seven new patch items had only a crop.
-    function put(src) { if (src === ICONS[name] && typeof src === "string") im.classList.add("cap"); im.src = src; }
-    im.onerror = function () { k++; if (k < list.length) put(list[k]); else cap(); };
-    if (list.length) put(list[0]); else cap();
+    var list = iconSrcs(name), gone = function () { Promise.resolve().then(function () { im.remove(); }); };   // once the caller has put it in its place
+    // a crop from a shop window is only for items with no icon anywhere: a known item whose icon is refused shows none
+    if (list.length) iconTry(im, list, gone, ICONS[name]);
+    else { im.onerror = gone; capturedAsync(name).then(function (src) { if (src) { im.classList.add("cap"); im.src = src; } else gone(); }); }
     return true;
   }
   // eager: board rows. Rows are added 600px before they scroll into view; lazy icons there each finished loading on
@@ -3038,7 +3067,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var k = c[0]; if (k !== "All" && !cnt[k] && state.cat !== k) return; var on = state.cat === k || (k !== "All" && !CATS.some(function (x) { return x[0] === state.cat; }) && catIn(state.cat, k));
       var nm = CATNAME[k] || k;
       var b = el("button", "cchip" + (k === "All" ? " all" : "")); b.type = "button"; b.dataset.k = k; b.tabIndex = on ? 0 : -1; b.setAttribute("aria-pressed", on); b.title = on && k !== "All" ? "Show everything again" : nm + ": " + (cnt[k] || 0) + " items"; b.setAttribute("aria-label", on && k !== "All" ? (k === "Cash" ? "Cash Shop" : k) + ", " + (cnt[k] || 0) + " items, chosen. Press to show everything" : k === "All" ? "All, " + (cnt[k] || 0) + " items" : (k === "Cash" ? "Cash Shop" : k) + ", " + (cnt[k] || 0) + " items");
-      if (k !== "All") { var im = new Image(); im.alt = ""; im.src = IO + c[1] + "/icon"; b.appendChild(im); }
+      if (k !== "All") { var im = new Image(); im.alt = ""; iconTry(im, [IO + c[1] + "/icon"], function () {}); b.appendChild(im); }
       b.appendChild(el("span", "kl", k)); b.appendChild(el("em", null, cnt[k] || 0));
       if (on && k !== "All") { var kx = el("span", "kx", "\u00d7"); kx.setAttribute("aria-hidden", "true"); b.appendChild(kx); }
       b.addEventListener("click", function () { state.cat = on && k !== "All" ? "All" : k; state.sub = ""; renderView(); });   // the chosen kind pressed again: everything
@@ -3440,6 +3469,22 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (k > 0) place(rows.slice(0, k), tb.firstChild);
     place(rows.slice(k + 1), k < 0 ? tb.firstChild : rows[k].nextSibling);
   }
+  // what takes one row out of a list (a trade, a watched item, an item to sell, a price move, a stat alert). The next row
+  // moves up under the finger, so a double tap removed that one too, without a word and for good (Dec 26 2026). Within
+  // 0.4 s of the list being drawn again, a second press on the same spot of the same list does nothing. Another row's
+  // button, or another list, counts at once: holding those back lost a wanted press (Dec 27 2026). A slow phone hands a
+  // tap on late, and browsers don't agree whether it then carries the time of the tap or of the handing on: counted from
+  // the drawing, both are caught.
+  // Each press keeps its own place: a slow answer for one alert must not wipe the place of the next one pressed.
+  var REMOVED = [];
+  function removedNow(list, e) { var now = performance.now(); REMOVED = REMOVED.filter(function (r) { return now - r.t < 1000; }).concat({ list: list, t: now, x: e.clientX, y: e.clientY }); }
+  function onRemove(list, b, fn) {
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (REMOVED.some(function (r) { return r.list === list && e.timeStamp - r.t < 400 && Math.abs(e.clientX - r.x) < 30 && Math.abs(e.clientY - r.y) < 30; })) return;
+      fn(e); removedNow(list, e);
+    });
+  }
   function renderPos() {
     fillNames(); posWorld();
     var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
@@ -3473,7 +3518,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var pc = el("td"); pc.appendChild(money(t.p)); tr.appendChild(pc);
       var plc = el("td"); if (c && !t.w) plc.appendChild(el("small", "tfd", "World not saved")); else if (c && c.matched) { plc.appendChild(plSpan(c.pl)); plc.appendChild(el("small", null, " " + (c.pl >= 0 ? "+" : "") + Math.round(c.pl / c.cost * 100) + "%")); if (c.unmatched) plc.title = c.unmatched + " sold that weren't logged as bought, so they don't count"; } else if (c) plc.appendChild(el("small", "tfd", noWorldBuy(t) ? "The buy has no world saved" : "no buy logged")); tr.appendChild(plc);
       var rc = el("td"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Delete this trade");
-      rm.addEventListener("click", function (e) { e.stopPropagation(); TRADES = TRADES.filter(function (x) { return x.id !== t.id; }); saveTrades(); render(); }); rc.appendChild(rm); tr.appendChild(rc);
+      onRemove("trades", rm, function () { TRADES = TRADES.filter(function (x) { return x.id !== t.id; }); saveTrades(); render(); }); rc.appendChild(rm); tr.appendChild(rc);
       tb2.appendChild(tr);
     });
     $("trade-empty").hidden = inP.length > 0;
@@ -3519,7 +3564,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
       tr.appendChild(ac);
       var rc = el("td");
-      if (WATCH[name]) { var rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Stop watching " + name); rm.addEventListener("click", function (e) { e.stopPropagation(); delete WATCH[name]; saveLS("fm-watch", WATCH); render(); }); rc.appendChild(rm); }
+      if (WATCH[name]) { var rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Stop watching " + name); onRemove("watch", rm, function () { delete WATCH[name]; saveLS("fm-watch", WATCH); render(); }); rc.appendChild(rm); }
       else rc.appendChild(el("small", null, "position"));
       tr.appendChild(rc); rows.push(tr);
     });
@@ -3592,8 +3637,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       li.appendChild(el("span", "wh", p ? "you paid " + MF(p.paid) + ", " + (i.typ >= p.paid ? "up " : "down ") + M(Math.abs(i.typ - p.paid)) + " each" : ""));
       // clear this one: it stays hidden until it moves again on another day or turns the other way
       var x = el("span", "wx", "\u00d7"); x.setAttribute("role", "button"); x.tabIndex = 0; x.title = "Clear this alert"; x.setAttribute("aria-label", "Clear the alert for " + i.item);
-      var clear = function (e) { e.stopPropagation(); e.preventDefault(); WHIDE[mkey(i)] = Date.now(); saveLS("fm-watch-hide", pruneHide()); renderWatchAlert(); };
-      x.addEventListener("click", clear); x.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") clear(e); });
+      var clear = function () { WHIDE[mkey(i)] = Date.now(); saveLS("fm-watch-hide", pruneHide()); renderWatchAlert(); };
+      onRemove("moves", x, clear); x.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); clear(); } });
       li.firstChild.insertBefore(x, li.firstChild.firstChild);
       ul.appendChild(li);
     });
@@ -3688,7 +3733,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         var up = el("td", "col-opt"); if (a.low) { up.appendChild(money(a.low)); up.appendChild(el("small", null, " " + a.ups + (a.ups === 1 ? " seller" : " sellers"))); } else up.textContent = "None"; tr.appendChild(up);
         var tot = el("td"); tot.appendChild(money(fast * s.q)); tr.appendChild(tot); total += fast * s.q;
       }
-      rm.addEventListener("click", function (e) { e.stopPropagation(); if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
+      onRemove("sell", rm, function () { if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
       tb.appendChild(tr);
       if (i && !D.preview) {
         var ad = advice(i), why = ad.why;
@@ -5393,6 +5438,7 @@ function holdNote(seen, post, bits, t, open, rec) {
 
   // ---------- item panel
   var PICK_COPY = false;
+  var DOTSLATER = false;   // true only while a tap draws the item: the price chart's dots then come right after the card
   function pick(name, nav) {
     if (CARD && name !== CARD) { cardSay({ open: name }); return; }
     $("asked").hidden = true; $("asked").textContent = "";
@@ -5401,10 +5447,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
     // the roll typed with the item ("wg 4 att") can be cleared by a board refresh between typing and opening: read it
     // again from the search box when that search still names this item
+    // (a roll always has a number or one of the words for a clean copy: without them the whole item list isn't searched
+    // a second time inside the tap)
     var fromCopy = PICK_COPY; PICK_COPY = false;   // a copy picked in the stat search sets its own grade
     delete LADHEAD[name];
     if (fromCopy) QROLL = null;
-    else if (!QROLL && $("q") && $("q").value) { searchItems.inner = true; try { var rq0 = searchItems($("q").value, 1); if (!rq0.length || rq0[0].n !== name) QROLL = null; } finally { searchItems.inner = false; } }
+    else if (!QROLL && $("q") && /\d|clean|unscrolled|stock/i.test($("q").value)) { searchItems.inner = true; try { var rq0 = searchItems($("q").value, 1); if (!rq0.length || rq0[0].n !== name) QROLL = null; } finally { searchItems.inner = false; } }
     PENDROLL = QROLL && Date.now() - QROLL.at < 60000 ? { n: name, k: QROLL.k, v: QROLL.v } : null; QROLL = null;   // a slow phone can take a while between typing and the card
     if (PENDROLL) window.__ladroll = { n: PENDROLL.n, k: PENDROLL.k, v: PENDROLL.v, at: Date.now() };   // the price ladder's own copy, kept until its card shows
     if (PENDROLL) STATOPEN = name;
@@ -5418,8 +5466,21 @@ function holdNote(seen, post, bits, t, open, rec) {
     } catch (e) {}
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     document.querySelectorAll('tbody tr[data-item="' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]').forEach(function (r) { r.classList.add("sel"); });
-    renderItem(); ev("#open:" + name);
-    showCard(); $("side").scrollTop = 0;   // once it shows: a closed window ignores this and opens where the last item was left
+    // Opening the card, in an order that lays the page out once: read what the page has to be put back to, draw the item,
+    // turn the page into the card, and only then ask for sizes. Asking for the scroll place between the drawing and the
+    // turning laid the whole item out twice, first under the board, where nobody sees it (a third of the wait on a phone).
+    // The window's width counts as asking for a size too, so it is read first and handed on.
+    var w = window.innerWidth;
+    if (!was) keepBoard();
+    DOTSLATER = !nav; try { renderItem(w); } finally { DOTSLATER = false; }
+    ev("#open:" + name);
+    showCard(w);
+  }
+  // where the board stood and what was typed there, for when the card closes; the spacer keeps the page behind from
+  // moving while the search is at the top
+  function keepBoard() {
+    var hs = $("hsearch"), ph = $("hsph");
+    CARD_Y = window.scrollY; CARD_Q = $("q").value; if (hs && ph) ph.style.height = hs.offsetHeight + "px";
   }
   // The item card opens over the board: a big framed card on a wide screen, the full screen on a phone. The board
   // behind it is never touched, so closing the card leaves it exactly where it was.
@@ -5460,13 +5521,19 @@ function holdNote(seen, post, bits, t, open, rec) {
     })();
   })();
   function cardOpen() { var b = document.body.classList; return b.contains("bigcard") || b.contains("sheet"); }
-  function showCard() {
-    var b = document.body, hs = $("hsearch"), ph = $("hsph"), wide = window.innerWidth > (CARD ? 860 : 1180);
-    // the search moves to the top while the card is open; a spacer of the same height keeps the page behind from moving
-    if (!cardOpen()) { CARD_Y = window.scrollY; CARD_Q = $("q").value; if (hs && ph) ph.style.height = hs.offsetHeight + "px"; }
+  function showCard(w) {   // w: the window's width, when the caller has just read it
+    var b = document.body, vw = w || window.innerWidth, wide = vw > (CARD ? 860 : 1180);
     b.classList.toggle("bigcard", wide); b.classList.toggle("sheet", !wide);
-    if (!wide && document.activeElement === $("q") && window.innerWidth <= 700) $("q").blur();
-    placeCard();
+    // The keyboard goes away, an item opened from the board or from another item starts at its top, and the card takes its
+    // place under the search. All three make the page work out its sizes, so after a tap (w is given) they wait for the
+    // moment just before the picture is drawn, when that work is done anyway: once, not twice.
+    var settle = function () {
+      if (!cardOpen()) return;
+      if (!wide && document.activeElement === $("q") && vw <= 700) $("q").blur();
+      if (w) $("side").scrollTop = 0;
+      placeCard();
+    };
+    if (w && !document.hidden) requestAnimationFrame(settle); else settle();
   }
   function placeCard() {
     // the two offsets are set on the two boxes that use them (.hsearch, .side), not on the page root: a custom property
@@ -5975,8 +6042,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function cardW() { return RIW || window.innerWidth; }
   // A redraw (a fresh scan coming in, a box picked) keeps the card, Where to buy and Recent sales scrolled where the
   // visitor had them, so the list doesn't jump while they read it (Nov 30 2026)
-  function renderItem() {
-    RIW = window.innerWidth;
+  var TURNS = 0; window.addEventListener("resize", function () { TURNS++; });   // how often the window changed its size
+  function renderItem(w) {
+    RIW = w || window.innerWidth;
     var ip = $("ip"), keep = [];
     if (ip && state.sel && (cardOpen() || CARD)) {   // closed, there is no place to keep, and looking for one lays the whole page out
       for (var e = ip; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) keep.push([e, e.scrollTop]);
@@ -6113,6 +6181,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     c.appendChild(document.createTextNode("Prices: Club FM scans"));
     if (id) { c.appendChild(document.createTextNode(" · Item data from ")); var a = el("a", null, "maplestory.io"); a.href = IO + id; a.target = "_blank"; a.rel = "noopener"; c.appendChild(a); }
   }
+  // runs f once the next picture is on the screen; at once when nobody is looking
+  function onceShown(f) { if (document.hidden) f(); else requestAnimationFrame(function () { setTimeout(f, 0); }); }
+  // How wide the item's box is, as the browser last reported it. Asking the page itself while the item is being drawn
+  // makes it lay out the half-drawn item first (Dec 27 2026); a chart drawn for another width draws itself again.
+  var IPW = -1;
+  if (window.ResizeObserver && $("ip")) new ResizeObserver(function () { IPW = $("ip").clientWidth; }).observe($("ip"));
+  function ipWide() { return IPW < 0 ? $("ip") && $("ip").clientWidth : IPW; }
   // Hourly sales of the last 7 days for equips (data/hourly-<world>.json, tools/hourly.py): the middle sale of each hour
   // and a line that is the middle of the 24 hours around it, from the copies the headline rests on. Fetched when the first
   // equip card opens, never with the page; without it the chart is drawn from the board's own sales, as before.
@@ -6152,7 +6227,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (pts.length < 3 && dl.length < 2) return null;
     if (pts.length < 3) pts = [];
     // drawn at the width it gets on a phone: a 560 wide picture made smaller left its price numbers 5 px high (Dec 23 2026)
-    var room = Math.round(wide || Math.min(560, ($("ip") && $("ip").clientWidth || 560) - 24)), W = room < 560 ? Math.max(220, room) : 560, small = W < 560 ? { "font-size": "11.5" } : {}, Hh = 210, pl = W < 560 ? 52 : 46, pr = 14, pt = 12, pb = 24;
+    // 46: what the item's box and the chart's own frame leave free at their sides. From 552 on it stays 560, as the check
+    // below would leave it
+    var room = Math.round(wide || (ipWide() || 606) - 46), W = room < (wide ? 560 : 552) ? Math.max(220, room) : 560, small = W < 560 ? { "font-size": "11.5" } : {}, Hh = 210, pl = W < 560 ? 52 : 46, pr = 14, pt = 12, pb = 24;
     var onPts = pts.filter(function (p) { return !p[3]; }), offN = pts.length - onPts.length;
     var onSold = onPts.filter(function (p) { return p[2]; });
     var ys = (offN && onSold.length >= 3 ? onSold : onPts.length >= 3 ? onPts : pts).map(function (p) { return p[1]; }).concat(dl.map(function (d) { return d[1]; }));
@@ -6165,14 +6242,22 @@ function holdNote(seen, post, bits, t, open, rec) {
     var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + Hh, role: "img", "aria-label": "Prices over time", "class": "bchart" });
     [0, 1, 2, 3].forEach(function (k) { var v = lo + (hi - lo) * k / 3; svg.appendChild(svgEl("line", { x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), stroke: "var(--line)" })); svg.appendChild(txt(pl - 5, Y(v) + 4, short(v), Object.assign({ "text-anchor": "end" }, small))); });
     if (i.hi > i.lo) svg.appendChild(svgEl("rect", { x: pl, y: Y(i.hi), width: W - pl - pr, height: Math.max(2, Y(i.lo) - Y(i.hi)), fill: "rgba(124,77,230,.13)" }));
-    var offAbove = 0, offBelow = 0;
-    pts.forEach(function (p) { if (!p[3]) return; if (p[1] > hi) { offAbove++; return; } if (p[1] < lo) { offBelow++; return; } svg.appendChild(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.8, fill: p[2] ? "var(--muted)" : "none", stroke: "var(--muted)", "stroke-width": "1.2", "fill-opacity": ".45", "stroke-opacity": ".6" })); });
+    var offAbove = 0, offBelow = 0, faint = [];
+    // one dot for each listing and sale, often hundreds, far down the card. A tap doesn't wait for them: they are filled in
+    // right after the card is on the screen, in their own layer under the lines. A card that is already open gets them at
+    // once, or they would blink. The chart's size doesn't depend on them.
+    var dots = svgEl("g", { "class": "bdots" }); svg.appendChild(dots);
+    pts.forEach(function (p) { if (!p[3]) return; if (p[1] > hi) { offAbove++; return; } if (p[1] < lo) { offBelow++; return; } faint.push(p); });
     pts = onPts.length >= 3 || offN === 0 ? onPts : pts.filter(function (p) { return !p[3]; });
     var dot = function (x, y, sold) { return sold ? svgEl("circle", { cx: x, cy: y, r: 3.2, fill: "var(--orange)", "fill-opacity": ".6" }) : svgEl("circle", { cx: x, cy: y, r: 3.2, fill: "none", stroke: i.equip ? "var(--ask)" : "var(--wood)", "stroke-width": "1.3", "stroke-opacity": ".8" }); };
     // an ask far over the scale is counted, not pinned to the top edge where it would look like a price
     if (hrs) pts = pts.filter(function (p) { if (p[1] > hi) offAbove++; if (p[1] < lo) offBelow++; return p[1] <= hi && p[1] >= lo; });
     else if (i.equip) pts = pts.filter(function (p) { if (p[2] || p[1] <= hi) return true; offAbove++; return false; }).sort(function (a, b) { return a[2] - b[2]; });   // sales drawn over asks
-    pts.forEach(function (p) { svg.appendChild(dot(X(p[0]), Y(p[1]), p[2])); });
+    var fill = function () {
+      faint.forEach(function (p) { dots.appendChild(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.8, fill: p[2] ? "var(--muted)" : "none", stroke: "var(--muted)", "stroke-width": "1.2", "fill-opacity": ".45", "stroke-opacity": ".6" })); });
+      pts.forEach(function (p) { dots.appendChild(dot(X(p[0]), Y(p[1]), p[2])); });
+    };
+    if (DOTSLATER) onceShown(function () { if (document.hidden || svg.isConnected) fill(); }); else fill();
     if (hrs) {
       var seg = [], stroke = function () { if (seg.length > 1) svg.appendChild(svgEl("polyline", { points: seg.join(" "), fill: "none", stroke: "var(--orange-lo)", "stroke-width": "2.4", "stroke-linejoin": "round", "stroke-linecap": "round" })); seg = []; };
       hrs.forEach(function (p) { if (p[3] || !p[2]) stroke(); if (p[2]) seg.push(X(p[0]).toFixed(1) + "," + Y(p[2]).toFixed(1)); }); stroke();
@@ -6591,11 +6676,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the page never jumps under your finger
       var b1h = B1H && B1H.item === i.item && B1H.el.firstChild ? B1H.el : null, mb0 = mineBox(i);
       if (!b1h) { b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); }
+      // the width is taken from the drawing under way: asking the page for it here would lay everything out once more
+      var b1w = cardW(), b1t = TURNS;
       B1H = { item: i.item, el: b1h }; ip.appendChild(b1h); ip.appendChild(itemBtns(i)); if (mb0) ip.appendChild(mb0);
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
-        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) / (parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1) >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, npc: npcPays, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
+        if (b1t !== TURNS) b1w = window.innerWidth;   // the phone was turned while the view was loading
+        var b1k = parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1;
+        B.render(i.item, { host: b1h, view: b1w / b1k >= 900 && (b1h.clientWidth || b1w) / b1k >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, npc: npcPays, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
       });
       return;
     }
@@ -7942,6 +8031,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (a.clean) p.push("clean"); else if (a.used != null) p.push("at most " + a.used + (a.used === 1 ? " slot" : " slots") + " used");
     return p.join(", ") + (a.max ? " · under " + M(a.max) : "");
   }
+  // "that didn't save" stands above the list and pushes it down, so another alert's button can lie where the finger just
+  // was, and trying again there paused or deleted that one (Dec 26 2026). For 10 seconds each such spot takes no press
+  // for another alert. Anywhere else, and on the alert that didn't save, a press counts as always
+  var UNSAVED = [];
+  function otherAlert(e, id) { return !!e.detail && UNSAVED.some(function (u) { return u.id !== id && e.timeStamp - u.t < 1e4 && Math.abs(e.clientX - u.x) < 30 && Math.abs(e.clientY - u.y) < 30; }); }
   // the one small window for stat alerts and for how to get Mega Deals
   function smallDlg(title) {
     var d = $("alertdlg"); if (!d) { d = document.createElement("dialog"); d.id = "alertdlg"; d.className = "alertdlg"; d.setAttribute("aria-labelledby", "adhead"); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); document.body.appendChild(d); }
@@ -7990,9 +8084,9 @@ function holdNote(seen, post, bits, t, open, rec) {
         t.appendChild(el("span", null, alertText(a))); r.appendChild(t);
         var tg = el("button", "pbtn", a.on ? "Pause" : "Resume"); tg.type = "button";
         var del = el("button", "pbtn", "Delete"); del.type = "button";
-        var redo = function (fn) { var nl = ALERTS.map(function (z) { return Object.assign({}, z); }); fn(nl); alertsSave(nl).then(function () { alertDlg(item); }, function (e) { alert0(body, e.message); }); };
-        tg.addEventListener("click", function () { redo(function (nl) { nl.forEach(function (z) { if (z.id === a.id) z.on = !z.on; }); }); });
-        del.addEventListener("click", function () { redo(function (nl) { for (var k = nl.length - 1; k >= 0; k--) if (nl[k].id === a.id) nl.splice(k, 1); }); });
+        var redo = function (e, fn) { if (otherAlert(e, a.id)) return; var nl = ALERTS.map(function (z) { return Object.assign({}, z); }); fn(nl); alertsSave(nl).then(function () { alertDlg(item); removedNow("alerts", e); }, function (err) { alert0(body, err.message); removedNow("alerts", e); var now = performance.now(); UNSAVED = UNSAVED.filter(function (u) { return now - u.t < 1e4; }).concat({ id: a.id, x: e.clientX, y: e.clientY, t: now }); }); };
+        tg.addEventListener("click", function (e) { redo(e, function (nl) { nl.forEach(function (z) { if (z.id === a.id) z.on = !z.on; }); }); });
+        onRemove("alerts", del, function (e) { redo(e, function (nl) { for (var k = nl.length - 1; k >= 0; k--) if (nl[k].id === a.id) nl.splice(k, 1); }); });
         r.appendChild(tg); r.appendChild(del); body.appendChild(r);
       });
       body.appendChild(el("p", "note", "One DM per listing, up to 20 a day. Only stats read with full confidence count. A listing may be gone by the time you get there."));
