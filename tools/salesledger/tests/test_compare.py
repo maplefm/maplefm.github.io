@@ -519,6 +519,18 @@ class ScannerClocks(unittest.TestCase):
         w1 = rows[("Windia", self.D1)]
         self.assertEqual((w1["state"], w1["both"], w1["ledger_only"]), ("reconciled", 2, 0), w1)        # V and A
 
+    def test_14_the_farthest_clock_ahead_has_exactly_fourteen_hours(self):
+        """at UTC+14 the next day begins at 10:00 UTC: A read at 10:01 can be in a copy not saved yet, A read at 09:59
+        cannot (the pass's time is the start of its file's name)"""
+        for clock, want in ((10 * 3600 + 60, ("pending", 1)), (10 * 3600 - 60, ("discrepancy", 0))):
+            led = os.path.join(self.tmp, "ledger-%d" % clock); shutil.copytree(self.led, led)
+            seg, late = os.path.join(led, "Windia", "2027-01", self.D1), str(self.MID + 16 * 3600)
+            moved = [f for f in os.listdir(seg) if f.startswith(late + "-")]
+            self.assertEqual(len(moved), 1, os.listdir(seg))
+            os.rename(os.path.join(seg, moved[0]), os.path.join(seg, "%d-%s" % (self.MID + clock, moved[0].split("-", 1)[1])))
+            w1 = self.run_at(self.next_morning(), 2, led=led)[("Windia", self.D1)]
+            self.assertEqual((w1["state"], w1["ledger_only_pending"]), want, w1)
+
     def test_14_true_gap_from_an_ahead_scanner_fails_once_its_copy_is_saved(self):
         """planted: A really missing from the backup: pending the first morning (its copy may not be saved yet),
         reported the next, and never pending once its day is the oldest of the window"""
