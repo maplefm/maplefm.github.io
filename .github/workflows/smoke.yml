@@ -331,7 +331,7 @@ jobs:
       - name: New listings since a time are streamed, only what changed
         run: node tests/live-delta-worker.mjs
       - name: One player, one rank row
-        run: python3 tests/ranks-fold.py
+        run: python3 tests/ranks-fold.py && python3 tests/ranks-names.py && node tests/ranks-pictures.cjs
       - name: Inbox state kept one file per scanner
         run: python3 tests/statefile.py && python3 tests/inbox-trim.py && python3 tests/inbox-both.py && python3 tests/inbox-relisted.py --faults && python3 tests/inbox-reused-seq.py && python3 tests/scanvault.py
       - name: "Every scan upload is kept with its real times, or counted with the reason it was not"

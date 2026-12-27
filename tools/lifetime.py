@@ -49,6 +49,7 @@ def main():
     # this pass's scans, everyone included, one world at a time: Windia from every file but inbox-zenith.json, Zenith
     # from inbox-zenith.json only (each world is its own economy, so its own totals; owner's call, Nov 28 2026)
     ranks.OFF_TAGS, ranks.OFF_NAMES = set(), set()
+    ranks.spelled = lambda who: who     # this ledger has each name as the feed wrote it: a day must not move to another spelling
     files = dict(ranks.FILES)
     ranks.FILES = {f: n for f, n in files.items() if f != ZEN_FILE}
     win = ranks.tally(data_dir)

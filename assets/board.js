@@ -2193,9 +2193,10 @@
     scans.forEach(function (s) { if (s.inbox && s.who && latest[s.inbox] && latest[s.inbox].n.toLowerCase() !== String(s.who).toLowerCase()) { ALIAS[String(s.who).toLowerCase()] = latest[s.inbox].n.toLowerCase(); ALIASTO[String(s.who).toLowerCase()] = latest[s.inbox].n; } });
     var fold = {}, canonN = function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(); if (k !== n.toLowerCase()) n = ALIASTO[n.toLowerCase()] || n; if (!fold[k] || (/^[A-Z]/.test(n) && !/^[A-Z]/.test(fold[k]))) fold[k] = n; return k; };
     Object.keys(RANKS && RANKS.who || {}).forEach(function (n) { if (n !== "VioletScanner" && n !== "Partner") canonN(n); }); Object.keys(live).forEach(canonN);
-    var merge = function (src) { var o = {}; Object.keys(src).forEach(function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(), d = o[k] || (o[k] = {}); Object.keys(src[n]).forEach(function (day) { var a = src[n][day], b = d[day]; if (!b) { d[day] = Array.isArray(a) ? a.slice() : a; return; } if (Array.isArray(a) && Array.isArray(b)) { b[0] += a[0]; if (typeof a[1] === "object" && typeof b[1] === "object") Object.keys(a[1]).forEach(function (x) { b[1][x] = 1; }); else b[1] += a[1]; b[2] += a[2]; } }); }); return o; };
+    // the ledger's rows of one scanner hold the same scans twice (ranks.py joins them too): the bigger count of a day, never the sum
+    var merge = function (src, same) { var o = {}; Object.keys(src).forEach(function (n) { var k = ALIAS[n.toLowerCase()] || n.toLowerCase(), d = o[k] || (o[k] = {}); Object.keys(src[n]).forEach(function (day) { var a = src[n][day], b = d[day]; if (!b) { d[day] = Array.isArray(a) ? a.slice() : a; return; } if (Array.isArray(a) && Array.isArray(b)) { if (same) { for (var q = 0; q < 3; q++) b[q] = Math.max(b[q], a[q]); return; } b[0] += a[0]; if (typeof a[1] === "object" && typeof b[1] === "object") Object.keys(a[1]).forEach(function (x) { b[1][x] = 1; }); else b[1] += a[1]; b[2] += a[2]; } }); }); return o; };
     var ledSrc = Object.assign({}, (RANKS && RANKS.who) || {}); ["VioletScanner", "Partner"].forEach(function (n) { delete ledSrc[n]; });
-    var led = merge(ledSrc), names = {}, wk = etDay(Date.now() - 7 * 864e5); live = merge(live);
+    var led = merge(ledSrc, true), names = {}, wk = etDay(Date.now() - 7 * 864e5); live = merge(live);
     Object.keys(led).forEach(function (n) { names[n] = 1; }); Object.keys(live).forEach(function (n) { names[n] = 1; });
     var streamSetL = {}; Object.keys(streamSet).forEach(function (n) { streamSetL[n.toLowerCase()] = 1; }); streamSet = streamSetL;
     var out = Object.keys(names).map(function (n) {
@@ -2255,21 +2256,38 @@
     b.title = t.name + ": " + fmt(w.sales) + " sales caught" + (t.next ? ". " + t.next[1] + " at " + fmt(t.next[0]) : ". The top tier.");
     return b;
   }
-  // scanner pictures: the character's sprite from classicrank.com's public API (names are IGNs now), looked up
-  // in batches of 20 and remembered for a day; the letter avatar stays when there is none
-  var PHOTOS = loadLS("fm-photos", {}), PHOTO_Q = [], PHOTO_T = null, PHOTO_WAIT = {};
+  // scanner pictures: the character's sprite from classicrank.com's public API, looked up by name in batches of 20 and
+  // remembered for a day. A name alone can belong to somebody else, and no picture beats a wrong one, so only a scanner
+  // whose name is a character's is looked up (a stream's is a channel's name), in the world its scans come from
+  // (ranks.json "world": none said = Windia, "both" = only when one character has that name). The letter stays otherwise.
+  // NOPIC: names whose picture there is known to be wrong
+  var PHOTOS = loadLS("fm-photos2", {}), PHOTO_Q = [], PHOTO_T = null, PHOTO_WAIT = {}, NOPIC = { maya: 1 };
+  try { localStorage.removeItem("fm-photos"); } catch (e) {}
+  function photoWorld(k) {
+    var w = (RANKS && RANKS.world) || {}, n = Object.keys(w).filter(function (x) { return x.toLowerCase() === k; })[0];
+    return (n && String(w[n])) || "windia";
+  }
+  function photoPick(list, k) {
+    var w = photoWorld(k), same = list.filter(function (c) { return c && c.photo && String(c.name || "").toLowerCase() === k && (w === "both" || c.world === w); });
+    return same.length === 1 ? same[0].photo : "";
+  }
+  function photoOk(k) {
+    if (NOPIC[k] || !RANKS || !RANKS.who) return false;
+    return !(RANKS.stream || []).some(function (n) { return String(n).toLowerCase() === k; }) && !scans.some(function (s) { return s.by && String(s.by).toLowerCase() === k; });
+  }
   function photoFlush() {
     PHOTO_T = null; var names = PHOTO_Q.splice(0, 20); if (!names.length) return;
-    fetch("https://classicrank.com/api/v1/characters?names=" + encodeURIComponent(names.join(",")) + "&fields=name,photo").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      var got = {}; ((j && j.data) || []).forEach(function (c) { if (c.name) got[c.name.toLowerCase()] = c.photo || ""; });
-      names.forEach(function (n) { var k = n.toLowerCase(); PHOTOS[k] = { u: got[k] || "", t: Date.now() }; (PHOTO_WAIT[k] || []).forEach(function (cb) { cb(PHOTOS[k].u); }); delete PHOTO_WAIT[k]; });
-      saveLSRaw("fm-photos", JSON.stringify(PHOTOS));
+    fetch("https://classicrank.com/api/v1/characters?names=" + encodeURIComponent(names.join(",")) + "&fields=world,name,photo").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.data)) throw new Error("no answer");      // asked again on the next visit, not remembered as "no picture"
+      names.forEach(function (n) { var k = n.toLowerCase(); PHOTOS[k] = { u: photoPick(j.data, k), t: Date.now() }; (PHOTO_WAIT[k] || []).forEach(function (cb) { cb(PHOTOS[k].u); }); delete PHOTO_WAIT[k]; });
+      saveLSRaw("fm-photos2", JSON.stringify(PHOTOS));
     }).catch(function () { names.forEach(function (n) { delete PHOTO_WAIT[n.toLowerCase()]; }); });
     if (PHOTO_Q.length) PHOTO_T = setTimeout(photoFlush, 2500);
   }
   function charPhoto(name, cb) {
     if (!/^[A-Za-z0-9]{3,13}$/.test(name)) return;
     var k = name.toLowerCase(), c = PHOTOS[k];
+    if (!photoOk(k)) return;
     if (c && Date.now() - c.t < 864e5) { if (c.u) cb(c.u); return; }
     if (!PHOTO_WAIT[k]) { PHOTO_WAIT[k] = []; PHOTO_Q.push(name); }
     PHOTO_WAIT[k].push(cb);

@@ -274,20 +274,23 @@ def icon_url(item):
 
 # character pictures from classicrank.com's public read API (no key, 30 requests a minute, CORS on)
 _PHOTOS = {}
-def photo_of(name):
-    """URL of the character's picture on classicrank.com, or None. Scanner names are in-game names now,
-    so a straight lookup works; streams and names with odd characters are skipped."""
+NO_PICTURE = {"maya"}      # names whose picture there is known to be wrong (assets/board.js NOPIC)
+def photo_of(name, world="windia"):
+    """URL of the character's picture on classicrank.com, or None. Scanner names are in-game names now, so a lookup by
+    name works, in the world the scans come from ("both": only when one character has that name). Somebody else can have
+    the same name in the other world, and no picture beats a wrong one. Names with odd characters are skipped."""
     n = str(name or "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9]{3,13}", n) or n.lower().startswith("stream:"): return None
-    if n in _PHOTOS: return _PHOTOS[n]
+    if not re.fullmatch(r"[A-Za-z0-9]{3,13}", n) or n.lower() in NO_PICTURE: return None
+    if (n, world) in _PHOTOS: return _PHOTOS[(n, world)]
     url = None
     try:
-        req = urllib.request.Request(f"https://classicrank.com/api/v1/characters/{urllib.request.quote(n)}?fields=name,photo", headers={"User-Agent": "clubfm-discord/1.0 (maplefm.gg)"})
+        req = urllib.request.Request(f"https://classicrank.com/api/v1/characters?names={urllib.request.quote(n)}&fields=world,name,photo", headers={"User-Agent": "clubfm-discord/1.0 (maplefm.gg)"})
         with urllib.request.urlopen(req, timeout=10) as r:
-            d = json.load(r); url = (d.get("data") or d).get("photo") or None
+            got = [c.get("photo") for c in json.load(r).get("data") or [] if str(c.get("name") or "").lower() == n.lower() and c.get("photo") and world in ("both", c.get("world"))]
+            url = got[0] if len(got) == 1 else None
     except Exception:
         url = None
-    _PHOTOS[n] = url
+    _PHOTOS[(n, world)] = url
     return url
 
 def shop_key(r):
@@ -697,9 +700,14 @@ def job_ranks(ranks_path, state_path):
     ranks = load(ranks_path, {})
     board = totals(ranks)
     streams = {str(n).lower() for n in (ranks.get("stream") or [])}
+    worlds = {str(n).lower(): str(x) for n, x in (ranks.get("world") or {}).items()}
     old = st.get("ranks") or {}
     first = not old
     events, crown = [], None
+    # sales caught never go down by themselves: a lower count, or a name that left, means the ranks were corrected (one
+    # scanner under two names). Whoever moves up then did nothing new, so no place is announced on that run
+    have = {w["name"].lower(): w["sales"] for w in board}
+    fixed = any(have.get(n, -1) < (o.get("sales") or 0) for n, o in old.items())
     for w in board:
         o = old.get(w["name"].lower())
         if first or not o: continue
@@ -708,9 +716,9 @@ def job_ranks(ranks_path, state_path):
         t0, t1 = tier(o["sales"]), tier(w["sales"])
         if t1 != t0 and w["sales"] > o["sales"]:
             events.append((w, f'reached **{t1}** with {meso(w["sales"])} sales caught'))
-        if w["rank"] <= 10 < o["rank"]:
+        if w["rank"] <= 10 < o["rank"] and not fixed:
             events.append((w, f'broke into the top 10 at #{w["rank"]}'))
-        if w["rank"] == 1 and o["rank"] != 1:
+        if w["rank"] == 1 and o["rank"] != 1 and not fixed:
             crown = w
     if crown:
         events.insert(0, (crown, "takes the Crown, most sales caught of anyone <:crown:1563401437218734160>"))
@@ -719,7 +727,7 @@ def job_ranks(ranks_path, state_path):
     for w, what in events[:10]:
         emb = {"title": plain(w["name"], 24), "description": what, "color": PURPLE, "url": f"{SITE}/contribute.html#gatherer"}
         if w["name"].lower() not in streams:
-            ph = photo_of(w["name"])
+            ph = photo_of(w["name"], worlds.get(w["name"].lower()) or "windia")
             if ph: emb["thumbnail"] = {"url": ph}
         embeds.append(emb)
     if embeds:
