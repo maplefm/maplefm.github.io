@@ -17,6 +17,8 @@
 //          report nothing when the same text is written again (Chrome up to 133 does). Every browser is made to do that here.
 //   "Back to mesos asked" and the filter tags over the list were made anew at every new price: the keyboard fell back to the
 //          top of the page and a press at that moment was lost.
+//   On a phone zoomed past 160% both world buttons were blank (one rule took their names, another their pictures), the search
+//          box had no glass, and the popular items stood in cards 180 px tall.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/small-fixes.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -294,6 +296,17 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       });
       ok(dev + ": new prices don't take the keyboard from the filter tags or the way back", r.tags === 2 && r.tag && (dev === "phone" || r.there && r.back), JSON.stringify(r));
       ok(dev + ": a tag or the way back that goes hands the keyboard to the next button", r.on && r.gone && r.last === "fbtn" && (!r.there || r.home === "fbtn"), JSON.stringify(r)); await c.close();
+    }
+    // zoomed far in, everything at the top of the front page still shows what it is
+    {
+      const c = await context("phone"), p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#picks .pk"), null, { timeout: 30000 });
+      for (const w of [130, 160, 195, 215, 240, 241, 259, 260, 280, 320, 390]) {
+        await p.setViewportSize({ width: w, height: 640 }); let r, good = false;   // the row of popular items takes a moment to fit a new width
+        for (let k = 0; k < 8 && !good; k++) { await p.waitForTimeout(300); r = await p.evaluate(() => { const seen = (e) => { const b = e && e.getBoundingClientRect(); return !!b && b.width >= 12 && b.height >= 12 && b.left >= 0 && b.right <= innerWidth; };
+          return { worlds: [...document.querySelectorAll(".top [data-world]")].map((b) => seen(b) && seen(b.querySelector("img"))), glass: seen(document.querySelector(".hsearch .search > svg")), cards: [...document.querySelectorAll("#picks .pk")].map((e) => Math.round(e.getBoundingClientRect().height)), wide: document.documentElement.scrollWidth - innerWidth }; }); good = r.worlds.length === 2 && r.worlds.every(Boolean) && r.glass && r.cards.length > 1 && r.cards.every((h) => h >= 44 && h <= 100) && r.wide <= 0; }
+        ok("a screen " + w + " px wide shows both worlds' pictures, the glass in the search box and popular items of a usual height", good, JSON.stringify(r));
+      }
+      await c.close();
     }
     // every share picture the quest route names exists in this checkout
     {
