@@ -14,6 +14,10 @@
   var MOVED = { "/quest/the-new-journey-begins": "/quest/event-the-new-journey-begins/" };
   var LIST = { quest: "/quests.html", item: "/items/", map: "/maps/", monster: "/monsters/", crafting: "/crafting/", builds: "/builds/", training: "/training/", guides: "/guides/", items: "/items/" };
   var bare = n.replace(/\/+$/, ""), sec = (bare.match(/^\/([a-z]+)\/[^/]+/) || [])[1];
+  // a short item link (/c/name, from !price and the watchlist digest) for an item with no page of its own yet: the
+  // board has its price, so open it there
+  var cm = /^\/c\/([a-z0-9-]+)\/?$/.exec(n), cw = (/[?&]w=([a-z]+)/i.exec(location.search) || [])[1];
+  if (cm) { location.replace("/?q=" + encodeURIComponent(cm[1].replace(/-/g, " ")) + (cw ? "&w=" + cw : "")); return; }
   if (n === p) {
     var to = MOVED[bare] || (sec && LIST[sec] && bare !== LIST[sec].replace(/\/+$/, "") ? LIST[sec] : "");
     if (to) location.replace(to);

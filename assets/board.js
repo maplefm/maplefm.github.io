@@ -971,7 +971,10 @@
     var tier = "";
     ql = ql.replace(/(^|[^0-9])(100|60|10)\s*%/, function (m, a, n) { tier = TIERPCT[n]; return a + " "; });
     if (!tier) { var bm = /(^|\s)(100|60|10)(\s|$)/.exec(ql); if (bm && ql.replace(bm[0], " ").trim()) { tier = TIERPCT[bm[2]]; ql = ql.replace(bm[0], " "); } }
-    var cs = /\bchaos\b/.test(ql); if (cs) { tier = "chaos"; ql = ql.replace(/\bchaos\b/, " "); }
+    // "chaos" is a scroll's kind, unless it is part of an item's own name (Blue Chaos Robe): a link or a search for the
+    // four Chaos Robes opened Blue Sauna Robe (Dec 22 2026)
+    var cw = ql.split(/[^a-z0-9]+/).filter(Boolean), cs = cw.indexOf("chaos") >= 0 && !(cw.length > 1 && searchIndex().some(function (e) { return !e.tier && e.w.indexOf("chaos") >= 0 && cw.every(function (t) { return e.w.some(function (w) { return w.indexOf(t) === 0; }); }); }));
+    if (cs) { tier = "chaos"; ql = ql.replace(/\bchaos\b/, " "); }
     ql = ql.replace(/\s+/g, " ").trim();
     var nq = nrm(ql), toks = ql.split(/[^a-z0-9]+/).filter(Boolean);
     var to = nq && ABBR[nq] ? ABBR[nq].toLowerCase() : "";
@@ -1151,7 +1154,7 @@
     });
     return { at: now, world: WORLD, items: out };
   };
-  window.fmQA = { statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
+  window.fmQA = { search: function (q, k) { return searchItems(q, k); }, statsFit: function (n, x) { return statsFit(n, x); }, statsFix: function (n, x) { return statsFix(n, x); }, canonAll: function (r) { return canonAll(r); }, pick: function (n) { pick(n); }, items: function () { return D ? D.list.map(function (i) { return i.item; }) : []; }, item: function (n) { return D && D.byName[n]; }, all: function () { return D ? D.list : []; }, D: function () { return D; } };
   // the server runs this same page and publishes the tidied spelling of every raw name it saw; seeded here, the
   // first build only has to tidy names that are new since
   // only for the same item list: a name worked out before the list knew its item (a new patch's Snowman Cape) is worked
@@ -8612,6 +8615,16 @@ function holdNote(seen, post, bits, t, open, rec) {
     d.addEventListener("click", function (e) { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
   });
   window.addEventListener("focus", function () { clearInterval(titleTimer); document.title = baseTitle; });
+  // The item a link names (Dec 22 2026). Until the game's item list has arrived, the board leaves rarely seen names out of
+  // its search, and a link to one of them opened the nearest other name: Red Candle opened Red Potion on a slow phone.
+  // So: that very item when it is known, "wait" while the item list is still on its way (15 seconds at most), else "".
+  function linkItem(name, tries) {
+    var x = String(name).trim(), k = x.toLowerCase(), i;
+    if (D.byName && D.byName[x]) return { n: x };
+    for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === k) return { n: D.list[i].item };
+    if (DB[k]) return { n: DB[k][0] };
+    return !DBN && tries < 60 ? "wait" : "";
+  }
   // the menu's search on every other page lands here as /?q=...: fill the search and open the best match
   (function qParam() {
     var q = "", sel = "", pr = 0, sold = false;
@@ -8648,9 +8661,14 @@ function holdNote(seen, post, bits, t, open, rec) {
     var tries = 0, t = setInterval(function () {
       if (++tries > 120) return clearInterval(t);
       if (!D || !D.list || !D.list.length) return;
+      var box = document.getElementById("q"), named = linkItem(q, tries);
+      if (named === "wait") { if (cardOpen() || (box && box.value && document.activeElement === box)) clearInterval(t); return; }   // the visitor went on by themselves
       clearInterval(t);
-      var box = document.getElementById("q"); if (box) box.value = q;
-      var hits = searchItems(q, 8);
+      if (box) box.value = q;
+      var hits = named ? [{ n: named.n, score: 1000, it: D.byName[named.n] || null }] : searchItems(q, 8);
+      // a link to one listing never opens a different item: with no such name here, the search shows what is close. Only a
+      // name our bot had to cut (it cuts at 64 letters) may be the start of a longer one
+      if (!named && (sel || lcode)) { var lq = nrm(q); hits = hits.filter(function (h) { var hn = nrm(h.n); return hn === lq || q.length >= 64 && hn.indexOf(lq) === 0; }); }
       if (hits.length) {
         if (hits.length === 1 || hits[0].score - (hits[1] ? hits[1].score : 0) >= 100 || hits[0].it) {
           // a link straight to one item (a Discord deal or sale): open its card, leave the search closed, and show
@@ -8674,16 +8692,20 @@ function holdNote(seen, post, bits, t, open, rec) {
   // truly gone says it's gone. An old link with no world looks in the other world before saying either.
   var LHL = null, LHL_MS = 6500;
   function linkOn(i, sold) { return LHL && LHL.n === i.item && !!LHL.sold === !!sold; }
+  // a post's price can be rounded, so a price very near it counts too, but never beside a listing at exactly that price
+  function linkExact(x) { return x.u === LHL.p || Math.round(x.u) === LHL.p || x.p === LHL.p || x.q > 1 && Math.round(x.p / x.q) === LHL.p; }
   function linkHit(x) {
     if (!LHL || !LHL.s || String(x.s || "").toLowerCase() !== LHL.s) return false;
     if (!LHL.p) return true;
+    if (LHL.exact) return linkExact(x);
     var tol = function (v) { return v > 0 && Math.abs(v - LHL.p) <= Math.max(1, LHL.p * 0.002); };
     return tol(x.u) || tol(x.p) || tol(x.q > 1 ? x.p / x.q : 0);
   }
   function linkFirst(i, rows, sold) {
     if (!linkOn(i, sold)) return rows;
+    if (LHL.p && !LHL.exact) LHL.exact = rows.some(function (x) { return linkHit(x) && linkExact(x); });
     var hit = rows.filter(linkHit);
-    LHL.found = LHL.found || hit.length > 0;
+    LHL.found = LHL.found || hit.length > 0; LHL.many = hit.length;
     return hit.length ? hit.concat(rows.filter(function (x) { return hit.indexOf(x) < 0; })) : rows;
   }
   function linkMark(i, x, li, sold) {
@@ -8692,10 +8714,35 @@ function holdNote(seen, post, bits, t, open, rec) {
     // 6.5 s, often before a phone had finished opening the link). It pulses twice, then holds, labelled "From Discord"
     var age = Date.now() - LHL.at;
     LHL.marked = true;
-    li.classList.add("linkhit"); li.style.animationDelay = (-Math.min(age, 4000) / 1000).toFixed(2) + "s";
-    if (!LHL.scrolled) { LHL.scrolled = true; setTimeout(function () { try { li.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" }); } catch (e) {} }, 60); }
+    li.classList.add("linkhit"); if (LHL.many > 1) li.classList.add("linkmaybe"); li.style.animationDelay = (-Math.min(age, 4000) / 1000).toFixed(2) + "s";
+    if (!LHL.scrolled) { LHL.scrolled = true; LINKMOVED = Date.now(); setTimeout(function () { try { li.scrollIntoView({ block: "center", behavior: REDUCED ? "auto" : "smooth" }); } catch (e) {} }, 60); }
+    linkHold();
+    if (!LHL.ro && window.ResizeObserver) { LHL.ro = true; var ro = new ResizeObserver(function () { var on = linkHolds(); LINKMOVED = Date.now(); if (on) linkHold(); else ro.disconnect(); }); ro.observe($("ip")); }   // the card grew or shrank
   }
+  // The equipment view is drawn above the list a moment later, and a redraw stops a scroll that is still moving: either
+  // could leave the linked listing far below the screen. So once the card has
+  // settled, a linked row that is off the screen is brought back, until the visitor touches anything, the page has been
+  // still for 20 seconds, or a minute has passed (a slow phone can take 20 seconds to draw the equipment view).
+  var LINKT = 0, LINKMOVED = 0;   // LINKMOVED: when this page last moved or grew by itself
+  function linkHolds() { var t = Date.now(); return !!(LHL && LHL.marked && !LHL.moved && t - LHL.at < 60000 && t - Math.max(LHL.at, LINKMOVED) < 20000); }
+  function linkHold() {
+    if (!linkHolds()) return;
+    clearTimeout(LINKT); LINKT = setTimeout(function () {
+      var r = LHL && !LHL.moved && document.querySelector("#side .li.linkhit"); if (!r) return;
+      var b = r.getBoundingClientRect(), m = r.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+      LHL.settled = true;
+      if (!m) { LINKMOVED = Date.now(); try { r.scrollIntoView({ block: "center" }); } catch (e) {} }
+    }, 700);
+  }
+  ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (ev) { window.addEventListener(ev, function () { if (LHL) LHL.moved = true; }, { passive: true, capture: true }); });
+  // a screen reader, or a search in the page, scrolls without any of those: a scroll this page didn't cause is the visitor's
+  window.addEventListener("scroll", function () { if (LHL && LHL.settled && Date.now() - LINKMOVED > 1200) LHL.moved = true; }, { passive: true, capture: true });
   function linkNote(i, ls, rows, sold) {
+    if (linkOn(i, sold) && LHL.found && LHL.many > 1) {
+      // one seller, one price, more than one copy: the link can't tell them apart, so the page doesn't pretend to
+      var mn = el("div", "li dealgone linkmany"); mn.appendChild(el("small", null, LHL.many + (sold ? " sales" : " listings") + " fit this link: same seller" + (LHL.p ? ", same price" : "") + "." + (i.equip ? " Compare the stats with the Discord post." : "")));
+      ls.insertBefore(mn, ls.firstChild); return;
+    }
     if (!linkOn(i, sold) || !LHL.ready || LHL.found) return;
     var held = !sold && !DEALS_ON && (LHL.coded === "held" || (LHL.t && Date.now() / 1000 - LHL.t < 11 * 60));
     var note = el("div", "li dealgone"), sm = el("small"), who = oddName(i, LHL.seller) ? "That seller" : LHL.seller;
@@ -8796,14 +8843,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       var now = /item=([^&]+)/.exec(location.hash), nn = ""; try { nn = now ? decodeURIComponent(now[1]) : ""; } catch (e) {}
       if (nn !== name) { first = false; return clearInterval(t); }
       if (!D || !D.list || !D.list.length) return;
-      var hit = null, lk = name.toLowerCase();
-      for (var i = 0; i < D.list.length; i++) if (D.list[i].item === name) { hit = name; break; }
-      if (!hit && !DBN && tries < 40) return;   // the list of every known item usually follows the prices within seconds
+      // a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave Glowing Mushroom Spore
+      // and its prices). linkItem opens the item itself; only a name no list knows goes to the nearest match.
+      var named = linkItem(name, tries); if (named === "wait") return;
       clearInterval(t);
-      // a known item nobody is selling opened the nearest listed name instead (Glowing Mushroom gave
-      // Glowing Mushroom Spore and its prices). It opens itself; only a name no list knows goes to the nearest match.
-      if (!hit) for (i = 0; i < D.list.length; i++) if (D.list[i].item.toLowerCase() === lk) { hit = D.list[i].item; break; }
-      if (!hit && DB[lk]) hit = DB[lk][0];
+      var hit = named ? named.n : null;
       // Dec 22 2026: a name nobody knows opened the nearest item as if that had been asked for, or nothing at all.
       // The card now says it is the closest name; with nothing close, the name goes into the search, which says nothing matches.
       var near = false; if (!hit) { var h = searchItems(name, 1); if (h.length) { hit = h[0].n; near = true; } }

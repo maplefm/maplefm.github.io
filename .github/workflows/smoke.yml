@@ -1080,6 +1080,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/small-fixes.cjs
+      - name: Links from Discord open what they name (item, seller, price, world, on the screen; possible matches said)
+        env:
+          FIXTURE: market-a
+        run: python3 tests/together.py -j 2 "node tests/link-target.cjs desktop" "node tests/link-target.cjs phone"
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:

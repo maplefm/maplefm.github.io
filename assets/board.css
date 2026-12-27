@@ -1589,6 +1589,10 @@ body.sheet .sn-top, body.bigcard .sn-top { display: none; }
 .li .lshop .camet, .b2-shop .b2-camet { display: block; width: max-content; color: var(--ink); font-size: .75rem; font-weight: 800; }
 .li.linkhit { position: relative; background: var(--gold-soft); box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold); animation: linkpulse 1.3s ease-out 2; }
 .li.linkhit::after { content: "From Discord"; position: absolute; bottom: 3px; right: 8px; font-size: .62rem; font-weight: 800; line-height: 1.5; padding: 0 8px; border-radius: 999px; background: var(--gold); color: #1b1430; pointer-events: none; }
+.li.linkhit.linkmaybe::after { content: "Possible match"; }
+/* a note above the list is one line across it, not squeezed into the price column; on phones the label gets a line of its own, it covered the Sold? button (Dec 22 2026) */
+#side .li.dealgone { display: block; } #side .li.dealgone small { display: block; max-width: none; }
+@media (max-width: 699px) { #side .li.linkhit { padding-bottom: 28px; } }
 @media (min-width: 700px) { .li.linkhit::after { bottom: auto; right: auto; top: 3px; left: 14px; } }
 @keyframes linkpulse { 0% { box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold), 0 0 0 0 rgba(246, 201, 74, .7); } 100% { box-shadow: inset 5px 0 0 var(--gold), 0 0 0 2px var(--gold), 0 0 0 12px rgba(246, 201, 74, 0); } }
 @media (prefers-reduced-motion: reduce) { .li.linkhit { animation: none; } }
