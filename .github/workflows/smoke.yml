@@ -640,6 +640,17 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/price-parse.cjs assets/board.js && node tests/price-same.cjs
+      - name: The prices someone loaded with "Show more prices" stay, and Back from another page finds the same place
+        env:
+          FIXTURE: market-a
+        run: node tests/show-more-prices.cjs
+      - name: Signing out also clears what the page showed to a member
+        env:
+          FIXTURE: market-a
+        run: |
+          ONLY=front,own,two node tests/sign-out-clears.cjs desk Windia & P=$!
+          VIEWS=tab-prices,tab-mega ONLY=views,loading node tests/sign-out-clears.cjs phone Zenith; Z=$?
+          wait $P && [ $Z = 0 ]
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a

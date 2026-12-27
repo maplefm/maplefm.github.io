@@ -135,6 +135,8 @@
   var live = {}, scans = base.slice(), D = null;
   var BUYSORT = "price";   // every card opens on Where to buy, cheapest shop first (since Dec 22 2026; most recently seen first before that)
   var state = { tab: "prices", cat: "All", sub: "", sortK: "vol", sortDir: -1, sel: null, chart: "time", list: "buy", actDays: 7 };
+  var BACKAT = null; try { BACKAT = JSON.parse(sessionStorage.getItem("fm-board-at") || "null"); if (!BACKAT || !(BACKAT.n > 0) || BACKAT.h !== location.hash || BACKAT.w !== WORLD || performance.getEntriesByType("navigation")[0].type !== "back_forward") BACKAT = null; } catch (e) { BACKAT = null; }
+  if (BACKAT) { state.cat = BACKAT.c || "All"; state.sub = BACKAT.u || ""; state.sortK = BACKAT.k || "vol"; state.sortDir = BACKAT.d === 1 ? 1 : -1; }
   // Names the watcher already knows, plus full Classic names that shop windows cut short.
   var KNOWN = ["Adamantium Ore","Amethyst Ore","Angel Halo","Angel Wand","Animal Fur Bundle","Aquamarine","Aquamarine Ore","Arrows for Bows","Arrows for Crossbows","Baby Angel Wings","Battle Axe","Beetle Long Sleeve","Beige Nitty","Beige Plain Robe","Beret","Black Bandana","Black Cat Beanie","Black Enamel Shoes","Black Kitty","Black Knucklevest Pants","Black Pig","Black Sneak Pants","Black Sunglasses","Blue Bucket Hat","Blue Cap","Blue Guise","Blue Hawkeye","Blue Headband","Blue Jewelry Boots","Blue Lappy Boots","Blue Mushroom Cap","Blue Pao","Blue Qi Pao","Blue Qi Pao Pants","Blue Snail Shell","Blue Training Shirt","Blue Watch","Blue Wizardry Hat","Blue Woodsman Boots","Bronze Aroa Boots","Bronze Helmet","Bronze Ingot","Bronze Koif","Bronze Ore","Brown Bamboo Hat","Brown Doloress Robe","Brown Hard Leather Boots","Brown Kitty","Brown Lamelle","Brown Puppy","Bubbling's Huge Bubble","Bunny Earmuffs","Bunny Ears","Butterfly Skirt","Cake","Cape STR Scroll: Lesser","Cat Hat","Cat Suit","Charm of the Undead","Cherub's Bow","Chocolate Chat Ring","Chocolate Label Ring","Claw Attack Scroll: Intermediate","Composite Bow","Crossbow Attack Scroll: Intermediate","Cutlus","Dagger Attack Scroll: Intermediate","Dark Master Sergeant","Diamond Ore","Dollish Pink","Double Axe","Eagle Crow","Earring DEX Scroll: Intermediate","Earring INT Scroll: Intermediate","Earring LUK Scroll: Intermediate","Earring STR Scroll: Intermediate","Emerald Ore","Emerald Staff","Evil Eye Tail","Firewood","Fish Spear","Fork on a Stick","Fragment of Magic","Fruit Knife","Garnet","Garnet Ore","Gloves Magic Attack Scroll: Greater","Gold Kitty Slippers","Gold Ore","Green Armine Skirt","Green Bamboo Hat","Green Bennis Chainmail","Green Feather Hat","Green Mushroom Cap","Green Woodsman Boots","Grey Able Armor","Hardwood Wand","Hat Accuracy Scroll: Greater","Hat Accuracy Scroll: Intermediate","Hat Accuracy Scroll: Lesser","Heart Sunglasses","Holy Water","Horny Mushroom Cap","Ink-and-Wash Chat Ring","Ink-and-Wash Label Ring","Iron Ball","Iron Dagger","Iron Ingot","Iron Ore","Jr. Necki Skin","Kitty Chat Ring","Leaf","Leaf Earrings","Leather","Lemon","Lemona","Lined Hip-Hop Pants","Long Sword","Mace","Magic Potion","Meba","Meshcap","Metal Axe","Metal Gear","Metal Wand","Mithril Ore","Mithril Pole Arm","Mushroom Spore","Mystery Face Coupon","Mystery Hair Coupon","Nakamaki","Octopus Leg","Opal Ore","Orange Baseball Jacket","Orange Hooded Shirt","Orange Mushroom Balloon","Orange Mushroom Cap","Orange Split Piece","Orange Toy Hammer","Orihalcon Ore","Overall Armor INT Scroll: Greater","Pan Lid","Patissier Hat","Patissier Uniform","Pet Equip Speed Scroll: Intermediate","Pet Equip Speed Scroll: Lesser","Pig & Mushroom Omok Set","Pig & Octopus Omok Set","Pig Illustrated","Pig's Head","Pig's Ribbon","Pink Allstar","Pink Bunny","Pink Bunny Sweater","Pole Arm","Polearm Attack Scroll: Intermediate","Processed Cloth","Processed Leather","Processed Wood","Pure Water","Purple Dorothy Dress","Rainbow Knit","Red Bandana","Red Check Rider","Red Hwarang Shirt","Red Loosecap","Red Ninja Sandals","Red Potion","Red Sailor Shirt","Red Sailor Skirt","Red Snail Shell","Red Thief Hood","Red Trainer Jacket","Red Trainer Pants","Reggae Hat","Ribboned Pig Headband","Ripped Jeans","Sailor Hat","Sailor Outfit","Sandblasted Jeans","Sap of Ancient Tree","Sapphire Ore","Screw","Selective 5-slot Coupon","Set of Match Cards","Shoes Jump Scroll: Greater","Shoes Speed Scroll: Intermediate","Signature Hair Coupon","Silver Ore","Slime & Octopus Omok Set","Slime & Pig Omok Set","Slime Bubble","Slime Earrings","Slime Slippers","Slime T-Shirt","Snail Shell","Spear","Spear Attack Scroll: Intermediate","Splash Choco Boy","Splash Choco Girl","Squishy Liquid","Staff Magic Attack Scroll: Intermediate","Steel Fingerless Gloves","Steel Igor","Steel Shield","Stiff Feather","Stirge Wing","Sword","Toga","Topaz Ore","Topwear DEF Scroll: Lesser","Tourist T","Tree Branch","Triangular Zamadar","Unagi","Warrior Potion","Weighted Earrings","White Bunny","White Gomushin","White Hooded Vest","White Jeans","White Label Ring","White Rabbit","Wizard Staff","Wooden Buckler","Wooden Club","Wooden Mallet","Wooden Staff","Work Gloves","Yellow Bandana","Yellow Rainbow Sneaks","Yellow Spatula","Yellow Square"].concat(["Ink-and-Wash Thought Bubble Ring", "Ink-and-Wash Painting Name Tag Ring", "Ink-and-Wash Chat Ring", "Ink-and-Wash Label Ring", "Founder's Mystery Fashion Crate", "White Ribboned Sailor Dress", "Soft Chocolate Fondue Scepter", "Starlight Heart Scepter", "Arwen's Glass Shoe", "Selective 5-slot Coupon", "Kumbi Throwing Stars", "Mokbi Throwing Stars", "Wooden Top"]);
 
@@ -871,7 +873,7 @@
         else if (n < 4) setTimeout(function () { getAbbr(n + 1); }, 1500 * (n + 1));
       });
     })(0);
-    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) render(); } }).catch(function () {});
+    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) redraw(); } }).catch(function () {});
     // items no source has an icon for (i/missing.json, tools/iconmirror.py): never asked for, so no failed requests
     var noIcon = fetch("/i/missing.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) (Array.isArray(j) ? j : Object.keys(j)).forEach(function (i) { NOICON[i] = 1; }); }).catch(function () {});
     // the weekly refreshed list lives with the price data; the copy next to the page is the fallback
@@ -899,7 +901,7 @@
       });
       DBN = Object.keys(DB).length;
       ICONWAIT.splice(0).forEach(function (w) { loadIcon(w[0], w[1]); });
-      CN = {}; SBC = {}; SB = null; SIDX = null; DIRTY = true; tieredCache = {}; mark("db"); seedNames(); if (D && scans.length) render();   // before any prices are in, the poll's render is the first real one
+      CN = {}; SBC = {}; SB = null; SIDX = null; DIRTY = true; tieredCache = {}; mark("db"); seedNames(); if (D && scans.length) redraw();   // before any prices are in, the poll's render is the first real one
     }).catch(function () {});
   }
 
@@ -2753,7 +2755,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!force && Date.now() - GONE_AT < 60e3) return; GONE_AT = Date.now();
     fetch(ACCT + "/public/gone").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.items) return; var sig = JSON.stringify(j); if (sig === JSON.stringify(GONE)) return;
-      GONE = j; if (D) { applyMarks(D); DIRTY = true; render(); }
+      GONE = j; if (D) { applyMarks(D); DIRTY = true; redraw(); }
     }).catch(function () {});
   }
   // your marks: seller|item|price[|copy] -> when you reported it, or minus the time you took the report back
@@ -2762,7 +2764,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     try { localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
   }
   // another tab of this browser reported or undid one
-  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; render(); } });
+  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; redraw(); } });
   // a report on its way, or one that failed, by copy: the list is redrawn on every live update, so the button can't hold it
   var B1H = null, REPS = {}, SHOWMINE = false, DOCKT = 0;
   // how many identical copies in that shop you say are sold: the server keeps that one number per player
@@ -2793,14 +2795,14 @@ function holdNote(seen, post, bits, t, open, rec) {
       var i = D.byName[x.i], was = i && i.best;
       if (z !== "ok") { REPS[q] = "bad"; redrawItem(); if (!PRESSED) dock(x.i, z === "wait" ? "Too many reports at once. Try again in a few minutes." : z === "lost" ? "No answer from the server. Still on your list." : "Not reported. The listing is unchanged.", z === "wait" ? "" : "Retry", function () { reportSold(x); }, true); return; }
       delete REPS[q]; MYSOLD[q] = Math.max(Date.now(), x.t + 1);   // a computer whose clock runs behind the scans still counts
-      saveSold(); applyMarks(D); loadGone(true); DIRTY = true; render(); i = D.byName[x.i];
+      saveSold(); applyMarks(D); loadGone(true); DIRTY = true; redraw(); i = D.byName[x.i];
       var same = i ? (i.buy || []).filter(function (y) { return y !== x && soldKey(y) === soldKey(x) && y.st !== "sold" && y.st !== "gone"; }).length : 0;
       if (!PRESSED) dock(x.i, "Reported sold." + (same ? " This shop has " + same + " more at this price." : i && !cleanTyp(i) && i.best && i.best !== was ? " Cheapest is now " + short(i.best) + "." : ""), "Undo", function () { undoSold(x); });
     });
   }
   // back on your list at once; the server is told too, and only a server that can take a report back (v2) is said to have
   function undoSold(x) {
-    var q = myKey(x); MYSOLD[q] = -Date.now(); saveSold(); applyMarks(D); DIRTY = true; render();
+    var q = myKey(x); MYSOLD[q] = -Date.now(); saveSold(); applyMarks(D); DIRTY = true; redraw();
     if (!(GONE.v >= 2)) { dock(x.i, "Back on your list. The report already sent expires within 2 days."); return; }
     sendGone(x, myCount(x), true).then(function (z) { if (z === "ok") { loadGone(true); dock(x.i, "Back on your list."); } else dock(x.i, "Back on your list, but the report wasn't taken back.", "Retry", function () { undoSold(x); }, true); });
   }
@@ -3119,7 +3121,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var foc = document.activeElement, fr = foc && foc.closest ? foc.closest("#rows > tr, .rowg > tr") : null, fk = fr ? [fr.dataset.item || "", foc === fr ? "" : foc.classList.contains("star") ? ".star" : "button"] : null;
     var tb = $("rows"), tbl = tb.parentNode; tb.textContent = ""; tbl.querySelectorAll(".rowg").forEach(function (g) { g.remove(); });
     if (priceIO) priceIO.disconnect();
-    var upto = Math.max(PAGE, keepRows), countLine = D.list.length ? "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items" : "";
+    var upto = tb.__upto = Math.max(PAGE, keepRows, BACKAT ? BACKAT.n : 0), countLine = D.list.length ? "Showing " + fmt(shown.length) + " of " + fmt(D.list.length) + " items" : "";
     function row(i) {
       var tr = el("tr"); if (i.n < MIN) tr.className = "thin"; if (state.sel === i.item) tr.classList.add("sel");
       tr.tabIndex = -1; tr.dataset.item = i.item;   // one Tab stop for the whole list: arrow keys go through it (assets/front.js)
@@ -3170,15 +3172,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (b < shown.length) {
         var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
-          if (!more.isConnected || on) return; on = true; if (priceIO) priceIO.disconnect();
+          if (!more.isConnected || on) return; on = true; tb.__upto = b + PAGE; if (priceIO) priceIO.disconnect();
           if (more.getBoundingClientRect().top < innerHeight) { mb.disabled = true; mb.textContent = "Loading more…"; }   // only where it can be read: a new word in the table is a new layout of the table, and scrolling showed it
           addRows(b, b + PAGE, true);
         };
-        mb.addEventListener("click", function () { tb.__next = document.activeElement === mb; if (!ownScroll) tb.__at = more.getBoundingClientRect().top; go(); });
+        mb.addEventListener("click", function (e) { tb.__quiet = e.timeStamp + 400; tb.__next = document.activeElement === mb; if (!ownScroll) tb.__at = more.getBoundingClientRect().top; go(); });
         // On a computer the list scrolls in its own box and goes on by itself. Where the page scrolls (phones, tablets) only
         // the button brings more: rows that came by themselves pushed the popular items, Scanner Ranks and the footer away
         // for as long as anyone scrolled, about 100 screens (Dec 22 2026)
-        var tbx = tb.closest(".tbox"), ownScroll = tbx && (getComputedStyle(tbx).maxHeight !== "none" || !matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px)").matches && tbx.scrollHeight > tbx.clientHeight + 99);   // a phone never scrolls the list in a box of its own, and a small overflow is a hidden label
+        var tbx = tb.closest(".tbox"), ownScroll = !!listBox();
         if (!ownScroll && state.tab === "prices") $("count").textContent = "Showing " + fmt(b) + " of " + fmt(shown.length) + " items";   // what is on the page, since the rest waits for the button
         if (ownScroll && "IntersectionObserver" in window) {
           mb.tabIndex = -1;   // more rows come as the arrow keys near the end; a Tab stop here only moved away as it was reached
@@ -3191,7 +3193,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (fk) { var fn = [].filter.call(document.querySelectorAll("#rows > tr, .rowg > tr"), function (e) { return (e.dataset.item || "") === fk[0]; })[0]; if (fn && fk[1]) fn = fn.querySelector(fk[1]); if (fn) fn.focus({ preventScroll: true }); }
     $("empty").hidden = shown.length > 0;
     // one line over the table while equipment is in the list: its prices are for clean copies (owner's call, Nov 30 2026)
-    var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); eqn.hidden = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); }); }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
+    var eqn = $("eqnote"); if (eqn && (shown.length || D && D.snap)) { if (boardQ()) window.__lq = false; if (!window.__lq) document.documentElement.classList.remove("noeq"); var eqOff = !!loadLS("fm-eqnote", 0) || !shown.slice(0, upto).some(function (i) { return cleanTyp(i); });
+      // never put in above someone who is reading further down: it would push the row under their eyes away. The next redraw at the top brings it
+      if (eqOff || !eqn.hidden || !keepRows || tb.getBoundingClientRect().top > 0) eqn.hidden = eqOff; }   // before the prices are in it keeps its place, or stays away (.noeq, set in the page's head) when it was closed, or until the search a link asks for is in the list
     if (!shown.length && hasQ) {
       var qh = searchItems(boardQ(), 3);
       if (qh.length && !qh[0].it) {
@@ -3865,7 +3869,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       Object.keys(BASEMAP).forEach(function (k) { if (j.metaInfo[k] != null) b[BASEMAP[k]] = j.metaInfo[k]; });
       b.cash = !!j.metaInfo.cash; b.job = j.metaInfo.reqJob || 0; b.sub = j.typeInfo ? j.typeInfo.subCategory : "";
       BASE[name] = b;
-      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; keepRows = shownRows(); render(); keepRows = 0; }      // rolls can be worked out now; the list keeps the rows already scrolled in
+      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; redraw(); }      // rolls can be worked out now; the list keeps the rows already scrolled in
       else if (state.sel === name) renderItem();
       if (hovName === name) showHov(name);
       var gi = GTIP_ON && TIPL && TIPL.get(GTIP_ON); if (gi && gi.n === name) { var t = $("gtip"); t.textContent = ""; t.appendChild(gameTip(gi.l, gi.n)); }
@@ -4453,7 +4457,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (n !== QR_N) return;
       var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : QR_HOLD - Date.now();
       if (wait > 0) { QR_T = setTimeout(go, wait); return; }
-      QR_T = 0; if (!D) return; keepRows = shownRows(); render(); keepRows = 0; tint();
+      QR_T = 0; if (!D) return; redraw(); tint();
     };
     QR_T = setTimeout(function () { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1000 }); else go(); }, 0);
   }
@@ -5327,6 +5331,37 @@ function holdNote(seen, post, bits, t, open, rec) {
   var CARD_Y = 0, CARD_Q = "";
   function boardQ() { return cardOpen() ? CARD_Q : $("q").value; }
   window.addEventListener("pagehide", function () { try { sessionStorage.setItem("fm-board-q", boardQ() || ""); } catch (e) {} });
+  // Back to the prices from another page: the kind of item and the order picked, as many prices as were on the page, and
+  // the same price at the same height. A browser that kept the page does it all by itself; this is for one that let it go.
+  // The search comes back on its own (fm-board-q). The reader's own scrolling always wins.
+  function listRows() { return [].slice.call(document.querySelectorAll("#rows > tr[data-item], .rowg > tr[data-item]")); }
+  // the box the list scrolls in by itself, on a computer. A phone never does, and a small overflow is a hidden label
+  function listBox() { var x = $("rows").closest(".tbox"); return x && (getComputedStyle(x).maxHeight !== "none" || !matchMedia("(max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px)").matches && x.scrollHeight > x.clientHeight + 99) ? x : null; }
+  function keepPlace() {
+    if (ENGINE || BACKAT || state.tab !== "prices" || $("prices-view").hidden) return;
+    var L = listRows(), x = listBox(), r = L.filter(function (e) { return e.getBoundingClientRect().top >= (x ? x.getBoundingClientRect().top : 0) + 60; })[0], t = r ? r.getBoundingClientRect().top : 0;
+    try { sessionStorage.setItem("fm-board-at", JSON.stringify({ n: L.length, y: Math.round(scrollY), b: x ? Math.round(x.scrollTop) : 0, i: r && t < innerHeight ? r.dataset.item : "", t: Math.round(t), h: location.hash, w: WORLD, c: state.cat, u: state.sub, k: state.sortK, d: state.sortDir })); } catch (e) {}
+  }
+  window.addEventListener("pagehide", keepPlace);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") keepPlace(); });
+  (function () {
+    if (!BACKAT) return; var A = BACKAT, t0 = Date.now(), still = 0;
+    var stop = function () { BACKAT = null; ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (k) { removeEventListener(k, stop, true); }); };
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (k) { addEventListener(k, stop, { passive: true, capture: true }); });
+    try { history.scrollRestoration = "manual"; } catch (e) {}
+    (function go() {
+      if (BACKAT !== A) return; if (Date.now() - t0 > 12000) return stop();
+      var L = listRows(), ready = D && D.list && D.list.length && L.length >= Math.min(A.n, PAGE);
+      if (ready) {
+        var x = listBox(), r = A.i ? L.filter(function (e) { return e.dataset.item === A.i; })[0] : null, y0 = scrollY, b0 = x ? x.scrollTop : 0;
+        if (x) { if (Math.abs(scrollY - A.y) > 1) scrollTo({ top: A.y, behavior: "instant" }); if (r) x.scrollTop += Math.round(r.getBoundingClientRect().top - A.t); else x.scrollTop = A.b; }
+        else scrollTo({ top: r ? scrollY + r.getBoundingClientRect().top - A.t : A.y, behavior: "instant" });
+        if (cardOpen()) CARD_Y = scrollY;
+        still = !D.preview && Math.abs(scrollY - y0) < 2 && (!x || Math.abs(x.scrollTop - b0) < 2) ? still + 1 : 0; if (still > 12) return stop();   // 1.5 seconds without a move
+      }
+      setTimeout(go, 120);
+    })();
+  })();
   function cardOpen() { var b = document.body.classList; return b.contains("bigcard") || b.contains("sheet"); }
   function showCard() {
     var b = document.body, hs = $("hsearch"), ph = $("hsph"), wide = window.innerWidth > (CARD ? 860 : 1180);
@@ -6384,7 +6419,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // pressed again it opens the list: it used to add a second one without a word
       add("sell", listed ? "In sell list · Open" : "+ Sell list", listed ? "On your sell list. Opens the list" : "Add one to your sell list", function () {
         if (SELL.some(function (s) { return s.i === i.item; })) { fromCard("sell"); return; }
-        addSell(i.item, 1); render(); sayIt(showName(i.item) + " is on your sell list");
+        addSell(i.item, 1); redraw(); sayIt(showName(i.item) + " is on your sell list");
       });
       if (i.equip) add("alert", "🔔 Stat alert", "Get a Discord DM when this item is read with the stats you want (Mega Deals)", function () { alertDlg(i.item); });
       add("trade", "+ Log a trade", "Log that you bought or sold this, to track your profit in My positions", function () { fromCard("pos", function () { showForm("buy", i.item, 1, 0); }); });
@@ -7321,7 +7356,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (on && state.wantMega) { state.tab = "mega"; state.wantMega = false; }
     if (!on && state.list === "buy") state.list = "sales";
     $("m-club").textContent = on ? "Club member · sign out" : "Club member sign in";
-    if (D) { DIRTY = true; render(); }
+    if (D) { DIRTY = true; redraw(); }
   }
   function tryClub(k, quiet) {
     if (!k || !window.crypto || !crypto.subtle) return Promise.resolve(false);
@@ -7553,12 +7588,16 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (!ALTW) { saveLS("fm-summary", sm); SUMUB = null; }
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
       var pv = previewFrom(sm); if (!pv) return;
-      D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; render(); mark("pv");
+      D = pv; lastBuild = Date.now(); DIRTY = false; SIDX = null; redraw(); mark("pv");
     }).catch(function () {});
   }
   // how many item rows the price table shows now (not the "Loading more" row), so a refresh keeps the reader's place
-  // without growing the table by the extra rows each time
-  function shownRows() { var r = $("rows"); return r ? r.parentNode.querySelectorAll("tr[data-item]").length : 0; }
+  // without growing the table by the extra rows each time.
+  // Rows still on their way count as shown: a redraw in between would drop them
+  function shownRows() { var r = $("rows"), n = r ? r.parentNode.querySelectorAll("tr[data-item]").length : 0; return n && Math.max(n, r.__upto || 0); }
+  // drawn again because something changed, not because the reader asked for another list: the rows they loaded stay.
+  // Every redraw that comes by itself (newer prices, a listing marked sold, ranks) goes through here
+  function redraw() { keepRows = shownRows(); render(); keepRows = 0; }
   function hasRaw() { return scans.length > base.length; }
   function render(rebuild) {
     if (ENGINE) return;   // the engine only builds; the page draws
@@ -7684,7 +7723,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!f.hidden && !(e && (f.contains(e.target) || $("fbtn").contains(e.target)))) { f.hidden = true; $("fbtn").setAttribute("aria-expanded", "false"); }
   }
   document.addEventListener("click", function (e) {
-    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && !e.target.closest("button, .dls")) pick(tr.dataset.item);   // .dls: a deal opens itself, on its own shop
+    var tr = e.target.closest && e.target.closest("tbody tr[data-item]"); if (tr && e.timeStamp < $("rows").__quiet) tr = null;   // the second tap of a double tap on "Show more prices": a price lies under the finger by then
+    if (tr && !e.target.closest("button, .dls")) pick(tr.dataset.item);   // .dls: a deal opens itself, on its own shop
     closeMenus(e);
   });
   document.addEventListener("keydown", function (e) {
@@ -7692,7 +7732,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("q").focus(); return; }
     var tr = e.target.closest && e.target.closest("tbody tr[data-item]");
     // Enter on a row opens its item and moves there; on a control inside the row it does only what that control does
-    if (tr && e.key === "Enter" && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; if (tr.closest(".dls")) tr.click(); else pick(tr.dataset.item); cardFocus(tr, tr.dataset.item); }
+    if (tr && e.key === "Enter" && !(e.timeStamp < $("rows").__quiet) && (e.target === tr || !e.target.closest("button, a, input, select, .pin"))) { KFROM = tr; if (tr.closest(".dls")) tr.click(); else pick(tr.dataset.item); cardFocus(tr, tr.dataset.item); }
   });
   $("menubtn").addEventListener("click", function () { var m = $("menu"); m.hidden = !m.hidden; this.setAttribute("aria-expanded", String(!m.hidden)); });
   var PHONE = "(max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px)";
@@ -7926,7 +7966,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     NBAT[NBK[state.tab]] = { y: window.scrollY, t: state.tab };
     var was = NBAT[NBK[t]]; navShow(t, was && was.t === t ? was.y : s && s.y || 0);
   }
-  $("tab-prices").addEventListener("click", function () { state.tab = "prices"; try { history.replaceState(null, "", state.sel ? "#item=" + encodeURIComponent(state.sel) : "#"); } catch (e) {} render(); });
+  $("tab-prices").addEventListener("click", function () { state.tab = "prices"; try { history.replaceState(null, "", state.sel ? "#item=" + encodeURIComponent(state.sel) : "#"); } catch (e) {} redraw(); });
   $("tab-deals").addEventListener("click", function () { state.tab = "deals"; state.dealTop = null; try { history.replaceState(null, "", "#deals"); } catch (e) {} render(); });
   $("tab-mega").addEventListener("click", openMega);
   $("tab-sell").addEventListener("click", function () { state.tab = "sell"; try { history.replaceState(null, "", "#sell"); } catch (e) {} render(); });
@@ -8906,15 +8946,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       var all = base.slice(); FILES.forEach(function (f) { if (live[f[0]]) all = all.concat(live[f[0]]); });
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       if (sig === lastSig) return;
-      lastSig = sig; scans = all; DIRTY = true; keepRows = shownRows(); render(); keepRows = 0;
+      lastSig = sig; scans = all; DIRTY = true; redraw();
     });
   }
   function poll() {
     loadGone();
-    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; render(); }
+    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; redraw(); }
     getJSON("data/maintenance.json").then(function (m) { if (m && m.notices) { MAINT = m; renderMaint(); try { localStorage.setItem("fm-maint", JSON.stringify(m)); } catch (e) {} } });
     lifeLoad();
-    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; render(); } } });
+    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; redraw(); } } });
     // Visitors on the server's finished board (the snap) never download the raw listings: they are 6 MB and
     // building the board from them froze phones for 10 seconds. The snap refreshes itself; club members, a
     // missing or stale snap, and anyone already on raw listings keep the old path.
@@ -8927,7 +8967,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       var changed = sig !== lastSig; lastSig = sig; scans = all;
       loadGame().then(function () {
-        if (changed) { DIRTY = true; keepRows = shownRows(); render(); keepRows = 0; } else livePill();
+        if (changed) { DIRTY = true; redraw(); } else livePill();
         armed = true; wArmed = true;
       });
     });
@@ -8992,7 +9032,7 @@ function holdNote(seen, post, bits, t, open, rec) {
           if (!d || !DEALS_ON || seq !== ENG.seq) return;   // a newer board came in while this one was unpacked
           d.engine = true; clearTimeout(ENG_WAIT); ENG_ON = true; mark("engine");
           D = d; MEMBER = true; $("gate").hidden = true; lastBuild = Date.now(); DIRTY = false; SIDX = null;
-          keepRows = shownRows(); render(); keepRows = 0;
+          redraw();
         });
       } else if (m.type === "sell") { ENG_SELL = m.sell || {}; if (state.tab === "sell") loadGame().then(function () { render(); }); }
       else if (m.type === "denied") { engineStop(true); MEMBER = false; gateText(!!ME_ACCT); $("gate").hidden = false; }
@@ -9397,7 +9437,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
     if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { lastUp(WORLD, d.snapAt); getBundle(); return; }   // stale copy: build it here instead
-    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); render(); mark("live");
+    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); redraw(); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
     // the other world's board, fetched once this one is up and the page is quiet, so the switch is instant. A phone
