@@ -3469,6 +3469,22 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (k > 0) place(rows.slice(0, k), tb.firstChild);
     place(rows.slice(k + 1), k < 0 ? tb.firstChild : rows[k].nextSibling);
   }
+  // what takes one row out of a list (a trade, a watched item, an item to sell, a price move, a stat alert). The next row
+  // moves up under the finger, so a double tap removed that one too, without a word and for good (Dec 26 2026). Within
+  // 0.4 s of the list being drawn again, a second press on the same spot of the same list does nothing. Another row's
+  // button, or another list, counts at once: holding those back lost a wanted press (Dec 27 2026). A slow phone hands a
+  // tap on late, and browsers don't agree whether it then carries the time of the tap or of the handing on: counted from
+  // the drawing, both are caught.
+  // Each press keeps its own place: a slow answer for one alert must not wipe the place of the next one pressed.
+  var REMOVED = [];
+  function removedNow(list, e) { var now = performance.now(); REMOVED = REMOVED.filter(function (r) { return now - r.t < 1000; }).concat({ list: list, t: now, x: e.clientX, y: e.clientY }); }
+  function onRemove(list, b, fn) {
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (REMOVED.some(function (r) { return r.list === list && e.timeStamp - r.t < 400 && Math.abs(e.clientX - r.x) < 30 && Math.abs(e.clientY - r.y) < 30; })) return;
+      fn(e); removedNow(list, e);
+    });
+  }
   function renderPos() {
     fillNames(); posWorld();
     var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
@@ -3502,7 +3518,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var pc = el("td"); pc.appendChild(money(t.p)); tr.appendChild(pc);
       var plc = el("td"); if (c && !t.w) plc.appendChild(el("small", "tfd", "World not saved")); else if (c && c.matched) { plc.appendChild(plSpan(c.pl)); plc.appendChild(el("small", null, " " + (c.pl >= 0 ? "+" : "") + Math.round(c.pl / c.cost * 100) + "%")); if (c.unmatched) plc.title = c.unmatched + " sold that weren't logged as bought, so they don't count"; } else if (c) plc.appendChild(el("small", "tfd", noWorldBuy(t) ? "The buy has no world saved" : "no buy logged")); tr.appendChild(plc);
       var rc = el("td"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Delete this trade");
-      rm.addEventListener("click", function (e) { e.stopPropagation(); TRADES = TRADES.filter(function (x) { return x.id !== t.id; }); saveTrades(); render(); }); rc.appendChild(rm); tr.appendChild(rc);
+      onRemove("trades", rm, function () { TRADES = TRADES.filter(function (x) { return x.id !== t.id; }); saveTrades(); render(); }); rc.appendChild(rm); tr.appendChild(rc);
       tb2.appendChild(tr);
     });
     $("trade-empty").hidden = inP.length > 0;
@@ -3548,7 +3564,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       }
       tr.appendChild(ac);
       var rc = el("td");
-      if (WATCH[name]) { var rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Stop watching " + name); rm.addEventListener("click", function (e) { e.stopPropagation(); delete WATCH[name]; saveLS("fm-watch", WATCH); render(); }); rc.appendChild(rm); }
+      if (WATCH[name]) { var rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Stop watching " + name); onRemove("watch", rm, function () { delete WATCH[name]; saveLS("fm-watch", WATCH); render(); }); rc.appendChild(rm); }
       else rc.appendChild(el("small", null, "position"));
       tr.appendChild(rc); rows.push(tr);
     });
@@ -3621,8 +3637,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       li.appendChild(el("span", "wh", p ? "you paid " + MF(p.paid) + ", " + (i.typ >= p.paid ? "up " : "down ") + M(Math.abs(i.typ - p.paid)) + " each" : ""));
       // clear this one: it stays hidden until it moves again on another day or turns the other way
       var x = el("span", "wx", "\u00d7"); x.setAttribute("role", "button"); x.tabIndex = 0; x.title = "Clear this alert"; x.setAttribute("aria-label", "Clear the alert for " + i.item);
-      var clear = function (e) { e.stopPropagation(); e.preventDefault(); WHIDE[mkey(i)] = Date.now(); saveLS("fm-watch-hide", pruneHide()); renderWatchAlert(); };
-      x.addEventListener("click", clear); x.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") clear(e); });
+      var clear = function () { WHIDE[mkey(i)] = Date.now(); saveLS("fm-watch-hide", pruneHide()); renderWatchAlert(); };
+      onRemove("moves", x, clear); x.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); clear(); } });
       li.firstChild.insertBefore(x, li.firstChild.firstChild);
       ul.appendChild(li);
     });
@@ -3717,7 +3733,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         var up = el("td", "col-opt"); if (a.low) { up.appendChild(money(a.low)); up.appendChild(el("small", null, " " + a.ups + (a.ups === 1 ? " seller" : " sellers"))); } else up.textContent = "None"; tr.appendChild(up);
         var tot = el("td"); tot.appendChild(money(fast * s.q)); tr.appendChild(tot); total += fast * s.q;
       }
-      rm.addEventListener("click", function (e) { e.stopPropagation(); if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
+      onRemove("sell", rm, function () { if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
       tb.appendChild(tr);
       if (i && !D.preview) {
         var ad = advice(i), why = ad.why;
@@ -8015,6 +8031,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (a.clean) p.push("clean"); else if (a.used != null) p.push("at most " + a.used + (a.used === 1 ? " slot" : " slots") + " used");
     return p.join(", ") + (a.max ? " · under " + M(a.max) : "");
   }
+  // "that didn't save" stands above the list and pushes it down, so another alert's button can lie where the finger just
+  // was, and trying again there paused or deleted that one (Dec 26 2026). For 10 seconds each such spot takes no press
+  // for another alert. Anywhere else, and on the alert that didn't save, a press counts as always
+  var UNSAVED = [];
+  function otherAlert(e, id) { return !!e.detail && UNSAVED.some(function (u) { return u.id !== id && e.timeStamp - u.t < 1e4 && Math.abs(e.clientX - u.x) < 30 && Math.abs(e.clientY - u.y) < 30; }); }
   // the one small window for stat alerts and for how to get Mega Deals
   function smallDlg(title) {
     var d = $("alertdlg"); if (!d) { d = document.createElement("dialog"); d.id = "alertdlg"; d.className = "alertdlg"; d.setAttribute("aria-labelledby", "adhead"); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); document.body.appendChild(d); }
@@ -8063,9 +8084,9 @@ function holdNote(seen, post, bits, t, open, rec) {
         t.appendChild(el("span", null, alertText(a))); r.appendChild(t);
         var tg = el("button", "pbtn", a.on ? "Pause" : "Resume"); tg.type = "button";
         var del = el("button", "pbtn", "Delete"); del.type = "button";
-        var redo = function (fn) { var nl = ALERTS.map(function (z) { return Object.assign({}, z); }); fn(nl); alertsSave(nl).then(function () { alertDlg(item); }, function (e) { alert0(body, e.message); }); };
-        tg.addEventListener("click", function () { redo(function (nl) { nl.forEach(function (z) { if (z.id === a.id) z.on = !z.on; }); }); });
-        del.addEventListener("click", function () { redo(function (nl) { for (var k = nl.length - 1; k >= 0; k--) if (nl[k].id === a.id) nl.splice(k, 1); }); });
+        var redo = function (e, fn) { if (otherAlert(e, a.id)) return; var nl = ALERTS.map(function (z) { return Object.assign({}, z); }); fn(nl); alertsSave(nl).then(function () { alertDlg(item); removedNow("alerts", e); }, function (err) { alert0(body, err.message); removedNow("alerts", e); var now = performance.now(); UNSAVED = UNSAVED.filter(function (u) { return now - u.t < 1e4; }).concat({ id: a.id, x: e.clientX, y: e.clientY, t: now }); }); };
+        tg.addEventListener("click", function (e) { redo(e, function (nl) { nl.forEach(function (z) { if (z.id === a.id) z.on = !z.on; }); }); });
+        onRemove("alerts", del, function (e) { redo(e, function (nl) { for (var k = nl.length - 1; k >= 0; k--) if (nl[k].id === a.id) nl.splice(k, 1); }); });
         r.appendChild(tg); r.appendChild(del); body.appendChild(r);
       });
       body.appendChild(el("p", "note", "One DM per listing, up to 20 a day. Only stats read with full confidence count. A listing may be gone by the time you get there."));
