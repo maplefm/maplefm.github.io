@@ -118,7 +118,12 @@ def answer(route, req):
     route.fulfill(status=200, content_type={"html": "text/html", "json": "application/json", "js": "application/javascript", "css": "text/css"}.get(f.rsplit(".", 1)[-1], "application/octet-stream"), body=body)
 strip = {}
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(); pg.route("**/*", answer)
+    b = None
+    for kw in ({"channel": "chrome"}, {}):          # as tools/snapshot.py: smoke has Chrome, not this Playwright's own Chromium
+        try: b = p.chromium.launch(**kw); break
+        except Exception as e: print("launch", kw, str(e)[:120])
+    if b is None: print("FAIL no browser could start"); sys.exit(1)
+    pg = b.new_page(); pg.route("**/*", answer)
     pg.add_init_script("try { localStorage.setItem('fm-club', '%s'); localStorage.setItem('fm-min-profit', '1'); } catch (e) {}" % KEY)
     pg.goto(HOST + "index.html", wait_until="domcontentloaded")
     try: pg.wait_for_function("window.fmQA && document.querySelector('#alert-list .alert-row:not(.more)')", timeout=120000)
