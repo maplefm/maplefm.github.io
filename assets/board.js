@@ -7241,15 +7241,18 @@ function holdNote(seen, post, bits, t, open, rec) {
   var meWait = 0, meTimer = 0, meAsked = false;
   function acctLoad(done) {
     var first = !meAsked, late = function () { if (!ME_ACCT && getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("can't reach your account"); if (typeof done === "function") { var f = done; done = null; f(); } }, slow = setTimeout(late, 10000);
-    meAsked = true; clearTimeout(meTimer);
+    meAsked = true; clearTimeout(meTimer); tokGone(); var outs = OUTS, told = getLS("fm-out-at");
     ask("/me").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
       meWait = 0;
+      // signed out, here or in another tab, while this answer was on its way: it is asked again
+      if (m.signedIn && (tokGone() || outs !== OUTS || told !== getLS("fm-out-at"))) { var d = done; done = null; acctLoad(d); return; }
       // signed out without asking to be (it ran out, or the browser dropped it): what changes from here stays here
-      if (!m.signedIn) { ME_ACCT = null; if (getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("signed out, new changes are only in this browser", "out"); else syncState(""); megaNo(); return; }
+      if (!m.signedIn) { if (ME_ACCT) memberOut(); else if (!DEALS_ON && getLS("fm-deal-seen")) memberNotes(); ME_ACCT = null; if (getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("signed out, new changes are only in this browser", "out"); else syncState(""); megaNo(); return; }
       try { localStorage.removeItem("fm-signed-out"); } catch (e) {}
       var sw = otherAccount(String(m.account.id)); if (sw) { location.reload(); return; }
+      if (DEALS_ON && ME_ACCT && ME_ACCT.club && (!m.account.club || m.account.locked)) memberOut();   // the Club role was taken away
       ME_ACCT = m.account; if (sw === null) { SYNC_OFF = true; SYNC_BAD = "not saving, this browser is full"; SYNC_KIND = "full"; } acctMenu(); try { digestBtn(); } catch (e) {}
-      if (ME_ACCT.club && !DEALS_ON) setClub(true);   // the Club role in the Discord unlocks club features, no key needed
+      if (ME_ACCT.club && !ME_ACCT.locked && !DEALS_ON) setClub(true);   // the Club role in the Discord unlocks club features, no key needed
       megaNo();
       if ((ME_ACCT.watchers || []).length) { try { localStorage.setItem("fm-gatherer", "1"); } catch (e) {} }   // a linked watcher makes you a gatherer on every PC
       if (SYNC_OFF) return;
@@ -7272,7 +7275,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   $("m-acct").addEventListener("click", function () {
     closeMenus();
-    if (ME_ACCT) { fetch(ACCT + "/logout", { method: "POST", credentials: "include" }).then(function () { ME_ACCT = null; if (unsent()) syncState("signed out, new changes are only in this browser", "out"); else { saveLSRaw("fm-signed-out", "1"); syncState(""); } }); }
+    if (ME_ACCT) { fetch(ACCT + "/logout", { method: "POST", credentials: "include" }).then(function () { ME_ACCT = null; outTell(); if (unsent()) syncState("signed out, new changes are only in this browser", "out"); else { saveLSRaw("fm-signed-out", "1"); syncState(""); } }); }
     else location.href = ACCT + "/login?back=home";
   });
   if (/^#signed-in/.test(location.hash)) history.replaceState(null, "", location.pathname);
@@ -9218,6 +9221,19 @@ function holdNote(seen, post, bits, t, open, rec) {
   // too). An item the board doesn't have yet, buy posts, chat and other worlds wait for the next board.
   var FRESH_KEYS = {}, FRESH_N = 0;
   function freshKey(s, i, u, q) { return String(s).toLowerCase() + "|" + i + "|" + u + "|" + q; }
+  function repick(i, now, less) {
+    // Cheapest now, by the build's own rule: the cheapest shop listing still up, never a price at a small slice of typical
+    // the same rule and the same fresh-first pick as the build (Stage 5): this used to take the plain cheapest, so a
+    // new listing arriving could put an older, cheaper one back as Cheapest now until the next full refresh
+    var pickF = cheapestNow(i, now) || null; i.bestAt = now;
+    if ((pickF || less) && pickF !== i.bestL) {
+      i.bestL = pickF; i.best = pickF ? pickF.u : 0;
+      // equips: deals are judged per roll, which the next board works out; everything else against typical, as the build does
+      if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = pickF && solid && i.typ ? 1 - pickF.u / i.typ : -1; }
+    }
+    i._cb = undefined;   // the cheapest clean copy is worked out again from the new list
+    i._lad = null;   // equips: the roll ladder and its Where to buy work themselves out again from the new list
+  }
   function freshApply(docs) {
     if (!D || !D.snap || D.engine || hasRaw() || !Array.isArray(docs)) return 0;
     var now = Date.now(), touched = [], added = 0;
@@ -9257,17 +9273,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       });
     });
     touched.forEach(function (i) {
-      // Cheapest now, by the build's own rule: the cheapest shop listing still up, never a price at a small slice of typical
-      // the same rule and the same fresh-first pick as the build (Stage 5): this used to take the plain cheapest, so a
-      // new listing arriving could put an older, cheaper one back as Cheapest now until the next full refresh
-      var pickF = cheapestNow(i, now); i.bestAt = now;
-      if (pickF && pickF !== i.bestL) {
-        i.bestL = pickF; i.best = i.bestL.u;
-        // equips: deals are judged per roll, which the next board works out; everything else against typical, as the build does
-        if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && i.typ ? 1 - i.bestL.u / i.typ : -1; }
-      }
-      i._cb = undefined;   // the cheapest clean copy is worked out again from the new list
-      i._lad = null;   // equips: the roll ladder and its Where to buy work themselves out again from the new list
+      repick(i, now);
     });
     if (added || touched.length) {
       FRESH_N += added; LIVE_ADD.life += added; LIVE_ADD.active += added;
@@ -9290,18 +9296,76 @@ function holdNote(seen, post, bits, t, open, rec) {
       var b = tr.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight;
     }).forEach(function (tr) { tr.classList.add("justin"); });
   }
-  var FRESH_T = 0;
+  var FRESH_T = 0, CLUBQ_T = 0, OUTS = 0;   // OUTS counts sign-outs
   function freshPoll() {
     if (!D || !D.snap || hasRaw() || document.hidden || Date.now() - FRESH_T < (DEALS_ON ? 12e3 : 18e3)) return;
-    var asked = FRESH_T = Date.now(), w0 = WORLD;
+    var asked = FRESH_T = Date.now(), w0 = WORLD, out = OUTS, club = DEALS_ON && !!ME_ACCT;
     var fw = ALTW ? "world=" + WORLD.toLowerCase() : "";
     // members ask with their sign-in and get the lane without the deal hold; everyone else gets the shared, cached copy
     fetch("https://api.maplefm.gg/data/fast" + (DEALS_ON ? "?club=1" + (fw ? "&" + fw : "") : fw ? "?" + fw : ""), DEALS_ON ? { cache: "no-store", credentials: "include" } : { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (out !== OUTS) return;   // signed out since it was asked
+      // the members' answer says so itself. Without that word the sign-in has ended or the role is gone: the account is asked
+      if (club && j && !j.club && Date.now() - CLUBQ_T > 6e4) { CLUBQ_T = Date.now(); acctLoad(); }
       if (w0 !== WORLD) return; var ok = !!(j && Array.isArray(j.docs)); if (ok) clockSet(+j.at);
       if (ok) window.FM_FRESH = { at: Date.now(), n: freshApply(j.docs), total: FRESH_N };
       pillHeard(ok, asked);
-    }).catch(function () { pillHeard(false, asked); });
+    }).catch(function () { if (out === OUTS) pillHeard(false, asked); });
   }
+  // Signed out: what only a member was sent leaves the page and this browser at once, also in the site's other open tabs.
+  // The listings of the live lane go, from both worlds' boards; the ones everyone may see come back with the next answer
+  function outOf(i, now) {
+    var pub = function (l) { return !l.live; }, n = (i.buy || []).length + (i.asks || []).length;
+    ["buy", "asks", "all"].forEach(function (k) { if (Array.isArray(i[k])) i[k] = i[k].filter(pub); });
+    var gone = n - (i.buy || []).length - (i.asks || []).length; if (!gone) return;
+    if (i.asksN != null) i.asksN = Math.max(i.asks.length, i.asksN - gone);
+    repick(i, now, true);
+  }
+  // the browser's own notes of what was pinged: seller, item and price of each
+  function memberNotes() {
+    ["fm-deal-seen", "fm-under-seen"].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    DSEEN = {}; USEEN = {}; uArmed = false; seenDeals = null;
+    // a board this page built itself, without the server's, was saved for a quick start with what the member saw
+    var own = function (b) { return b && !b.snap && !b.preview; };
+    ["fm-summary-zenith"].concat(own(D) || own(WBOARD.Windia) ? ["fm-summary"] : []).forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+  }
+  function memberOut() {
+    memberNotes(); armed = false; ALERTHOT = []; OUTS++;
+    if (titleTimer) { clearInterval(titleTimer); document.title = baseTitle; }
+    var held = DEALS_ON || MEGA; megaClear(); RSMEMO = null; if (!held) return;
+    if (CAME) { CAME = null; if (window.FMEQB && FMEQB.came) FMEQB.came(null); }
+    var now = Date.now(); [D].concat(Object.keys(WBOARD).map(function (k) { return WBOARD[k]; })).forEach(function (b, n, all) {
+      if (!b || !b.list || all.indexOf(b) !== n) return;
+      b.list.forEach(function (i) { outOf(i, now); }); if (b.L) b.L = b.L.filter(function (l) { return !l.live; }); b._lst = null;
+    });
+    FRESH_KEYS = {}; FRESH_T = 0;
+    if (D && D.engine) { D = null; ENG.seq++; }   // that board was built from the members' listings
+    var was = state.tab; setClub(false);
+    ["alert-list", "alert-count"].forEach(function (id) { $(id).textContent = ""; }); $("alert").hidden = true;
+    hideHov(); if ($("hov")) $("hov").textContent = "";
+    // the tabs behind this one keep what they last showed until they are opened again: all are drawn anew
+    if (D) [["prices", renderPrices], ["deals", renderDeals], ["mega", function () { renderMega(true); }], ["sell", renderSell], ["pos", renderPos]].forEach(function (t) { if (state.tab !== t[0]) { var c = $("count").textContent; t[1](); $("count").textContent = c; } });
+    if (FMFRONT.out) FMFRONT.out();   // the deals beside the prices, and one item's facts in their place
+    if (was !== state.tab) try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {}
+    if (!D) getBundle(); else freshPoll();
+  }
+  // the other open tabs, and a page the browser kept for Back, hear of it through this note: only a time. The
+  // notes go first, which leaves room for it in a browser whose storage is full
+  var OUTAT = getLS("fm-out-at");
+  function tokGone() { return !!(window.fmTokGone && window.fmTokGone()); }
+  function outTell() {
+    memberNotes(); var t = String(Date.now());
+    // no room even now: the quick start goes, the next visit fetches it again
+    try { localStorage.setItem("fm-out-at", t); } catch (e) { try { localStorage.removeItem("fm-summary"); localStorage.setItem("fm-out-at", t); } catch (e2) {} }
+    OUTAT = getLS("fm-out-at"); memberOut();
+  }
+  function outHeard() {
+    var t = getLS("fm-out-at"), gone = tokGone(); if (t === OUTAT && !gone) return;
+    OUTAT = t; memberOut(); acctLoad();
+  }
+  // where the note found no room, the sign-in that left the browser says the same
+  window.addEventListener("storage", function (e) { if (e.key === "fm-out-at") outHeard(); else if (e.key === "fm-tok" && !e.newValue) setTimeout(outHeard, 1500); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) outHeard(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) outHeard(); });
   setInterval(freshPoll, 5000);   // a cheap check; freshPoll itself waits 15 seconds (members) or 20 (everyone) between asks
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
   (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st) lastUp(w, st.error ? -1 : st.at || 0); if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);

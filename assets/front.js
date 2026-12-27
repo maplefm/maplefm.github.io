@@ -255,6 +255,8 @@
     if (late && stuck && !beside()) { o.appendChild(document.createTextNode(" ")); o.appendChild(btn("fback", "Try again", function () { location.reload(); })); }
     var why = !late ? "" : F.world() + (stuck ? 1 : b.dataset.cut ? 2 : 3); if (why !== oldWhy) { oldWhy = why; oldSay.textContent = late ? o.firstChild.data.trim() : ""; }
   }
+  // signed out: what a member saw here goes with it, also from the parts that are out of sight (board.js memberOut)
+  F.out = function () { away(); peek.textContent = told.textContent = ""; sugg.textContent = ""; sugg.hidden = true; q.setAttribute("aria-expanded", "false"); box.textContent = ""; sig = ""; drawDeals(); };
   drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); new MutationObserver(old).observe($("livepill"), { attributes: true, attributeFilter: ["data-last", "data-cut", "data-age"] }); addEventListener("resize", function () { words(); drawDeals(); }); words();
   // Folding or turning the phone lays the rows out again, some taller, some shorter: the row on top of the list stays on top. A phone
   // scrolls the page, a computer (and a tablet held sideways) the list's own box, so the row is carried over between the two.
