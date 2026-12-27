@@ -21,12 +21,13 @@ const slow = () => {
   const c = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage(), errs = [];
   await c.route(/classicrank\.com|api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
   await c.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/[\w@.-]+\.(js|css|png)/, (r) => { const u = new URL(r.request().url()), f = path.join(ROOT, u.pathname === "/" ? "index.html" : u.pathname); return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: TYPE[f.split(".").pop()] || "text/html", body: fs.readFileSync(f) }) : r.fallback(); });
+  await c.route(/^https:\/\/maplestory\.io\//, (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") }));   // the site that has the item pictures, slow or away, never decides this
   await p.route(/\/data\/icons\//, (r) => r.fulfill({ status: 404, body: "" }));   // pictures of items without one: not what is looked at here
   p.on("pageerror", (e) => { if (!/^Transition was /.test(e.message)) errs.push(e.message); }); await p.addInitScript(slow);
   await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
   await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && window.__q.length, null, { timeout: 60000 }); await p.waitForTimeout(800);
   const items = () => p.evaluate(() => [...document.querySelectorAll("#prices-view tbody tr[data-item]")].map((r) => r.dataset.item));
-  const html = () => p.evaluate(() => [...document.querySelectorAll("#rows, .rowg")].map((g) => g.innerHTML).join("").replace(/ class="justin"/g, "").replace(/\b\d+ ?(s|m|h|d|sec|min|hr)\w* ago|just now/g, "some time ago"));   // the page's clock runs on between two pictures
+  const html = () => p.evaluate(() => [...document.querySelectorAll("#rows, .rowg")].map((g) => g.innerHTML).join("").replace(/ class="justin"/g, "").replace(/(<img alt="" decoding="async")[^>]*>/g, "$1>").replace(/\b\d+ ?(s|m|h|d|sec|min|hr)\w* ago|just now/g, "some time ago"));   // the page's clock runs on between two pictures, and an item's picture may come from another address the second time
   // the redraw has come to rest: nothing built for a while
   const rest = async () => { let was = -1; for (let i = 0; i < 100; i++) { await p.waitForTimeout(150); const n = await p.evaluate(() => window.__made); if (n === was) return; was = n; } };
   let r, before = await items();
