@@ -70,6 +70,26 @@ def hold_input():
     elif any(isinstance(d, dict) and not d.get("item") and d.get("asof") for d in feed): feed = feed + [{"asof": int(time.time())}]
     return {"feed": feed, "held": last.get("held") if isinstance(last.get("held"), dict) else {}, "built": last.get("at") or 0}
 
+# The hourly sales of the last 7 days behind the equip charts: hourly-<world>.json (tools/hourly.py), once an hour. Always the
+# last thing, when the prices are written and sent: an error, a crashed page or a hang here costs only the charts' file. It
+# gets 90 seconds, and after a failure the next try is in the next hour, so it can't slow every pass. The last file stays;
+# the page drops it after 6 hours.
+def hourly_sales(pg):
+    if not (PUBLIC_OK and os.environ.get("SALES_LEDGER_DIR")): return
+    import signal, tempfile, zlib
+    tried = os.path.join(tempfile.gettempdir(), "hourly-tried-%08x" % zlib.crc32(os.path.abspath(OUT).encode())); hour = str(int(time.time()) // 3600)
+    def stop(*_): print("hourly: too slow, stopped", flush=True); os._exit(0)
+    try:
+        if os.path.isfile(tried) and open(tried).read() == hour: return print("hourly: failed this hour, the next try is in the next")
+        open(tried, "w").write(hour)
+        signal.signal(signal.SIGALRM, stop); signal.alarm(int(os.environ.get("HOURLY_LIMIT") or 90))
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import hourly
+        print(hourly.build(pg, os.environ["SALES_LEDGER_DIR"], "Zenith" if ALT else "Windia", os.path.join(os.path.dirname(OUT) or ".", "hourly-" + ("zenith" if ALT else "windia") + ".json")))
+        os.remove(tried)
+    except BaseException as e: print("hourly", type(e).__name__)
+    finally: signal.alarm(0)
+
 with sync_playwright() as p:
     b = None
     for kw in ({"channel": "chrome"}, {}):
@@ -121,15 +141,7 @@ with sync_playwright() as p:
         ch = pg.evaluate("window.fmCheap ? JSON.stringify(window.fmCheap()) : null") if PUBLIC_OK else None
         if ch: open(os.path.join(os.path.dirname(OUT) or ".", "cheap-" + ("zenith" if ALT else "windia") + ".json"), "w", encoding="utf-8").write(ch)
     except Exception as e: print("cheap", e)
-    # the hourly sales of the last 7 days behind the equip charts: hourly-<world>.json (tools/hourly.py), once an hour
-    if PUBLIC_OK and os.environ.get("SALES_LEDGER_DIR"):
-        try:
-            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-            import hourly
-            print(hourly.build(pg, os.environ["SALES_LEDGER_DIR"], "Zenith" if ALT else "Windia", os.path.join(os.path.dirname(OUT) or ".", "hourly-" + ("zenith" if ALT else "windia") + ".json")))
-        except Exception as e: print("hourly", type(e).__name__)      # the last file stays; the page drops it after 6 hours
     names = pg.evaluate("(function(){var cn=window.fmNames?window.fmNames():{}, m=window.fmClean?window.fmClean():{cl:{},out:{}}, cl={}, out={}; Object.keys(cn).forEach(function(k){ if(m.cl[k]) cl[k]=m.cl[k]; if(m.out[k]) out[k]=m.out[k]; }); return JSON.stringify({at:Date.now(), v:m.v||0, db:m.db||0, made:m.made||0, cl:cl, out:out});})()")
-    b.close()
     if not s:
         print("no summary built"); sys.exit(1)
     j = json.loads(s)
@@ -155,6 +167,7 @@ with sync_playwright() as p:
                 from cardslice import publish
                 publish(snap, "Zenith", key)
             except Exception as e: print("Zenith card slices", e)
+        hourly_sales(pg)
         sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
     if PUBLIC_OK: json.dump(public_summary(jp), open(os.path.join(os.path.dirname(OUT) or ".", "summary-public.json"), "w", encoding="utf-8"), separators=(",", ":"))
@@ -181,3 +194,4 @@ with sync_playwright() as p:
     nj = json.loads(names)
     print("names: %d, %d bytes" % (len(nj.get("cl") or {}), len(names)))
     if PUBLIC_OK: open(os.path.join(os.path.dirname(OUT) or ".", "names.json"), "w", encoding="utf-8").write(names)
+    hourly_sales(pg)
