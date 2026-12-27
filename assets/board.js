@@ -61,6 +61,7 @@
   // appear on the ladder, in tiers or in rank-up notices. Matched by the name the Worker files his scans under, so no
   // install tag ships in this public file (Dec 19 2026)
   var OFF_LADDER_WHO = { Partner: 1, VioletScanner: 1 };
+  var QTY_HELD = 0;   // shop rows held back by the last build because their count is in doubt (summary kpi.qtyHeld)
   // the partner's stat reads lack crit, crit damage and base vs bonus: shown on his listings, never used to price rolls
   // or an equip's headline, whichever way they reached the listing (his own read, or carried onto a sale)
   // Only on items that carry crit or crit damage (in the item list or on any read of the item): there a +1 crit pair
@@ -1445,8 +1446,20 @@
     var seen = {}, L = [], who = {}, sellerLast = {}, itemLast = {}, chatSrc = new Map();   // chatSrc: who read each chat post
     // A shop row read as "4 for 133,333" when the same seller's same item at the same price was also read
     // as "1 for 133,333" is a misread bundle size; equipment never comes in bundles.
-    var oneSeen = {}, bundleSeen = {};
-    ordered.forEach(function (s) { s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p; if ((r.q || 1) === 1) oneSeen[k] = 1; else if (r.q >= 50) bundleSeen[k] = Math.max(bundleSeen[k] || 0, r.q); }); });
+    // The main feed never sends a count (every one of its rows says 1), so its 1 is no reading: it never marks a
+    // player's "3 for 120,000" as a misread, and its row of that listing takes the count a player read (else the one
+    // listing became two, "1 for 120,000" among them), when every player read the same count.
+    var oneSeen = {}, bundleSeen = {}, countSeen = {}, noCount = function (s) { return !!OFF_LADDER_WHO[s.by || s.who || ""]; };
+    ordered.forEach(function (s) { var nc = noCount(s); s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p, q = r.q || 1; if (q === 1) { if (!nc) oneSeen[k] = 1; } else if (q >= 50) bundleSeen[k] = Math.max(bundleSeen[k] || 0, q); else (countSeen[k] || (countSeen[k] = {}))[q] = ((countSeen[k] || {})[q] || 0) + 1; }); });
+    var smallCount = function (k) { var c = countSeen[k], ks = c ? Object.keys(c) : []; return ks.length === 1 ? +ks[0] : 0; };   // players who disagree on the count set none
+    // A count in doubt is held, never guessed: when players read the same listing (seller, item,
+    // price) as different small counts, "3" and "4", or as a count and "1", nobody knows how many there are, so its
+    // shop rows set no price, listing or sale. The raw scans keep them. Bundles of 50+ and things that never stack are not affected.
+    // Only shop windows count here: a chat post never shows a count, so its 1 is no reading either.
+    var oneShop = {}, countShop = {};
+    ordered.forEach(function (s) { if (noCount(s) || /chat/.test(s.src || "")) return; s.rows.forEach(function (r) { var k = String(r.s).toLowerCase() + "|" + canon(r.i).n + "|" + r.p, q = r.q || 1; if (q === 1) oneShop[k] = 1; else if (q < 50) (countShop[k] || (countShop[k] = {}))[q] = 1; }); });
+    var qtyDoubt = function (k) { var c = countShop[k]; return !!c && (!!oneShop[k] || Object.keys(c).length > 1); };
+    QTY_HELD = 0;
     // An item's usual bundle (Nov 30 2026, Black Friday Mystery Fashion Crate): crates sell in stacks of 11, and the
     // reader sometimes takes "11" for "1", so a stack at 1.2M became one crate at 1.2M. When an item is seen in the same
     // small bundle size 8+ times (and in at least 1 of 10 of its listings), a "1 for" listing priced over 4 times that bundle's price each, and right for the
@@ -1487,16 +1500,21 @@
         if (chat && CHATFIX[sl + "|" + name + "|" + r.p]) name = CHATFIX[sl + "|" + name + "|" + r.p];
         if (!chat) itemLast[sl + "|" + name] = Math.max(itemLast[sl + "|" + name] || 0, t);
         var cat0 = category(name), qty = r.q || 1;
+        if (!chat && qty < 50 && canStack(name, cat0) && qtyDoubt(sl + "|" + name + "|" + r.p)) { QTY_HELD++; return; }
         // The other way round for real bundles: arrows read once as 975 and once as 1 at the same price are the bundle.
         // A bundle of 50 or more is never a misread 1; only small counts ("4 for") fall back to 1.
-        if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) qty = bundleSeen[sl + "|" + name + "|" + r.p];
+        // qg: where the count came from when this row didn't carry it. 2 = read for the same listing by another look,
+        // 1 = guessed from the item's usual stack.
+        var qg = 0;
+        if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) { qty = bundleSeen[sl + "|" + name + "|" + r.p]; qg = 2; }
+        else if (qty === 1 && noCount(s) && !oneSeen[sl + "|" + name + "|" + r.p] && smallCount(sl + "|" + name + "|" + r.p) && canStack(name, cat0)) { qty = smallCount(sl + "|" + name + "|" + r.p); qg = 2; }
         else if (qty > 1 && qty < 50 && (oneSeen[sl + "|" + name + "|" + r.p] || !canStack(name, cat0))) qty = 1;
         else if (qty >= 50 && !canStack(name, cat0)) qty = 1;
-        else if (qty === 1 && usualBundle[name] && canStack(name, cat0)) { var ub = usualBundle[name], pe = r.p / ub.n; if (r.p > ub.each * 4 && pe >= ub.each / 2 && pe <= ub.each * 2) qty = ub.n; }
+        else if (qty === 1 && usualBundle[name] && canStack(name, cat0)) { var ub = usualBundle[name], pe = r.p / ub.n; if (r.p > ub.each * 4 && pe >= ub.each / 2 && pe <= ub.each * 2) { qty = ub.n; qg = 1; } }
         var key = r.s + "|" + name + "|" + r.p + "|" + qty + "|" + (r.k || "");
         if (!chat && r.k !== "b") {
           var g = G[key]; if (!g) { g = G[key] = { obs: {}, x: null }; GO.push(key); }
-          var ok = si + "|" + t, o = g.obs[ok] || (g.obs[ok] = { t: t, S: 0, U: 0, s: s, by: by, stream: stream, cn: cn, name: name, qty: qty, cat: cat0 });
+          var ok = si + "|" + t, o = g.obs[ok] || (g.obs[ok] = { t: t, S: 0, U: 0, s: s, by: by, stream: stream, cn: cn, name: name, qty: qty, cat: cat0, qg: qg });
           // one look at a shop can reach us under two spellings of the same item (a watcher kept "Mystery Paletle
           // Exchange" and "Mystery Palette Exchange Coupon" both): each spelling is the whole count, never added up
           var rk = (r.so ? "S|" : "U|") + r.i; o.n = o.n || {}; o.n[rk] = (o.n[rk] || 0) + 1;
@@ -1515,7 +1533,7 @@
           if (chat) { var sv = chatSrc.get(prev) || {}; if (!sv[by]) { sv[by] = 1; chatSrc.set(prev, sv); prev.sn = (prev.sn || 1) + 1; } if (prev.ns && !r.ns) prev.ns = false; if (!prev.mg && /^(sm|m|im)$/.test(r.mg || "")) prev.mg = r.mg; if (!prev.c && r.c) prev.c = r.c; }
           return;
         }
-        L.push(seen[key] = mk(r, s, name, cn, qty, cat0, t, chat, by, stream, !!r.so));
+        L.push(seen[key] = mk(r, s, name, cn, qty, cat0, t, chat, by, stream, !!r.so)); if (qg) seen[key].qg = qg;
         if (chat) { var o0 = {}; o0[by] = 1; chatSrc.set(seen[key], o0); }
       });
     });
@@ -1534,7 +1552,7 @@
         for (var k = 0, out = []; k < n; k++) out.push(fresh[k] || rows[rows.length - 1 - (k % rows.length)]);
         return out;
       };
-      var add = function (o, so, n, t0) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); l.oc = oc++; if (PUMP_BUILD && t0) l.t0 = t0; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
+      var add = function (o, so, n, t0) { pick(o, so, n).forEach(function (r) { var l = mk(r, o.s, o.name, o.cn, o.qty, o.cat, o.t, false, o.by, o.stream, so); if (o.qg) l.qg = o.qg; l.oc = oc++; if (PUMP_BUILD && t0) l.t0 = t0; if (so) paid[sig(r)] = (paid[sig(r)] || 0) + 1; if (!l.x && one && g.x && g.x.x) { l.x = g.x.x; l.xt = g.x.xt || []; l.xj = g.x.xj || ""; } L.push(l); }); };
       obs.forEach(function (o) {
         if (o.S < cur && o.t - hiT > 30 * 6e4) { cur = 0; paid = {}; }   // the shop was reopened: earlier sales stay counted
         if (o.S > cur) { add(o, true, o.S - cur); cur = o.S; }   // new sold slots since the last look are new sales
@@ -1854,6 +1872,13 @@
       if (l.spot) spotN++;
     });
     if (!showSpot) L = L.filter(function (l) { return !l.spot; });
+    // An asking price of a billion mesos or more is a shop's "not for sale" sign (99,999,999,999 for an Undershirt,
+    // 12,345,678,910 for a Razor): no sale has come near one (the biggest seen is 55M), so it never prices an
+    // item, and the listing isn't shown. A sale is kept whatever its price. It comes after every step that reads the
+    // item's other listings (chat scaling, spot holders), so taking it out changes nothing else: an earlier place
+    // lowered their middle price and hid real listings as spot holders (Zenith Event Trophy at 1,111,111).
+    var NOT_FOR_SALE = 1e9;
+    L = L.filter(function (l) { return l.so || !(l.u >= NOT_FOR_SALE); });
     L.forEach(function (l) {
       var w = who[l.who] || (who[l.who] = { name: l.who, stream: l.stream, club: !l.stream && CREW.indexOf(l.who) > -1, sales: 0, rows: 0, shops: {}, days: {} });
       w.rows++; if (l.so && !l.b) w.sales++; if (!l.chat) w.shops[l.sk] = 1; w.days[new Date(l.t).toDateString()] = 1;
@@ -2227,6 +2252,18 @@
       // 5. bundles that don't agree with singles (a misread quantity)
       var single = recent.filter(function (x) { return (x.q || 1) === 1; }).map(function (x) { return x.u; }), multi = recent.filter(function (x) { return (x.q || 1) > 1; });
       if (single.length >= 3 && multi.length) { var ms = median(single), bad = multi.filter(function (x) { return x.u > ms * 4 || x.u < ms / 4; }).length; if (bad >= 2) i.flags.push(bad + " bundle listings price out very differently from singles, so a quantity may be misread"); }
+      // 7. an item sold in small stacks: the listings whose count was read (3 or more) cost well under the price each,
+      // as far under as in check 4, so it rests on sales whose count was not read, or only guessed, and may be a stack's price
+      if (!i.equip) {
+        var counted = {}, stacked = false, uncounted = false;
+        recent.forEach(function (x) {
+          if (x.chat || x.stream) return;
+          if (x.qg === 1 || (OFF_LADDER_WHO[x.who || ""] && (x.q || 1) === 1 && x.qg !== 2)) { uncounted = true; return; }
+          counted[String(x.s).toLowerCase() + "|" + x.p] = x.u; if (x.q > 1 && x.q < 50) stacked = true;
+        });
+        var each = Object.keys(counted).map(function (k) { return counted[k]; });
+        if (stacked && uncounted && each.length >= 3 && median(each) < i.typ * 0.65) i.flags.push("Listings whose count was read cost about " + short(median(each)) + " each, so " + short(i.typ) + " may be the price of a stack");
+      }
       if (i.unreadTyp) i.flags.push("Rough price: the sales behind it weren't hovered, so their stats aren't known");
       // 6. an item sold in known stacks whose prices don't say which listings are stacks (BUNDLE_KIN)
       if (KIN_UNCLEAR[i.item]) i.flags.push("Sold in stacks of " + KIN_SIZE[i.item] + ", and these prices don't show which listings are one and which are a stack");
@@ -7849,7 +7886,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // firm() already leaves out a rough price (unread stats) and an item without a typical
     var sureSale = function (l) { var it = D.byName[l.i]; if (!(l.t >= dayAgo) || /\u2026$/.test(l.i) || !firm(it)) return false; var m = mid(it); return m > 0 && l.u <= m * 5 && l.u >= m / 5; };
     var big = D.sales.filter(sureSale).sort(function (a, b) { return b.p - a.p; })[0];
-    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, bigH: 24, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0, scan: scanLast() }, hw: hoverWanted() };
+    return { at: Date.now(), world: WORLD, rows: rows, who: who, kpi: { big: big ? { i: big.i, p: big.p } : null, bigH: 24, sales: D.sales.length, active: D.active.length, last: (Lstat() || {}).lastT || 0, scan: scanLast(), qtyHeld: QTY_HELD }, hw: hoverWanted() };
   }
   function saveSummary() {
     if (!D || D.preview || !D.list.length) return;
