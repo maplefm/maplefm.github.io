@@ -123,14 +123,14 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - whoAt > 5 * MIN) who(); });
 
   // ---------- computers: the row with the search tucks itself under the header while someone scrolls down, and comes back as soon
-  // as they scroll up. The page growing under them is no scrolling,
-  // unless they moved further than it grew
+  // as they scroll up. The page growing or shrinking above them moves it too, by no more than it grew: that is no scrolling. A picture
+  // that comes in further down while they scroll doesn't hide that they scrolled
   (function () {
     var r = document.querySelector(".hd-2"), root = document.documentElement, y = scrollY, h = 0; if (!r) return;
     function put(s) { if (r.dataset.s === s) return; r.dataset.s = s; root.style.setProperty("--hd2", s === "up" ? r.offsetHeight + "px" : "0px"); }
     function look() {
       var d = scrollY - y, H = root.scrollHeight;
-      if (scrollY <= 12) put(""); else if (H !== h && r.dataset.s && Math.abs(H - h) + 6 >= Math.abs(d)) { h = H; y = scrollY; return; } else if (d < -6) put("up"); else if (d > 6 && !r.contains(document.activeElement)) put("down"); else return;
+      if (scrollY <= 12) put(""); else if (r.dataset.s && (H - h) * d > 0 && Math.abs(d) <= Math.abs(H - h) + 2) { h = H; y = scrollY; return; } else if (d < -6) put("up"); else if (d > 6 && !r.contains(document.activeElement)) put("down"); else return;
       h = H; y = scrollY;
     }
     r.addEventListener("focusin", function () { if (scrollY > 12) put("up"); });
