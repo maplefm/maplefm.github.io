@@ -8002,9 +8002,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- stat alerts (Mega Deals): set on an equip's card or from the watchlist, a Discord DM when a listing
   // with those stats is read. The Worker checks access on every save and every DM; this only draws the form.
   var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic Attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
+  // out: an answer to what one player asked is dropped once that player signed out
   function alertsLoad(ms) {
-    if (ALERTS) return Promise.resolve(ALERTS);
-    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { ALERTS_OK = null; return []; });
+    if (ALERTS) return Promise.resolve(ALERTS); var out = OUTS;
+    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { if (out !== OUTS) return []; ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { if (out === OUTS) ALERTS_OK = null; return []; });
   }
   // a request that always ends: no answer in 30 seconds is a failure like any other
   function answer(url, o, ms) {
@@ -8015,16 +8016,18 @@ function holdNote(seen, post, bits, t, open, rec) {
   function alertsSave(list) {
     // no answer, or an error page: it may be saved all the same, so the list there is read before anything is said. With
     // the device offline from the start nothing was sent
-    var off = navigator.onLine === false, was = ALERTS || [], by = function (l) { var o = {}; l.forEach(function (a) { o[a.id] = a.on === false ? "off" : "on"; }); return o; }, no = function () {
+    var out = OUTS, never = function () { return new Promise(function () {}); }, off = navigator.onLine === false, was = ALERTS || [], by = function (l) { var o = {}; l.forEach(function (a) { o[a.id] = a.on === false ? "off" : "on"; }); return o; }, no = function () {
+      if (out !== OUTS) return never();
       if (off) throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
       ALERTS = null; return alertsLoad(10000).then(function (now) {
+        if (out !== OUTS) return never();
         var a = by(was), b = by(list), c = by(now), ids = Object.keys(Object.assign({}, a, b));
         if (!ALERTS) { ALERTS = was; ALERTS_OK = true; throw new Error("Club FM didn't answer. Reload to see if it went through before you try again."); }
         if (ids.every(function (k) { return a[k] === b[k] || c[k] === b[k]; })) return now; throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
       });
     };
     return answer(ACCT + "/me/alerts", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts: list, was: ALERTS || [] }) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status >= 500) return no(); if (!r.ok || !j.alerts) throw new Error(r.status === 401 ? "You're signed out, so that didn't save. Sign in again." : j.error || "That didn't save. Try again in a minute."); ALERTS = j.alerts; return ALERTS; }); }, no);
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (out !== OUTS) return never(); if (r.status >= 500) return no(); if (!r.ok || !j.alerts) throw new Error(r.status === 401 ? "You're signed out, so that didn't save. Sign in again." : j.error || "That didn't save. Try again in a minute."); ALERTS = j.alerts; return ALERTS; }); }, no);
   }
   function alertText(a) {
     var p = a.stats.map(function (s) { return (s.rel ? "+" + s.min + " " : s.min + "+ ") + (STATN2[s.k] || s.k); });
@@ -8039,7 +8042,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // the one small window for stat alerts and for how to get Mega Deals
   function smallDlg(title) {
     var d = $("alertdlg"); if (!d) { d = document.createElement("dialog"); d.id = "alertdlg"; d.className = "alertdlg"; d.setAttribute("aria-labelledby", "adhead"); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); document.body.appendChild(d); }
-    d.textContent = "";
+    d.textContent = ""; d.removeAttribute("data-own");
     var hd = el("div", "adh"), h = el("b", null, title); h.id = "adhead"; hd.appendChild(h);
     var x = el("button", "nx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", function () { d.close(); }); hd.appendChild(x); d.appendChild(hd);
     var body = el("div", "adb"); d.appendChild(body);
@@ -8066,7 +8069,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       body.appendChild(el("p", null, "Get a Discord DM when an equip with the stats you want is read in a shop."));
       var si = el("a", "pbtn", "Sign in with Discord"); si.href = ACCT + "/login?back=home"; body.appendChild(si); return;
     }
-    body.appendChild(el("p", "note", "Loading…"));
+    d.dataset.own = "1"; body.appendChild(el("p", "note", "Loading…"));
     alertsLoad().then(function (list) {
       body.textContent = "";
       if (ALERTS_OK === null) { body.appendChild(el("p", null, "Couldn't load your alerts. Try again in a minute.")); return; }
@@ -9645,6 +9648,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function memberOut() {
     memberNotes(); armed = false; ALERTHOT = []; OUTS++;
+    // the stat alerts are this player's own: the list goes, and so does the window that shows it
+    ALERTS = ALERTS_OK = null; UNSAVED = []; var ad = $("alertdlg"); if (ad && ad.dataset.own) { ad.textContent = ""; ad.removeAttribute("data-own"); if (ad.open) ad.close(); }
     if (titleTimer) { clearInterval(titleTimer); document.title = baseTitle; }
     var held = DEALS_ON || MEGA; megaClear(); RSMEMO = null; if (!held) return;
     if (CAME) { CAME = null; if (window.FMEQB && FMEQB.came) FMEQB.came(null); }

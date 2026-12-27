@@ -666,7 +666,7 @@ jobs:
           FIXTURE: market-a
         run: |
           ONLY=front,own,two node tests/sign-out-clears.cjs desk Windia & P=$!
-          VIEWS=tab-prices,tab-mega ONLY=views,loading node tests/sign-out-clears.cjs phone Zenith; Z=$?
+          VIEWS=tab-prices,tab-mega ONLY=views,loading,alerts node tests/sign-out-clears.cjs phone Zenith; Z=$?
           wait $P && [ $Z = 0 ]
       - name: A press counts even when new prices, or the answer to the last one, come before the button is let go
         env:
