@@ -1,5 +1,5 @@
 {
- "at": 1798407948985,
+ "at": 1798413266819,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -132,16 +132,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 63248,
-   "room24": 63248,
-   "ch24": 63248,
-   "rows7": 141391,
-   "room7": 141391,
+   "rows24": 58245,
+   "room24": 58245,
+   "ch24": 58245,
+   "rows7": 138469,
+   "room7": 138469,
    "late7": 0,
    "chat24": 0,
-   "last": 1798407898,
+   "last": 1798413231,
    "ver": "",
-   "eq24": 24589,
+   "eq24": 22474,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -296,16 +296,16 @@
    "unread_rate24": null
   },
   "Guest-a5a7": {
-   "rows24": 18,
-   "room24": 18,
-   "ch24": 18,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
    "rows7": 18,
    "room7": 18,
    "late7": 0,
    "chat24": 0,
    "last": 1798326306,
    "ver": "2026.12.24.5",
-   "eq24": 4,
+   "eq24": 0,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -316,12 +316,12 @@
     "unread": 3,
     "day": "2026-12-26"
    },
-   "lag_median_min": 5.5,
-   "room_rate24": 1.0,
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.0
+   "unread_rate24": null
   },
   "Guest-d3e6": {
    "rows24": 10,
@@ -349,26 +349,26 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 44,
-  "shops_last_hour": 67
+  "live_classic": 41,
+  "shops_last_hour": 158
  },
  "unread": {
-  "eq24": 24596,
+  "eq24": 22477,
   "equnread24": 2,
   "rate24": 0.0,
   "tools": {
-   "FM Watcher 2026.12.24.5": {
-    "eq24": 7,
-    "equnread24": 2,
-    "unread_rate24": 0.286
-   },
    "partner tool": {
-    "eq24": 24589,
+    "eq24": 22474,
     "equnread24": 0,
     "unread_rate24": 0.0
+   },
+   "FM Watcher 2026.12.24.5": {
+    "eq24": 3,
+    "equnread24": 2,
+    "unread_rate24": 0.667
    }
   }
  },
@@ -392,7 +392,7 @@
    "bad row: 7dae (p range)": 5948
   },
   "2026-12-27": {
-   "bad row: 7dae (p range)": 5270
+   "bad row: 7dae (p range)": 5527
   }
  },
  "rejects": {},
