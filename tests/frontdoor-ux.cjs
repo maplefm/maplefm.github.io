@@ -35,6 +35,8 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   // The Popular chips gave way to the price list itself, with the
   // site's best deals beside it on a computer. None on a phone, the Deals page has them
   await p.waitForFunction(() => document.querySelector(innerWidth < 1000 ? "#rows tr[data-item]" : ".fd"), null, { timeout: 30000 }).catch(() => {});
+  // the list is drawn again when the item list arrives, and its pictures then load anew: give them the time a visitor would (10 s at most)
+  await p.waitForFunction(() => [...document.querySelectorAll("#rows tr[data-item]")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }).every((r) => { const im = r.querySelector(".itc img"); return im && im.complete && im.naturalWidth; }), null, { timeout: 10000 }).catch(() => {});
   const list = await p.evaluate((phone) => { const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }, whole = (e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflow === "visible";
     const rs = [...document.querySelectorAll("#rows tr[data-item]")].filter(vis), ds = [...document.querySelectorAll(".fd")].filter(vis), sb = document.querySelector(".hsearch .search").getBoundingClientRect();
     return { rows: rs.length, icons: rs.filter((r) => { const im = r.querySelector(".itc img"); return im && im.complete && im.naturalWidth; }).length, priced: rs.filter((r) => /\d/.test(r.cells[1].innerText)).length, cut: rs.map((r) => r.querySelector(".nm b")).filter((e) => !whole(e)).map((e) => e.textContent),

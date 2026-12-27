@@ -714,14 +714,6 @@ jobs:
           PART=builds node --experimental-sqlite tests/saved-quests.mjs > "$RUNNER_TEMP/builds.txt" 2>&1 & p=$!
           a=0; PART=marks node --experimental-sqlite tests/saved-quests.mjs || a=$?
           b=0; wait $p || b=$?; cat "$RUNNER_TEMP/builds.txt"; exit $((a | b))
-      - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
-        continue-on-error: true
-        env:
-          FIXTURE: market-a
-        run: |
-          node tests/sold-report.cjs phone & P=$!
-          node tests/sold-report.cjs desktop; D=$?
-          wait $P && exit $D
       - name: "Report only: item pictures keep their size and place (four screen sizes), and every icon file meets the standard"
         continue-on-error: true
         env:
@@ -743,23 +735,12 @@ jobs:
       - name: "Report only: signed-in rig (made-up visitor, member, Club, Ko-fi, admin, locked, forged, expired accounts)"
         continue-on-error: true
         run: node --experimental-sqlite tests/signedin/signedin.mjs
-      - name: "Report only: the same prices on board, card, listings, Price by stat, chart, search and phone"
-        continue-on-error: true
-        env:
-          FIXTURE: market-a
-        run: node --experimental-sqlite tests/xsurface/xsurface.mjs
       - name: "Report only: price formatter keeps the magnitude from 1 meso to 99B"
         continue-on-error: true
         run: node tests/xsurface/formatters.cjs
       - name: "Report only: every independently found defect (Cycles 4-7) still has its test, and the test still runs"
         continue-on-error: true
         run: python3 tests/regressions/check-defects.py tests/regressions/defects.json .
-      # Cycle 7 Stage C (PR 969, equipment card). New, so report only like the checks above (owner's H10/M14 rule).
-      - name: "Report only: equipment card on the recorded pack, both worlds, desktop, tablet, phone"
-        continue-on-error: true
-        env:
-          FIXTURE: market-a
-        run: node tests/equip-view-rc.cjs
       - name: "Report only: finding J, each exact version priced on its own, never a pooled number as exact"
         continue-on-error: true
         env:
@@ -770,13 +751,6 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/release/stage-c-demos.cjs
-      # Dec 20 2026 incident (watchdog "2 crashed (2 desktop)"): new, so report only like the checks above (H10/M14).
-      # Cycle 8 finding N: a tab closed while busy is not a confirmed crash; a tab that comes back after dying is.
-      - name: "Report only: crash watch (second tab, busy close, same-tab crash, background tabs; page-fade noise; stats popup)"
-        continue-on-error: true
-        env:
-          FIXTURE: market-a
-        run: node tests/crash-watch.cjs
       - name: "Report only: watchdog visitor check (confirmed crashes alert at 2, unconfirmed shown and alert at 3)"
         continue-on-error: true
         run: python3 tests/watchdog-visitors.py
@@ -839,6 +813,35 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/item-window.cjs
+      - name: "Report only: Sold on a shop listing does what it says (phone and desktop)"
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/sold-report.cjs phone & P=$!
+          node tests/sold-report.cjs desktop; D=$?
+          wait $P && exit $D
+      - name: "Report only: the same prices on board, card, listings, Price by stat, chart, search and phone"
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node --experimental-sqlite tests/xsurface/xsurface.mjs
+      - name: "Report only: equipment card on the recorded pack, both worlds, desktop, tablet, phone"
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-view-rc.cjs
+      # a tab closed while busy is not a confirmed crash; a tab that comes back after dying is.
+      - name: "Report only: crash watch (second tab, busy close, same-tab crash, background tabs; page-fade noise; stats popup)"
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          FIXTURE: market-a
+        run: node tests/crash-watch.cjs
+
   item-worlds:
     # Daily (and by hand): every priced item page as a Zenith player, against a second build with all of Windia's
     # numbers changed: nothing on the page may change with them (Dec 22 2026). About 5 minutes. A failure fails the
@@ -971,7 +974,7 @@ jobs:
     concurrency:
       group: stability-slot-${{ startsWith(github.ref_name, 'item-pages-') && 'pages' || (github.event_name != 'pull_request' || endsWith(github.event.pull_request.number, '0') || endsWith(github.event.pull_request.number, '1') || endsWith(github.event.pull_request.number, '2')) && 'a' || (endsWith(github.event.pull_request.number, '3') || endsWith(github.event.pull_request.number, '4') || endsWith(github.event.pull_request.number, '5') || endsWith(github.event.pull_request.number, '6')) && 'b' || 'c' }}
       queue: max
-    timeout-minutes: 45       # Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
+    timeout-minutes: 55       # Dec 27 2026: 39 to 44 min on slow machines. More time, no test dropped. Dec 23 2026: the save warning moved here from the smoke job, which its limit cut at 45 min. About 16 min before, some 35 with it and the other save tests. No test dropped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
