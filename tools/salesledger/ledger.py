@@ -420,8 +420,9 @@ def _days(wdir):
     return sorted(out)
 
 
-def _day_lines(wdir, day):
-    """a day's records: the closed file, then any open segments (in pass order)"""
+def _day_lines(wdir, day, before=None):
+    """a day's records: the closed file, then any open segments (in pass order). before: only passes started by then (a
+    segment is named after its pass's start; a closed file holds passes of two days ago at the latest)"""
     md = os.path.join(wdir, day[:7])
     gz = os.path.join(md, day + ".jsonl.gz")
     if os.path.exists(gz):
@@ -430,6 +431,7 @@ def _day_lines(wdir, day):
     if os.path.isdir(dd):
         for fn in sorted(os.listdir(dd)):
             if fn.endswith(".jsonl"):
+                if before and not (fn.split("-")[0].isdigit() and int(fn.split("-")[0]) <= before): continue
                 with open(os.path.join(dd, fn)) as f: yield from f
 
 
@@ -470,16 +472,20 @@ def rebuild_state(root, world, now, keep=STATE_KEEP):
     db.commit(); db.close()
 
 
-def read(root, world, since=None, until=None, count="best"):
+def read(root, world, since=None, until=None, count="best", from_day=None, before=None):
     """sale events of a world whose first sold sighting is between two times, derived from every sighting in the day
     files (late ones included) with retractions applied, as rows the pricing engine reads:
     {i, p, q, so, t (last sold sighting), fs (first sold sighting), s (seller hash), x, e, n, basis, span_over_24h,
-    scanners}. count="min" leaves out the ambiguous events (basis "gap>24h"); "best" keeps them."""
+    scanners}. count="min" leaves out the ambiguous events (basis "gap>24h"); "best" keeps them.
+    from_day ("YYYY-MM-DD") opens only that day's files and later ones, so a short window stays quick as the store grows;
+    a sale first seen before it then looks first seen on it, so ask for a day or two more than the window needs.
+    before (unix seconds) leaves out what reached the pump later than that, whatever time the scanner put on it."""
     d = os.path.join(root, world)
     if not os.path.isdir(d): return []
     fields, sold, opens, gone = {}, {}, {}, set()
     for day in _days(d):
-        for line in _day_lines(d, day):
+        if from_day and day < from_day: continue
+        for line in _day_lines(d, day, before):
             rec = json.loads(line)
             r = rec.get("r")
             if r == "obs":

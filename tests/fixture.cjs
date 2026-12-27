@@ -33,10 +33,13 @@ const SITE_TYPE = { json: "application/json", js: "text/javascript", css: "text/
 //   stream-worlds-public.json: Twitch channels playing Zenith, hashes only (tools/streamworld.py, S1, Dec 20 2026)
 //   prices-<world>.json: the small price files (tools/vault.py public_prices, Dec 22 2026)
 //   summary-zenith-public.json: Zenith's first prices (assets/board.js remotePreview, Dec 25 2026)
+//   hourly-<world>.json: the hourly sales behind the equipment charts (tools/hourly.py, Dec 27 2026)
 const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-zenith-public.json": Date.parse("2026-12-28T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json": Date.parse("2026-12-20T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/prices-windia.json": Date.parse("2026-12-27T00:00:00Z"),
-  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/prices-zenith.json": Date.parse("2026-12-27T00:00:00Z") };
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/prices-zenith.json": Date.parse("2026-12-27T00:00:00Z"),
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/hourly-windia.json": Date.parse("2026-12-28T00:00:00Z"),
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/hourly-zenith.json": Date.parse("2026-12-28T00:00:00Z") };
 function norm(u) { const x = new URL(u); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
 function load(pack) {
   const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");

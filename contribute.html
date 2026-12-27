@@ -319,8 +319,8 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <div><b>Friday</b><small>payday, for the week before</small></div>
   </div>
   <p class="rworld rwait" id="rworld"><span id="rwsay">Showing <b id="rwname">Windia</b>'s pay</span><button type="button" id="rtog" aria-describedby="rwsay"><img src="/assets/world-zenith.png" alt="" width="24" height="24"><span>See Zenith's</span></button><span class="rnote" id="rnote" hidden></span></p>
-  <details class="ratebox" id="ratebox" hidden>
-    <summary><b>Meso rate</b> <span id="ratetxt"></span></summary>
+  <details class="ratebox rwait" id="ratebox">
+    <summary><b>Meso rate</b> <span id="ratetxt">1,000 NX : <span class="mz">00,000</span> mesos on Windia · 1,000 NX : <span class="mz">00,000</span> mesos for Zenith pay</span></summary>
     <p>The rate is what Cash Shop items sell for on the Free Market. Every day we take each Cash Shop item with 3 or more sales, work out its price per 1,000 NX, and take the middle, weighted by sales. Friday locks the week's rate from the middle of the last 7 days, and it moves at most 20% from the week before. Each world has its own rate.</p>
   </details>
 
@@ -546,12 +546,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     mzify(document.body);
   }
   $("rtog").onclick = function () { RW = rateWorld() === "Windia" ? "Zenith" : "Windia"; showRate(); };
-  function rateFail() { if (RATE) return; $("r100").textContent = $("rcap").textContent = "Not available"; $("r100").classList.remove("mz"); $("rcap").classList.remove("mz"); }
+  function rateFail() { if (RATE) return; $("ratebox").hidden = true; $("r100").textContent = $("rcap").textContent = "Not available"; $("r100").classList.remove("mz"); $("rcap").classList.remove("mz"); }
   fetch(API + "/earn/rate").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (!j || typeof j !== "object") return rateFail();
     RATE = j;
     var rt = ["Windia", "Zenith"].filter(function (k) { return rateOk(j[k]) && amt(j[k].per1kNX); }).map(function (k) { return "1,000 NX : " + num(j[k].per1kNX) + " mesos " + (rateLent(k, j[k]) ? "for " + k + " (Windia's rate)" : k === "Windia" || j[k].src === "own" ? "on " + k : "for " + k + " pay"); });
-    if (rt.length) { $("ratetxt").textContent = rt.join(" · "); $("ratebox").hidden = false; }
+    if (rt.length) $("ratetxt").textContent = rt.join(" · "); $("ratebox").hidden = !rt.length; $("ratebox").classList.remove("rwait");
     showRate();
   }).catch(rateFail);
 

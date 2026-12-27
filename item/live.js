@@ -48,9 +48,15 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     var sure = !!top || (r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return /^Rough price/.test(f); }));
     set("rng", rng); if (sure) { set("typ", full(tv)); set("t2", meso(tv)); } set("sn", full(r.salesN)); set("ln", full(r.n));
     if (r.best) set("ba", meso(r.best));
-    if (r.v2p && sure && !top) { set("la", meso(r.v2p[0])); set("gb", meso(r.v2p[1])); }
+    if (r.v2p && sure && !top) advice(document.querySelector(".v2p"), r.v2p);
     set("upd", "Live as of " + stamp(s.at) + ".");
   }).catch(function () {});
+  // List at, or the NPC when it pays as much or more (the third number)
+  function advice(p, v) {
+    if (!p) return;
+    var la = document.createElement("b"), gb = document.createElement("b"); la.className = gb.className = "mz"; la.id = "la"; gb.id = "gb"; la.textContent = meso(v[2] || v[0]); gb.textContent = meso(v[1]);
+    p.textContent = ""; [v[2] ? "Sell to an NPC for " : "List at ", la, " \u00b7 Good buy under ", gb].forEach(function (x) { p.appendChild(typeof x === "string" ? document.createTextNode(x) : x); });
+  }
   function stamp(t) { return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
 
   // Another world (Dec 22 2026). The page is built from Windia's numbers. Every number that belongs to
@@ -99,7 +105,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
       say(span("rng", hi > lo && meso(lo) !== meso(hi) ? meso(lo) + " to " + meso(hi) : meso(r.typ)), "", live);
       if (clean && big) { var sm = document.createElement("small"); sm.textContent = "Clean"; big.appendChild(sm); }
       if (note) put(note, (sure ? [label + " ", span("typ", full(r.typ)), (asks && !clean ? ", from asking prices" : "") + (conf ? " · " + conf : "")] : ["No sure typical yet, the range is what was seen"]).concat(how ? [" · ", how] : []));
-      if (v2 && note) { var p = document.createElement("p"), la = document.createElement("b"), gb = document.createElement("b"); p.className = "note v2p"; la.className = gb.className = "mz"; la.id = "la"; gb.id = "gb"; la.textContent = meso(v2[0]); gb.textContent = meso(v2[1]); put(p, ["List at ", la, " · Good buy under ", gb]); note.parentNode.insertBefore(p, note.nextSibling); }
+      if (v2 && note) { var p = document.createElement("p"); p.className = "note v2p"; advice(p, v2); note.parentNode.insertBefore(p, note.nextSibling); }
       if (grid) {
         var first = grid.firstElementChild;
         cell(clean ? "Typical, clean" : label, sure ? meso(r.typ) : "not sure yet", "t2", first); cell("Sales seen", full(r.salesN), "sn", first); cell("Listings seen", full(r.n), "ln", first);

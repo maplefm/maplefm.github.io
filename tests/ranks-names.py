@@ -53,6 +53,13 @@ p = Place({"Tove": {day(0): [7, 3, 7]}, "BrannTheBold": {day(0): [5, 2, 5]}}); p
 w = p.run(zenith=[doc(0, 5, "a1b2", "BrannTheBold")])
 ok("2. rows left by an earlier correction are joined too", w == {"BrannTheBold": {day(0): 7}}, w)
 
+# an older name from the credits' own list joins its scanner's row as well, however it is written
+import credits
+for old, now in credits.ALIAS.items():
+    w = Place({old.upper(): {day(0): [7, 3, 7]}, now: {day(0): [5, 2, 5]}}).run(inbox=[doc(1, 4, "a1b2", old)])
+    ok("2. an older name in the credits' list is the same row", w == {now: {day(0): 7, day(1): 4}}, len(w))
+ok("2. and that list isn't empty", credits.ALIAS)
+
 # 3. never from somebody else
 p = Place(); p.run(inbox=[doc(0, 5, "a1b2", "Tove"), doc(0, 3, "c3d4", "Tove")])
 w = p.run(inbox=[doc(0, 5, "a1b2", "Brann"), doc(0, 3, "c3d4", "Tove")])

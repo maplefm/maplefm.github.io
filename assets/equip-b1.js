@@ -245,6 +245,9 @@
     // the board's own picture loader when it hands one over (its icon sources, then a shop-window crop, else no picture);
     // on its own, the item's icon, dropped if it doesn't load
     var img = opt && opt.icon ? '<img class="b2-ic" alt="">' : m.rg ? '<img class="b2-ic" alt="" src="/i/' + m.rg.id + '.png">' : "";
+    // what a shop run by the game pays, in full and in words: a floor to sell above, never one of the market's prices
+    var npc = opt && opt.npc && m.rg ? opt.npc(m.rg.id, m.name) : 0;
+    if (npc) ref += '</div><div class="b2-npc">NPC shops pay <b>' + npc.toLocaleString("en-US") + "</b> mesos each";
     return '<div class="b2-hd">' + img + '<div><h2>' + esc(m.name) + '</h2><div class="b2-meta">' + esc(meta) + '</div><div class="b2-ref">' + ref + "</div></div></div>";
   }
   // "5 slots left", said plainly; never "5/7" (owner Dec 22)

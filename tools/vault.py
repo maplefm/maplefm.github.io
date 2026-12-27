@@ -47,9 +47,10 @@ def top_roll(r):
 
 def v2_public(r):
     """An item priced the new way (Dec 2 2026): its typ is Sells for; the public copy also gets List at and Good buy
-    under, as "v2p": [list at, good buy under]. Nothing else of the working numbers leaves."""
+    under, as "v2p": [list at, good buy under]. When an NPC pays as much as List at or more, its price comes third, and
+    the pages say to sell to the NPC instead. Nothing else of the working numbers leaves."""
     v = r.get("v2") or {}
-    return {"v2p": [v.get("la") or r.get("typ"), v.get("gb")]} if v.get("live") and v.get("gb") and r.get("typ") else {}
+    return {"v2p": [v.get("la") or r.get("typ"), v.get("gb")] + ([v["npc"]] if v.get("npc") else [])} if v.get("live") and v.get("gb") and r.get("typ") else {}
 
 
 def public_summary(j):

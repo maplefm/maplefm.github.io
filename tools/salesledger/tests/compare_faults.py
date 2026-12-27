@@ -64,6 +64,10 @@ FAULTS = [
      [("for k, a in vs[d].get((w, day), {}).items(): _keep_min(v, k, a)",
        "for k, a in list(vs[d].get((w, day), {}).items()) + list(vs[d].get((w, _prev_day(day)), {}).items()): _keep_min(v, k, a)")],
      "test_13_pacific_scanner_near_midnight_utc_agrees"),
+    ("F21 the allowance is too short for the farthest clock (UTC+11 instead of UTC+14)",
+     [("AHEAD_HOURS = 14 ", "AHEAD_HOURS = 11 ")], "test_14_the_farthest_clock_ahead_has_exactly_fourteen_hours"),
+    ("F22 the allowance is longer than any clock needs (a real gap waits a day)",
+     [("AHEAD_HOURS = 14 ", "AHEAD_HOURS = 15 ")], "test_14_the_farthest_clock_ahead_has_exactly_fourteen_hours"),
 ]
 
 

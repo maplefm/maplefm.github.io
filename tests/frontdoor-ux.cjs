@@ -13,6 +13,8 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   // the recorded pack holds no shop-window crops: say so, or a board that draws more rows asks for files it can't answer
   if (process.env.FIXTURE) await ctx.route(/\/live\/data\/icons\/index\.json/, (r) => r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "[]" }));
   await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css|sitesearch\.js|advsearch\.js|kofigoal\.js|sitesearch\.js|nav\.css)/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
+  // the item pictures too: hundreds in one go from the live site were not always answered here (1 of 13 there in three runs on Dec 27 2026)
+  const pics = {}; await ctx.route(/^https:\/\/maplefm\.gg\/i\/\d+\.png/, (r) => { const f = R + new URL(r.request().url()).pathname.slice(1), y = fs.existsSync(f); pics[y ? "here" : "missing"] = (pics[y ? "here" : "missing"] || 0) + 1; return y ? r.fulfill({ status: 200, contentType: "image/png", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p.waitForFunction(() => window.fmFirm && document.querySelectorAll("#rows tr[data-item]").length > 0, null, { timeout: 60000 }).catch(() => {});
@@ -35,12 +37,17 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   // The Popular chips gave way to the price list itself, with the
   // site's best deals beside it on a computer. None on a phone, the Deals page has them
   await p.waitForFunction(() => document.querySelector(innerWidth < 1000 ? "#rows tr[data-item]" : ".fd"), null, { timeout: 30000 }).catch(() => {});
-  const list = await p.evaluate((phone) => { const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }, whole = (e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflow === "visible";
+  // The pictures wait for the item list, which can be slow here: 10 s at most. A new scan draws the list again with
+  // new pictures, so the look that finds every picture is the one that counts (looking a second time could fall
+  // right after such a draw: 4 of 5 there on Dec 27 2026). If none does in that time, the last look says what was missing
+  const look = (phone) => { const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }, whole = (e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflow === "visible";
     const rs = [...document.querySelectorAll("#rows tr[data-item]")].filter(vis), ds = [...document.querySelectorAll(".fd")].filter(vis), sb = document.querySelector(".hsearch .search").getBoundingClientRect();
     return { rows: rs.length, icons: rs.filter((r) => { const im = r.querySelector(".itc img"); return im && im.complete && im.naturalWidth; }).length, priced: rs.filter((r) => /\d/.test(r.cells[1].innerText)).length, cut: rs.map((r) => r.querySelector(".nm b")).filter((e) => !whole(e)).map((e) => e.textContent),
-      searchFirst: sb.top < rs[0].getBoundingClientRect().top && sb.height >= 44, deals: ds.length, dealsWhole: ds.every((d) => d.dataset.item && /\d/.test(d.innerText) && /under/.test(d.innerText)), sideways: document.documentElement.scrollWidth > innerWidth + 1, first: rs.slice(0, 5).map((r) => r.dataset.item), dl: ds.map((d) => d.dataset.item) }; }, PHONE);
+      searchFirst: !!rs[0] && sb.top < rs[0].getBoundingClientRect().top && sb.height >= 44, deals: ds.length, dealsWhole: ds.every((d) => d.dataset.item && /\d/.test(d.innerText) && /under/.test(d.innerText)), sideways: document.documentElement.scrollWidth > innerWidth + 1, first: rs.slice(0, 5).map((r) => r.dataset.item), dl: ds.map((d) => d.dataset.item) }; };
+  const seen = await p.waitForFunction("(a) => { const l = (" + look + ")(a); return l.rows && l.icons === l.rows && l.priced === l.rows && l; }", PHONE, { timeout: 10000 }).then((h) => h.jsonValue()).catch(() => null);
+  const list = seen || await p.evaluate(look, PHONE);
   ok("the search box comes before the prices", list.searchFirst, JSON.stringify(list));
-  ok("prices are on the first screen, each with its picture", list.rows >= (PHONE ? 4 : 8) && list.icons === list.rows && list.priced === list.rows, list.rows + " rows, " + list.icons + " pictures, " + list.priced + " prices");
+  ok("prices are on the first screen, each with its picture", list.rows >= (PHONE ? 4 : 8) && list.icons === list.rows && list.priced === list.rows, list.rows + " rows, " + list.icons + " pictures, " + list.priced + " prices; asked for: " + JSON.stringify(pics));
   ok("no item name is cut off and nothing scrolls sideways", !list.cut.length && !list.sideways, list.cut.join(", "));
   ok(PHONE ? "a phone's front page has no deals on it" : "best deals are beside the list", PHONE ? list.deals === 0 : list.deals >= 3, list.deals + " deals"); ok("every deal names its item, price and how far under typical", list.dealsWhole);
   // 2. The most traded items lead, and a row or a deal opens its own item
