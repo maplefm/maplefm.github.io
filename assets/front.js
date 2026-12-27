@@ -245,7 +245,9 @@
   // The same when only the quick first prices came and nothing newer after ten seconds. How old they are is said only by
   // the server's clock: this device's own can be wrong
   function old() {
-    var o = $("oldline"), b = $("livepill"), t = +b.dataset.last || 0, d = D(), now = F.now(), at = d && d.preview ? Math.min(d.at, d.kpi && +d.kpi.scan || d.at) : 0, stuck = !t && at && gaveUp && (!now || now - at >= 30 * 6e4), late = (t || stuck) && d && d.list.length;
+    // The quick first prices are made every few minutes, so after a break their newest scan can be an hour old while new ones are in
+    // already: the line waits for the whole board, or for the ten seconds after which the page stops counting on it
+    var o = $("oldline"), b = $("livepill"), d = D(), t = d && d.preview && !gaveUp ? 0 : +b.dataset.last || 0, now = F.now(), at = d && d.preview ? Math.min(d.at, d.kpi && +d.kpi.scan || d.at) : 0, stuck = !t && at && gaveUp && (!now || now - at >= 30 * 6e4), late = (t || stuck) && d && d.list.length;
     // "Loading" with an age is an old scan being asked about again (the whole board just came, or the page is back). A line that already
     // says so stays, its age moving on: gone and back a moment later, it pushed the whole page up and down
     if (!late && d && d.list.length && !o.hidden && b.dataset.say === "Loading" && b.dataset.age && /[23]$/.test(oldWhy) && oldWhy.slice(0, -1) === F.world()) { o.textContent = "Prices may be out of date. " + b.dataset.age; return; }

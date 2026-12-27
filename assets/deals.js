@@ -262,7 +262,7 @@
       var k = face(V, w), tr = kept && kept[w.r.id]; if (tr && tr.face === k) { clock(tr, w); delete kept[w.r.id]; } else { tr = row(V, w); tr.face = k; } out.push(tr); if (V.exp === w.r.id) out.push(detail(V, w)); }
     V.drawn = to; V.next.hidden = to >= V.todo.length; return out;
   }
-  function more(V) { var fr = document.createDocumentFragment(); nodes(V, V.drawn, Math.min(V.todo.length, V.drawn + PAGE)).forEach(function (e) { fr.appendChild(e); }); V.tb.appendChild(fr); }
+  function more(V) { var fr = document.createDocumentFragment(), L = nodes(V, V.drawn, Math.min(V.todo.length, V.drawn + PAGE)); L.forEach(function (e) { fr.appendChild(e); }); V.tb.appendChild(fr); names(V, L); }
   // rows that still say the same stay where they are, so a refresh far down a long list doesn't stall the page
   function place(V, n) {
     var tb = V.tb, kept = {}, L, cur; [].forEach.call(tb.children, function (e) { if (e.dataset.id) kept[e.dataset.id] = e; });
@@ -271,9 +271,14 @@
     L.forEach(function (e) { e.stay = false; if (e === cur) cur = cur.nextSibling; else tb.insertBefore(e, cur); }); names(V);
   }
   // a seller's name is never broken in two, nor run into "Seen", while there is room for it: on a narrow phone it then stands above "Seen", both beside the place
-  function names(V) {
-    var R = [].filter.call(V.tb.children, function (e) { var s = e.dataset.id && e.querySelector(".dl-s:not(.dl-s0)"); if (s) e.classList.remove("dl-lg"); return s && s.textContent.length > 7; }), two = function (e) { var s = e.querySelector(".dl-s"); return s.offsetHeight > parseFloat(getComputedStyle(s).fontSize) * 1.7; };
-    V.late = !V.host.clientWidth; if (V.late || !/dl-w1/.test(V.lay) || /dl-mid|dl-w0/.test(V.lay)) return;
+  // Beside a long price ("136.4K each") "under" and "before fees" go to a second line: one used to lie on the other
+  function names(V, L) {   // L: the rows just added, or all of them
+    L = L || V.tb.children;
+    [].forEach.call(L, function (e) { e.classList.remove("dl-tw"); });
+    var R = [].filter.call(L, function (e) { var s = e.dataset.id && e.querySelector(".dl-s:not(.dl-s0)"); if (s) e.classList.remove("dl-lg"); return s && s.textContent.length > 7; }), two = function (e) { var s = e.querySelector(".dl-s"); return s.offsetHeight > parseFloat(getComputedStyle(s).fontSize) * 1.7; };
+    V.late = !V.host.clientWidth; if (V.late || !/dl-w[12]/.test(V.lay)) return;
+    [].filter.call(L, function (e) { var o = e.dataset.id && e.querySelector(".c-off"); return o && o.scrollWidth > o.clientWidth && e.querySelector(".c-ret").offsetWidth; }).forEach(function (e) { e.classList.add("dl-tw"); });
+    if (!/dl-w1/.test(V.lay) || /dl-mid|dl-w0/.test(V.lay)) return;
     R = R.filter(function (e) { var t = e.querySelector(".dl-st"); return two(e) || t && e.querySelector(".dl-s").getBoundingClientRect().right > t.getBoundingClientRect().left - 4; }); R.forEach(function (e) { e.classList.add("dl-lg"); }); R.filter(two).forEach(function (e) { e.classList.remove("dl-lg"); });
   }
   // older and sold deals, shown or hidden. From the end of the list the keyboard goes on to the first of them, where the button stood
