@@ -68,6 +68,16 @@ export function oneAccount(records, id) {
 const LISTS = new Set(["settings:", "quests:", "build:", "alerts:", "settings", "settings_old"]), kindOf = (r) => (r.k != null ? r.k.slice(0, r.k.indexOf(":") + 1) : r.t);
 export function savedLists(mine) { const lists = [], rest = new Map(); for (const r of mine) { const k = kindOf(r); if (LISTS.has(k)) lists.push(r); else rest.set(k, [...(rest.get(k) || []), r]); } return { lists, rest }; }
 
+// The trades and the sell list a player keeps are lists too, so going back to a copy also takes back what was written in
+// them since. How many entries of now (added or changed, in either store) the copy doesn't have: the restore asks first.
+const NOTED = ["fm-trades", "fm-sell"], tidy = (x) => (Array.isArray(x) ? x.map(tidy) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, tidy(x[k])])) : x);
+function noted(records) {
+  const out = new Set(), read = (x) => { try { return typeof x === "string" ? JSON.parse(x) : x; } catch { return null; } };
+  for (const r of records) { const k = kindOf(r); if (k !== "settings:" && k !== "settings") continue; const b = read(r.k != null ? r.v : r.row && r.row.body), s = r.k != null ? b && b.settings : b; if (s && typeof s === "object") for (const n of NOTED) { const l = read(s[n]); if (Array.isArray(l)) for (const e of l) out.add(n + JSON.stringify(tidy(e))); } }
+  return out;
+}
+export function newer(lists, now) { const was = noted(lists); return [...noted(now)].filter((x) => !was.has(x)).length; }
+
 const ident = (s) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(s) ? '"' + s + '"' : bad("record_damaged"));
 // What writing this record would replace, in the copy's own form. A database row is replaced when it shares any unique key.
 async function current(r, target, keys) {
@@ -94,10 +104,11 @@ async function current(r, target, keys) {
 // Compares a copy with a target and, with apply, writes what is missing or different. target = { ACCOUNTS, INBOX_DB }.
 // fresh: a time. Saved settings go back with that save time, so every device takes them as the newest instead of
 // putting its own older copy over them.
+// show(records): called with everything that would be written over, before anything is, also without apply. It may throw.
 // keep(records): called once, before the first write, with everything that would be written over (a player may have saved
 // since the copy). It must store them or throw. Without it nothing is written over. A record that changes again after
 // that is left alone and counted as moved, one a store refuses is counted as failed.
-export async function putBack(records, target, { apply = false, now = Math.floor(Date.now() / 1000), fresh = 0, keep = null } = {}) {
+export async function putBack(records, target, { apply = false, now = Math.floor(Date.now() / 1000), fresh = 0, keep = null, show = null } = {}) {
   const rep = { looked: 0, same: 0, wrote: 0, would: 0, over: 0, moved: 0, lapsed: 0, failed: 0 }, db = target.INBOX_DB, make = [], todo = [], keys = new Map(), count = {};
   const have = new Set((await db.prepare("SELECT name FROM sqlite_master").all()).results.map((x) => x.name));
   for (const r of records.filter((x) => x.sql).sort((a, b) => /^CREATE (UNIQUE )?INDEX/i.test(a.sql) - /^CREATE (UNIQUE )?INDEX/i.test(b.sql))) {
@@ -123,7 +134,7 @@ export async function putBack(records, target, { apply = false, now = Math.floor
     }
   }
   const over = [...new Map(todo.flatMap((x) => x.old).map((x) => [JSON.stringify(x), x])).values()];
-  rep.would = make.length + todo.length; rep.over = over.length; if (!apply) return rep;
+  rep.would = make.length + todo.length; rep.over = over.length; if (show) await show(over); if (!apply) return rep;
   if (over.length) { if (!keep) bad("nothing_kept"); await keep(over); }
   for (const q of make) { await db.prepare(q).run(); rep.wrote++; }
   for (const { r, old } of todo) {

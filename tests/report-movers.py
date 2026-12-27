@@ -79,7 +79,7 @@ ft = tempfile.mkdtemp(); os.makedirs(os.path.join(ft, "tools")); os.makedirs(os.
 src = open(os.path.join(ROOT, "tools", "report.py"), encoding="utf-8").read()
 ok("5a. the rule is there to take out", 'MOVER_SKIP = {"Weapon", "Armor"}' in src)
 open(os.path.join(ft, "tools", "report.py"), "w").write(src.replace('MOVER_SKIP = {"Weapon", "Armor"}', "MOVER_SKIP = set()"))
-shutil.copy(os.path.join(ROOT, "tools", "hold.py"), os.path.join(ft, "tools"))
+shutil.copy(os.path.join(ROOT, "tools", "hold.py"), os.path.join(ft, "tools")); shutil.copy(os.path.join(ROOT, "tools", "streamworld.py"), os.path.join(ft, "tools"))
 shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(ft, "worker", "src"))
 p2, rep2 = run(os.path.join(ft, "tools"))
 ok("5b. without the rule the armor is named (the check can fail)", p2.returncode == 0 and ARMOR in named(rep2.get("gainers")), (p2.stderr or "")[-200:] or named(rep2.get("gainers")))

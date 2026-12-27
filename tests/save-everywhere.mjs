@@ -8,6 +8,7 @@
 import { createRequire } from "module"; import { fileURLToPath } from "url"; import fs from "fs"; import path from "path";
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), SITE = process.env.PAGE_ROOT || HERE;
 const pw = createRequire(import.meta.url)("playwright"), engine = process.env.ENGINE || "chromium";
+const [PW, PH] = (process.env.SIZE || "390x844").split("x").map(Number);   // SIZE=594x368: a phone held sideways, with the menu at its side
 let fails = 0, id = "", phone = false; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + id + (phone ? " (phone)" : "") + ": " + n + (c ? "" : " | " + JSON.stringify(x))); if (!c) fails++; };
 const TYPE = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".png": "image/png", ".json": "application/json", ".webp": "image/webp" };
 const b = await pw[engine].launch(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,7 +18,7 @@ const HEAD = { "content-type": "application/json", "access-control-allow-origin"
 // connection, "down" an error page, "hang" no answer at all, "deaf" the save arrives but its answer is lost, "out" signed out.
 // "blind": as "deaf", and after it nothing can be read either. The made-up server refuses a repeat the way the real one does.
 async function open(st, url) {
-  const c = await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 }, hasTouch: phone, isMobile: phone && engine !== "firefox" }), p = await c.newPage();
+  const c = await b.newContext({ viewport: phone ? { width: PW, height: PH } : { width: 1280, height: 900 }, hasTouch: phone, isMobile: phone && engine !== "firefox" }), p = await c.newPage();
   p.setDefaultTimeout(6000); await p.clock.install();
   await c.route(/.*/, (r) => r.abort());
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });

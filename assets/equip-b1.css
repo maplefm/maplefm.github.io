@@ -129,3 +129,10 @@
 :root[data-theme="dark"] .b2-seg button.on, :root[data-theme="dark"] .b2-done, :root[data-theme="dark"] .b2-fbtn b { color: #160c2e !important; }
 
 .b2-ign { font-weight: 600; }
+
+/* the board's report button at the end of each listing (Dec 22 2026) */
+.b2-shop:has(> .b2-rep) { grid-template-columns: 76px minmax(0, 1fr) auto auto; } .b2-phone .b2-shop:has(> .b2-rep) { grid-template-columns: 58px minmax(0, 1fr) auto auto; }
+/* fingers: 44 px to hit, whatever the control looks like */
+@media (pointer: coarse) {
+  .b2-seg button, .b2-fbtn, .b2-more { position: relative; } .b2-seg button::after, .b2-fbtn::after, .b2-more::after { content: ""; position: absolute; inset: -6px 0; }
+}

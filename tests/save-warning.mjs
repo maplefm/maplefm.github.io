@@ -88,7 +88,7 @@ const CASES = {
     const W0 = { t: 1760000000000, under: 250000 }, S0 = { i: C, q: 2, p: 90000 }; const s0 = await post("/me/alerts", { alerts: [{ item: A, stats: [{ k: "ATT", min: 8 }], on: true }], was: [] }), s1 = await post("/me/settings", { settings: { "fm-watch": J({ [C]: W0 }), "fm-sell": J([S0]) } });
     if (s0.status !== 200 || s1.status !== 200) return ok("lists and an alert to start with", false, [s0.status, s1.status]); const old = (await mine())[0];
     const c = await browser(rig, st), p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "load" }); await ready(p); await p.evaluate((n) => document.querySelector(`#rows tr[data-item="${n}"] td:nth-child(2)`).click(), A).catch(() => p.evaluate((n) => { location.hash = "#item=" + encodeURIComponent(n); }, A)); await p.waitForSelector("#ip .panelbtns .pbtn"); await wait(900);
-    const btn = (t) => p.locator("#ip .panelbtns .pbtn", { hasText: t }).first();
+    const btn = (t) => t === "Watch" ? p.locator("#side .cstar") : p.locator("#ip .panelbtns .pbtn", { hasText: t }).first();   // Watch stands at the top of the window
     await btn("Stat alert").click(); await p.locator("#alertdlg .arow").waitFor({ timeout: 6000 }).catch(() => {}); ok("Stat alert lists the alert this item already has", (await p.locator("#alertdlg .arow").count()) === 1 && /8\+ Attack/.test(await p.locator("#alertdlg .arow").first().textContent()), await p.locator("#alertdlg").textContent());
     await p.locator("#alertdlg .astat input").first().fill("11"); await p.locator("#alertdlg button", { hasText: "Save alert" }).click(); await p.waitForFunction(() => document.querySelectorAll("#alertdlg .arow").length === 2, null, { timeout: 6000 }).catch(() => {}); let al = await mine();
     ok("a second one is saved, the first is as it was", al.length === 2 && J(al.find((a) => a.id === old.id)) === J(old) && al.some((a) => a.item === A && a.stats[0].min === 11 && a.on), al); await p.keyboard.press("Escape"); await wait(200);
@@ -215,8 +215,8 @@ const CASES = {
   async copy() {
     const { st, p } = await start(); await p.evaluate((n) => { const t = Date.UTC(2026, 11, 1); localStorage.setItem("fm-sell", JSON.stringify([{ i: n[2], q: 7, t }])); localStorage.setItem("fm-watch", JSON.stringify({ [n[1]]: { t, under: 1234567, underT: "1,234,567" }, [n[2]]: { t } })); }, [A, B, C]); await p.reload(); await ready(p); await wait(1500);
     st.mode = "big"; await trade(p, B); await until(p, /no room/); const [d] = await Promise.all([p.waitForEvent("download"), press(p, "Download a copy")]), f = fs.readFileSync(await d.path(), "utf8"), day = "2026-12-01T00:00:00.000Z";
-    const rows = f.split("\n"), want = ["to sell," + day + "," + C + ",,7,", "watchlist," + day + "," + B + ",,,1234567", "watchlist," + day + "," + C + ",,,"];
-    ok("the copy holds both trades with what was paid, the sell list, and the alert price", rows.length === 6 && [A, B].every((n) => rows.some((r) => r.startsWith("trades,") && r.endsWith("," + n + ",buy,1,1000000"))) && want.every((r) => rows.includes(r)), f);
+    const rows = f.split("\n"), want = ["to sell," + day + "," + C + ",,7,,", "watchlist," + day + "," + B + ",,,1234567,", "watchlist," + day + "," + C + ",,,,"];   // the last column is the world: only a trade, or an alert set in one, has it
+    ok("the copy holds both trades with what was paid and their world, the sell list, and the alert price", rows.length === 6 && [A, B].every((n) => rows.some((r) => r.startsWith("trades,") && r.endsWith("," + n + ",buy,1,1000000,Windia"))) && want.every((r) => rows.includes(r)), f);
   },
   // two tabs of one browser: when one of them gets it saved, the other stops warning
   async tabs() {

@@ -12,10 +12,12 @@ const say = (good, text) => { console.log((good ? "ok   " : "FAIL ") + text); if
   const site = await S.start();
   for (const view of ["phone", "desktop"]) {
     const ctx = await site.context(view), page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    // the pointer can rest on an item after a menu click, and the site then asks for that item's card early: not what is tested here
+    await ctx.route(/api\.maplefm\.gg\/data\/card\?/, (r) => r.fulfill({ status: 404, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" }));
     const go = async (path) => { await page.goto("about:blank"); await page.goto("https://maplefm.gg" + path, { waitUntil: "load", timeout: 60000 }); await page.waitForTimeout(1200); };
     const part = async (name, f) => { try { await f(); } catch (e) { say(false, name + " (" + view + "): " + e.message.split("\n")[0]); } };
     await part("All item prices", async () => {
-      await go("/"); await page.click("#menubtn"); await page.click("#m-items"); await page.waitForTimeout(1500);
+      await go("/"); if (await page.locator("#menubtn").isVisible()) { await page.click("#menubtn"); await page.click("#m-items"); } else { await page.click('.nb [data-nb="more"]'); await page.locator('a[href="/items/"]:visible, #m-items:visible').first().click(); } await page.waitForTimeout(1500);
       say(new URL(page.url()).pathname === "/items/", "All item prices opens the list (" + view + ")");
     });
     for (const [name, path, button, box] of [["Look up", "/shop.html", "#go", "q"], ["Add it", "/quests.html", "#addb", "addn"]]) await part(name, async () => {
