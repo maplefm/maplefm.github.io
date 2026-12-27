@@ -19,6 +19,8 @@
 //          top of the page and a press at that moment was lost.
 //   On a phone zoomed past 160% both world buttons were blank (one rule took their names, another their pictures), the search
 //          box had no glass, and the popular items stood in cards 180 px tall.
+//   A double tap on the × of a saved trade, a watched item, an item to sell or a price move, or on a stat alert's Delete,
+//          removed the next one too, or another alert's after a save that failed. On a slow iPhone the second tap comes late, after the list is drawn again.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/small-fixes.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -314,6 +316,58 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok("the quest route names a share picture", imgs.length > 0, "none");
       for (const f of imgs) ok("share picture " + f + " exists", fs.existsSync(path.join(ROOT, f)), f);
     }
+    // a double tap on the × of a saved row takes one row, a later press takes the next
+    { const names = ["Steely Throwing Knives", "Power Elixir", "Work Gloves", "Elixir"];
+      for (const view of ["phone", "desktop"]) for (const [what, tab, rows, key] of [["trades", "tab-pos", "#trade-rows", "fm-trades"], ["watchlist", "tab-pos", "#watch-rows", "fm-watch"], ["sell list", "tab-sell", "#sell-rows", "fm-sell"]]) {
+        const c = await context(view), p = await c.newPage();
+        await p.addInitScript((n) => { if (sessionStorage.seeded) return; sessionStorage.seeded = 1; const t = Date.now(), w = {}; n.forEach((i, k) => { w[i] = { p: 100, t: t - k * 1000 }; });
+          localStorage.setItem("fm-trades", JSON.stringify(n.map((i, k) => ({ id: "t" + k, i, side: "buy", q: 1, p: 1000, t: t - k * 1000 })))); localStorage.setItem("fm-watch", JSON.stringify(w)); localStorage.setItem("fm-sell", JSON.stringify(n.map((i, k) => ({ i, q: 1, t: t - k * 1000 })))); }, names);
+        await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview, null, { timeout: 60000 }); await p.evaluate((t) => document.getElementById(t).click(), tab); await p.waitForTimeout(600);
+        // the presses land on whatever stands there, like a finger: the second finds the row that moved up
+        const press = () => p.evaluate((r) => document.querySelectorAll(r + " .rm")[1].click(), rows), left = () => p.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k))).length, key);
+        const n0 = await left(); await press(); await p.waitForTimeout(80); await press(); await p.waitForTimeout(200); const n1 = await left(); await p.waitForTimeout(400); await press(); await p.waitForTimeout(200); const n2 = await left();
+        ok(view + ": a double tap on the × in the " + what + " removes one", n0 === 4 && n1 === 3, [n0, n1]); ok(view + ": a later press removes the next (" + what + ")", n2 === 2, n2);
+        // a slow phone: drawing the list takes 0.5 s and the second tap is handed on after it, with the time of the handing on
+        await p.waitForTimeout(500); const n3 = await p.evaluate(([r, k]) => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (a, b) { set.call(this, a, b); if (a === k) for (const e = performance.now() + 500; performance.now() < e;); };
+          const at = () => document.querySelectorAll(r + " .rm")[0]; at().click(); at() && at().click(); Storage.prototype.setItem = set; return Object.keys(JSON.parse(localStorage.getItem(k))).length; }, [rows, key]);
+        ok(view + ": a slow phone's second tap removes nothing more (" + what + ")", n3 === 1, n3);
+        await c.close(); }
+      // the same on a watchlist price move, and on a stat alert's Delete (signed in, made-up account, the server's answer takes 0.15 s)
+      for (const view of ["phone", "desktop"]) {
+        const c = await context(view), p = await c.newPage(); let slow = 150, down = false; const sent = []; let alerts = names.concat(names, names, names, names, names).map((i, k) => ({ id: "aaaaaa" + (10 + k), item: "Work Gloves", stats: [{ k: "ATT", min: k + 1 }], on: true }));
+        const say = (r, o) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true", "access-control-allow-headers": "content-type" }, body: JSON.stringify(o) });
+        await c.route(/api\.maplefm\.gg\/me(\?|$)/, (r) => say(r, { signedIn: true, account: { id: "1", name: "Made Up" }, data: {} }));
+        await c.route(/api\.maplefm\.gg\/me\/alerts/, async (r) => { if (r.request().method() === "POST") { const l = JSON.parse(r.request().postData()).alerts; if (down) { sent.push(alerts.filter((a) => !l.some((b) => b.id === a.id && b.on)).map((a) => a.id).join()); return r.abort(); } alerts = l; await new Promise((z) => setTimeout(z, slow)); } else if (down === "all") return r.abort(); return say(r, { allowed: true, max: 25, alerts }); });
+        const ready = () => p.waitForFunction(() => window.fmD && fmD() && !fmD().preview, null, { timeout: 60000 });
+        await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await ready();
+        await p.evaluate(() => { const w = {}; Object.values(fmD().byName).filter((i) => i.mv && i.mv[0] != null && Math.abs(i.mv[0]) >= 0.05).slice(0, 4).forEach((i, k) => { w[i.item] = { p: 100, t: Date.now() - k * 1000 }; }); localStorage.setItem("fm-watch", JSON.stringify(w)); localStorage.setItem("fm-watch-th", "3"); });
+        await p.reload({ waitUntil: "domcontentloaded" }); await ready(); await p.waitForTimeout(800);
+        const moves = () => p.evaluate(() => document.querySelectorAll("#walert-list .wx").length), wx = () => p.evaluate(() => document.querySelectorAll("#walert-list .wx")[1].click());
+        const m0 = await moves(); await wx(); await p.waitForTimeout(80); await wx(); await p.waitForTimeout(100); const m1 = await moves(); await p.waitForTimeout(500); await wx(); const m2 = await moves();
+        ok(view + ": a double tap on a price move's × clears one, a later press the next", m0 === 4 && m1 === 3 && m2 === 2, [m0, m1, m2]);
+        await p.evaluate(() => document.getElementById("walerts").click()); await p.waitForSelector("#alertdlg .arow", { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
+        const del = () => p.evaluate(() => { const r = document.querySelectorAll("#alertdlg .arow")[1]; if (r) r.querySelectorAll("button")[1].click(); });
+        await del(); await p.waitForTimeout(280); await del(); await p.waitForTimeout(700); const a1 = alerts.length; await del(); await p.waitForTimeout(400);
+        ok(view + ": a double tap on a stat alert's Delete removes one, a later press the next", a1 === 23 && alerts.length === 22, [a1, alerts.length]);
+        // the answer takes 0.3 s and the second tap comes 0.5 s after the first, just after the list is drawn again
+        slow = 300; await p.waitForTimeout(500); await del(); await p.waitForTimeout(500); await del(); await p.waitForTimeout(800); ok(view + ": the same with a slower answer", alerts.length === 21, alerts.length);
+        // a save that fails puts a line above the list and moves it: the same spot pressed again never reaches another alert
+        if (view === "desktop") for (const [how, word] of [["all", "Delete"], ["save", "Pause"]]) {
+          down = false; await p.evaluate(() => { document.querySelector("#alertdlg .nx").click(); document.getElementById("walerts").click(); }); await p.waitForTimeout(600); down = how; sent.length = 0;
+          const row = p.locator("#alertdlg .arow").nth(19), b = row.locator("button", { hasText: word }); await b.scrollIntoViewIfNeeded(); await p.waitForTimeout(100); const x = await b.boundingBox(), hit = () => p.mouse.click(x.x + x.width / 2, x.y + x.height / 2);
+          await hit(); await p.waitForSelector("#alertdlg .aerr"); await p.waitForTimeout(700);
+          // letters differ from browser to browser: the list is moved the last few pixels, so that another alert's button does lie there
+          const nudge = () => p.evaluate(([y, w]) => { const o = [...document.querySelectorAll("#alertdlg .arow")].filter((r, k) => k !== 19).map((r) => [...r.querySelectorAll("button")].find((b) => b.textContent === w)).map((b) => { const q = b.getBoundingClientRect(); return [q.top + q.height / 2 - y, b]; }).filter((v) => v[0] >= 0).sort((m, n) => m[0] - n[0])[0];
+            let e = o[1]; while (e && !(e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; if (e) e.scrollTop += o[0]; }, [x.y + x.height / 2, word]); await nudge();
+          const at = () => p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y), r = e && e.closest(".arow"); return e.tagName === "BUTTON" && r ? [...r.parentNode.querySelectorAll(".arow")].indexOf(r) : -1; }, [x.x + x.width / 2, x.y + x.height / 2]); const under = await at(); await hit(); await p.waitForTimeout(400);
+          ok("a failed " + word + " (" + how + "): another alert's button lies there now, and pressing there again changes nothing", under >= 0 && under !== 19 && sent.length === 1 && sent[0] === alerts[19].id, [under, sent]);
+          await b.evaluate((e) => e.scrollIntoView({ block: "end" })); const far = Math.abs((await b.boundingBox()).y - x.y); await b.click(); await p.waitForTimeout(400); ok("a failed " + word + " (" + how + "): its own button tries again", sent.length === 2 && sent[1] === alerts[19].id, sent);
+          // that failed too, at the button's new place: the first spot stays safe as well
+          await p.waitForTimeout(300); await nudge(); const now = await at(); await hit(); await p.waitForTimeout(400); ok("a failed " + word + " (" + how + "): failed twice, and the first spot still changes no other alert", far > 60 && now >= 0 && now !== 19 && sent.length === 2, [far, now, sent]);
+          // its own button counts beside that spot too: only another alert's button is held there
+          const near = await p.evaluate(([y, w]) => { const b = [...document.querySelectorAll("#alertdlg .arow")[19].querySelectorAll("button")].find((b) => b.textContent === w), q = () => { const r = b.getBoundingClientRect(); return r.top + r.height / 2; }; let e = b; while (e && !(e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement; if (e) e.scrollTop += q() - y - 12; return Math.abs(q() - y); }, [x.y + x.height / 2, word]);
+          await b.click(); await p.waitForTimeout(400); ok("a failed " + word + " (" + how + "): its own button, close to that spot, still counts", near < 30 && sent.length === 3 && sent[2] === alerts[19].id, [near, sent]); }
+        await c.close(); } }
   } finally { await browser.close(); }
   console.log(log.join("\n")); const bad = log.filter((l) => l.startsWith("FAIL")).length;
   console.log(bad ? bad + " FAILED" : "all ok"); process.exit(bad ? 1 : 0);
