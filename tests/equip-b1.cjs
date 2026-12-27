@@ -12,7 +12,8 @@ async function page(view, item, q, prep) {
   const ctx = await site.context(view); if (prep) await prep(ctx);
   const p = await ctx.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
   await p.goto("https://maplefm.gg/" + (q || "") + "#item=" + encodeURIComponent(item), { waitUntil: "load", timeout: 60000 });
-  await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip > .eqb1 .b2, #ip > .ih"); }, null, { timeout: 90000 });
+  // the card and its style sheet: read before the styles are in, "ATT 36 (+2)" is "ATT 36(+2)"
+  await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && (document.querySelector("#ip > .ih") || document.querySelector("#ip > .eqb1 .b2") && document.getElementById("eqb1css").sheet); }, null, { timeout: 90000 });
   await p.waitForTimeout(800);
   return p;
 }

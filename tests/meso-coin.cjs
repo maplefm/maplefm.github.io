@@ -8,6 +8,7 @@
 const path = require("path"), S = require("./qa/site.cjs"), R = path.join(__dirname, "..");
 const ER = require(path.join(R, "assets/equip-roll.js")), LIST = require(path.join(R, "data/equip-rolls.public.json")).items;
 const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note !== undefined && note !== "" ? " | " + note : ""));
+const INTER = "data:font/woff2;base64," + require("fs").readFileSync(require("path").join(__dirname, "..", "assets", "fonts", "inter-1.woff2")).toString("base64");
 const HAT = "Dark Guiltian", SIZES = [["narrow", 320, 640], ["phone", 382, 618], ["sideways", 594, 406], ["open", 669, 867], ["open sideways", 951, 585], ["computer", 1440, 900]];
 (async () => {
   const bad = { mdef: [], wdef: [], none: [], lost: [] };
@@ -23,9 +24,13 @@ const HAT = "Dark Guiltian", SIZES = [["narrow", 320, 640], ["phone", 382, 618],
   const site = await S.start();
   await Promise.all(SIZES.map(async ([tag, w, h]) => {
     const ctx = await site.context(w > 1000 ? "desktop" : "phone"), p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message)); await p.setViewportSize({ width: w, height: h });
+    // the card in the site's own Inter: a test machine without it takes wider letters than any phone or computer has, and nothing measured is true
+    await p.addInitScript((src) => { document.addEventListener("DOMContentLoaded", () => { const e = document.createElement("style"); e.textContent = ["Inter", "Outfit"].map((f) => "@font-face{font-family:" + f + ";font-weight:400 800;font-display:block;src:url(" + src + ") format('woff2')}").join(""); document.head.appendChild(e); }); }, INTER);
     await p.goto("https://maplefm.gg/#item=" + encodeURIComponent(HAT), { waitUntil: "load", timeout: 60000 });
-    await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip > .eqb1 .b2-tr[data-row]"); }, null, { timeout: 90000 });
+    await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip > .eqb1 .b2-tr[data-row]") && (document.getElementById("eqb1css") || {}).sheet; }, null, { timeout: 90000 });
     await p.waitForTimeout(800);
+    const own = await p.evaluate(async () => { await Promise.all(["400", "700", "800"].flatMap((g) => ["Inter", "Outfit"].map((f) => document.fonts.load(g + " 16px " + f)))); return [...document.fonts].filter((f) => /Inter|Outfit/.test(f.family) && f.status === "loaded").length; });
+    ok(tag + ": measured in the site's own letters", own >= 2, own);
     const r = await p.evaluate(() => {
       const c = document.querySelector("#ip > .eqb1"), t = (e) => e.innerText.replace(/\s+/g, " ").trim(), over = [];
       const coin = (e) => { const s = getComputedStyle(e, "::after"); return /meso/.test(s.backgroundImage) && parseFloat(s.width) > 5 && /mesos/.test(s.content); };
