@@ -1350,6 +1350,10 @@ footer.clubfoot { padding-bottom: 96px; }
 body.bigcard .hsph, body.sheet .hsph { display: block; }
 .ipwrap > .ip { min-width: 0; }
 .bchartw svg { width: 100%; height: auto; display: block; }
+/* the card's and the search's place, set by the script on those two boxes alone: not handed down, or every element inside
+   the card is worked out again each time it opens */
+@property --cardtop { syntax: "*"; inherits: false; }
+@property --srchtop { syntax: "*"; inherits: false; }
 @media (min-width: 1181px) {
   /* the board always takes the full width; the card is a framed layer above it with board showing on every side */
   .main { grid-template-columns: minmax(0, 1fr); }

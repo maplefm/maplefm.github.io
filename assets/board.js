@@ -5393,6 +5393,7 @@ function holdNote(seen, post, bits, t, open, rec) {
 
   // ---------- item panel
   var PICK_COPY = false;
+  var DOTSLATER = false;   // true only while a tap draws the item: the price chart's dots then come right after the card
   function pick(name, nav) {
     if (CARD && name !== CARD) { cardSay({ open: name }); return; }
     $("asked").hidden = true; $("asked").textContent = "";
@@ -5401,10 +5402,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     var was = cardOpen(), h = "#item=" + encodeURIComponent(name) + (state.tab === "deals" ? "&deals" : "");
     // the roll typed with the item ("wg 4 att") can be cleared by a board refresh between typing and opening: read it
     // again from the search box when that search still names this item
+    // (a roll always has a number or one of the words for a clean copy: without them the whole item list isn't searched
+    // a second time inside the tap)
     var fromCopy = PICK_COPY; PICK_COPY = false;   // a copy picked in the stat search sets its own grade
     delete LADHEAD[name];
     if (fromCopy) QROLL = null;
-    else if (!QROLL && $("q") && $("q").value) { searchItems.inner = true; try { var rq0 = searchItems($("q").value, 1); if (!rq0.length || rq0[0].n !== name) QROLL = null; } finally { searchItems.inner = false; } }
+    else if (!QROLL && $("q") && /\d|clean|unscrolled|stock/i.test($("q").value)) { searchItems.inner = true; try { var rq0 = searchItems($("q").value, 1); if (!rq0.length || rq0[0].n !== name) QROLL = null; } finally { searchItems.inner = false; } }
     PENDROLL = QROLL && Date.now() - QROLL.at < 60000 ? { n: name, k: QROLL.k, v: QROLL.v } : null; QROLL = null;   // a slow phone can take a while between typing and the card
     if (PENDROLL) window.__ladroll = { n: PENDROLL.n, k: PENDROLL.k, v: PENDROLL.v, at: Date.now() };   // the price ladder's own copy, kept until its card shows
     if (PENDROLL) STATOPEN = name;
@@ -5418,8 +5421,21 @@ function holdNote(seen, post, bits, t, open, rec) {
     } catch (e) {}
     document.querySelectorAll("tbody tr.sel").forEach(function (r) { r.classList.remove("sel"); });
     document.querySelectorAll('tbody tr[data-item="' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]').forEach(function (r) { r.classList.add("sel"); });
-    renderItem(); ev("#open:" + name);
-    showCard(); $("side").scrollTop = 0;   // once it shows: a closed window ignores this and opens where the last item was left
+    // Opening the card, in an order that lays the page out once: read what the page has to be put back to, draw the item,
+    // turn the page into the card, and only then ask for sizes. Asking for the scroll place between the drawing and the
+    // turning laid the whole item out twice, first under the board, where nobody sees it (a third of the wait on a phone).
+    // The window's width counts as asking for a size too, so it is read first and handed on.
+    var w = window.innerWidth;
+    if (!was) keepBoard();
+    DOTSLATER = !nav; try { renderItem(w); } finally { DOTSLATER = false; }
+    ev("#open:" + name);
+    showCard(w);
+  }
+  // where the board stood and what was typed there, for when the card closes; the spacer keeps the page behind from
+  // moving while the search is at the top
+  function keepBoard() {
+    var hs = $("hsearch"), ph = $("hsph");
+    CARD_Y = window.scrollY; CARD_Q = $("q").value; if (hs && ph) ph.style.height = hs.offsetHeight + "px";
   }
   // The item card opens over the board: a big framed card on a wide screen, the full screen on a phone. The board
   // behind it is never touched, so closing the card leaves it exactly where it was.
@@ -5460,13 +5476,19 @@ function holdNote(seen, post, bits, t, open, rec) {
     })();
   })();
   function cardOpen() { var b = document.body.classList; return b.contains("bigcard") || b.contains("sheet"); }
-  function showCard() {
-    var b = document.body, hs = $("hsearch"), ph = $("hsph"), wide = window.innerWidth > (CARD ? 860 : 1180);
-    // the search moves to the top while the card is open; a spacer of the same height keeps the page behind from moving
-    if (!cardOpen()) { CARD_Y = window.scrollY; CARD_Q = $("q").value; if (hs && ph) ph.style.height = hs.offsetHeight + "px"; }
+  function showCard(w) {   // w: the window's width, when the caller has just read it
+    var b = document.body, vw = w || window.innerWidth, wide = vw > (CARD ? 860 : 1180);
     b.classList.toggle("bigcard", wide); b.classList.toggle("sheet", !wide);
-    if (!wide && document.activeElement === $("q") && window.innerWidth <= 700) $("q").blur();
-    placeCard();
+    // The keyboard goes away, an item opened from the board or from another item starts at its top, and the card takes its
+    // place under the search. All three make the page work out its sizes, so after a tap (w is given) they wait for the
+    // moment just before the picture is drawn, when that work is done anyway: once, not twice.
+    var settle = function () {
+      if (!cardOpen()) return;
+      if (!wide && document.activeElement === $("q") && vw <= 700) $("q").blur();
+      if (w) $("side").scrollTop = 0;
+      placeCard();
+    };
+    if (w && !document.hidden) requestAnimationFrame(settle); else settle();
   }
   function placeCard() {
     // the two offsets are set on the two boxes that use them (.hsearch, .side), not on the page root: a custom property
@@ -5975,8 +5997,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   function cardW() { return RIW || window.innerWidth; }
   // A redraw (a fresh scan coming in, a box picked) keeps the card, Where to buy and Recent sales scrolled where the
   // visitor had them, so the list doesn't jump while they read it (Nov 30 2026)
-  function renderItem() {
-    RIW = window.innerWidth;
+  var TURNS = 0; window.addEventListener("resize", function () { TURNS++; });   // how often the window changed its size
+  function renderItem(w) {
+    RIW = w || window.innerWidth;
     var ip = $("ip"), keep = [];
     if (ip && state.sel && (cardOpen() || CARD)) {   // closed, there is no place to keep, and looking for one lays the whole page out
       for (var e = ip; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0) keep.push([e, e.scrollTop]);
@@ -6113,6 +6136,13 @@ function holdNote(seen, post, bits, t, open, rec) {
     c.appendChild(document.createTextNode("Prices: Club FM scans"));
     if (id) { c.appendChild(document.createTextNode(" · Item data from ")); var a = el("a", null, "maplestory.io"); a.href = IO + id; a.target = "_blank"; a.rel = "noopener"; c.appendChild(a); }
   }
+  // runs f once the next picture is on the screen; at once when nobody is looking
+  function onceShown(f) { if (document.hidden) f(); else requestAnimationFrame(function () { setTimeout(f, 0); }); }
+  // How wide the item's box is, as the browser last reported it. Asking the page itself while the item is being drawn
+  // makes it lay out the half-drawn item first (Dec 27 2026); a chart drawn for another width draws itself again.
+  var IPW = -1;
+  if (window.ResizeObserver && $("ip")) new ResizeObserver(function () { IPW = $("ip").clientWidth; }).observe($("ip"));
+  function ipWide() { return IPW < 0 ? $("ip") && $("ip").clientWidth : IPW; }
   // Hourly sales of the last 7 days for equips (data/hourly-<world>.json, tools/hourly.py): the middle sale of each hour
   // and a line that is the middle of the 24 hours around it, from the copies the headline rests on. Fetched when the first
   // equip card opens, never with the page; without it the chart is drawn from the board's own sales, as before.
@@ -6152,7 +6182,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (pts.length < 3 && dl.length < 2) return null;
     if (pts.length < 3) pts = [];
     // drawn at the width it gets on a phone: a 560 wide picture made smaller left its price numbers 5 px high (Dec 23 2026)
-    var room = Math.round(wide || Math.min(560, ($("ip") && $("ip").clientWidth || 560) - 24)), W = room < 560 ? Math.max(220, room) : 560, small = W < 560 ? { "font-size": "11.5" } : {}, Hh = 210, pl = W < 560 ? 52 : 46, pr = 14, pt = 12, pb = 24;
+    // 46: what the item's box and the chart's own frame leave free at their sides. From 552 on it stays 560, as the check
+    // below would leave it
+    var room = Math.round(wide || (ipWide() || 606) - 46), W = room < (wide ? 560 : 552) ? Math.max(220, room) : 560, small = W < 560 ? { "font-size": "11.5" } : {}, Hh = 210, pl = W < 560 ? 52 : 46, pr = 14, pt = 12, pb = 24;
     var onPts = pts.filter(function (p) { return !p[3]; }), offN = pts.length - onPts.length;
     var onSold = onPts.filter(function (p) { return p[2]; });
     var ys = (offN && onSold.length >= 3 ? onSold : onPts.length >= 3 ? onPts : pts).map(function (p) { return p[1]; }).concat(dl.map(function (d) { return d[1]; }));
@@ -6165,14 +6197,22 @@ function holdNote(seen, post, bits, t, open, rec) {
     var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + Hh, role: "img", "aria-label": "Prices over time", "class": "bchart" });
     [0, 1, 2, 3].forEach(function (k) { var v = lo + (hi - lo) * k / 3; svg.appendChild(svgEl("line", { x1: pl, x2: W - pr, y1: Y(v), y2: Y(v), stroke: "var(--line)" })); svg.appendChild(txt(pl - 5, Y(v) + 4, short(v), Object.assign({ "text-anchor": "end" }, small))); });
     if (i.hi > i.lo) svg.appendChild(svgEl("rect", { x: pl, y: Y(i.hi), width: W - pl - pr, height: Math.max(2, Y(i.lo) - Y(i.hi)), fill: "rgba(124,77,230,.13)" }));
-    var offAbove = 0, offBelow = 0;
-    pts.forEach(function (p) { if (!p[3]) return; if (p[1] > hi) { offAbove++; return; } if (p[1] < lo) { offBelow++; return; } svg.appendChild(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.8, fill: p[2] ? "var(--muted)" : "none", stroke: "var(--muted)", "stroke-width": "1.2", "fill-opacity": ".45", "stroke-opacity": ".6" })); });
+    var offAbove = 0, offBelow = 0, faint = [];
+    // one dot for each listing and sale, often hundreds, far down the card. A tap doesn't wait for them: they are filled in
+    // right after the card is on the screen, in their own layer under the lines. A card that is already open gets them at
+    // once, or they would blink. The chart's size doesn't depend on them.
+    var dots = svgEl("g", { "class": "bdots" }); svg.appendChild(dots);
+    pts.forEach(function (p) { if (!p[3]) return; if (p[1] > hi) { offAbove++; return; } if (p[1] < lo) { offBelow++; return; } faint.push(p); });
     pts = onPts.length >= 3 || offN === 0 ? onPts : pts.filter(function (p) { return !p[3]; });
     var dot = function (x, y, sold) { return sold ? svgEl("circle", { cx: x, cy: y, r: 3.2, fill: "var(--orange)", "fill-opacity": ".6" }) : svgEl("circle", { cx: x, cy: y, r: 3.2, fill: "none", stroke: i.equip ? "var(--ask)" : "var(--wood)", "stroke-width": "1.3", "stroke-opacity": ".8" }); };
     // an ask far over the scale is counted, not pinned to the top edge where it would look like a price
     if (hrs) pts = pts.filter(function (p) { if (p[1] > hi) offAbove++; if (p[1] < lo) offBelow++; return p[1] <= hi && p[1] >= lo; });
     else if (i.equip) pts = pts.filter(function (p) { if (p[2] || p[1] <= hi) return true; offAbove++; return false; }).sort(function (a, b) { return a[2] - b[2]; });   // sales drawn over asks
-    pts.forEach(function (p) { svg.appendChild(dot(X(p[0]), Y(p[1]), p[2])); });
+    var fill = function () {
+      faint.forEach(function (p) { dots.appendChild(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.8, fill: p[2] ? "var(--muted)" : "none", stroke: "var(--muted)", "stroke-width": "1.2", "fill-opacity": ".45", "stroke-opacity": ".6" })); });
+      pts.forEach(function (p) { dots.appendChild(dot(X(p[0]), Y(p[1]), p[2])); });
+    };
+    if (DOTSLATER) onceShown(function () { if (document.hidden || svg.isConnected) fill(); }); else fill();
     if (hrs) {
       var seg = [], stroke = function () { if (seg.length > 1) svg.appendChild(svgEl("polyline", { points: seg.join(" "), fill: "none", stroke: "var(--orange-lo)", "stroke-width": "2.4", "stroke-linejoin": "round", "stroke-linecap": "round" })); seg = []; };
       hrs.forEach(function (p) { if (p[3] || !p[2]) stroke(); if (p[2]) seg.push(X(p[0]).toFixed(1) + "," + Y(p[2]).toFixed(1)); }); stroke();
@@ -6591,11 +6631,15 @@ function holdNote(seen, post, bits, t, open, rec) {
       // the page never jumps under your finger
       var b1h = B1H && B1H.item === i.item && B1H.el.firstChild ? B1H.el : null, mb0 = mineBox(i);
       if (!b1h) { b1h = el("div", "eqb1"); b1h.appendChild(el("p", "note", "Loading the equipment view…")); }
+      // the width is taken from the drawing under way: asking the page for it here would lay everything out once more
+      var b1w = cardW(), b1t = TURNS;
       B1H = { item: i.item, el: b1h }; ip.appendChild(b1h); ip.appendChild(itemBtns(i)); if (mb0) ip.appendChild(mb0);
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
-        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) / (parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1) >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, npc: npcPays, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
+        if (b1t !== TURNS) b1w = window.innerWidth;   // the phone was turned while the view was loading
+        var b1k = parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1;
+        B.render(i.item, { host: b1h, view: b1w / b1k >= 900 && (b1h.clientWidth || b1w) / b1k >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, npc: npcPays, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
       });
       return;
     }
