@@ -73,6 +73,11 @@ p = Place({"Tove": {day(0): [5, 1, 5]}}); p.put("ranks-names.json", {"a1b2": ["T
 w = p.run(inbox=[doc(0, 4, "a1b2", "Brann")], links={"ffff": "Tove"})
 ok("3. a name another account goes by is never taken", w == {"Tove": {day(0): 5}, "Brann": {day(0): 4}}, w)
 
+# 3b. a player's second computer is not someone else
+p = Place(); p.run(inbox=[doc(0, 5, "a1b2", "Tove"), doc(0, 7, "c3d4", "Tove"), doc(1, 3, "c3d4", "Tove")])
+w = p.run(inbox=[doc(0, 5, "a1b2", "Brann"), doc(0, 7, "c3d4", "Brann"), doc(1, 3, "c3d4", "Brann")])
+ok("3b. two computers corrected at once are one row", w == {"Brann": {day(0): 12, day(1): 3}}, w)
+
 # 4. one name written two ways
 p = Place({"Foxglove": {day(-30): [10, 2, 20], day(0): [3, 1, 3]}, "foxglove": {day(-30): [10, 2, 20], day(-29): [4, 1, 4]}}, ["Foxglove", "foxglove"])
 w = p.run(streams=[doc(0, 3, by="foxglove")])
@@ -87,7 +92,7 @@ p = Place(); run = lambda **k: p.run(**k) and p.j["world"]
 ok("4. the world of a name is told only when it isn't Windia", run(inbox=[doc(0, 3, "a1b2", "Brann"), doc(0, 3, "c3d4", "Tove")], zenith=[doc(0, 3, "c3d4", "Tove"), doc(0, 2, "e5f6", "Ravn")]) == {"Ravn": "zenith", "Tove": "both"}, p.j["world"])
 ok("4. and kept while the scanner is quiet", run(inbox=[doc(0, 4, "a1b2", "Brann")]) == {"Ravn": "zenith", "Tove": "both"}, p.j["world"])
 
-# the front page's totals use the same tally but keep their own ledger, each name as the feed wrote it
+# the front page's totals use the same tally and keep their own ledger (more in tests/lifetime-once.py)
 def sales(p):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "lifetime.py"), p.d, os.path.join(p.d, "life.json"), os.path.join(p.d, "life-public.json")], capture_output=True, text=True, timeout=60)
     return json.load(open(os.path.join(p.d, "life-public.json")))["sales"] if not r.returncode else r.stderr[-300:]

@@ -76,18 +76,26 @@ def one_spelling(led_who):
     for who in [w for w in led_who if spelled(w) != w]:
         for day, v in led_who.pop(who).items(): bigger(led_who, spelled(who), day, v)
 
+def one_look(scans):
+    """Both spellings of a name in the files of one run: different looks, so they add up."""
+    for who in [w for w in scans if spelled(w) != w]:
+        for day, c in scans.pop(who).items():
+            to = scans.setdefault(spelled(who), {}).setdefault(day, {"s": 0, "r": 0, "h": set()})
+            to["s"] += c["s"]; to["r"] += c["r"]; to["h"] |= c["h"]
+
 def renamed(led_who, past, kept, links={}):
     """A scanner that shows under a new name brings the days it already had. inbox.py files all its days in the files
     under the name it has now, so those days stood in the ledger twice: once under each name. Only days this scanner
     itself still has in the files move, and never from a name someone else uses or used: another scanner, an account, a
-    stream."""
+    stream. A scanner that shows under the same new name is the same player's second computer, not someone else."""
     for tag, (now, days) in sorted(FILED.items()):
+        other = lambda t: t != tag and FILED.get(t, [""])[0].lower() != now.lower()
         for old in past.get(tag) or []:
             k = old.lower()
             if k == now.lower() or k in kept: continue
             if any(t != tag and n.lower() == k for t, (n, _) in FILED.items()): continue
-            if any(t != tag and str(n).lower() == k for t, n in list(OWNER.items()) + list(links.items())): continue
-            if any(t != tag and k in (n.lower() for n in ns) for t, ns in past.items()): continue   # two scanners showed it: whose days are they?
+            if any(other(t) and str(n).lower() == k for t, n in list(OWNER.items()) + list(links.items())): continue
+            if any(other(t) and k in (n.lower() for n in ns) for t, ns in past.items()): continue   # two scanners showed it: whose days are they?
             row = next((w for w in led_who if w.lower() == k), None)
             if not row: continue
             for day in [d for d in led_who[row] if d in days]: bigger(led_who, now, day, led_who[row].pop(day))
@@ -190,10 +198,7 @@ def main():
     one_spelling(led["who"])
     scans = tally(data_dir)
     one_spelling(led["who"])                   # a scan of this run can bring the spelling with a capital
-    for who in [w for w in scans if spelled(w) != w]:                            # both spellings in the files of one run
-        for day, c in scans.pop(who).items():
-            to = scans.setdefault(spelled(who), {}).setdefault(day, {"s": 0, "r": 0, "h": set()})
-            to["s"] += c["s"]; to["r"] += c["r"]; to["h"] |= c["h"]
+    one_look(scans)
     past = past_names(data_dir)
     streams = {str(n).lower() for n in set(led.get("stream", [])) | STREAMS}
     renamed(led["who"], past, streams | {str(n).lower() for n in list(FILES.values()) + list(RANK_AS.values()) if n}, links)
