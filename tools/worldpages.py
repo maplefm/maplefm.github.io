@@ -201,6 +201,11 @@ def mzs(n):
 def mzf(n): return f'<span class="mz">{fmt(n)}</span>'
 
 
+def mzt(t):
+    """A written sentence on the page: "150 mesos" in it as the number with the coin, in place of the word."""
+    return re.sub(r"\b(\d[\d,.]*(?:[KMB])?(?: to \d[\d,.]*(?:[KMB])?)?) mesos?\b", r'<span class="mz">\1</span>', E(t))
+
+
 def meso(n):
     n = float(n or 0)
     if n >= 999.5e6: return _trim(f"{n / 1e9:.2f}") + "B"
@@ -264,7 +269,7 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=15"><link rel="stylesheet" href="/assets/pages.css?v=3">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=3">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main{' class="zoomfit"' if path.startswith(("/map/", "/monster/")) else ''}>
 {OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps", left=back)}
 
@@ -906,7 +911,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         if m.get("rate_fixed"): why = (why + " " if why else "") + fix_txt(m)
         mobs = "".join(mobcard(n, f" ×{c}") for n, c in sorted(m["mobs"], key=lambda x: -x[1]) if n in MOB and not MOB[n].get("boss"))
         return (f'<div class="pick"><h3>{mlink(p)}{navbtn(p)}</h3><p class="note">{E(m.get("region") or "")}{" · nearest town " + mlink(m["near"]) if m.get("near") else ""} · {st["n"]} spawn points{(" · slow respawns: " + timers(m, 60)) if timers(m, 60) else ""}</p>'
-                + (f"<p>{E(why)}</p>" if why else "") + f'<div class="mobs">{mobs}</div>'
+                + (f"<p>{mzt(why)}</p>" if why else "") + f'<div class="mobs">{mobs}</div>'
                 f'<p class="note">Touch from {blink(st["worst"])}: about {fmt(dmg)} damage at level {L} in typical gear, hits {round(hit * 100)}% of the time, about {worlds(lambda w, P, _: heal(cost, HP if w == "Windia" else HPZ), "span")} each.</p></div>')
     BAR = '<p class="note"><b>Typical gear estimates.</b> Clean shop weapon for the level, usual stats and skill order. Every map shown lets that build land 80% of its attacks or more and kill each common monster in 8 s or less. <a href="/map.html#train">Enter your own build</a> for your numbers.</p>'
     # a patch changed these monsters' defense without publishing the numbers: say the ranks use the old values
@@ -921,7 +926,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         s = f"level-{lo}-{hi}"
         b = (f"<h1>Where to train from level {lo} to {hi} in MapleStory Classic</h1><p class=\"sub\">Best training spots and grinding maps for level "
              + (f"{lo}, {L}, {hi} and in between" if hi - lo <= 15 else f"{lo} to {hi}") + f" · every job · updated {built}</p>")
-        b += "".join(f'<div class="tip">{E(t)}</div>' for t in br.get("tips") or [])
+        b += "".join(f'<div class="tip">{mzt(t)}</div>' for t in br.get("tips") or [])
         hd, b = b, "<h2>Players recommend</h2>"
         for x in br.get("picks") or []:
             if x["map"] not in M: continue
@@ -957,8 +962,8 @@ def build(world, guide, summary, notes, out, zenith=None):
     b += "<p>From the game files and the MapleStory Classic Wiki: monsters, spawns, respawn times and elements. Maps ranked by EXP an hour for each job's typical build, only where it hits and kills reliably.</p>"
     b += "<h2>By level</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{s}/"><b>Level {lo} to {hi}</b><small>Top spots: {E(", ".join(p))}</small></a>' for lo, hi, s, p in tr_links) + "</div>"
     b += "<h2>By class</h2><div class=\"tiles\">" + "".join(f'<a class="tile" href="/training/{c.lower()}/"><b>{c}</b><small>Best maps, builds and skills at every level</small></a>' for c in CLASSES) + "</div>"
-    if notes and notes.get("economy"): b += "<h2>Potions and money</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["economy"]) + "</ul>"
-    if notes and notes.get("party"): b += "<h2>Party play</h2><ul>" + "".join(f"<li>{E(t)}</li>" for t in notes["party"]) + "</ul>"
+    if notes and notes.get("economy"): b += "<h2>Potions and money</h2><ul>" + "".join(f"<li>{mzt(t)}</li>" for t in notes["economy"]) + "</ul>"
+    if notes and notes.get("party"): b += "<h2>Party play</h2><ul>" + "".join(f"<li>{mzt(t)}</li>" for t in notes["party"]) + "</ul>"
     b += '<p style="margin-top:16px"><a href="/map.html#train">Your level, your class: get a personal list</a></p>'
     write(out, "training", page(itempages.fit_title("MapleStory Classic training spots by level, 1 to 100", "Club FM"), "Where to train in MapleStory Classic at every level and for every class: the best training spots and grinding maps by job with EXP an hour, monsters and potion costs.", "/training/", [("Training guide", "/training/")], b)); paths.append("/training/")
 

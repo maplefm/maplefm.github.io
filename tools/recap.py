@@ -37,11 +37,11 @@ def main():
                       else f'<a href="/#item={urllib.parse.quote(n)}">{E(itempages.shown(n))}</a>')
     def table(xs):
         return "<table><tr><th>Item</th><th>Week ago</th><th>Now</th><th>Change</th></tr>" + "".join(
-            f'<tr><td>{link(x["item"])}</td><td>{itempages.meso(x["then"])}</td><td><b>{itempages.meso(x["now"])}</b></td><td><span class="chg {"up" if x["chg"] > 0 else "down"}">{"▲" if x["chg"] > 0 else "▼"} {abs(round(x["chg"] * 100))}%</span></td></tr>' for x in xs) + "</table>"
+            f'<tr><td>{link(x["item"])}</td><td><span class="mz">{itempages.meso(x["then"])}</span></td><td><b class="mz">{itempages.meso(x["now"])}</b></td><td><span class="chg {"up" if x["chg"] > 0 else "down"}">{"▲" if x["chg"] > 0 else "▼"} {abs(round(x["chg"] * 100))}%</span></td></tr>' for x in xs) + "</table>"
     b = f'<div class="card"><h1>This week on the MapleStory Classic Free Market</h1><p class="sub">Windia · {rng} · from sales players watched in Free Market shops · <a href="/zenith/">Zenith prices</a></p>'
     if up: b += f"<h2>Biggest risers</h2>{table(up)}"
     if down: b += f"<h2>Biggest drops</h2>{table(down)}"
-    if hot: b += "<h2>Most traded</h2><table><tr><th>Item</th><th>Typical</th><th>Sales seen</th></tr>" + "".join(f'<tr><td>{link(r["item"])}</td><td><b>{itempages.meso(r["typ"])}</b></td><td>{r.get("salesN") or 0:,}</td></tr>' for r in hot) + "</table>"
+    if hot: b += "<h2>Most traded</h2><table><tr><th>Item</th><th>Typical</th><th>Sales seen</th></tr>" + "".join(f'<tr><td>{link(r["item"])}</td><td><b class="mz">{itempages.meso(r["typ"])}</b></td><td>{r.get("salesN") or 0:,}</td></tr>' for r in hot) + "</table>"
     # the player market's week: listings, trades, and the best member deals still up
     mk = None
     try:
@@ -55,7 +55,7 @@ def main():
               '<a href="/market.html">See the market</a></p>')
         if mk.get("best"):
             b += "<table><tr><th>Member deal</th><th>Price</th><th>Typical</th><th>Under</th></tr>" + "".join(
-                f'<tr><td><a href="{E(d["url"])}">{E(d["item"])}</a></td><td><b>{itempages.meso(d["price"])}</b></td><td>{itempages.meso(d["typ"])}</td><td>{round(d["off"] * 100)}%</td></tr>' for d in mk["best"]) + "</table>"
+                f'<tr><td><a href="{E(d["url"])}">{E(d["item"])}</a></td><td><b class="mz">{itempages.meso(d["price"])}</b></td><td><span class="mz">{itempages.meso(d["typ"])}</span></td><td>{round(d["off"] * 100)}%</td></tr>' for d in mk["best"]) + "</table>"
     b += '<p style="margin-top:16px"><a href="/">Live prices</a> · <a href="/items/">Every item</a></p>'
     # every earlier week stays one tap away (the Sunday copies)
     et0 = end - datetime.timedelta(hours=4)

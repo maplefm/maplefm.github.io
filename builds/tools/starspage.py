@@ -75,7 +75,7 @@ def build():
             slug = W.slug(n)
             link = os.path.exists(os.path.join(ROOT, "item", slug, "index.html"))
             nl = G.npc_link(sh[0][0]) if sh else ""
-            npc = (f'<span class="npc">{("<a href=" + chr(34) + nl + chr(34) + ">" + E(sh[0][0]) + "</a>") if nl else E(sh[0][0])}, {E(sh[0][1])}<br><b>{mesos(sh[0][2] * (1000 if unit == "each" else 1))}</b> {"per 1,000" if unit == "each" else unit}</span>'
+            npc = (f'<span class="npc">{("<a href=" + chr(34) + nl + chr(34) + ">" + E(sh[0][0]) + "</a>") if nl else E(sh[0][0])}, {E(sh[0][1])}<br><b class="mz">{mesos(sh[0][2] * (1000 if unit == "each" else 1))}</b> {"per 1,000" if unit == "each" else unit}</span>'
                    + (f'<br><small>also {len(sh) - 1} more NPC{"s" if len(sh) > 2 else ""}</small>' if len(sh) > 1 else "")) if sh else '<span class="none">not sold by NPCs</span>'
             if f:
                 note = "asking prices only" if not f["sales"] else f'{f["sales"]} sale{"s" if f["sales"] != 1 else ""} seen' + (", mostly asking prices" if f["asks"] else "")
@@ -99,14 +99,14 @@ def build():
     stars = [n for n, a in ammo.items() if a["kind"] == "Claw"]
     npc_stars = [n for n in stars if shops(n)]
     lux = [n for n in stars if not shops(n) and fm(n)]
-    lux_txt = ", ".join(f"{n.split()[0]} about {price_of(n)}" + (" from asking prices" if fm(n)["sales"] < 3 else "") for n in lux)
+    lux_txt = ", ".join(f'{E(n.split()[0])} about <span class="mz">{price_of(n)}</span>' + (" from asking prices" if fm(n)["sales"] < 3 else "") for n in lux)
     first = shops(npc_stars[0])[0] if npc_stars else None
 
     body = (f'<style>{CSS}</style><div class="gw" data-fmworld="Windia"><div class="st-hero"><div><h1>Throwing stars and arrows</h1>'
             '<p>Every star, and the arrows for bows and crossbows, with attack, set size, where an NPC sells them and what they go for on the Windia Free Market.</p></div></div>'
             '<div class="win"><h2>What to buy</h2><div class="in note"><div>'
-            + (f'<p style="margin:0 0 8px">Buy {" and ".join(n.split()[0] for n in npc_stars)} from an NPC and recharge them there. {E(first[0])} in {E(first[1])} sells Subi for {mesos(first[2])} a set.</p>' if first else "")
-            + f'<p style="margin:0">Everything past that comes from drops and the Free Market, and in Windia the price climbs fast: {E(lux_txt)}. They\'re a luxury for bossing or endgame, not part of any build, and no Club FM guide tells you to buy them.</p>'
+            + (f'<p style="margin:0 0 8px">Buy {" and ".join(n.split()[0] for n in npc_stars)} from an NPC and recharge them there. {E(first[0])} in {E(first[1])} sells Subi for <span class="mz">{mesos(first[2])}</span> a set.</p>' if first else "")
+            + f'<p style="margin:0">Everything past that comes from drops and the Free Market, and in Windia the price climbs fast: {lux_txt}. They\'re a luxury for bossing or endgame, not part of any build, and no Club FM guide tells you to buy them.</p>'
             '</div></div></div>'
             '<div class="win"><h2>Throwing stars</h2><div class="in">' + table("Claw", "a set") + '<div class="wtip">Attack is added to your claw\'s attack while you throw. Set size is how many stars one set holds. FM prices are Windia\'s typical prices from scanned shops and update when the page opens.</div></div></div>'
             '<div class="win"><h2>Arrows for bows</h2><div class="in">' + table("Bow", "each") + "</div></div>"

@@ -12,7 +12,7 @@ from nav import nav_html as NAV, foot_html as FOOT
 
 SITE = "https://maplefm.gg"
 TIER = {"Lesser": "100%", "Intermediate": "60%", "Greater": "10%"}
-CATS = {"Cash": "Cash Shop"}
+CATS = {"Cash": "NX"}   # what players call it (owner, Dec 27 2026); the kind itself stays "Cash" in data and links
 
 
 STAT_WORD = {"ATT": "ATT", "MATT": "MATT", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "HP", "MP": "MP", "ACC": "Accuracy",
@@ -45,6 +45,24 @@ def slug(name):
 def _trim(s):
     # 1.50 -> 1.5, 2.00 -> 2; never touch whole numbers, or 100 would become 1
     return s.rstrip("0").rstrip(".") if "." in s else s
+
+
+# defense is said only where it matters (owner, Dec 27 2026): magic defense never, weapon defense on shields and on what has no
+# other stat. The same rule as EquipRoll.shown (assets/equip-roll.js); the data keeps both
+def def_shown(k, base, kind):
+    return k != "MDEF" and (k != "WDEF" or kind.endswith(":Shield") or not any(v for q, v in base.items() if q in STATN and q not in ("WDEF", "MDEF")))
+
+
+def coins(t):
+    """Page text (already escaped) with its marked meso amounts, \ue000 to \ue001, as the number and the in-game coin
+    (.mz in nav.css). Titles, descriptions and search data are plain text and keep the word."""
+    return t.replace("\ue000", '<span class="mz">').replace("\ue001", "</span>")
+
+
+def words(t): return re.sub("\ue000(.*?)\ue001", r"\1 mesos", t)   # the same text for a title, a description or search data
+
+
+def cmeso(n): return "\ue000" + meso(n) + "\ue001"
 
 
 def meso(n):
@@ -273,7 +291,7 @@ def page0(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=N
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{fit_named(t)}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=15"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main{' class="zoomfit"' if canon.startswith(SITE + "/item/") else ''}>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=16"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main{' class="zoomfit"' if canon.startswith(SITE + "/item/") else ''}>
 {NAV(active, left=crumbs_html(crumbs))}
 {body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=2" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
@@ -311,7 +329,7 @@ def equip_html(row, kinds):
     base = row[7] if len(row) > 7 and isinstance(row[7], dict) else {}
     cells = []
     for k, lab in STATN.items():
-        if base.get(k): cells.append((f"+{base[k]}", lab, k in ("ATT", "MATT")))
+        if base.get(k) and def_shown(k, base, kind): cells.append((f"+{base[k]}", lab, k in ("ATT", "MATT")))
     if base.get("SLOTS") is not None: cells.append((str(base["SLOTS"]), "Upgrade slots", False))
     if not cells and not row[2]: return ""
     head = f'<p class="eqhead"><span class="pill">{html.escape(kind.split(":", 1)[1])}</span>' + (f'<span class="pill lv">Level {row[2]}</span>' if row[2] else "") + "</p>"
@@ -325,7 +343,7 @@ def eq_line(row, kinds):
     kind = kinds[row[5]] if row[5] < len(kinds) else ""
     if not kind.startswith("Equip:"): return ""
     base = row[7] if len(row) > 7 and isinstance(row[7], dict) else {}
-    main = [f"{v} {k}" for k, v in base.items() if k != "SLOTS" and v][:2]
+    main = [f"{v} {k}" for k, v in base.items() if k != "SLOTS" and v and def_shown(k, base, kind)][:2]
     return " " + ", ".join(x for x in [f"Level {row[2]} {kind.split(':', 1)[1].lower()}" if row[2] else kind.split(':', 1)[1], *main, f"{base['SLOTS']} slots" if base.get("SLOTS") else ""] if x) + "."
 
 
@@ -526,16 +544,16 @@ def summary_lines(r, top, vp, daily, g):
     out = []
     typ = top[4] if top else r.get("typ") or 0
     if top:
-        rng = meso(top[2]) if meso(top[2]) == meso(top[3]) else f"{meso(top[2])} to {meso(top[3])}"
+        rng = cmeso(top[2]) if meso(top[2]) == meso(top[3]) else f"\ue000{meso(top[2])} to {meso(top[3])}\ue001"
         l1 = f"{gname(top[0])} copies sell for {rng}"
     else:
-        rng = meso(r["typ"]) if not (r.get("hi", 0) > r.get("lo", 0) and meso(r["lo"]) != meso(r["hi"])) else f"{meso(r['lo'])} to {meso(r['hi'])}"
+        rng = cmeso(r["typ"]) if not (r.get("hi", 0) > r.get("lo", 0) and meso(r["lo"]) != meso(r["hi"])) else f"\ue000{meso(r['lo'])} to {meso(r['hi'])}\ue001"
         l1 = f"Asking prices run {rng}" if asked(r) else f"Sells for {rng}"
     sure = bool(top) or firm(r)
     if vp and typ and sure:
         x = typ / vp
-        l1 += (f", about {x:.0f} times the {meso(vp)} an NPC pays" if x >= 3 else f", about {x:.1f} times the {meso(vp)} an NPC pays" if x >= 1.25
-               else f", close to the {meso(vp)} an NPC pays" if x >= 0.95 else "")
+        l1 += (f", about {x:.0f} times the {cmeso(vp)} an NPC pays" if x >= 3 else f", about {x:.1f} times the {cmeso(vp)} an NPC pays" if x >= 1.25
+               else f", close to the {cmeso(vp)} an NPC pays" if x >= 0.95 else "")
     out.append(l1 + ".")
     # equips: the roll that sells best above the busiest grade
     best = None
@@ -546,7 +564,7 @@ def summary_lines(r, top, vp, daily, g):
                     if gg[1] == "sold" and gg[5] >= 3 and gg[4] > top[4] * 1.5 and gg[0] != top[0] and (not best or gg[4] > best[4]): best = gg
                 except Exception: pass
     if best:
-        rr = meso(best[2]) if meso(best[2]) == meso(best[3]) else f"{meso(best[2])} to {meso(best[3])}"
+        rr = cmeso(best[2]) if meso(best[2]) == meso(best[3]) else f"\ue000{meso(best[2])} to {meso(best[3])}\ue001"
         out.append(f"{gname(best[0])} copies sell for {rr}, about {best[4] / top[4]:.0f} times {gname(top[0]).lower()}, from {best[5]} sales.")
     elif sure and len(daily) >= 4 and min(d[1] for d in daily) * 0.9 <= typ <= max(d[1] for d in daily) * 1.1:
         # only when the day table agrees with the typical above it; otherwise the two lines would read as a contradiction
@@ -554,11 +572,11 @@ def summary_lines(r, top, vp, daily, g):
         # over 60% on day middles that include asking prices is more likely one odd listing than the market, so it's left out
         md = lambda v: sorted(v)[len(v) // 2]
         a, b = md([d[1] for d in daily[:3]]), md([d[1] for d in daily[-3:]]); lo, hi = min(d[1] for d in daily), max(d[1] for d in daily)
-        if a and abs(b / a - 1) < 0.05 and hi <= lo * 1.3: out.append(f"Steady over the last {len(daily)} days, between {meso(lo)} and {meso(hi)}.")
+        if a and abs(b / a - 1) < 0.05 and hi <= lo * 1.3: out.append(f"Steady over the last {len(daily)} days, between {cmeso(lo)} and {cmeso(hi)}.")
         elif a and abs(b / a - 1) <= 0.6:
             pct = abs(round((b / a - 1) * 100))
             # a swing that ends where it started is no change: never "Down about 0%"
-            out.append(f"{'Up' if b > a else 'Down'} about {pct}% over the last {len(daily)} days." if pct else f"About level with {len(daily)} days ago, after moving between {meso(lo)} and {meso(hi)}.")
+            out.append(f"{'Up' if b > a else 'Down'} about {pct}% over the last {len(daily)} days." if pct else f"About level with {len(daily)} days ago, after moving between {cmeso(lo)} and {cmeso(hi)}.")
     dl = drop_line(g)
     if dl: out.append(dl)
     elif r.get("salesN"): out.append(f"{full(r['salesN'])} sales seen so far.")
@@ -566,11 +584,12 @@ def summary_lines(r, top, vp, daily, g):
 
 
 def answer(r, top, rng):
-    """The price answer in one sentence, worded by what backs it: a grade's sales, sales, or only asking prices."""
-    if top: return f"{gname(top[0])} copies sell for {rng} mesos on the Free Market."
-    if not r.get("salesN"): return f"Sellers ask {rng} mesos on the Free Market; no sales seen yet."
-    if r.get("kind") != "sale": return f"Asking prices and the few sales seen run {rng} mesos on the Free Market."
-    return f"It sells for {rng} mesos on the Free Market."
+    """The price answer in one sentence, worded by what backs it: a grade's sales, sales, or only asking prices.
+    The amount is marked for coins()."""
+    if top: return f"{gname(top[0])} copies sell for \ue000{rng}\ue001 on the Free Market."
+    if not r.get("salesN"): return f"Sellers ask \ue000{rng}\ue001 on the Free Market; no sales seen yet."
+    if r.get("kind") != "sale": return f"Asking prices and the few sales seen run \ue000{rng}\ue001 on the Free Market."
+    return f"It sells for \ue000{rng}\ue001 on the Free Market."
 
 
 def fit_desc(parts, cap=155):
@@ -606,7 +625,7 @@ def questions(nm, r, top, vp, g, rng):
     # a range built from asking prices is what sellers ask, not what it sells for: 105 pages with no sale at all said
     # "It sells for ..." (Nov 29 2026)
     ans = answer(r, top, rng)
-    qa.append((f"How much is {nm} worth?", ans + (f" An NPC pays {meso(vp)}." if vp else "")))
+    qa.append((f"How much is {nm} worth?", ans + (f" An NPC pays {cmeso(vp)}." if vp else "")))
     ds = [d for d in (g or {}).get("d") or [] if d and d[0]]
     if ds:
         names = []
@@ -618,7 +637,7 @@ def questions(nm, r, top, vp, g, rng):
         qa.append((f"How do you make {nm}?", f"{c[0]} Lv {c[1]}: " + ", ".join(f"{x[1]} {shown(x[0])}" for x in c[2]) + "."))
     q = {x[0] for x in (g or {}).get("q") or []}
     if q: qa.append((f"Which quests need {nm}?", ", ".join(sorted(q)[:4]) + (f" and {len(q) - 4} more" if len(q) > 4 else "") + "."))
-    return '<details class="faq"><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{html.escape(b)}</p>" for a, b in qa) + "</details>"
+    return '<details class="faq"><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{coins(html.escape(b))}</p>" for a, b in qa) + "</details>"
 
 
 ZEN = {}   # Zenith rows by item name (data/summary-zenith-public.json), for the Zenith line on each item page
@@ -690,7 +709,7 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
     busy = [r for r in sure if (r.get("salesN") or 0) >= 10 and isinstance((r.get("mv") or [None])[0], (int, float))]
     up = sorted([r for r in busy if r["mv"][0] >= 0.05], key=lambda r: -r["mv"][0])[:8]
     dn = sorted([r for r in busy if r["mv"][0] <= -0.05], key=lambda r: r["mv"][0])[:8]
-    head = '<tr><th>Item</th><th>Typical, mesos</th><th>Sales seen</th></tr>'
+    head = '<tr><th>Item</th><th>Typical <span class="coin" role="img" aria-label="mesos"></span></th><th>Sales seen</th></tr>'
     # the biggest sale of the last 24 hours of an item whose price the board is sure of (kpi.bigH 24, Dec 24 2026), or
     # plainly none. A summary from before that rule held the biggest sale of the whole week: left out, never called today's
     big = (kpi.get("big") or {}) if kpi.get("bigH") == 24 else None
@@ -708,9 +727,9 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
           (f"Are {wname} prices the same as {other}?", f"No. Each world has its own Free Market and its own prices. This page is {wname} only; the {other} page has the other world."),
           (f"Where do {wname} prices come from?", f"From shops players read in {wname} with FM Watcher, and the sales they watched happen. Asking prices alone never set a typical.")]
     if big is not None:
-        qa.insert(1, (f"What was the biggest {wname} sale our scanners saw in the last 24 hours?", f"{shown(big['i'])} for {full(big['p'])} mesos. Only sales our scanners saw happen are counted." if big.get("i") and big.get("p")
+        qa.insert(1, (f"What was the biggest {wname} sale our scanners saw in the last 24 hours?", f"{shown(big['i'])} for \ue000{full(big['p'])}\ue001. Only sales our scanners saw happen are counted." if big.get("i") and big.get("p")
                       else "None yet of an item whose price we're sure of. Only sales our scanners saw happen are counted, and a sale of a rarely traded item, or of one whose price is in doubt, isn't."))
-    faq = '<details class="faq" open><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{html.escape(b)}</p>" for a, b in qa) + "</details>"
+    faq = '<details class="faq" open><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{coins(html.escape(b))}</p>" for a, b in qa) + "</details>"
     body = (f'<div class="card wide"><h1>{wname} Free Market prices</h1><p class="sub">MapleStory Classic World · {wname} server · updated {when}</p>'
             f'<p>What items sell for in the {wname} Free Market right now, from sales players watched happen. Most traded first.</p>'
             f'{grid}<p class="ctaw"><a class="cta" href="{board}">Open the live {wname} board <span>→</span></a> <a class="cta alt" href="{ohref}">{other} market</a></p>'
@@ -840,7 +859,7 @@ def main():
         vp = vp if vp > 1 else 0
         nx = NX.get(name)
         rel = [x for x in bycat.get(r.get("cat") or "Other", []) if x["item"] != name][:8]
-        rels = "".join(f'<a href="/item/{slug(x["item"])}/"><img src="https://maplefm.gg/i/{ids[x["item"]]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[x["item"]]}/icon&#39;" alt="" width="22" height="22" loading="lazy">{html.escape(shown(x["item"]))} · {meso(x["typ"])}</a>' for x in rel)
+        rels = "".join(f'<a href="/item/{slug(x["item"])}/"><img src="https://maplefm.gg/i/{ids[x["item"]]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[x["item"]]}/icon&#39;" alt="" width="22" height="22" loading="lazy">{html.escape(shown(x["item"]))} · <span class="mz">{meso(x["typ"])}</span></a>' for x in rel)
         # equipment and scrolls are searched for their price; materials, potions and cosmetics for what they are and where they drop
         price_first = bool(r.get("equip")) or "Scroll" in name
         fx = facts(name, GUIDE); al = aliases(name, r.get("baseName") or name)
@@ -881,12 +900,12 @@ def main():
         ansl = ""
         if b1:
             sn = r.get("salesN") or 0
-            if top: a1 = f"{nm} ({gname(top[0].lower())}) sells for {rng} mesos on the Free Market."
-            elif not sn: a1 = f"Sellers ask {rng} mesos for {nm} on the Free Market; no sales seen yet."
-            elif r.get("kind") != "sale": a1 = f"Asking prices and the few sales seen for {nm} run {rng} mesos on the Free Market."
-            else: a1 = f"{nm} sells for {rng} mesos on the Free Market."
-            ansl = f'<p class="ans">{html.escape(a1)} {f"{full(sn)} sales seen" if sn else "Prices"} as of {D_TXT}.</p>'
-            desc = fit_desc([a1.replace(" on the Free Market", " in the MapleStory Classic Free Market"),
+            if top: a1 = f"{nm} ({gname(top[0].lower())}) sells for \ue000{rng}\ue001 on the Free Market."
+            elif not sn: a1 = f"Sellers ask \ue000{rng}\ue001 for {nm} on the Free Market; no sales seen yet."
+            elif r.get("kind") != "sale": a1 = f"Asking prices and the few sales seen for {nm} run \ue000{rng}\ue001 on the Free Market."
+            else: a1 = f"{nm} sells for \ue000{rng}\ue001 on the Free Market."
+            ansl = f'<p class="ans">{coins(html.escape(a1))} {f"{full(sn)} sales seen" if sn else "Prices"} as of {D_TXT}.</p>'
+            desc = fit_desc([words(a1).replace(" on the Free Market", " in the MapleStory Classic Free Market"),
                              f"{full(sn)} sales seen, updated daily." if sn else "Updated daily.",
                              f"Also called {al[0]}." if al else "", "Prices by grade and a daily chart." if top else "Daily price chart." if firm(r) else ""])
         # two worlds (Dec 4 2026): the price above is Windia's; say so, and give Zenith's typical when the board states one
@@ -904,7 +923,7 @@ def main():
 {OTHER_WORLD}{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else ("Sells for" if v2p else "Typical") if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
 {f'<p class="note v2p">{"Sell to an NPC for" if len(v2p) == 3 else "List at"} <b id="la" class="mz">{meso(v2p[2] if len(v2p) == 3 else v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
-<ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in lines)}</ul>
+<ul class="sum">{"".join(f"<li>{coins(link_line(x, name, GUIDE.get(name)))}</li>" for x in lines)}</ul>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
 <div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Sells for" if v2p else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>Sales seen</span><b id="sn">{full(r.get('salesN') or 0)}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
 {f'<div><span>Cheapest ask now</span><b id="ba" class="mz">{meso(r["best"])}</b></div>' if r.get('best') else ''}{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp else ''}{f'<div><span>Cash Shop</span><b>{full(nx)} NX</b></div>' if nx else ''}</div>"""
@@ -920,7 +939,7 @@ def main():
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=11" defer onerror="{OTHER_WORLD_ERR}"></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=12" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
@@ -984,7 +1003,7 @@ def main():
     HUB = {"Scrolls": ("scrolls", "scroll prices", "Every scroll players trade, 10% to 100%, with today's typical price and how many sales back it up."),
            "Equips": ("equipment", "equipment prices", "Hats, tops, gloves, earrings, capes and shoes: what clean and scrolled gear sells for."),
            "Weapons": ("weapons", "weapon prices", "Swords, claws, bows, wands and every other weapon, priced from sales players watched."),
-           "Cash": ("cash-shop", "Cash Shop item prices", "NX cosmetics and Cash Shop items sold for mesos on the Free Market."),
+           "Cash": ("cash-shop", "NX item prices", "NX cosmetics and Cash Shop items sold for mesos on the Free Market."),
            "Etc": ("etc", "etc item and ore prices", "Monster drops, ores and crafting materials: what they sell for and where they drop."),
            "Use": ("potions", "potion and use item prices", "Potions, food and other use items, next to their NPC prices."),
            "Stars": ("throwing-stars", "throwing star prices", "Throwing stars for thieves, from Subis to Ilbis.")}
@@ -1013,7 +1032,7 @@ def main():
         others += "".join(f' · <a href="{to}">{html.escape(name)}</a>' for to, name in MOVED.values())
         body = (f'<div class="card"><h1>MapleStory Classic {html.escape(what)}</h1><p class="sub">{len(lst)} items · Windia · updated {when} · <a href="/zenith/">Zenith prices</a></p><p>{html.escape(intro)} '
                 f'Typical prices from watched Free Market sales, most traded first.</p>'
-                f'<table class="rows"><tr><th>Item</th><th>Typical, mesos</th><th>Sales seen</th></tr>{trs}</table>'
+                f'<table class="rows"><tr><th>Item</th><th>Typical <span class="coin" role="img" aria-label="mesos"></span></th><th>Sales seen</th></tr>{trs}</table>'
                 f'<p class="note" style="margin-top:14px">More prices: {others} · <a href="/items/">All items</a> · <a href="/">Live board</a></p></div>')
         d = os.path.join(out, "items", hs); os.makedirs(d, exist_ok=True)
         title = f"MapleStory Classic {what} · Club FM"

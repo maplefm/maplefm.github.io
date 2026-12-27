@@ -9,7 +9,9 @@
   "use strict";
   var IDX = null, LOADING = null, dlg, inp, list, pv, rows = [], act = -1, lastQ = "", sentQ = {};
   var LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/";
-  function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
+  function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) { if (String(txt).indexOf("\uE000") < 0) e.textContent = txt; else String(txt).split(/(\uE000[^\uE001]*\uE001)/).forEach(function (p) { if (p.charCodeAt(0) === 0xE000) e.appendChild(el("span", "mz", p.slice(1, -1))); else if (p) e.appendChild(document.createTextNode(p)); }); } return e; }
+  // C("3.5M") marks a meso amount in a sentence: el() draws it as the number plus the in-game coin (.mz in nav.css)
+  function C(t) { return "\uE000" + t + "\uE001"; }
   function norm(s) { return String(s || "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9%]+/g, " ").trim(); }
   function fmt(n) { return Number(n || 0).toLocaleString("en-US"); }
   function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
@@ -56,7 +58,7 @@
   function href(r) { return r.t === "m" ? "/monster/" + r.s + "/" : r.t === "i" ? "/item/" + r.s + "/" : r.t === "q" ? "/quest/" + r.s + "/" : "/map/" + r.s + "/"; }
   function sub(r) {
     if (r.t === "m") return "Lv " + r.lv + (r.where ? " · " + r.where : "") + (r.drops.length ? " · drops " + r.drops.slice(0, 3).join(", ") : "");
-    if (r.t === "i") return [r.kind, r.by.length ? "dropped by " + r.by.slice(0, 2).join(", ") : "", sure(r)[0] ? "about " + short(sure(r)[0]) + " mesos" : ""].filter(Boolean).join(" · ");
+    if (r.t === "i") return [r.kind, r.by.length ? "dropped by " + r.by.slice(0, 2).join(", ") : "", sure(r)[0] ? "about " + C(short(sure(r)[0])) : ""].filter(Boolean).join(" · ");
     if (r.t === "q") return "Lv " + r.lv + "+" + (r.area ? " · " + r.area : "") + (r.needs ? " · " + r.needs : "");
     return [r.region, r.lo ? "Lv " + r.lo + (r.hi && r.hi !== r.lo ? " to " + r.hi : "") : "", r.mobs.slice(0, 2).map(function (m) { return m[0]; }).join(", ")].filter(Boolean).join(" · ");
   }
@@ -132,7 +134,7 @@
     } else if (r.t === "q") {
       t.appendChild(el("small", null, "Lv " + r.lv + "+" + (r.area ? " · " + r.area : "") + (r.giver ? " · from " + r.giver : "")));
       if (r.needs) { pv.appendChild(el("div", "ss-h", "To do")); pv.appendChild(el("p", "ss-txt", r.needs.charAt(0).toUpperCase() + r.needs.slice(1))); }
-      if (r.exp || r.meso) { pv.appendChild(el("div", "ss-h", "Reward")); pv.appendChild(el("p", "ss-txt", [r.exp ? fmt(r.exp) + " EXP" : "", r.meso ? fmt(r.meso) + " mesos" : ""].filter(Boolean).join(" · "))); }
+      if (r.exp || r.meso) { pv.appendChild(el("div", "ss-h", "Reward")); pv.appendChild(el("p", "ss-txt", [r.exp ? fmt(r.exp) + " EXP" : "", r.meso ? C(fmt(r.meso)) : ""].filter(Boolean).join(" · "))); }
       acts.appendChild(btn("Open the quest", href(r), true));
     } else {
       t.appendChild(el("small", null, [r.region, r.lo ? "Lv " + r.lo + (r.hi && r.hi !== r.lo ? " to " + r.hi : "") : ""].filter(Boolean).join(" · ")));

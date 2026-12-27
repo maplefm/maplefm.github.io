@@ -25,7 +25,9 @@
     else s = String(Math.round(n));
     return s;
   }
-  var spoken = function (n) { return n == null ? "none" : n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + " million" : n >= 1e3 ? Math.round(n / 1e3) + " thousand" : String(n); };
+  var spoken = function (n) { return n == null ? "none" : (n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + " million" : n >= 1e3 ? Math.round(n / 1e3) + " thousand" : String(n)) + " mesos"; };
+  // a meso amount: the number with the in-game coin after it (.mz in nav.css, which also says "mesos" to a screen reader)
+  var mz = function (n) { return n == null || isNaN(n) ? "\u2014" : '<span class="mz">' + fmt(n) + "</span>"; };
   // "2.5m", "2.5mil", "800k", "1,200,000" -> mesos; anything else -> null. The same reading as parseMesos in board.js
   // (tests/price-same.cjs holds them together): "1,5m" can be meant two ways, so it is not read
   function parsePrice(s) {
@@ -45,7 +47,8 @@
     var D = fmD(), it = D.byName[name] || { buy: [], sales: [] }, rg = REF.byName[name] || null, now = Date.now();
     // the headline: what the item is bought for. Earrings, capes, hats and armour sell on whichever main stat a copy has
     // (9 DEX, 7 LUK), gloves on ATT or M.ATT: each copy is read on the highest of its family and the cell names the stat
-    var pres = (rg && rg.presentation) || {}, H = pres.headline && pres.headline.length ? pres.headline : ["ATT"], HIDE = pres.hide || [];
+    // which stats those are, defense left out, is decided in one place for every page: EquipRoll.shown
+    var pres = EquipRoll.shown(rg), H = pres.headline, HIDE = pres.hide;
     var MAIN = ["STR", "DEX", "INT", "LUK"], fam = H.filter(function (k) { return MAIN.indexOf(k) >= 0; });
     if (!fam.length) fam = H[0] === "ATT" && H.indexOf("MATT") >= 0 ? ["ATT", "MATT"] : [H[0]];
     if (opt.stat) fam = [opt.stat];
@@ -99,7 +102,8 @@
     // nothing read on the headline (a base not confirmed, a reader that skips the stat): show what was read instead
     if (!opt.stat && copies.length && !copies.some(function (c) { return c.read.value != null; })) {
       var cnt = {}; copies.forEach(function (c) { Object.keys(c.stats).forEach(function (k) { if (k !== "SLOTS" && k !== "UP") cnt[k] = (cnt[k] || 0) + 1; }); });
-      var top = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0];
+      // never magic defense, and defense only when nothing else was read; the stat read most, then the one players look for first
+      var top = Object.keys(cnt).filter(function (k) { return k !== "MDEF"; }).sort(function (a, b) { return (a === "WDEF") - (b === "WDEF") || cnt[b] - cnt[a] || EquipRoll.PRIORITY.indexOf(a) - EquipRoll.PRIORITY.indexOf(b); })[0];
       if (top) return model(name, Object.assign({}, opt, { stat: top }));
     }
     // a secondary is a column only when copies actually differ on it (or it is the item's own valued stat)
@@ -131,7 +135,7 @@
     if (d.withheld) return "";
     var tone = !o.base_known ? "plain" : TONE[d.tone] || "plain";
     var tag = !o.base_known || d.vs_base == null ? "" : d.vs_base === "0" ? "Base" : d.vs_base;
-    var lab = small || named ? SN[o.stat] + " " : "";
+    var lab = small || named ? (SN[o.stat] || o.stat) + " " : "";
     return '<span class="b2-v b2-' + tone + (small ? " b2-sm" : "") + '"><b>' + lab + o.value + '</b>' + (tag ? '<i>(' + tag + ')</i>' : "") + "</span>";
   }
   function sayCell(o) {
@@ -162,11 +166,11 @@
   // clean copies without a first stat are listed by the stats they do have (gloves by crit)
   function byRest(m, s, R) { return onlyBare(m, s) && R.some(function (o) { return m.sec.some(function (k) { return o.c0.sec[k] && o.c0.sec[k].value != null; }); }); }
   // the first stat of a row. A clean copy with none reads "Clean", or leaves the place to the rest (all of them)
-  function lead(m, c, named, rest, more) { return !bare(m, c) || (rest && !more) ? cell(c.read, m.P, false, named) : rest ? "" : '<span class="b2-v b2-base"><b>Clean</b></span>'; }
+  function lead(m, c, rest, more) { return !bare(m, c) || (rest && !more) ? cell(c.read, m.P, false, true) : rest ? "" : '<span class="b2-v b2-base"><b>Clean</b></span>'; }
   function activeFilters(m, s) {
     var f = s.f, a = [];
     if (f.v != null) a.push({ k: "v", t: mainWord(m, s) + (f.mode === "exact" ? " = " : " \u2265 ") + f.v });
-    if (f.max != null) a.push({ k: "max", t: "\u2264 " + fmt(f.max) });
+    if (f.max != null) a.push({ k: "max", t: "\u2264 " + fmt(f.max) + " mesos", h: "\u2264 " + mz(f.max) });
     if (f.left != null) a.push({ k: "left", t: f.left + "+ slots left" });
     Object.keys(f.sec).forEach(function (k) { if (f.sec[k] != null) a.push({ k: "sec:" + k, t: SN[k] + " \u2265 " + f.sec[k] }); });
     if (f.fresh) a.push({ k: "fresh", t: "seen < " + (f.fresh / H) + "h" });
@@ -236,18 +240,19 @@
     var ref;
     if (!m.verified) ref = '<span class="b2-mut">Base stats not confirmed \u00b7 ' + (m.slots ? m.slots + " slots" : "slots \u2014") + "</span>";
     else {
-      var b = m.rg.base || {}, ks = Object.keys(b).filter(function (k) { if (m.hide.indexOf(k) >= 0) return false; return SN[k] && b[k] && k !== "WDEF" && k !== "MDEF" || (b[k] && m.fam.indexOf(k) >= 0); });
+      var b = m.rg.base || {}, ks = Object.keys(b).filter(function (k) { return SN[k] && b[k] && (m.fam.indexOf(k) >= 0 || m.hide.indexOf(k) < 0 && k !== "WDEF" && k !== "MDEF"); });
       ks.sort(function (x, y) { return (m.fam.indexOf(y) >= 0) - (m.fam.indexOf(x) >= 0) || (m.sec.indexOf(y) >= 0) - (m.sec.indexOf(x) >= 0); });
-      if (!ks.length) ks = Object.keys(b).filter(function (k) { return SN[k] && b[k]; });
+      var any = Object.keys(b).filter(function (k) { return SN[k] && b[k]; });
+      if (!ks.length) { ks = any.filter(function (k) { return k !== "MDEF" && k !== "WDEF"; }); if (!ks.length) ks = any.filter(function (k) { return k !== "MDEF"; }); }
       var parts = ks.slice(0, 3).map(function (k) { return "<b>" + b[k] + " " + SN[k] + "</b>"; });
-      ref = (parts.length ? "Base " + parts.join(", ") : "No base stats") + " \u00b7 " + m.slots + " slots";
+      ref = (parts.length ? "Base " + parts.join(", ") + " \u00b7 " : any.length ? "" : "No base stats \u00b7 ") + m.slots + " slots";
     }
     // the board's own picture loader when it hands one over (its icon sources, then a shop-window crop, else no picture);
     // on its own, the item's icon, dropped if it doesn't load
     var img = opt && opt.icon ? '<img class="b2-ic" alt="">' : m.rg ? '<img class="b2-ic" alt="" src="/i/' + m.rg.id + '.png">' : "";
     // what a shop run by the game pays, in full and in words: a floor to sell above, never one of the market's prices
     var npc = opt && opt.npc && m.rg ? opt.npc(m.rg.id, m.name) : 0;
-    if (npc) ref += '</div><div class="b2-npc">NPC shops pay <b>' + npc.toLocaleString("en-US") + "</b> mesos each";
+    if (npc) ref += '</div><div class="b2-npc">NPC shops pay <b class="mz">' + npc.toLocaleString("en-US") + "</b> each";
     return '<div class="b2-hd">' + img + '<div><h2>' + esc(m.name) + '</h2><div class="b2-meta">' + esc(meta) + '</div><div class="b2-ref">' + ref + "</div></div></div>";
   }
   // "5 slots left", said plainly; never "5/7" (owner Dec 22)
@@ -258,7 +263,7 @@
   function table(m, s, R, opt) {
     // a secondary column only when a copy on screen has it (clean Pan Lids have no ACC; scrolled ones may)
     var SS = m.sec.filter(function (k) { return R.some(function (o) { return o.c0.sec[k] && o.c0.sec[k].value != null; }); });
-    var rest = byRest(m, s, R), named = m.multi && pkOf(m, s) === "all" && kinds(m, s).length > 1;
+    var rest = byRest(m, s, R);
     var cap = opt.view === "phone" ? 9 : 12, at = R.map(function (o) { return o.k; }).indexOf(s.sel), show = s.rowsAll ? R : R.slice(0, Math.max(cap, at + 1));   // the chosen value is never hidden
     var th = '<div class="b2-tr b2-th" role="row"><span role="columnheader">' + (rest ? [] : [mainWord(m, s)]).concat(SS.map(function (k) { return SN[k]; })).join(" \u00b7 ") + '</span><span role="columnheader">Lowest ask</span><span role="columnheader">Last sold</span><span role="columnheader">Listed</span></div>';
     var body = show.map(function (o) {
@@ -267,9 +272,9 @@
       var fk = o.asks.concat(o.sold).some(function (x) { return x.fake; }) ? '<i class="b2-fk" title="made-up example">\u25c7</i>' : "";
       var say = (bare(m, c) ? "Clean" : sayCell(c.read)) + (m.sec.length ? ", " + m.sec.map(function (k) { return sayCell(c.sec[k]); }).join(", ") : "") + (s.cond !== "clean" ? ", " + slotsLeft(c.left) : "") + ". Lowest ask " + (o.low ? spoken(o.low.u) : "none") + ", last sold " + (o.last ? spoken(o.last.u) : "none") + ", " + o.asks.length + " listed.";
       var tr = '<div class="b2-tr' + (on ? " on" : "") + (o.asks.length ? "" : " none") + '" role="row" tabindex="0" data-row="' + esc(o.k) + '" aria-expanded="' + on + '" aria-label="' + esc(say) + '">' +
-        '<span class="b2-stat" role="gridcell">' + fk + lead(m, c, named, rest, sec) + sec + left + "</span>" +
-        '<span class="b2-ask" role="gridcell">' + (o.low ? fmt(o.low.u) : "\u2014") + "</span>" +
-        '<span class="b2-sold" role="gridcell">' + (o.last ? fmt(o.last.u) + '<small>' + ago(o.last.t) + "</small>" : "\u2014") + "</span>" +
+        '<span class="b2-stat" role="gridcell">' + fk + lead(m, c, rest, sec) + sec + left + "</span>" +
+        '<span class="b2-ask" role="gridcell">' + (o.low ? mz(o.low.u) : "\u2014") + "</span>" +
+        '<span class="b2-sold" role="gridcell">' + (o.last ? mz(o.last.u) + '<small>' + ago(o.last.t) + "</small>" : "\u2014") + "</span>" +
         '<span class="b2-n" role="gridcell">' + (o.asks.length || '<span class="b2-mut">0</span>') + '<i class="b2-chev" aria-hidden="true">' + (on ? "\u25be" : "\u203a") + "</i></span></div>";
       if (on && opt.view === "phone") tr += '<div class="b2-inline" role="row"><div role="gridcell">' + shops(m, s, R, opt) + "</div></div>";
       return tr;
@@ -284,7 +289,7 @@
       ? '<label class="b2-sel"><span class="b2-vh">Sort</span><select data-sortsel aria-label="Sort listings"><option value="cheap"' + (order(s) === "cheap" ? " selected" : "") + '>Sort: Cheapest</option><option value="recent"' + (order(s) === "recent" ? " selected" : "") + ">Sort: Most recent</option></select></label>"
       : seg("sort", [["cheap", "Cheapest"], ["recent", "Most recent"]], order(s), s.tab === "sales" ? "Sort sales" : "Sort listings");
     var fb = '<button type="button" class="b2-fbtn' + (act.length ? " has" : "") + '" data-act="filters" aria-expanded="' + s.open + '" aria-controls="b2-fp">Filters' + (act.length ? ' <b>' + act.length + "</b>" : "") + "</button>";
-    var chips = act.length ? '<div class="b2-chips">' + act.map(function (a) { return '<button type="button" class="b2-chip" data-unset="' + a.k + '" aria-label="Remove filter ' + esc(a.t) + '">' + esc(a.t) + ' <span aria-hidden="true">\u00d7</span></button>'; }).join("") + '<button type="button" class="b2-link" data-act="clear">Clear all</button></div>' : "";
+    var chips = act.length ? '<div class="b2-chips">' + act.map(function (a) { return '<button type="button" class="b2-chip" data-unset="' + a.k + '" aria-label="Remove filter ' + esc(a.t) + '">' + (a.h || esc(a.t)) + ' <span aria-hidden="true">\u00d7</span></button>'; }).join("") + '<button type="button" class="b2-link" data-act="clear">Clear all</button></div>' : "";
     return '<div class="b2-ctl">' + sort + fb + "</div>" + chips;
   }
   function panel(m, s) {
@@ -308,7 +313,7 @@
     var p = function (o) { return o.last && !o.last.fake ? o.last.u : null; };
     var same = function (o) { return o.c0.P === row.c0.P && m.sec.every(function (k) { return (o.c0.sec[k] || {}).value === (row.c0.sec[k] || {}).value; }) && (s.cond === "clean" || o.c0.left === row.c0.left); };
     var v = row.c0.read.value, out = [], seen = {};
-    var one = function (o, lab) { var z = p(o); if (!z || o === row || seen[o.k]) return; seen[o.k] = 1; out.push(lab + " sold <b>" + fmt(z) + "</b>"); };
+    var one = function (o, lab) { var z = p(o); if (!z || o === row || seen[o.k]) return; seen[o.k] = 1; out.push(lab + " sold <b>" + mz(z) + "</b>"); };
     if (m.band > 0 && s.cond === "clean" && v !== m.base) { var b = R.filter(function (o) { return same(o) && o.c0.read.value === m.base; })[0]; if (b) one(b, "Base " + m.base); }
     var up = R.filter(function (o) { return same(o) && o.c0.read.value > v && p(o); }).sort(function (x, y) { return x.c0.read.value - y.c0.read.value; })[0];
     if (up) one(up, String(up.c0.read.value));
@@ -318,7 +323,7 @@
     var L = listings(m, s, R), row = L.row, ls = L.ls, n = ls.length, cap = s.more || (CAME && CAME.item === m.name && s.tab !== "sales" && ls.slice(8).some(CAME.is)) ? n : 8;
     var rsec = row ? m.sec.map(function (k) { return cell(row.c0.sec[k], k, true); }).join("") : "";
     var title = row
-      ? '<div class="b2-for"><span class="b2-forl">Shops for</span>' + lead(m, row.c0, true, byRest(m, s, R), rsec) + rsec + '<span class="b2-cond">' + (s.cond === "clean" ? "clean" : slotsLeft(row.c0.left)) + "</span>" + '<button type="button" class="b2-link b2-all" data-act="all">All listings</button>' + vsBase(m, s, R, row) + "</div>"
+      ? '<div class="b2-for"><span class="b2-forl">Shops for</span>' + lead(m, row.c0, byRest(m, s, R), rsec) + rsec + '<span class="b2-cond">' + (s.cond === "clean" ? "clean" : slotsLeft(row.c0.left)) + "</span>" + '<button type="button" class="b2-link b2-all" data-act="all">All listings</button>' + vsBase(m, s, R, row) + "</div>"
       : '<div class="b2-for"><span class="b2-forl">All listings</span><span class="b2-cond">' + (s.cond === "any" ? "any condition" : s.cond) + '</span><span class="b2-mut">Pick a value to narrow</span></div>';
     // per-copy differences only: stats every listing here shares are said once, in the title
     var vary = {}; if (!row) vary[m.P] = 1;
@@ -326,20 +331,20 @@
     var showLeft = s.cond !== "clean" && (!row || ls.some(function (c) { return c.left !== ls[0].left; }));
     var sales = s.tab === "sales", max = opt.view === "phone" ? 3 : 4, full = s.pick.length >= max;
     var items = ls.slice(0, cap).map(function (c) {
-      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : bare(m, c) ? (s.cond === "clean" ? "" : '<span class="b2-v b2-base b2-sm"><b>Clean</b></span>') : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, m.multi); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
+      var a = avail(c), diff = Object.keys(vary).map(function (k) { return k !== m.P ? cell(c.sec[k], k, true) : bare(m, c) ? (s.cond === "clean" ? "" : '<span class="b2-v b2-base b2-sm"><b>Clean</b></span>') : c.read.value == null ? '<span class="b2-v b2-unk b2-sm"><b>' + (m.fam.length > 2 ? "Stat" : SN[m.P]) + ' \u2014</b></span>' : cell(c.read, k, !!row, true); }).join("") + (showLeft ? '<span class="b2-left">' + slotsLeft(c.left) + "</span>" : "");
       var hot = !sales && CAME && CAME.item === m.name && CAME.is(c), on = s.pick.indexOf(c.ck) >= 0, name = c.ign ? '<small class="b2-ign">' + esc(c.ign) + "</small>" : '<small class="b2-mut">name not read</small>';
       if (opt.tv && c.l && c.l.stream && !s.cmp) name += '<span data-tvof="' + c.id + '"></span>';   // read from a stream: the broadcast at that moment, as on every other item
       // comparing: each line is one big tick, and the pin and Report sold step aside until it is done
-      var tick = s.cmp ? '<input type="checkbox" class="b2-tick" data-pick="' + esc(c.ck) + '"' + (on ? " checked" : full ? " disabled" : "") + ' aria-label="Compare ' + esc(fmt(c.u) + ", " + sayCell(c.read) + (c.ign ? ", " + c.ign : "")) + '">' : "";
+      var tick = s.cmp ? '<input type="checkbox" class="b2-tick" data-pick="' + esc(c.ck) + '"' + (on ? " checked" : full ? " disabled" : "") + ' aria-label="Compare ' + esc(fmt(c.u) + " mesos, " + sayCell(c.read) + (c.ign ? ", " + c.ign : "")) + '">' : "";
       // the shop's spot is the board's own pin: a tap (or the mouse over it) shows it on the room's map
       var at = sales ? "" : opt.pin && !s.cmp && (c.ch || c.room) ? '<span data-pinof="' + c.id + '"><b>' + where(c) + "</b></span>" : "<b>" + where(c) + "</b>";
       var tail = sales ? '<span class="b2-av"><b class="b2-plainb">' + ago(c.t) + " ago</b></span>"
         : '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span>" + (opt.sold && c.rep && !s.cmp ? '<span class="b2-rep" data-rep="' + c.id + '"></span>' : "");
-      return "<li" + (s.cmp ? "><label" : "") + ' class="b2-shop' + (hot ? " b2-came" : "") + (sales ? " b2-sale" : "") + (s.cmp ? " b2-pick" + (on ? " on" : "") : "") + '">' + tick + '<span class="b2-pr">' + fmt(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
+      return "<li" + (s.cmp ? "><label" : "") + ' class="b2-shop' + (hot ? " b2-came" : "") + (sales ? " b2-sale" : "") + (s.cmp ? " b2-pick" + (on ? " on" : "") : "") + '">' + tick + '<span class="b2-pr">' + mz(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
         '<span class="b2-wh">' + at + '<span class="b2-who">' + name + (sales && (c.ch || c.room) ? '<small class="b2-mut">' + where(c) + "</small>" : "") + "</span>" + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + (hot ? '<small class="b2-camet">This deal</small>' : "") + "</span>" + tail + (s.cmp ? "</label>" : "") + "</li>";
     }).join("");
     var more = n > cap ? '<button type="button" class="b2-more" data-act="more">Show ' + (n - cap) + " more</button>" : "";
-    var none = n ? "" : '<div class="b2-empty">' + (sales ? "No sales seen in 14 days." : (row && row.sold.length ? "None listed now. Last sold " + fmt(row.sold[0].u) + " " + ago(row.sold[0].t) + " ago." : "None listed now.")) + (activeFilters(m, s).length ? ' <button type="button" class="b2-link" data-act="clear">Clear filters</button>' : "") + "</div>";
+    var none = n ? "" : '<div class="b2-empty">' + (sales ? "No sales seen in 14 days." : (row && row.sold.length ? "None listed now. Last sold " + mz(row.sold[0].u) + " " + ago(row.sold[0].t) + " ago." : "None listed now.")) + (activeFilters(m, s).length ? ' <button type="button" class="b2-link" data-act="clear">Clear filters</button>' : "") + "</div>";
     // the number stands on the tab; the line is shown only while the deal that was pressed comes first
     var put1 = L.first && n > 1, count = '<div class="' + (put1 ? "b2-count" : "b2-vh") + '" role="status" aria-live="polite">' + n + (sales ? n === 1 ? " sale" : " sales" : n === 1 ? " shop" : " shops") + ", " + (put1 ? "this deal first, then " : "") + (order(s) === "recent" ? "most recent" : "cheapest") + (put1 ? "" : " first") + "</div>";
     var tabs = '<div class="b2-tabs"><div role="tablist" aria-label="Listings or sales">' + [["buy", "Shops", L.nBuy], ["sales", "Recent sales", L.nSales]].map(function (t) { return '<button type="button" role="tab" data-tab2="' + t[0] + '" aria-selected="' + (s.tab === t[0]) + '">' + t[1] + " <b>" + t[2].toLocaleString("en-US") + "</b></button>"; }).join("") + "</div>" + (L.nBuy + L.nSales > 1 && !s.cmp ? '<button type="button" class="b2-link" data-act="cmp">Compare</button>' : "") + "</div>";
@@ -355,7 +360,7 @@
     var body = "", same = [];
     var row = function (lab, cells, texts, best) { if (texts.every(function (t) { return t === texts[0]; })) return same.push(texts[0]); body += "<tr><th scope=\"row\">" + lab + "</th>" + cells.map(function (h, i) { return "<td>" + h + (best && best.i.indexOf(i) >= 0 ? '<small class="b2-best">' + best.w + "</small>" : "") + "</td>"; }).join("") + "</tr>"; };
     var top = function (v, w, low) { var k = v.filter(function (x) { return x != null; }); if (k.length < 2) return null; var z = Math[low ? "min" : "max"].apply(null, k), i = []; v.forEach(function (x, j) { if (x === z) i.push(j); }); return i.length < v.length ? { i: i, w: w } : null; };
-    var pr = P.map(function (c) { return c.u; }); row("Price", pr.map(function (u) { return '<b class="b2-pr">' + fmt(u) + "</b>"; }), pr.map(function (u) { return "Price " + fmt(u); }), top(pr, "lowest", true));
+    var pr = P.map(function (c) { return c.u; }); row("Price", pr.map(function (u) { return '<b class="b2-pr">' + mz(u) + "</b>"; }), pr.map(function (u) { return "Price " + fmt(u) + " mesos"; }), top(pr, "lowest", true));
     // every stat read on any of them, the ones it is bought for first. A reading held back for review is never drawn
     var ks = m.fam.concat(m.sec); P.forEach(function (c) { Object.keys(c.stats).forEach(function (k) { if (SN[k] && ks.indexOf(k) < 0 && m.hide.indexOf(k) < 0) ks.push(k); }); });
     ks.forEach(function (k) {

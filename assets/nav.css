@@ -84,9 +84,11 @@
 .hsrail .hsr{right:0;justify-content:flex-end;padding-right:4px;background:linear-gradient(to left,var(--hsbg,var(--panel,var(--card,#fff))) 32px,transparent)}
 .hsk.hs-l>.hsrail .hsl,.hsk.hs-r>.hsrail .hsr{display:flex}
 @media (hover:hover){.hsb:hover{filter:brightness(1.15)}}
-/* meso amounts: the in-game gold coin right after the number, never wrapped onto its own line */
+/* meso amounts: the in-game gold coin right after the number, never wrapped onto its own line. A screen reader says "mesos" for it */
 .mz { white-space: nowrap; }
-.mz::after { content: ""; display: inline-block; width: .95em; height: 1em; margin-left: .22em; vertical-align: -.16em; background: url(/assets/meso@2x.png) center / contain no-repeat; }
+/* the coin on its own, where a heading or a box label stands for meso amounts */
+.coin { display: inline-block; width: .95em; height: 1em; vertical-align: -.16em; background: url(/assets/meso@2x.png) center / contain no-repeat; }
+.mz::after { content: ""; content: "" / " mesos"; display: inline-block; width: .95em; height: 1em; margin-left: .22em; vertical-align: -.16em; background: url(/assets/meso@2x.png) center / contain no-repeat; }
 /* a phone zoomed in beyond any phone's own width. Something that can't break, in a table or column wider than the screen, made the Safari of 2024 crash while the page opened: columns stand under each other and long words may break, an amount only before its coin. Only item, map and monster pages carry the class (tools/itempages.py, tools/worldpages.py); :where keeps the weight of each rule as it would be without it */
 @media (max-width:319px){:where(main.zoomfit) .mz{white-space:normal}}
 @media (max-width:300px){main:where(.zoomfit){overflow-wrap:anywhere}main:where(.zoomfit) .mz{overflow-wrap:normal}main:where(.zoomfit) b,main:where(.zoomfit) strong,main:where(.zoomfit) a,main:where(.zoomfit) button{min-width:0}main:where(.zoomfit) button{white-space:normal!important}main:where(.zoomfit) .col{display:block!important;overflow:hidden!important}main:where(.zoomfit) .col>*+*{margin-top:14px}main:where(.zoomfit) .hd{display:block!important}main:where(.zoomfit) th{overflow-wrap:normal}main:where(.zoomfit) .mobs,main:where(.zoomfit) .tiles,main:where(.zoomfit) .lay-quest{grid-template-columns:minmax(0,1fr)}}

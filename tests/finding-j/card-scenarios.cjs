@@ -57,7 +57,7 @@ const DRAW = async (c) => {
   // 1. the reviewer's case: no listings now, only the public copy
   let r = await draw({ ex: FX("reviewer") });
   ok("J1 no listings now: 9 ATT is two versions, never one price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && no305(r), JSON.stringify(row9(r)));
-  ok("J1 each version keeps its own estimate (20M with 0 slots, 41M with 2)", /20,000,000 mesos/.test((ver(r, /^0 slots left/) || {}).text) && /41,000,000 mesos/.test((ver(r, /^2 slots left/) || {}).text), JSON.stringify(row9(r).versions));
+  ok("J1 each version keeps its own estimate (20M with 0 slots, 41M with 2)", /20,000,000/.test((ver(r, /^0 slots left/) || {}).text) && /41,000,000/.test((ver(r, /^2 slots left/) || {}).text), JSON.stringify(row9(r).versions));
   // 2. one listing now (same version as one of the engine's): it joins that version, the row stays two versions
   r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] });
   ok("J2 one listing now: still two versions, no pooled price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && no305(r), JSON.stringify(row9(r)));
@@ -76,7 +76,7 @@ const DRAW = async (c) => {
   // 6. slots not read: its own group, never exact, never priced
   r = await draw({ ex: FX("slots-unread") });
   const un = ver(r, /^Slots not read/);
-  ok("J6 slots not read: separate, marked not exact, no estimate", row9(r) && row9(r).big.length === 0 && un && un.notExact && !/mesos/.test(un.text), JSON.stringify(row9(r)));
+  ok("J6 slots not read: separate, marked not exact, no estimate", row9(r) && row9(r).big.length === 0 && un && un.notExact && !/Estimate|\d,\d{3}/.test(un.text), JSON.stringify(row9(r)));
   // 7. historical-only version: listed, no price
   r = await draw({ ex: FX("history-only") });
   const r13 = r.rows.find((x) => x.v === 13);
@@ -107,7 +107,7 @@ const DRAW = async (c) => {
   // 16. the engine had no registry: three sales belong to no exact line. They are a group of their own, never folded
   // into the one exact version left
   r = await draw({ ex: FX("no-registry-unread") });
-  ok("J16 sales with no exact line: their own group, the row is never one price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && /^Sales not fully read/.test(row9(r).versions[1].text) && /20,000,001 mesos/.test(row9(r).versions[0].text), JSON.stringify(row9(r)));
+  ok("J16 sales with no exact line: their own group, the row is never one price", row9(r) && row9(r).big.length === 0 && row9(r).versions.length === 2 && /^Sales not fully read/.test(row9(r).versions[1].text) && /20,000,001/.test(row9(r).versions[0].text), JSON.stringify(row9(r)));
   // 15. phones and tablets: the version lines fit
   for (const view of ["phone", "tablet"]) {
     r = await draw({ ex: FX("reviewer"), buy: [{ u: 25000000, x: { SLOTS: 0 } }] }, view);
