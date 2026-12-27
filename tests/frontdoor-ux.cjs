@@ -37,12 +37,15 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   // The Popular chips gave way to the price list itself, with the
   // site's best deals beside it on a computer. None on a phone, the Deals page has them
   await p.waitForFunction(() => document.querySelector(innerWidth < 1000 ? "#rows tr[data-item]" : ".fd"), null, { timeout: 30000 }).catch(() => {});
-  // the pictures wait for the item list, which can be slow here: 10 s at most
-  await p.waitForFunction(() => [...document.querySelectorAll("#rows tr[data-item]")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }).every((r) => { const im = r.querySelector(".itc img"); return im && im.complete && im.naturalWidth; }), null, { timeout: 10000 }).catch(() => {});
-  const list = await p.evaluate((phone) => { const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }, whole = (e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflow === "visible";
+  // The pictures wait for the item list, which can be slow here: 10 s at most. A new scan draws the list again with
+  // new pictures, so the look that finds every picture is the one that counts (looking a second time could fall
+  // right after such a draw: 4 of 5 there on Dec 27 2026). If none does in that time, the last look says what was missing
+  const look = (phone) => { const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; }, whole = (e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).overflow === "visible";
     const rs = [...document.querySelectorAll("#rows tr[data-item]")].filter(vis), ds = [...document.querySelectorAll(".fd")].filter(vis), sb = document.querySelector(".hsearch .search").getBoundingClientRect();
     return { rows: rs.length, icons: rs.filter((r) => { const im = r.querySelector(".itc img"); return im && im.complete && im.naturalWidth; }).length, priced: rs.filter((r) => /\d/.test(r.cells[1].innerText)).length, cut: rs.map((r) => r.querySelector(".nm b")).filter((e) => !whole(e)).map((e) => e.textContent),
-      searchFirst: sb.top < rs[0].getBoundingClientRect().top && sb.height >= 44, deals: ds.length, dealsWhole: ds.every((d) => d.dataset.item && /\d/.test(d.innerText) && /under/.test(d.innerText)), sideways: document.documentElement.scrollWidth > innerWidth + 1, first: rs.slice(0, 5).map((r) => r.dataset.item), dl: ds.map((d) => d.dataset.item) }; }, PHONE);
+      searchFirst: !!rs[0] && sb.top < rs[0].getBoundingClientRect().top && sb.height >= 44, deals: ds.length, dealsWhole: ds.every((d) => d.dataset.item && /\d/.test(d.innerText) && /under/.test(d.innerText)), sideways: document.documentElement.scrollWidth > innerWidth + 1, first: rs.slice(0, 5).map((r) => r.dataset.item), dl: ds.map((d) => d.dataset.item) }; };
+  const seen = await p.waitForFunction("(a) => { const l = (" + look + ")(a); return l.rows && l.icons === l.rows && l.priced === l.rows && l; }", PHONE, { timeout: 10000 }).then((h) => h.jsonValue()).catch(() => null);
+  const list = seen || await p.evaluate(look, PHONE);
   ok("the search box comes before the prices", list.searchFirst, JSON.stringify(list));
   ok("prices are on the first screen, each with its picture", list.rows >= (PHONE ? 4 : 8) && list.icons === list.rows && list.priced === list.rows, list.rows + " rows, " + list.icons + " pictures, " + list.priced + " prices; asked for: " + JSON.stringify(pics));
   ok("no item name is cut off and nothing scrolls sideways", !list.cut.length && !list.sideways, list.cut.join(", "));
