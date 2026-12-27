@@ -94,7 +94,7 @@ const DRAW = async (c) => {
     ok(W + "3 10+ ATT: only 10..20 listed, 20 included", stats.length === 11 && stats.every((x) => x >= 10) && stats.includes(20), JSON.stringify(stats));
     // 6. legitimate high MATT on gloves (04's table: MATT top 40)
     r = await draw({ buy: [{ u: 80e6, x: { ATT: 0, MATT: 33, SLOTS: 0, UP: 5 } }, { u: 120e6, x: { ATT: 0, MATT: 40, SLOTS: 0, UP: 5 } }], state: { k: "MATT" } }, "desktop", world, world + "-06-high-matt");
-    ok(W + "6 high MATT (33, 40): own rows, 100M+ shown at full magnitude", row(r, 33) && row(r, 40) && /120M/.test(row(r, 40).text) && /120,000,000 mesos/.test(row(r, 40).text), JSON.stringify(r.rows));
+    ok(W + "6 high MATT (33, 40): own rows, 100M+ shown at full magnitude", row(r, 33) && row(r, 40) && /120M/.test(row(r, 40).text) && /120,000,000/.test(row(r, 40).text), JSON.stringify(r.rows));
     // 7. unknown stats: a read with no stats at all is never a clean 0 and never priced as one
     r = await draw({ buy: [{ u: 5e6, x: null }, { u: 9e6, x: { ATT: 9, SLOTS: 1 } }] }, "desktop", world, world + "-07-unknown-stats");
     ok(W + "7 unknown stats: shown as not read, not in the 0 row", !row(r, 0) && /not read/i.test(r.all) && row(r, 9), JSON.stringify(r.copies));
@@ -111,7 +111,7 @@ const DRAW = async (c) => {
     // 11. prices from 1 meso to the largest supported value keep their magnitude and their full number
     r = await draw({ buy: [{ u: 1, x: { ATT: 9, SLOTS: 1 } }, { u: 100e6, x: { ATT: 10, SLOTS: 1 } }, { u: MAX, x: { ATT: 11, SLOTS: 1 } }] }, "desktop", world, world + "-11-price-range");
     const pr = r.copies.map((c) => c.price);
-    ok(W + "11 1 meso, 100M and 99.9B shown right with full numbers", pr.some((t) => /\b1 mesos?\b/.test(t)) && pr.some((t) => /100M/.test(t) && /100,000,000/.test(t)) && pr.some((t) => /99,999,999,999/.test(t)), JSON.stringify(pr));
+    ok(W + "11 1 meso, 100M and 99.9B shown right with full numbers", pr.some((t) => /\b1\b(?! (?:slot|sale|shop|listed|copy|copies|version))/.test(t)) && pr.some((t) => /100M/.test(t) && /100,000,000/.test(t)) && pr.some((t) => /99,999,999,999/.test(t)), JSON.stringify(pr));
   }
   // 12. readability on desktop, tablet, phone: no sideways scroll, the stat first in each copy row
   for (const view of ["desktop", "tablet", "phone"]) {

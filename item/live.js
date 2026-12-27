@@ -80,7 +80,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     all('section[data-tab="Zenith"], section[data-tab="Stacks"], section[data-tab="History"], section[data-tab="Grades"]', lay).forEach(off);
     all(".faq h3", lay).forEach(function (e) { if (/^How much is /.test(e.textContent)) { off(e.nextElementSibling); off(e); } });
     all(".faq", lay).forEach(function (e) { if (!e.querySelector("h3")) off(e); });
-    all(".rel a", lay).forEach(function (e) { var t = e.lastChild, i = t && t.nodeType === 3 ? t.data.lastIndexOf(" · ") : -1; if (i > 0) t.data = t.data.slice(0, i); });
+    all(".rel a", lay).forEach(function (e) { var z = e.querySelector(".mz"); if (z) z.remove(); var t = e.lastChild, i = t && t.nodeType === 3 ? t.data.lastIndexOf(" · ") : -1; if (i > 0) t.data = t.data.slice(0, i); });
     all('section[data-tab="More"] h2', lay).forEach(function (e) { e.textContent = e.textContent.replace(/ prices$/, " items"); });
     all(".col", lay).forEach(function (e) { if (!e.children.length) off(e); });
     lay.className = lay.className.replace(/\bn\d\b/, "n" + lay.querySelectorAll(".col").length);
