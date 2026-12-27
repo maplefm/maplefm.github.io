@@ -5367,7 +5367,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (lv) box.appendChild(el("div", "tl", "REQ LEV: " + lv));
     if (kind && kind !== "Unknown") box.appendChild(el("div", "tl", "Type: " + kind));
     TIPROWS.forEach(function (t) {
-      var k = t[0]; if (k === "REQLV" || x[k] == null || (/^[WM]DEF$/.test(k) && !defShown(l.i, k, dbStats(l.i) || x))) return;
+      var k = t[0]; if (k === "REQLV" || x[k] == null || (/^[WM]DEF$/.test(k) && !defShown(l.i, k, dbBase(l.i) || x))) return;
       var v = x[k], line = el("div", "tl");
       if (k === "SLOTS") line.textContent = t[1] + ": " + v;
       else if (k === "SUCCESS") line.textContent = t[1] + ": " + v + "%";

@@ -22,7 +22,7 @@ const HAT = "Dark Guiltian", SIZES = [["narrow", 320, 640], ["phone", 382, 618],
   ok("every item has a first stat", !bad.none.length, bad.none.slice(0, 5).join(", "));
   const site = await S.start();
   await Promise.all(SIZES.map(async ([tag, w, h]) => {
-    const ctx = await site.context(w > 1000 ? "desktop" : "phone"), p = await ctx.newPage(); await p.setViewportSize({ width: w, height: h });
+    const ctx = await site.context(w > 1000 ? "desktop" : "phone"), p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message)); await p.setViewportSize({ width: w, height: h });
     await p.goto("https://maplefm.gg/#item=" + encodeURIComponent(HAT), { waitUntil: "load", timeout: 60000 });
     await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#ip > .eqb1 .b2-tr[data-row]"); }, null, { timeout: 90000 });
     await p.waitForTimeout(800);
@@ -45,8 +45,22 @@ const HAT = "Dark Guiltian", SIZES = [["narrow", 320, 640], ["phone", 382, 618],
         const h = document.querySelector("#ip > .eqb1"); return window.FMEQB.render(n, { host: h, view: "phone", cond: "clean" }).then(() => [...h.querySelectorAll('[data-row^="25"]')].map((e) => ({ t: e.querySelector(".b2-stat").innerText.replace(/\s+/g, " ").trim(), ask: e.querySelector(".b2-ask").innerText.trim(), sold: e.querySelector(".b2-sold .mz").innerText.trim(), n: parseInt(e.querySelector(".b2-n").innerText, 10) }))); }, HAT);
       ok("copies that differ only in magic defense are one row: lowest ask, last sale and count of both", j.length === 1 && j[0].ask === "7K" && j[0].sold === "8K" && j[0].n === 2, JSON.stringify(j));
     }
+    ok(tag + ": no script errors", !errs.length, errs.slice(0, 2).join(" / "));
     await ctx.close();
   }));
+  // the box that opens when the mouse rests on a row, for an item the list has no stats of: what a copy's popup showed
+  const ctx = await site.context("desktop"), p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 60000 });
+  await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#rows tr[data-item]"); }, null, { timeout: 90000 }); await p.waitForTimeout(800);
+  const row = await p.evaluate(() => { const D = window.fmD(), tr = [...document.querySelectorAll("#rows tr[data-item]")].find((r) => { const c = D.byName[r.dataset.item]; return c && c.all.length && !/Weapons|Equips|Cash/.test(c.cat); }); return tr && tr.dataset.item; });
+  const hover = async (x) => { await p.mouse.move(5, 5); await p.waitForTimeout(100);
+    await p.evaluate(([n, x]) => { const a = window.fmD().byName[n].all; a.forEach((l, k) => { l.x = k ? null : x; }); }, [row, x]);
+    await p.locator('#rows tr[data-item="' + row + '"]').first().hover(); await p.waitForFunction(() => !document.getElementById("hov").hidden, null, { timeout: 4000 }).catch(() => {});
+    return p.$eval("#hov", (h) => h.hidden ? "" : [...h.querySelectorAll(".tl")].map((e) => e.textContent).join(", ")); };
+  const h1 = await hover({ REQLV: 10, HP: 12, WDEF: 31, MDEF: 17 }), h2 = await hover({ REQLV: 10, WDEF: 31, MDEF: 17 });
+  ok("the box over a row: HP stands there, defense does not", /\+12/.test(h1) && !/31|17/.test(h1), row + ": " + h1);
+  ok("the box over a row: weapon defense when nothing else was read, never magic defense", /\+31/.test(h2) && !/17/.test(h2), h2);
+  ok("the box over a row opens without a script error", !errs.length, errs.slice(0, 2).join(" / "));
   console.log(log.join("\n")); const n = log.filter((l) => /^FAIL/.test(l)).length;
   console.log(n ? n + " of " + log.length + " checks FAILED" : "all " + log.length + " checks passed"); process.exit(n ? 1 : 0);
 })().catch((e) => { console.log(log.join("\n")); console.log("FAIL crashed: " + e.message); process.exit(2); });

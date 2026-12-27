@@ -10,7 +10,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   const b = require("./fixture.cjs").attach(await pw.chromium.launch()), ctx = await b.newContext(PHONE ? Object.assign({}, pw.devices["iPhone 13"]) : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOT ? 2 : 1 });
   const KEY = "test-key", HASH = crypto.createHash("sha256").update("maplefm-club:" + KEY).digest("hex");
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
-  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|deals\.css)/, (r) => {
+  await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|equip-roll\.js|equip-b1\.js|equip-b1\.css|deals\.css)/, (r) => {
     const u = new URL(r.request().url()), f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); let body = fs.readFileSync(R + f, "utf8");
     // the test's own key, and a hook to hand the box its deals
     if (/board\.min\.js$/.test(f)) { const real = /CLUB_HASH = "([0-9a-f]{64})"/.exec(fs.readFileSync(R + "assets/board.js", "utf8"))[1]; if (body.indexOf(real) < 0) throw new Error("club hash not found in the script"); body = body.split(real).join(HASH); }
