@@ -13,6 +13,10 @@
     TOK = decodeURIComponent(hm[1]); try { localStorage.setItem("fm-tok", TOK); } catch (e) {}
     try { history.replaceState(null, "", location.pathname + location.search + location.hash.replace(/&?fmt=[^&]+/, "")); } catch (e) {}
   }
+  // This page remembers the sign-in even when the browser's own copy is gone. The board asks here whether it is (the player
+  // signed out in another tab), and then the page lets go of it too. A browser that couldn't keep the copy is left alone
+  var KEPT = false; try { KEPT = !!TOK && localStorage.getItem("fm-tok") === TOK; } catch (e) {}
+  window.fmTokGone = function () { try { if (!TOK || !KEPT || localStorage.getItem("fm-tok")) return false; } catch (e) { return false; } TOK = ""; return true; };
   function f(u, o) {
     if (typeof u === "string" && (u.indexOf(A) === 0 || u.indexOf(B) === 0)) {
       if (/\/logout(\?|$)/.test(u)) { TOK = ""; try { localStorage.removeItem("fm-tok"); } catch (e) {} }
