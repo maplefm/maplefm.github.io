@@ -25,10 +25,14 @@ What is compared, per world and UTC day (the day of the scanner's observation ti
 Each is a discrepancy, both directions alike, unless it is still in flight:
   vault only, pending   it reached the backup after the ledger's last committed pass (the ledger has not read it
                         yet). Only while that pass is recent (LEDGER_STALE_HOURS): a stopped ledger is a discrepancy.
-  ledger only, pending  the ledger read it after the end of the newest day the backup has saved (a late upload whose
-                        backup copy is tomorrow's). Never on the oldest day of the window: a sighting still in flight
-                        when its day leaves the window is reported as a discrepancy.
-Every backup copy from the day on is read, so a sighting uploaded days late is found in whichever copy holds it.
+  ledger only, pending  the ledger read it so late that its backup copy may be one not saved yet: after the end of
+                        the newest saved day less AHEAD_HOURS. A late upload lands in a later copy, and so does a
+                        scanner whose clock is ahead of UTC (its upload's own local date, up to UTC+14). Never on the
+                        oldest day of the window: a sighting still in flight when its day leaves the window is reported
+                        as a discrepancy.
+Backup copies are filed by the upload's own local date, the ledger by UTC: a scanner behind UTC (down to UTC-12) puts
+the first hours of a UTC day into the copy of the day before. So for each day the copy of the day before and every
+copy from the day on are read, and a sighting uploaded days late is found in whichever copy holds it.
 A world and day listed in compare-exceptions.json with these exact counts is "explained" (any other count is not).
 """
 import collections, datetime, gzip, json, os, sys, time
@@ -41,6 +45,7 @@ import ledger as L                                   # noqa: E402
 WORLDS = ("Windia", "Zenith")
 EXCEPTIONS = os.path.join(HERE, "compare-exceptions.json")
 LEDGER_STALE_HOURS = 6        # the pump feeds the ledger every few minutes; a gap this long means it stopped
+AHEAD_HOURS = 14              # the farthest clock ahead of UTC: its upload's local date is the next UTC day from 10:00 on
 SCHEMA = "ledger-compare/2"
 OK_STATES = ("reconciled", "pending", "explained")
 EXIT = {"reconciled": 0, "discrepancy": 1, "not_compared": 2}
@@ -122,6 +127,10 @@ def listings(keys):
     return len({k.rsplit(",", 1)[0] for k in keys})
 
 
+def _prev_day(day):
+    return (datetime.date.fromisoformat(day) - datetime.timedelta(days=1)).isoformat()
+
+
 def _bounds(day):
     d = datetime.datetime.fromisoformat(day).replace(tzinfo=datetime.timezone.utc)
     return int(d.timestamp()), int(d.timestamp()) + 86400
@@ -141,8 +150,8 @@ def load_exceptions(path=EXCEPTIONS):
 
 
 def compare(root, vault, salt, now, clean, days, have_backup=None, checkpoint_t=None, explained=()):
-    """vault: {day: records of its current sightings copy} for the days the backup holds from the window's first day
-    on; have_backup: days with a current backup copy (default: vault's keys); checkpoint_t: the ledger's last committed
+    """vault: {day: records of its current sightings copy} for the days the backup holds from the day before the
+    window's first day on; have_backup: days with a current backup copy (default: vault's keys); checkpoint_t: the ledger's last committed
     pass. Returns rows of counts with a state, one per world and day of days (both worlds always)."""
     days = sorted(days)
     have_backup = set(vault) if have_backup is None else set(have_backup)
@@ -150,6 +159,7 @@ def compare(root, vault, salt, now, clean, days, have_backup=None, checkpoint_t=
     for d, recs in vault.items():
         vs[d], skipped[d] = vault_sold(recs, salt, now, clean)
     covered_to = _bounds(max(have_backup))[1] if have_backup else 0     # arrivals up to the end of the newest saved day
+    late_from = covered_to - AHEAD_HOURS * 3600 if covered_to else 0      # read from here on: its copy may not be saved yet
     fresh = _ok_t(checkpoint_t) and now - checkpoint_t <= LEDGER_STALE_HOURS * 3600
     ex = {(e.get("world"), e.get("day")): e for e in explained}
     rows = []
@@ -159,7 +169,7 @@ def compare(root, vault, salt, now, clean, days, have_backup=None, checkpoint_t=
         for day in days:
             v = {}
             for d in vs:
-                if d >= day:
+                if d >= _prev_day(day):
                     for k, a in vs[d].get((w, day), {}).items(): _keep_min(v, k, a)
             g = led.get(day, {})
             vo = [k for k in v if k not in g]
@@ -169,7 +179,7 @@ def compare(root, vault, salt, now, clean, days, have_backup=None, checkpoint_t=
             row = {"world": w, "day": day, "vault_sold_sightings": len(v), "ledger_sold_sightings": len(g),
                    "both": len(v) - len(vo), "vault_only": len(vo), "ledger_only": len(lo_),
                    "vault_only_pending": sum(1 for k in vo if fresh and v[k] > checkpoint_t),
-                   "ledger_only_pending": sum(1 for k in lo_ if day != days[0] and covered_to and g[k] >= covered_to),
+                   "ledger_only_pending": sum(1 for k in lo_ if day != days[0] and late_from and g[k] >= late_from),
                    "vault_sold_listings": listings(v), "ledger_sold_listings": listings(g),
                    "ledger_sales_best": len(day_ev), "ledger_sales_min": sum(e["basis"] != "gap>24h" for e in day_ev),
                    "vault_rows_pump_rejects": skipped.get(day, 0),
@@ -230,7 +240,7 @@ def run(root, n, now, salt, clean, get_file, current, open_copy, index_key, exce
         return "not_compared", rows, ["the backup index is unreadable"], days, before
     today = L._day(now)
     vault = {}
-    for d in sorted(x for x in index if isinstance(x, str) and x[:1].isdigit() and days[0] <= x < today):
+    for d in sorted(x for x in index if isinstance(x, str) and x[:1].isdigit() and _prev_day(days[0]) <= x < today):
         cur = current(d, index.get(d))
         if not cur: continue
         try:
