@@ -39,11 +39,16 @@
     c.addEventListener("click", function () { ev("#portal:" + HERE + ">" + m.dataset.to); });
     m.parentNode.appendChild(c); m.chip = c;
   });
-  // labels that would sit on top of one another keep only their number
-  (function () {
-    var cs = [].slice.call(mm ? mm.querySelectorAll(".pchip") : []), boxes = [];
-    cs.forEach(function (c) { var r = c.getBoundingClientRect(); if (boxes.some(function (b) { return r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 2 && r.bottom > b.top - 2; })) c.classList.add("short"); else boxes.push(r); });
-  })();
+  // a label that would hang over the edge of its card moves back onto it, and labels that would sit on top of one another
+  // keep only their number: worked out again when the page gets another width
+  function labels() {
+    var cs = [].slice.call(mm ? mm.querySelectorAll(".pchip") : []), boxes = [], blk = mm && mm.closest(".blk"), edge = blk ? blk.getBoundingClientRect() : null;
+    cs.forEach(function (c) { c.classList.remove("short"); c.style.marginLeft = ""; });
+    if (edge && edge.width) cs.map(function (c) { var r = c.getBoundingClientRect(); return Math.max(edge.left + 6 - r.left, 0) || Math.min(edge.right - 6 - r.right, 0); }).forEach(function (by, i) { if (by) cs[i].style.marginLeft = Math.round(by) + "px"; });
+    cs.forEach(function (c) { var r = c.getBoundingClientRect(); if (boxes.some(function (b) { return r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 2 && r.bottom > b.top - 2; })) { c.classList.add("short"); c.style.marginLeft = ""; } else boxes.push(r); });
+  }
+  labels(); var LW = window.innerWidth, LT;
+  window.addEventListener("resize", function () { if (window.innerWidth === LW) return; LW = window.innerWidth; clearTimeout(LT); LT = setTimeout(labels, 120); });
   if (mm && EXITS.length) {
     var hint = el("p", "note mhint"); hint.innerHTML = PHONE ? "Tap a portal to open that map." : "Click a portal or press its number to open that map. <kbd>Backspace</kbd> goes back.";
     var lg = mm.parentNode.nextElementSibling, after = lg && lg.classList.contains("lg") ? lg : mm.parentNode; after.parentNode.insertBefore(hint, after.nextSibling);

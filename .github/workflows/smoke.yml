@@ -1057,6 +1057,8 @@ jobs:
           node tests/site-header.cjs look & P=$!
           node tests/site-header.cjs row,beside,zoomed,world,sign,account,switching,board,clock,menu; D=$?
           wait $P && exit $D
+      - name: Map pages fit a tablet held upright and a phone held sideways, tables, buttons and name labels included
+        run: node tests/map-pages-fit.cjs
       - name: "A save that fails is never silent: seen on a phone and a computer, kept, tried again, and saved only when it is"
         env:
           FIXTURE: market-a
