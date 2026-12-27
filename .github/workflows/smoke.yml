@@ -463,6 +463,7 @@ jobs:
         run: |
           node tests/shop-copy-page.cjs chromium
           node tests/shop-still.cjs chromium
+          node tests/shop-look-again.cjs chromium
           node tests/market-unsure-price.cjs chromium
       # Nov 29: every bot link carries its world and lands on its exact listing or sale; the saved world never changes
       # Dec 5 2026: the link forms partner sites and apps rely on (item, stats, world, ref tag) keep working
