@@ -6,7 +6,7 @@ Covers: sealing before outcomes (encrypted, content-named, chained, write-once, 
 outcome windows and units, late and missing ledger data, sealed predictions never recomputed, tampering, drift /
 decline / overestimate / not-sealed flags with one alert per incident, world separation, read-only inputs, exit codes
 and a log with no item names."""
-import copy, gzip, hashlib, io, json, os, shutil, sys, tempfile, contextlib
+import copy, gzip, hashlib, importlib.util, io, json, os, shutil, sys, tempfile, contextlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.environ.get("RESALEWATCH_DIR") or os.path.join(ROOT, "tools"))     # tests/resalewatch-faults.py
@@ -66,6 +66,20 @@ def ledger_dir(base, through, worlds=("Windia", "Zenith"), sold=1, files=True):
         json.dump({"days": days}, open(os.path.join(p, w, "index.json") if os.path.isdir(os.path.join(p, w)) else (os.makedirs(os.path.join(p, w)) or os.path.join(p, w, "index.json")), "w"))
     return p
 
+
+print("the settings describe the site as it is")
+site = lambda f: open(os.path.join(ROOT, f), encoding="utf-8").read()
+os.environ.pop("DISCORD_HOOKS", None)
+sp = importlib.util.spec_from_file_location("site_deals", os.path.join(ROOT, "tools", "discord.py"))
+SD = importlib.util.module_from_spec(sp); sys.path.insert(0, os.path.join(ROOT, "tools")); sp.loader.exec_module(SD); sys.path.pop(0)
+now5, keep = next((m["about"], m["keep"]) for m in rw.load_config()["methods"] if m.get("production"))
+ok('FASTPCT = loadLS("fm-fast-pct", %g)' % round(100 * (1 - keep), 6) in site("assets/board.js"), "the board's own sell-fast figure is the one the settings name")
+rule = lambda *o: SD.resale(1000, 500, "me", {(s, p, so): T0 - 60 for s, p, so in o}, T0)
+want = {"only their upper limit": rule(("a", 1000, False)) == 1000 * keep and rule(("a", 5000, False)) == 1000 * keep,
+        "just under the cheapest other shop": abs(rule(("a", 800, False), ("b", 900, False)) - 792) < 1e-6,
+        "a quarter of the other sellers took or less": rule(("a", 700, True), ("b", 700, True), ("c", 900, True), ("d", 900, True)) == 700,
+        "without either there is no estimate": rule() is None}
+ok(all(w in now5 and t for w, t in want.items()), "what the settings say about Mega Deals is what tools/discord.py does")
 
 print("sealing")
 d, st = fresh()
