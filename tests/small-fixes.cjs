@@ -11,6 +11,14 @@
 //   Q-LINK Opening a second item link within about 250 ms of the first could put the card and the address back on the
 //          first item: the first link's wait wasn't dropped when the address changed. Two quick presses
 //          of Back are checked the same way.
+//   After switching worlds the totals stayed the other world's for up to 5 minutes, and a page opened in Zenith had no
+//          "Full price history" on Windia's items.
+//   On a computer the line over the list kept saying "Sorted by mesos asked" after another order was chosen, in browsers that
+//          report nothing when the same text is written again (Chrome up to 133 does). Every browser is made to do that here.
+//   "Back to mesos asked" and the filter tags over the list were made anew at every new price: the keyboard fell back to the
+//          top of the page and a press at that moment was lost.
+//   On a phone zoomed past 160% both world buttons were blank (one rule took their names, another their pictures), the search
+//          box had no glass, and the popular items stood in cards 180 px tall.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/small-fixes.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -36,6 +44,18 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok("the scan page has no /#market link", !/href="\/#market"/.test(html), "still there");
       const m = /<a[^>]*href="([^"]+)"[^>]*>the market<\/a>/.exec(html);
       ok("\"the market\" opens the Player Market", m && m[1] === "/market.html", m && m[1]);
+    }
+    // a phone zoomed to 200% (195 px wide): every shop in an item's list shows its seller, place and button apart, and the page is as
+    // wide as the screen, on a phone and in a plain narrow window. Try it with wide letters too (FONTCONFIG_FILE): GitHub's are wider
+    for (const how of ["phone", "desktop"]) {
+      const c = await context(how), p = await c.newPage(); await p.setViewportSize({ width: 195, height: 422 });
+      await p.goto("https://maplefm.gg/#item=Steely%20Throwing%20Knives", { waitUntil: "domcontentloaded" });
+      await p.waitForSelector(".ip .lbuy .li .lshop", { state: "attached", timeout: 20000 }); await p.waitForTimeout(800);
+      const r = await p.evaluate(() => [...document.querySelectorAll(".ip .lbuy .li")].filter((e) => e.offsetHeight).slice(0, 12).map((e) => {
+        const L = e.getBoundingClientRect(), B = [".p", ".lshop", ".lwhere", ".lseen", ".lact"].map((k) => e.querySelector(k)).filter((x) => x && x.offsetHeight).map((x) => x.getBoundingClientRect()), s = e.querySelector(".lshop").getBoundingClientRect();
+        return { name: Math.round(s.width), page: innerWidth, out: [L].concat(B).some((b) => b.right > innerWidth + 1 || b.right > L.right + 1), hit: B.some((a, i) => B.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)) }; }));
+      ok("at 200% zoom an item's shop list shows every seller, nothing on top of anything (" + (how === "phone" ? "phone" : "a 195 px window") + ")", r.length > 3 && r.every((x) => x.name >= 100 && !x.out && !x.hit && x.page === 195), JSON.stringify(r.slice(0, 3)));
+      await c.close();
     }
     // Market Close when its report can't be reached, and when there really is none
     for (const [name, how, want] of [["can't be reached", "abort", /didn't load/], ["doesn't exist yet (404)", 404, /No report yet/]]) {
@@ -168,6 +188,124 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       // it used to send players to a "Last 30 days" choice that changed nothing
       ok(dev + ": an item without sales says how to scan one", says.length === times && says.every((x) => x === "No sales seen yet. To scan a listing, open the shop with FM Watcher running."), says.join(" | "));
       ok(dev + ": no page errors on fresh links", !errs.length, errs.slice(0, 3).join(" | "));
+      await c.close();
+    }
+    // after a switch the totals are those of the world on the screen, as on a page opened in it, there and back; also
+    // when their file comes late, with the switch (and a switch back) before it. An item keeps its "Full price history"
+    {
+      const total = (p) => p.evaluate(() => { const t = ["flife", "life"].map((i) => (document.getElementById(i) || {}).textContent || "").join(" "), n = (r) => { const m = r.exec(t); return m ? +m[1].replace(/,/g, "") : null; }; return { scanned: n(/([\d,]+)(?:\+[\d,]+)? listings scanned/), sale: n(/([\d,]+)(?:\+[\d,]+)? for sale now/), shops: n(/([\d,]+) shops/), since: (/since (\w{3} \d+)/i.exec(t) || [])[1] }; });
+      const near = (a, b) => a === b || Math.abs(a - b) <= b * .02, same = (a, b) => !!(a.scanned && b.scanned) && near(a.scanned, b.scanned) && a.shops === b.shops && a.since === b.since && (a.sale === null) === (b.sale === null) && near(a.sale, b.sale);
+      const start = async (w, late) => { const c = await context("desktop"); if (late) await c.route(/lifetime-public\.json/, async (r) => { await new Promise((f) => setTimeout(f, late)); await r.fallback(); }); const p = await c.newPage(); await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && !fmD().preview, null, { timeout: 60000 }); return p; };
+      const to = async (p, w, ms) => { await p.evaluate((w) => document.querySelector('#worldsw button[data-world="' + w + '"]').click(), w); await p.waitForFunction((w) => document.querySelector('#worldsw button[data-world="' + w + '"]').getAttribute("aria-pressed") === "true", w, { timeout: 30000 }); await p.waitForTimeout(ms); };
+      const [W, Z] = await Promise.all([start("Windia"), start("Zenith")]); await W.waitForTimeout(3500); const real = { Windia: await total(W), Zenith: await total(Z) };
+      ok("each world has its own totals", real.Windia.scanned > 2 * real.Zenith.scanned && real.Windia.since !== real.Zenith.since, JSON.stringify(real));
+      for (const [p, there, back] of [[W, "Zenith", "Windia"], [Z, "Windia", "Zenith"]]) {
+        await to(p, there, 0); let t = await total(p); ok("from " + back + " to " + there + ": its totals at once", same(t, real[there]), JSON.stringify([t, real[there]]));
+        await p.waitForTimeout(3500); t = await total(p); ok("from " + back + " to " + there + ": still its totals when new scans have come", same(t, real[there]), JSON.stringify([t, real[there]]));
+        if (there === "Windia") { await p.evaluate(() => { location.hash = "item=Work%20Gloves"; }); ok("opened in Zenith, then Windia: an item still links to its full price history", await p.waitForFunction(() => [...document.querySelectorAll('#ip a[href^="/item/"]')].some((e) => /Full price history/.test(e.textContent)), null, { timeout: 8000 }).then(() => true, () => false), "no link"); }
+        await to(p, back, 3500); t = await total(p); ok("and back in " + back + " its own again", same(t, real[back]), JSON.stringify([t, real[back]])); await p.context().close();
+      }
+      for (const w of ["Windia", "Zenith"]) { const o = w === "Windia" ? "Zenith" : "Windia", p = await start(w, 9000); await to(p, o, 0); if (w === "Zenith") { await to(p, w, 0); } const last = w === "Zenith" ? w : o; ok("totals that come late (" + w + "): none shown before", (await total(p)).scanned === null, JSON.stringify(await total(p))); await p.waitForFunction(() => /listings scanned/.test(document.body.textContent), null, { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(300); const t = await total(p); ok("totals that come late (" + w + ") are those of the world on the screen", same(t, real[last]), JSON.stringify([last, t, real[last]])); await p.context().close(); }
+    }
+    // Market Activity: until Dec 26 2026 "30D" showed the 7-day numbers, because the finished board holds 7 days of sales
+    for (const dev of ["desktop", "phone"]) for (const w of ["Windia", "Zenith"]) {
+      const c = await context(dev), p = await c.newPage(); await p.addInitScript((w) => { localStorage.setItem("fm-world", w); localStorage.setItem("fm-activity", "true"); }, w);
+      await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview && fmD().snap && document.querySelector("#act .stat"), null, { timeout: 60000 }); await p.waitForTimeout(800);
+      const look = () => p.evaluate(() => ({ says: document.getElementById("aseg").textContent, units: document.querySelectorAll("#act .stat b")[1].textContent, days: Math.round((Date.now() - Math.min(...fmD().sales.map((l) => l.t))) / 864e5) })), a = await look();
+      ok(dev + " " + w + ": Market Activity names the 7 days it holds and offers no 30D", a.days <= 8 && a.says === "Last 7 days", JSON.stringify(a));
+      // with 30 days in the page both are there, and they differ
+      const both = await p.evaluate(() => { const S = fmD().sales, m = document.getElementById("m-activity"), n = () => document.querySelectorAll("#act .stat b")[1].textContent, go = (t) => { const b = [...document.querySelectorAll("#aseg button")].find((x) => x.textContent === t); if (b) b.click(); return b ? n() : "no " + t; };
+        S.push(Object.assign({}, S[0], { t: Date.now() - 29 * 864e5, q: 5000 })); m.dispatchEvent(new Event("change")); const o = [go("7D"), go("30D")]; S.pop(); return o; });
+      ok(dev + " " + w + ": with 30 days of sales in the page 7D and 30D are there and differ", both[0] === a.units && both[1] !== both[0] && !/no /.test(both.join()), both.join(" | "));
+      await c.close();
+    }
+    // an item opens at its top, also when the one before it was closed halfway down
+    for (const dev of ["desktop", "phone"]) {
+      const c = await context(dev), p = await c.newPage(), off = []; let moved = 0;
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector("#rows tr[data-item]", { timeout: 20000 });
+      for (let k = 0; k < 4; k++) {
+        await p.locator("#rows tr[data-item]").nth(k).click({ position: { x: 60, y: 12 } }); await p.waitForFunction(() => document.getElementById("side").offsetHeight > 200); await p.waitForTimeout(700);
+        const at = await p.evaluate(() => { const s = document.getElementById("side"), t = s.scrollTop; s.scrollTop = 300; return [Math.round(t), s.scrollTop]; });
+        if (at[0] > 2) off.push(k + 1 + ": " + at[0]); if (at[1] > 50) moved++;
+        await p.waitForTimeout(100); await p.goBack(); await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(200);
+      }
+      ok(dev + ": each item opens at its top (4 opened, " + moved + " left halfway down)", !off.length && moved > 1, "opened partway down: " + off.join(", "));
+      await c.close();
+    }
+    // and Back leaves the list where it was: the browser's Back and the item's own Back button, after reading halfway down the item
+    for (const dev of ["desktop", "phone"]) for (const w of ["Windia", "Zenith"]) {
+      const c = await context(dev), p = await c.newPage(), off = [];
+      // how far down the list is: the page, and the box the list scrolls in on a computer
+      const at = () => p.evaluate(() => { let y = scrollY; for (let e = document.querySelector("#rows").parentElement; e && e !== document.documentElement; e = e.parentElement) y += e.scrollTop; return Math.round(y); });
+      await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview && document.querySelectorAll("#rows tr[data-item]").length > 25, null, { timeout: 60000 }); await p.waitForTimeout(800);
+      for (const how of ["the browser's Back", "its own Back button"]) {
+        const n = await p.evaluate(() => { const r = [...document.querySelectorAll("#rows tr[data-item]")][20]; r.scrollIntoView({ block: "center" }); return r.dataset.item; }); await p.waitForTimeout(500);
+        const was = await at(); await p.locator("#rows tr[data-item]").nth(20).click({ position: { x: 60, y: 12 } }); await p.waitForFunction(() => /item=/.test(location.hash) && document.getElementById("side").offsetHeight > 200); await p.waitForTimeout(700);
+        await p.evaluate(() => { document.getElementById("side").scrollTop = 300; }); await p.waitForTimeout(100);
+        if (how[0] === "t") await p.goBack(); else await p.evaluate(() => { const b = [...document.querySelectorAll("#side button, #side a")].find((e) => e.offsetHeight && /back|close/i.test(e.textContent + (e.getAttribute("aria-label") || ""))); if (!b) throw new Error("no Back button"); b.click(); });
+        await p.waitForFunction(() => !/item=/.test(location.hash)); await p.waitForTimeout(700); const now = await at(); if (was < 200 || Math.abs(now - was) > 3) off.push(how + " after " + n + ": " + was + " to " + now);
+      }
+      ok(dev + " " + w + ": Back from an item leaves the list where it was", !off.length, off.join(", ")); await c.close();
+    }
+    // the front page zoomed far in: never wider than the screen, or older Safari doesn't open it at all
+    for (const w of [215, 211, 201, 195, 160, 130]) {
+      const c = await context("phone"), p = await c.newPage(); await p.setViewportSize({ width: w, height: 640 });
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector("tr[data-item]", { state: "attached", timeout: 20000 }).catch(() => {}); await p.waitForTimeout(400);
+      const r = await p.evaluate((w) => ({ wide: document.documentElement.scrollWidth - w, out: [...document.querySelectorAll(".top .worldsw button, .top #menubtn, .top .ssf input, .top .ssf button")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > w + 1); }).map((e) => e.textContent.trim() || e.id) }), w);
+      ok("the front page fits a screen " + w + " px wide", r.wide <= 0 && !r.out.length, r.wide + " px too wide, outside: " + r.out.join(", "));
+      await c.close();
+    }
+    // the longest Discord name of a signed-in Club member doesn't make the page wider than a phone either
+    for (const w of [390, 195, 130]) {
+      const c = await context("phone"), J = (o) => (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" }, body: JSON.stringify(o) });
+      await c.route(/^https:\/\/api\.maplefm\.gg\/me$/, J({ signedIn: true, account: { id: "900000000000000002", name: "W".repeat(32), club: true, watchers: [] } })); await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, J({ settings: {}, updated: 0 })); await c.route(/^https:\/\/api\.maplefm\.gg\/deals\/mega/, J({ world: "Windia", deals: [] }));
+      const p = await c.newPage(); await p.setViewportSize({ width: w, height: 640 }); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector(".signpill.in", { state: "attached", timeout: 20000 }).catch(() => {}); await p.waitForTimeout(400);
+      const r = await p.evaluate((w) => { const e = document.querySelector(".signpill.in"), b = e && e.getBoundingClientRect(), t = e && e.querySelector(".clubtag").getBoundingClientRect(); return { wide: document.documentElement.scrollWidth - w, in: !!b && b.right <= w && t.right <= b.right, name: e ? e.querySelector("#signtxt").textContent.length : 0 }; }, w);
+      ok("a member's 32-letter name fits a screen " + w + " px wide", r.wide <= 0 && r.in && r.name === 32, JSON.stringify(r));
+      await p.evaluate(() => document.getElementById("menubtn").click()); await p.waitForTimeout(300);
+      const m = await p.evaluate((w) => [...document.querySelectorAll(".menu, .menu :is(a, b, small, button, label)")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > w); }).map((e) => e.id || e.textContent.trim().slice(0, 30)), w);
+      ok("and the whole menu with that name stands inside a screen " + w + " px wide", !m.length, m.join(", "));
+      await c.close();
+    }
+    // the order chosen and the line that names it always agree, also where writing the same text again reports no change
+    for (const dev of ["desktop", "phone"]) {
+      const c = await context(dev), p = await c.newPage();
+      await p.addInitScript(() => { const d = Object.getOwnPropertyDescriptor(Node.prototype, "textContent"); Object.defineProperty(Node.prototype, "textContent", { ...d, set(v) { const t = this.firstChild; if (t && t === this.lastChild && t.nodeType === 3 && t.data === String(v)) return; d.set.call(this, v); } }); });
+      await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr[data-item]"), null, { timeout: 30000 }); await p.waitForTimeout(800);
+      const got = [];
+      for (const o of ["Highest price", "Lowest price", "Most seen sold", "Mesos asked"]) {
+        await p.click("#fbtn"); await p.locator("#fsort .fchip", { hasText: o }).click(); await p.waitForTimeout(500);
+        got.push(await p.evaluate((o) => [o, document.getElementById("fnow").firstElementChild.textContent.toLowerCase().startsWith("sorted by " + o.toLowerCase()), document.querySelector('#fsort [aria-pressed="true"]').innerText === o, !!document.querySelector("#fby #fback, #fby button") === (o !== "Mesos asked")], o));
+      }
+      ok(dev + ": the line over the list names the order chosen, and the way back stands there only when it leads somewhere", got.every((g) => g[1] && g[2] && g[3]), JSON.stringify(got)); await c.close();
+    }
+    // new prices leave the buttons over the list alone, and a button that goes hands the keyboard on
+    for (const dev of ["desktop", "phone"]) {
+      const c = await context(dev), p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr[data-item]"), null, { timeout: 30000 }); await p.waitForTimeout(800);
+      const r = await p.evaluate(async () => {
+        const w = () => new Promise((f) => setTimeout(f, 400)), $ = (s) => document.querySelector(s), again = async () => { const s = FMFRONT.sort(); FMFRONT.sort(s[0], s[1]); await w(); }, at = () => document.activeElement.textContent.trim(), o = {};
+        FMFRONT.sort("typ", -1); await w();
+        const c = document.getElementById("cls"); c.selectedIndex = 1; c.dispatchEvent(new Event("change", { bubbles: true })); const f = document.getElementById("f-sold"); f.checked = true; f.dispatchEvent(new Event("change", { bubbles: true })); await w();
+        const back = $(".fback"), tag = $("#ftags .ftag"), n = document.querySelectorAll("#ftags .ftag").length; o.there = !!back && back.getClientRects().length > 0; o.tags = n;
+        if (o.there) { back.focus(); await again(); o.back = document.activeElement === back && back.isConnected; }
+        tag.focus(); await again(); o.tag = document.activeElement === tag && tag.isConnected;
+        const next = document.querySelectorAll("#ftags .ftag")[1]; o.next = next ? next.textContent : ""; tag.click(); await w(); o.on = at() === o.next && document.querySelectorAll("#ftags .ftag").length === n - 1;
+        document.activeElement.click(); await w(); o.last = document.activeElement.id; o.gone = !$("#ftags .ftag");
+        if (o.there) { $(".fback").focus(); $(".fback").click(); await w(); o.home = document.activeElement.id; }
+        return o;
+      });
+      ok(dev + ": new prices don't take the keyboard from the filter tags or the way back", r.tags === 2 && r.tag && (dev === "phone" || r.there && r.back), JSON.stringify(r));
+      ok(dev + ": a tag or the way back that goes hands the keyboard to the next button", r.on && r.gone && r.last === "fbtn" && (!r.there || r.home === "fbtn"), JSON.stringify(r)); await c.close();
+    }
+    // zoomed far in, everything at the top of the front page still shows what it is
+    {
+      const c = await context("phone"), p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#picks .pk"), null, { timeout: 30000 });
+      for (const w of [130, 160, 195, 215, 240, 241, 259, 260, 280, 320, 390]) {
+        await p.setViewportSize({ width: w, height: 640 }); let r, good = false;   // the row of popular items takes a moment to fit a new width
+        for (let k = 0; k < 8 && !good; k++) { await p.waitForTimeout(300); r = await p.evaluate(() => { const seen = (e) => { const b = e && e.getBoundingClientRect(); return !!b && b.width >= 12 && b.height >= 12 && b.left >= 0 && b.right <= innerWidth; };
+          return { worlds: [...document.querySelectorAll(".top [data-world]")].map((b) => seen(b) && seen(b.querySelector("img"))), glass: seen(document.querySelector(".hsearch .search > svg")), cards: [...document.querySelectorAll("#picks .pk")].map((e) => Math.round(e.getBoundingClientRect().height)), wide: document.documentElement.scrollWidth - innerWidth }; }); good = r.worlds.length === 2 && r.worlds.every(Boolean) && r.glass && r.cards.length > 1 && r.cards.every((h) => h >= 44 && h <= 100) && r.wide <= 0; }
+        ok("a screen " + w + " px wide shows both worlds' pictures, the glass in the search box and popular items of a usual height", good, JSON.stringify(r));
+      }
       await c.close();
     }
     // every share picture the quest route names exists in this checkout

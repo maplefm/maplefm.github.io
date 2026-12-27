@@ -24,7 +24,7 @@ def run(world, state, fastdocs=None, hooks=None):
     env.pop("DISCORD_WORLD", None); env.pop("FAST_DOCS", None)
     if world: env.update(DISCORD_WORLD=world, DISCORD_OUTBOX=box)
     if fastdocs is not None: json.dump(fastdocs, open(fast, "w")); env["FAST_DOCS"] = fast
-    return subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import discord as d; d.icon_url = lambda n: ''; d.job_deals(%r, %r, %r)" % (os.path.join(ROOT, "tools"), data, os.path.join(data, "summary-zenith.json" if world else "summary.json"), state)], env=env, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import discord as d; d.icon_url = lambda n: ''; d.resale = lambda typ, u, s, others, now: typ * 0.95; d.job_deals(%r, %r, %r)" % (os.path.join(ROOT, "tools"), data, os.path.join(data, "summary-zenith.json" if world else "summary.json"), state)], env=env, capture_output=True, text=True)
 outbox = lambda: json.load(open(box)) if os.path.exists(box) else []
 zstate = os.path.join(data, "discord_deals_zenith.json")
 # 1. a Zenith deal in the fast lane, caught by a trusted scanner: in the outbox at once

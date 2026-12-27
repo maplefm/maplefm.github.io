@@ -175,7 +175,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <h2>The tabs</h2>
 <ul>
 <li><b>Board:</b> every item, searchable, with category and class filters.</li>
-<li><b>Best deals:</b> listings well under their typical. Public deals show 10 minutes after they're caught; Mega Deals members see them live.</li>
+<li><b>Best deals:</b> listings well under their typical. New ones usually reach everyone 10 to 25 minutes after a scanner first sees them. Mega Deals members can see them sooner.</li>
 <li><b>Sell my items:</b> a list of what you want to sell, with a suggested price for each.</li>
 <li><b>My positions:</b> log what you buy and sell to track your profit.</li>
 </ul>

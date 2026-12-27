@@ -179,7 +179,7 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 .ctaw{margin:18px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ctaw .watchnote{flex-basis:100%;font-size:.85rem;color:var(--muted)}.ctaw .watchnote:empty{display:none}
 .watchbtn{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:800;font-size:1rem;line-height:1.2;color:var(--accent);background:transparent;border:2px solid var(--accent);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}.watchbtn:hover{background:var(--soft,rgba(109,63,209,.12))}.watchbtn[aria-pressed="true"]{background:var(--accent);color:#fff}.cta{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:999px}
 @media (prefers-color-scheme:dark){.cta{color:#1b1430}}.cta span{font-size:1.1rem}
-.cta.alt{background:transparent;color:var(--accent);border:2px solid var(--accent);padding:8px 16px}.ctaw:has(.cta+.cta){display:flex;flex-wrap:wrap;gap:8px}.wh td:first-child{width:62%;max-width:0}.wh td:first-child a{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wh td.n{white-space:nowrap}@media (max-width:560px){table.wh td .chg,table.wh td small{display:none!important}}.grid small{display:block;color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cta.alt{background:transparent;color:var(--accent);border:2px solid var(--accent);padding:8px 16px}.ctaw:has(.cta+.cta){display:flex;flex-wrap:wrap;gap:8px}.wh td:first-child{width:62%;max-width:0}.wh td:first-child a{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wh td.n{white-space:nowrap}@media (max-width:560px){table.wh td .chg,table.wh td small{display:none!important}}.grid div{min-width:0}.grid small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:break-word}
 .mobrow{display:flex;align-items:center;gap:10px}.mobpic{width:40px;height:40px;object-fit:contain;flex:none}
 @media (max-width:520px){.dr{grid-template-columns:78px 1fr auto 54px;gap:8px;font-size:.85rem}}
 #q{width:100%;box-sizing:border-box;font:600 1.05rem Inter,system-ui,sans-serif;padding:12px 14px;margin:14px 0 8px;border:3px solid var(--accent);border-radius:14px;background:var(--bg);color:var(--ink)}
@@ -209,7 +209,7 @@ main .card table.rows tr:hover td{background:var(--panel2,#f7f2ff)}
 main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{content:"";position:absolute;inset:0}
 /* Safari's engine: the first cell holds the tap area, not the row. See the note in world.css (SA-76, Dec 22 2026) */
 @supports (-webkit-hyphens:none){main .card table.rows tr{position:static}main .card table.rows td:first-child{position:relative}main .card table.rows.fitting td:first-child a:first-child::after{display:none}}
-@supports (-webkit-hyphens:none) and (width:1cqw){main .card:has(>table.rows),main .card :has(>table.rows){container-type:inline-size}main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{right:auto;width:100cqw}}
+@supports (-webkit-hyphens:none) and (contain:paint){main .card:has(>table.rows),main .card :has(>table.rows){contain:layout style}main .card table.rows{contain:paint}main .card table.rows td:first-child>a:first-child::after,main .card table.rows .mobrow b>a:first-child::after,main .card table.rows td:first-child>b>a:first-child::after{right:auto;width:100vw}}
 main .card table.rows small a,main .card table.rows td:not(:first-child) a{position:relative;z-index:1}
 main .card table.rows td:first-child>a:first-child img{vertical-align:-6px;margin-right:4px}
 .backrow{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 10px}
@@ -264,16 +264,16 @@ def noicon(text):
     if not _NOICON: return text
     return re.sub(r'<img ([^>]*?)src="https://maplefm\.gg/i/(\d+)\.png"[^>]*>', lambda m: '<span class="gi"></span>' if m.group(2) in _NOICON else m.group(0), text)
 
-def page(title, desc, canon, body, ld=None, og=None, active="items", crumbs=None, robots=None):
+def page(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=None, robots=None):
     return noicon(page0(title, desc, canon, body, ld, og, active, crumbs, robots))
 
-def page0(title, desc, canon, body, ld=None, og=None, active="items", crumbs=None, robots=None):
+def page0(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=None, robots=None):
     t, d = html.escape(title), html.escape(desc)
     if robots: ld = f'<meta name="robots" content="{robots}">' + (ld or "")
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{fit_named(t)}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=13"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main>
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main{' class="zoomfit"' if canon.startswith(SITE + "/item/") else ''}>
 {NAV(active)}
 {crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
 </main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
@@ -898,12 +898,12 @@ def main():
                 desc = (desc[:cut] + " " + zs + desc[cut:]) if cut > 0 else desc + " " + zs
             if b1: desc = fit_desc(re.split(r"(?<=\.) ", desc))
         # priced the new way (Dec 2 2026): Sells for, with List at and Good buy under beside it, like the card
-        v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) == 2 and all(r["v2p"]) else None
+        v2p = r.get("v2p") if not top and firm(r) and isinstance(r.get("v2p"), list) and len(r["v2p"]) in (2, 3) and all(r["v2p"]) else None
         lines = summary_lines(r, top, vp, daily, GUIDE.get(name))
         head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}{(" · also called " + html.escape(", ".join(al))) if al else ""}</p></div></div>
 {OTHER_WORLD}{ansl}<p class="big"><span id="rng" class="mz">{rng}</span>{chg}{f"<small>{html.escape(top[0])}</small>" if top else ""}</p>
 <p class="note">{"Typical " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else ("Sells for" if v2p else "Typical") if firm(r) else "No sure typical yet, the range is what was seen"}{f' <span id="typ" class="mz">{full(top[4] if top else r["typ"])}</span>' if top or firm(r) else ''}{', from asking prices' if asked(r) and not top else ''}{f' · <span title="{html.escape(conf[1])}">{conf[0]}</span>' if conf else ''} · <a href="/how-it-works.html#grades">how prices work</a></p>
-{f'<p class="note v2p">List at <b id="la" class="mz">{meso(v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
+{f'<p class="note v2p">{"Sell to an NPC for" if len(v2p) == 3 else "List at"} <b id="la" class="mz">{meso(v2p[2] if len(v2p) == 3 else v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{link_line(x, name, GUIDE.get(name))}</li>" for x in lines)}</ul>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
 <div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Sells for" if v2p else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>Sales seen</span><b id="sn">{full(r.get('salesN') or 0)}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
@@ -920,7 +920,7 @@ def main():
         mid, right = (lad, eqh + guide) if lad else (guide, eqh)
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=10" defer onerror="{OTHER_WORLD_ERR}"></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=11" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
@@ -1055,7 +1055,7 @@ def main():
             try: os.rmdir(os.path.join(croot, s))
             except OSError: pass
     open(os.path.join(out, "item", "item.css"), "w").write(CSS + "\n")
-    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
+    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/help/", f"{SITE}/terms.html", f"{SITE}/scan/help.html", f"{SITE}/quests/route/", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
     # lastmod only moves when a page's content does: item prices daily, world pages when the game data changed
     wbuilt = (WBUILT[0] or today)[:10]
     world = {SITE + p for p in world_paths}
@@ -1105,7 +1105,7 @@ def main():
     if os.path.exists(ip):
         h = open(ip, encoding="utf-8").read()
         # each world's market page from the front page, the site's strongest page (Dec 5 2026)
-        block = (f'<!--toplinks--><nav class="toplinks" aria-label="Most traded items"><h2>Most traded today</h2>{links}<a href="/items/">All item prices →</a>'
+        block = (f'<!--toplinks--><nav class="toplinks" aria-label="Most traded items"><h2>Most mesos traded recently</h2>{links}<a href="/items/">All item prices →</a>'
                  '<a href="/windia/">Windia market prices →</a><a href="/zenith/">Zenith market prices →</a></nav><!--/toplinks-->')
         h2 = re.sub(r"<!--toplinks-->.*?<!--/toplinks-->", lambda m: block, h, flags=re.S)
         h2 = noicon(h2)

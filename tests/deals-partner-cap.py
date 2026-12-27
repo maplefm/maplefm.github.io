@@ -10,6 +10,7 @@ shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "work
 json.dump({"unpaid_tags": ["9c9c"]}, open(os.path.join(_root, "data", "pay.json"), "w"))
 sys.path.insert(0, os.path.join(_root, "tools"))
 import discord as D
+D.resale = lambda typ, u, s, others, now: typ * 0.95      # what other shops ask and got: tests/deal-resale.py
 now = int(time.time()); day = D.et_day(now)      # the daily limits are an Eastern day's (tools/discord.py)
 def run(who, tag, p=50000, typ=100000):
     d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, "data"))

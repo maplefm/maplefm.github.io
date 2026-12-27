@@ -395,6 +395,160 @@ class FindingL(unittest.TestCase):
         self.assertEqual(code, 2); self.assertIn("NOT COMPARED", out.getvalue())
 
 
+def _iso(t, hours):
+    import datetime
+    tz = datetime.timezone(datetime.timedelta(hours=hours))
+    return datetime.datetime.fromtimestamp(t, tz).isoformat(timespec="seconds")
+
+
+def _upload(sid, seq, arr, rows, hours):
+    """one v2 upload whose day file is stamped on the scanner's own clock (UTC+hours), as FM Watcher stamps it"""
+    import base64, zlib
+    docs = [{"src": "watcher-shop", "at": _iso(arr - 30, hours), "rows": rows}]
+    z = base64.b64encode(zlib.compress(json.dumps(docs).encode())).decode()
+    return [[G.iso(arr), json.dumps({"v": 2, "id": sid, "seq": seq, "k": 0, "n": 1, "z": z})]]
+
+
+@unittest.skipUnless(HAVE, "tools/inbox.py and tools/scanvault.py not beside the ledger")
+class ScannerClocks(unittest.TestCase):
+    """The backup files an upload under its own local date, the ledger under UTC. A scanner on UTC-8 puts the first
+    eight hours of a UTC day into the copy of the day before; one on UTC+11 puts the last eleven into the copy of the
+    next day. Both must agree with the ledger, and a sighting really missing must still be reported.
+    The real pump (inbox.py) builds the ledger and the real scanvault.sightings_of builds the copies. Made-up data."""
+    D0, D1, D2 = "2027-01-14", "2027-01-15", "2027-01-16"
+    PAC, AHEAD, UTC = "1111aaaa2222bbbb", "3333cccc4444dddd", "5555eeee6666ffff"     # made-up scanner install ids
+    MID = G.FIX - 8 * 3600                     # 2027-01-15 00:00 UTC
+
+    @classmethod
+    def posts(cls, p):
+        m = cls.MID
+        out = _upload(cls.PAC, 1, m - 600, [G.sale("Q", m - 660, w="Zenith")], -8) \
+            + _upload(cls.UTC, 1, m - 4 * 3600, [G.sale("U", m - 4 * 3600 - 60)], 0) \
+            + _upload(cls.PAC, 2, m + 600, [G.sale("P", m + 540, w="Zenith")], -8) \
+            + _upload(cls.UTC, 2, m + 6 * 3600, [G.sale("V", m + 6 * 3600 - 60)], 0)
+        if p == 2:                             # 15:00 UTC on the 15th = 02:00 on the 16th at UTC+11
+            out += _upload(cls.AHEAD, 1, m + 15 * 3600, [G.sale("A", m + 15 * 3600 - 60)], 11)
+        return out
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("INBOX_KEY", "test-only-key")
+        import scanvault, inbox
+        from salesledger import compare
+        cls.V, cls.I, cls.C = scanvault, inbox, compare
+        inbox.INBOX_KEY = ""
+        import subprocess
+        cls.tmp = tempfile.mkdtemp(prefix="clocks-"); os.makedirs(os.path.join(cls.tmp, "arch"))
+        cls.led = os.path.join(cls.tmp, "ledger")
+        env = {k: x for k, x in os.environ.items() if not k.startswith("SALES_LEDGER")}
+        env.update(SALES_LEDGER_DIR=cls.led, SALES_LEDGER_SALT="synthetic-salt")
+        for p, clock in ((1, G.FIX), (2, cls.MID + 16 * 3600)):        # passes at 08:00 and 16:00 UTC on the 15th
+            with open(os.path.join(cls.tmp, "posts.json"), "w") as f: json.dump(cls.posts(p), f)
+            r = subprocess.run([sys.executable, "-c", G.DRIVER, TOOLS, cls.tmp, "on", str(clock)], env=env,
+                               capture_output=True, text=True, timeout=300)
+            assert r.returncode == 0, r.stderr[-2000:]
+        cls.vault, _ = scanvault.sightings_of(cls.posts(2), set(), now=cls.MID + 16 * 3600)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def run_at(self, now, n, vault=None, led=None, start=None):
+        vault = self.vault if vault is None else vault
+        index_doc = {d: {"sha1": "0" * 40, "key": "copy/" + d} for d in vault}
+        get_file = lambda key: json.dumps(index_doc).encode() if key == "index" else vault.get(key[5:])
+        res, rows, problems, days, _ = self.C.run(led or self.led, n, now, "synthetic-salt", self.I.clean_row, get_file,
+                                                  lambda d, e: e, lambda d, blob, cur: (None, blob), "index",
+                                                  {"ledger_start": start, "explained": []})
+        self.assertEqual(problems, [])
+        return {(r["world"], r["day"]): r for r in rows}
+
+    def without(self, tag):
+        return {d: [x for x in recs if x["r"].get("p") != _p(tag)] for d, recs in self.vault.items()}
+
+    def next_morning(self):    # the job's time: 09:23 UTC on the 16th (the 16th's copy is not saved yet)
+        return self.MID + 86400 + 9 * 3600 + 23 * 60
+
+    def test_13_setup_copies_follow_the_scanners_own_dates(self):
+        """the made-up uploads land where the real backup puts them: P (00:09 UTC on the 15th, UTC-8) in the 14th's
+        copy, A (14:59 UTC on the 15th, UTC+11) in the 16th's copy"""
+        where = {x["r"]["p"]: d for d, recs in self.vault.items() for x in recs}
+        self.assertEqual((where[_p("P")], where[_p("A")], where[_p("V")], where[_p("Q")]), (self.D0, self.D2, self.D1, self.D0))
+
+    def test_13_pacific_scanner_near_midnight_utc_agrees(self):
+        """a UTC-8 scanner's sightings from 00:00-08:00 UTC sit in the copy of the day before"""
+        rows = self.run_at(self.next_morning(), 2)
+        z1, z0 = rows[("Zenith", self.D1)], rows[("Zenith", self.D0)]
+        self.assertEqual((z1["state"], z1["both"], z1["ledger_only"], z1["vault_only"]), ("reconciled", 1, 0, 0), z1)
+        self.assertEqual((z0["state"], z0["both"], z0["vault_sold_sightings"]), ("reconciled", 1, 1), z0)  # counted once
+
+    def test_13_first_day_of_the_window_reads_the_copy_before_the_window(self):
+        rows = self.run_at(self.next_morning(), 1)
+        z1 = rows[("Zenith", self.D1)]
+        self.assertEqual((z1["state"], z1["ledger_only"]), ("reconciled", 0), z1)
+
+    def test_13_true_gap_still_fails_pacific(self):
+        """planted: P really missing from the backup (read by the ledger at 08:00 UTC): reported, never pending"""
+        rows = self.run_at(self.next_morning(), 2, vault=self.without("P"))
+        z1 = rows[("Zenith", self.D1)]
+        self.assertEqual((z1["state"], z1["ledger_only"], z1["ledger_only_pending"]), ("discrepancy", 1, 0), z1)
+
+    def test_13_true_gap_still_fails_ledger_side(self):
+        """planted: P really missing from the ledger: the day-before copy holds it, so it shows as backup only"""
+        led = os.path.join(self.tmp, "ledger-noP"); shutil.rmtree(led, True); shutil.copytree(self.led, led)
+        dropped = 0
+        for d, _, fs in os.walk(os.path.join(led, "Zenith")):
+            for f in fs:
+                if not f.endswith(".jsonl"): continue
+                fp = os.path.join(d, f)
+                with open(fp) as fh: recs = [json.loads(x) for x in fh.read().splitlines() if x.strip()]
+                keep = [r for r in recs if not (r.get("r") == "obs" and r.get("p") == _p("P"))]
+                dropped += len(recs) - len(keep)
+                with open(fp, "w") as fh: fh.write("".join(json.dumps(r) + "\n" for r in keep))
+        self.assertEqual(dropped, 1)
+        rows = self.run_at(self.next_morning(), 2, led=led)
+        z1 = rows[("Zenith", self.D1)]
+        self.assertEqual((z1["state"], z1["vault_only"]), ("discrepancy", 1), z1)
+
+    def test_14_ahead_scanner_is_pending_until_its_copy_is_saved_then_agrees(self):
+        """a UTC+11 scanner's 15:00 UTC sighting is in the 16th's copy, saved only on the 17th"""
+        rows = self.run_at(self.next_morning(), 2)
+        w1 = rows[("Windia", self.D1)]
+        self.assertEqual((w1["state"], w1["ledger_only"], w1["ledger_only_pending"]), ("pending", 1, 1), w1)
+        rows = self.run_at(self.next_morning() + 86400, 3)
+        w1 = rows[("Windia", self.D1)]
+        self.assertEqual((w1["state"], w1["both"], w1["ledger_only"]), ("reconciled", 2, 0), w1)        # V and A
+
+    def test_14_the_farthest_clock_ahead_has_exactly_fourteen_hours(self):
+        """at UTC+14 the next day begins at 10:00 UTC: A read at 10:01 can be in a copy not saved yet, A read at 09:59
+        cannot (the pass's time is the start of its file's name)"""
+        for clock, want in ((10 * 3600 + 60, ("pending", 1)), (10 * 3600 - 60, ("discrepancy", 0))):
+            led = os.path.join(self.tmp, "ledger-%d" % clock); shutil.copytree(self.led, led)
+            seg, late = os.path.join(led, "Windia", "2027-01", self.D1), str(self.MID + 16 * 3600)
+            moved = [f for f in os.listdir(seg) if f.startswith(late + "-")]
+            self.assertEqual(len(moved), 1, os.listdir(seg))
+            os.rename(os.path.join(seg, moved[0]), os.path.join(seg, "%d-%s" % (self.MID + clock, moved[0].split("-", 1)[1])))
+            w1 = self.run_at(self.next_morning(), 2, led=led)[("Windia", self.D1)]
+            self.assertEqual((w1["state"], w1["ledger_only_pending"]), want, w1)
+
+    def test_14_true_gap_from_an_ahead_scanner_fails_once_its_copy_is_saved(self):
+        """planted: A really missing from the backup: pending the first morning (its copy may not be saved yet),
+        reported the next, and never pending once its day is the oldest of the window"""
+        v = self.without("A")
+        self.assertEqual(self.run_at(self.next_morning(), 2, vault=v)[("Windia", self.D1)]["state"], "pending")
+        w1 = self.run_at(self.next_morning() + 86400, 3, vault=v)[("Windia", self.D1)]
+        self.assertEqual((w1["state"], w1["ledger_only"], w1["ledger_only_pending"]), ("discrepancy", 1, 0), w1)
+        w1 = self.run_at(self.next_morning(), 1, vault=v)[("Windia", self.D1)]
+        self.assertEqual(w1["state"], "discrepancy", w1)
+
+    def test_14_early_sighting_missing_on_the_newest_day_fails_at_once(self):
+        """planted: V (05:59 UTC, read at 08:00) missing from the backup: its copy is saved, so it is never pending
+        (A, read at 16:00, is the one pending)"""
+        w1 = self.run_at(self.next_morning(), 2, vault=self.without("V"))[("Windia", self.D1)]
+        self.assertEqual((w1["state"], w1["ledger_only"], w1["ledger_only_pending"]), ("discrepancy", 2, 1), w1)
+        self.assertEqual(w1["why"], "1 in the ledger only")
+
+
 class Summary(unittest.TestCase):
     """thread 02's note (Dec 21): a window whose only differences are pending must not read as plain agreement"""
     def row(self, day, state):

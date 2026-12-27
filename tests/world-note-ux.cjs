@@ -40,6 +40,9 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
     ok(n + ": the note says so", s.note.startsWith("Showing " + link + " From the link you opened. Your board stays on " + home + ".") && s.note.includes("Back to " + home) && (s.saved || "Windia") === home, s);
     ok(n + ": fits the screen", s.wide <= 0, s);
     const x = await p.evaluate(() => { const r = document.getElementById("worldnotex").getBoundingClientRect(); return [r.width, r.height]; }); ok(n + ": × is easy to hit", Math.min(...x) >= 36, x);
+    if (PHONE) {   // an open folding phone: the × stays at the right end, not alone on a line of its own (seen live, Dec 26 2026)
+      const was = p.viewportSize(); await p.setViewportSize({ width: 669, height: 867 }); await p.waitForTimeout(200);
+      const g = await p.evaluate(() => { const n = document.getElementById("worldnote").getBoundingClientRect(), r = document.getElementById("worldnotex").getBoundingClientRect(); return [Math.round(n.right - r.right), Math.round(r.top - n.top)]; }); ok(n + ": on an open folding phone the × is at the note's top right", g[0] < 24 && g[1] < 24, g); await p.setViewportSize(was); }
     await tap(p, "#worldnotex"); s = await see(p); ok(n + ": × closes it and stays on " + link, !s.note && s.world === link && (s.saved || "Windia") === home, s);
     await p.reload(); await ready(p, link); await p.waitForTimeout(600); s = await see(p); ok(n + ": closed stays closed when the page loads again", !s.note, s);
     await p.evaluate(() => sessionStorage.clear()); await p.reload(); await ready(p, link); await p.waitForTimeout(600);
@@ -49,7 +52,7 @@ let bad = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n +
   p = await visit("", true); await go(p, "/", "Windia"); await tap(p, '#worldsw [data-world="Zenith"]'); await ready(p, "Zenith"); await p.waitForTimeout(600);
   s = await see(p); ok("a browser that keeps nothing: Zenith picked, no note", !s.note, s); await p.context().close();
   // the same tap before the finished board is in: the page loads again, and must still know the world was picked
-  const top = (p) => p.evaluate(() => [...document.querySelectorAll("#rows tr[data-item]")].slice(0, 15).map((r) => r.innerText.replace(/\s+/g, " ").trim()));
+  const top = (p) => p.evaluate(() => [...document.querySelectorAll("#rows tr[data-item]")].slice(0, 15).map((r) => [...r.cells].filter((c) => !c.matches(".col-trend,.col-vol")).map((c) => c.innerText).join(" ").replace(/\s+/g, " ").trim()));   // name, prices, change and sales; whether the last two columns fit beside them depends on the letters, not on the world
   const full = (p, w) => p.waitForFunction((w) => window.fmQA && document.querySelector('#worldsw [aria-pressed="true"]').dataset.world === w && !/Loading/.test(document.getElementById("livetxt").textContent), w, { timeout: 60000 });
   const want = {}; for (const w of ["Windia", "Zenith"]) { p = await visit(w); await go(p, "/?w=" + w.toLowerCase(), w); await full(p, w); await p.waitForTimeout(3000); want[w] = await top(p); await p.context().close(); }
   for (const [was, pick, name] of [["", "Zenith", "keeps nothing"], ["Zenith", "Windia", "can't save any more, Zenith saved before"]]) {

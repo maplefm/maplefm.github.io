@@ -18,6 +18,17 @@ NOW = time.time()
 
 
 
+# A run that was cancelled or skipped never ran to the end, so it says nothing about the job. The checks of a job's latest
+# run look past it: a waiting start replaced by a newer one ends "cancelled", and taken as the latest it hid a failure
+# just before it until the next success.
+NOT_A_RESULT = ("cancelled", "skipped")
+
+
+def with_result(runs):
+    """the runs that ran to a result (or are still running), in the order given"""
+    return [r for r in runs if r.get("conclusion") not in NOT_A_RESULT]
+
+
 NAMED_CHECKS = {"Scanner health"}   # their detail can name scanners (from tools/health.py): fine in the owner's view, not in a public job log
 
 
@@ -430,7 +441,7 @@ if TOKEN:
     runs = runs.get("workflow_runs", []) if isinstance(runs, dict) else []
     recent = [r for r in runs if NOW - calendar.timegm(time.strptime(r["created_at"], "%Y-%m-%dT%H:%M:%SZ")) < 3 * 3600]
     latest = {}
-    for r in runs:
+    for r in with_result(runs):
         # pull request runs test a branch, not the live site; the item pages bot merges its PR before its run starts
         if r.get("event") == "pull_request":
             continue
@@ -463,7 +474,7 @@ if TOKEN:
             unread.append(wf)
             continue
         rr = [r for r in (rr.get("workflow_runs") or []) if r.get("event") != "pull_request"] if isinstance(rr, dict) else []
-        done = [r for r in rr if r.get("status") == "completed"]
+        done = [r for r in with_result(rr) if r.get("status") == "completed"]
         if done and done[0].get("conclusion") in ("failure", "timed_out", "startup_failure"):
             failing_now.append(done[0]["name"])
         ok_runs = [r for r in done if r.get("conclusion") == "success"]

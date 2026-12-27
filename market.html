@@ -64,6 +64,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
 .form ::placeholder{color:var(--muted);opacity:1}.form input{min-height:44px}
 .form .btn{min-height:44px}.form .btn.go{background:#6d3fd1;border-color:#6d3fd1}
 @media (max-width:600px){.form>.half{grid-column:1/-1}}
+.form>.sum{font-size:.86rem;font-weight:600;color:var(--muted);min-height:1.4em;line-height:1.4;margin:-4px 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.form>.sum.ok{color:var(--ink)}.form>.sum.bad{color:var(--bad)}
 .hint{font-size:.8rem;color:var(--muted);font-weight:600;margin:4px 0 0}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .msg{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-weight:600;font-size:.9rem}
@@ -134,9 +135,9 @@ body{padding-bottom:70px}
 @media (forced-colors:active){.wsw button[aria-pressed="true"],.wsw input:checked+span{forced-color-adjust:none;background:Highlight;color:HighlightText}}
 @media (pointer:coarse),(max-width:820px){.wsw button,.wsw span{min-height:44px}}
 </style>
-<link rel="stylesheet" href="/assets/nav.css?v=13"></head><body>
+<link rel="stylesheet" href="/assets/nav.css?v=14"></head><body>
 <main>
-<!--nav--><nav class="sitenav sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/"><span class="sn-l">Prices</span><span class="sn-s">Prices</span></a><a href="/market.html" aria-current="page"><span class="sn-l">Player market</span><span class="sn-s">Market</span></a><a href="/quests.html"><span class="sn-l">Quests</span><span class="sn-s">Quests</span></a><a href="/map.html"><span class="sn-l">Training and maps</span><span class="sn-s">Training</span></a><a href="/contribute.html" class="sn-earn"><span class="sn-l">Earn by scanning</span><span class="sn-s">Earn</span></a></div></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=1" defer></script><!--/nav-->
+<!--nav--><nav class="sitenav sn-nb sn-pin" aria-label="Club FM"><a class="sn-brand" href="/"><img src="/assets/superstar@4x.png" alt="">Club <b>FM</b></a><form class="sn-search" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/" data-nb="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Prices</span></a><a href="/#deals" data-nb="deals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/></svg><span>Deals</span></a><a href="/#sell" data-nb="items"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4zM9 8a3 3 0 016 0"/></svg><span>My Items</span></a><a href="/market.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1-6h14l1 6M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Trade</span></a><a href="/quests.html" class="sn-rest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Quests</span></a><a href="/map.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-7 4 4 7-10"/></svg><span>Training</span></a><a href="/contribute.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7h6a2.5 2.5 0 010 5h-4a2.5 2.5 0 000 5h6"/></svg><span>Earn<span class="sn-l"> by scanning</span></span></a><a href="/help/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg><span>Help</span></a></div></nav><nav class="nb" aria-label="Main"><a href="/" data-nb="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Prices</span></a><a href="/#deals" data-nb="deals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/></svg><span>Deals</span></a><a href="/#sell" data-nb="items"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4zM9 8a3 3 0 016 0"/></svg><span>My Items</span></a><a href="/market.html" data-nb="market" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1-6h14l1 6M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Trade</span></a><a href="#clubfoot" data-nb="more" role="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>More</span></a></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=2" defer></script><!--/nav-->
 <section class="hero">
   <div><h1>Player market</h1><p><b>Buy now</b> or <b>make an offer</b>. Sellers get a Discord DM.</p></div>
   <div class="who" id="who"></div>
@@ -206,8 +207,26 @@ body{padding-bottom:70px}
   }
   // text the way the server keeps it, to compare with what it has
   function kept(x) { return String(x == null ? "" : x).replace(/[\u0000-\u001f\u007f<>@`]/g, " ").replace(/\s+/g, " ").trim(); }
-  // the same amount the server reads out of what's typed ("5m", "1,234,567"), and its words without the long numbers it takes out
-  function amount(x) { var m = /^(\d+(?:[.,]\d+)?)(k|m|mil|mill|million|b|bil|billion)?$/.exec(String(x == null ? "" : x).trim().toLowerCase().replace(/\s+/g, "").replace(/,(?=\d{3}(\D|$))/g, "")); return m ? Math.round(parseFloat(m[1].replace(",", ".")) * (!m[2] ? 1 : m[2] === "k" ? 1e3 : m[2].charAt(0) === "m" ? 1e6 : 1e9)) : NaN; }
+  // a typed price, read one way only; the page sends the number it read, never the text. A comma with exactly three digits behind it groups
+  // thousands ("1,250", "1,200k" is 1.2 million), and so do two groups after points ("1.250.000"); "1.250m" is 1.25 million. "1.250", "1.200k",
+  // "15.000m" and "1,250m" can mean two prices a thousand times apart, so they aren't read at all, and neither is a decimal without a letter:
+  // "1.5" is a forgotten m, not 2 mesos
+  function amount(x) {
+    var s = String(x == null ? "" : x).trim().toLowerCase(), m, g, v, both;
+    if (/\d\s+(?!\d{3}(?!\d))\d/.test(s)) return NaN;   // "1 5m"; "15 000" is fine
+    s = s.replace(/\s+/g, "");
+    both = /^[1-9]\d*(,\d{3})+\.\d+[a-z]*$/.test(s); if (both) s = s.replace(/,/g, "");   // 1,234.5k
+    m = /^(\d+(?:[.,]\d+)?|[1-9]\d*(?:(?:,\d{3}){2,}|(?:\.\d{3}){2,}))(kk|k|m|mil|mill|million|b|bil|billion)?$/.exec(s);
+    if (!m) return NaN;
+    g = !both && /^[1-9]\d*([.,])\d{3}(\1\d{3})*$/.exec(m[1]); v = parseFloat(m[1].replace(",", "."));
+    if (!m[2] && !g && /[.,]/.test(m[1])) return NaN;   // "1.5": the letter is missing
+    if (!m[2] && g && !g[2] && g[1] === ".") return NaN;   // "1.250": 1,250, or 1.25 million with the letter missing
+    if (g && !g[2] && /^\d{4}/.test(m[1]) && (!m[2] || m[2] === "k")) return NaN;   // "1500.000", "1234,567k"
+    if (g && (g[2] || !m[2] || m[2] === "k" && g[1] === ",")) v = +m[1].replace(/[.,]/g, "");
+    else if (g && (m[2] === "k" || m[2].charAt(0) !== "b" && (g[1] === "," || /000$/.test(m[1])))) return NaN;
+    return Math.round(v * (!m[2] ? 1 : m[2] === "k" ? 1e3 : m[2].charAt(0) === "b" ? 1e9 : 1e6));
+  }
+  // words the way the server keeps them: without the long numbers it takes out
   function shownAs(x, max) { return kept(kept(x).slice(0, max).replace(/(^|\D)\d{17,20}(?!\d)/g, "$1 ")); }
   function ids(list) { return (list || []).map(function (x) { return x.id; }); }
   function signIn() { var a = el("a", "btn gold", "Sign in with Discord"); a.href = API + "/login?back=market"; return a; }
@@ -231,7 +250,7 @@ body{padding-bottom:70px}
     return t;
   }
   function plog(side, l, price) { return "/#positions&plog=" + side + "," + Math.round(price || l.price) + "," + (l.qty || 1) + "," + encodeURIComponent(l.item); }
-  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.setAttribute("role", ok ? "status" : "alert"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } }
+  function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.setAttribute("role", ok ? "status" : "alert"); m.textContent = text; m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } if (text && !ok) m.scrollIntoView({ block: "nearest" }); }   // never under the bar along the bottom of a phone
 
   // ---- loading
   function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
@@ -442,7 +461,8 @@ body{padding-bottom:70px}
       else { var sc = document.createElement("script"); sc.src = "/assets/tipread.js?v=2"; sc.onload = go; sc.onerror = function () { sbtn.disabled = false; sst.className = "msg err"; sst.textContent = "Couldn't load the reader. Check your connection."; }; document.head.appendChild(sc); }
     }
     var pr = fld("Price Each (Mesos)", "price", { placeholder: "15m, 800k, 1.2b", inputmode: "text", required: "" });
-    var qt = fld("How Many", "qty", { type: "number", min: "1", max: "9999", value: "1" });
+    var qt = fld("How Many", "qty", { inputmode: "numeric", autocomplete: "off", value: "1" });
+    var sum = sumLine(pr, qt);
     var st = fld("Stats (Equips)", "stats", { placeholder: "+5 ATT, 4 slots, clean", maxlength: "60" });
     var ig = fld("Your In-Game Name", "ign", { value: ME.ign || "", placeholder: "IGN", maxlength: "12", required: "" });
     var nt = fld("Note (Optional)", "note", { tag: "textarea", maxlength: "200", placeholder: "When you're on, which channel, anything a buyer should know" }, true);
@@ -470,7 +490,7 @@ body{padding-bottom:70px}
     if (pre) { it.value = shown(pre); }
     // what was typed here before a reload, unless this is about another item
     if (old && (!pre || old.item === it.value)) {
-      it.value = old.item; pr.value = old.price; qt.value = old.qty; st.value = old.stats; ig.value = old.ign; nt.value = old.note; shotPic = old.shot || ""; shotFull = old.full || ""; shotStats = old.read || ""; showPrev();
+      it.value = old.item; pr.value = old.price; qt.value = old.qty; st.value = old.stats; ig.value = old.ign; nt.value = old.note; shotPic = old.shot || ""; shotFull = old.full || ""; shotStats = old.read || ""; showPrev(); sum.show();
       [].forEach.call(wf.querySelectorAll("input"), function (x) { x.checked = x.value === old.world; }); otherBoard();
     } else old = null;
     function keep(sent) {
@@ -486,8 +506,9 @@ body{padding-bottom:70px}
       e.preventDefault(); msg(p, "");
       if (!world()) { need(true); wg.querySelector("input").focus(); return wf.scrollIntoView({ block: "center" }); }
       var n = pick(); if (!n) return msg(p, "Pick the item from the list so it matches the board.");
+      if (!sum.ok()) return;
       busy(true); msg(p, "");
-      var body = { item: n, price: pr.value, qty: qt.value === "" ? 1 : Number(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value, world: world() };
+      var body = { item: n, price: typed(pr.value), qty: count(qt.value), stats: st.parentNode.hidden ? "" : st.value, ign: ig.value.trim(), note: nt.value, world: world() };
       if (shotFull) body.detail = shotFull; if (shotPic) body.shot = shotPic;
       var there = function (l) { draft("new", null); return refresh().then(function () { location.hash = "#l=" + l.id + "&new"; }); };
       // the last try's answer never came: is that one up? Looked at before another goes out, or there could be two
@@ -517,7 +538,14 @@ body{padding-bottom:70px}
     var p = el("section", "panel dt"); v.appendChild(p); p.appendChild(el("p", "hint", "Loading…"));
     api("/market/" + id).then(function (l) {
       p.textContent = "";
-      if (l._s !== 200) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
+      if (l._s === 404) { p.appendChild(el("h2", null, "Listing not found")); p.appendChild(el("p", null, l.error || "It may have been taken down.")); return; }
+      // no answer, a server error or an answer cut off half way says nothing about the listing itself
+      if (l._s !== 200 || !l.id) {
+        var re = el("button", "btn go", "Try again"), ra = el("div", "acts"); re.type = "button"; p.setAttribute("role", "alert"); ra.appendChild(re);
+        p.appendChild(el("h2", null, "This listing didn't load")); p.appendChild(el("p", null, l.error || "Club FM didn't answer. Try again in a minute.")); p.appendChild(ra);
+        re.addEventListener("click", function () { detail(id, fresh, news); var d = v.querySelector(".dt"); d.tabIndex = -1; d.style.outline = "none"; d.focus({ preventScroll: true }); });
+        return;
+      }
       // a listing is judged by its own world's prices, whatever world this player looks at
       if (l.world && l.world !== WORLD) { WORLD = l.world; ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); loadAll(); rowsP.then(function () { if (location.hash.indexOf("#l=" + id) === 0) detail(id, fresh, news); }); return; }
       if (fresh) { msg(p, l.thread ? "Your listing is up, here and in #selling on Discord." : "Your listing is up.", true); var up = p.querySelector(".msg"); up.removeAttribute("role"); up.tabIndex = -1; up.focus({ preventScroll: true }); }
@@ -552,10 +580,32 @@ body{padding-bottom:70px}
   function each(l) { return l.qty > 1 ? " each" : ""; }
   function buyLabel(l) { return l.qty > 1 ? "Buy all " + l.qty + " for " + whole(l.price * l.qty) : "Buy it now · " + M(l.price); }
   function buyAgain(l) { return "Tap again to buy " + (l.qty > 1 ? "all " + l.qty + " for " + whole(l.price * l.qty) : "for " + M(l.price)); }
-  // a typed price, read the way the server reads it (worker/src/market.js parseMesos)
-  function typed(t) {
-    var m = /^(\d+(?:[.,]\d+)?)(k|m|mil|mill|million|b|bil|billion)?$/.exec(String(t).trim().toLowerCase().replace(/\s+/g, "").replace(/,(?=\d{3}(\D|$))/g, ""));
-    return m ? Math.round(parseFloat(m[1].replace(",", ".")) * (!m[2] ? 1 : m[2] === "k" ? 1e3 : m[2][0] === "m" ? 1e6 : 1e9)) : 0;
+  function typed(t) { return amount(t) || 0; }
+  // how many: digits, or the page's own 1,200. Anything else ("1,5", "12 pcs", an empty box) is 0, which the server refuses in words;
+  // it never turns into 1 or into another number
+  function count(t) { t = String(t).trim(); return /^(\d+|\d{1,3}(,\d{3})+)$/.test(t) ? Number(t.replace(/,/g, "")) : 0; }
+  // a price that can be read two ways is asked about in words, with each reading written out; "" when it reads one way
+  function unclear(t) {
+    var s = String(t).trim().toLowerCase().replace(/\s+/g, ""), m, d; if (amount(t) >= 1) return "";
+    if ((m = /^(\d{1,4})[.,](\d{1,2})$/.exec(s)) && +(d = m[1] + "." + m[2])) return "\u201c" + s + "\u201d needs a letter: " + d + "k is " + full(d * 1e3) + " and " + d + "m is " + full(d * 1e6) + ".";
+    if ((m = /^([1-9]\d{0,2})[.,](\d{3})(k|kk|m|mil|mill|million|)$/.exec(s))) { d = !m[3] || m[3] === "k" ? 1e3 : 1e6; return "\u201c" + s + "\u201d can mean " + full((m[1] + "." + m[2]) * d) + " or " + full((m[1] + m[2]) * d) + " mesos. Type the full number."; }
+    return "Enter a price in mesos, like 15m or 800k.";
+  }
+  // the line under price and quantity: the exact sum in full numbers, or what is still unclear. It is quiet while somebody types, because
+  // "1.5" comes before "1.5m"; pressing the button turns it red, puts the cursor in that box and sends nothing.
+  // own(): the listing's exact price while the box still shows it short (1.23M); most: how many there are to have
+  function sumLine(pr, qt, own, most) {
+    var e = el("p", "sum wide"), id = "sum" + (sumLine.n = (sumLine.n || 0) + 1); e.id = id; e.setAttribute("role", "status"); most = most || 9999;
+    [pr, qt].forEach(function (i) { if (!i) return; i.setAttribute("aria-describedby", id); i.addEventListener("input", function () { show(); }); });
+    function price() { return own && own() || amount(pr.value); }
+    function show(red) {
+      var n = price(), k = qt ? count(qt.value) : 1, w = !(n >= 1) ? [pr, unclear(pr.value)] : !(k >= 1 && k <= most) ? [qt, most === 9999 ? "Quantity has to be a whole number from 1 to 9999." : "Quantity has to be from 1 to " + most + "."] : null;
+      var t = w ? !red && !w[0].value.trim() ? "" : w[1] : k > 1 ? full(n) + " each \u00d7 " + full(k) + " = " + full(n * k) + " mesos" : full(n) + " mesos"; if (!w && n < 1000) t += ". For millions, type " + n + "m.";
+      e.classList.toggle("bad", !!(w && red)); e.classList.toggle("ok", !w); [pr, qt].forEach(function (i) { if (i) i.setAttribute("aria-invalid", String(!!(w && red && w[0] === i))); });
+      if (e.textContent !== t) e.textContent = t; if (w && red) { w[0].focus(); w[0].scrollIntoView({ block: "center" }); } return !w;
+    }
+    e.show = function () { show(); }; e.ok = function () { return show(true); };
+    (qt || pr).parentNode.insertAdjacentElement("afterend", e); return e;
   }
   function discordLinks(box, l) {
     var a = el("div", "acts");
@@ -585,11 +635,11 @@ body{padding-bottom:70px}
     var f = el("form", "form"); p.appendChild(el("h3", null, "Buy or offer"));
     var lab = el("label", null, "Your in-game name"), ig = el("input"); ig.value = ME.ign || ""; ig.maxLength = 12; ig.placeholder = "IGN"; lab.appendChild(ig); f.appendChild(lab);
     var lo = el("label", null, "Your offer (each)"), of = el("input"); of.placeholder = "Under " + meso(l.price) + ", like " + meso(Math.round(l.price * 0.9)); of.inputMode = "text"; lo.appendChild(of); f.appendChild(lo);
-    var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many (for your offer)"); qi = el("input"); qi.type = "number"; qi.min = "1"; qi.max = String(l.qty); qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
+    var qi = null; if (l.qty > 1) { var lq = el("label", null, "How many (for your offer)"); qi = el("input"); qi.name = "qty"; qi.inputMode = "numeric"; qi.autocomplete = "off"; qi.value = String(l.qty); lq.appendChild(qi); f.appendChild(lq); }
     p.appendChild(f);
     var had = ids(l.myOffers), dk = "offer:" + l.id, dr = draft(dk), madeOffer = function (z, was) { return (z.myOffers || []).some(function (o) { return o.status === "open" && was.indexOf(o.id) < 0; }); };
     if (dr && dr.sent && madeOffer(l, dr.sent)) { draft(dk, null); dr = null; }   // sent before the reload, and it's there: below, under "Your offer"
-    if (dr) { ig.value = dr.ign; of.value = dr.price; if (qi && +dr.qty <= l.qty) qi.value = dr.qty; }
+    if (dr) { ig.value = dr.ign; of.value = dr.price; if (qi && count(dr.qty) <= l.qty) qi.value = dr.qty; }
     var keep = function (sent) { draft(dk, { ign: ig.value, price: of.value, qty: qi ? qi.value : 1, sent: sent || dr && dr.sent || null }); };
     f.addEventListener("input", function () { keep(); }); f.addEventListener("submit", function (e) { e.preventDefault(); });
     var a = el("div", "acts"), buy = el("button", "btn go", buyLabel(l)), off = el("button", "btn", "Send offer");
@@ -637,18 +687,20 @@ body{padding-bottom:70px}
       }); });
     });
     // an offer for several says its total before it's sent
-    function offTotal() { var n = typed(of.value), k = qi ? Number(qi.value) : 1; rich(off, n && k > 1 && k <= l.qty && k === Math.floor(k) ? "Send offer: " + k + " for " + whole(n * k) : "Send offer"); }
+    var sum = sumLine(of, qi, null, l.qty); sum.show();
+    function offTotal() { var n = typed(of.value), k = qi ? count(qi.value) : 1; rich(off, n && k > 1 && k <= l.qty ? "Send offer: " + k + " for " + whole(n * k) : "Send offer"); }
     of.addEventListener("input", offTotal); if (qi) qi.addEventListener("input", offTotal); offTotal();   // also for what was typed before a reload
     off.addEventListener("click", function () {
+      if (!sum.ok()) return;
       off.disabled = true; keep(had);
-      send("/market/" + l.id + "/offer", { price: of.value, qty: qi ? Number(qi.value) : undefined, ign: ig.value.trim() }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.myOffers ? madeOffer(z, had) : null; }, over).then(function (j) {
+      send("/market/" + l.id + "/offer", { price: typed(of.value), qty: qi ? count(qi.value) : undefined, ign: ig.value.trim() }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.myOffers ? madeOffer(z, had) : null; }, over).then(function (j) {
         off.disabled = false;
         if (!j.ok) return msg(p, j.error || "That didn't go through.");
         draft(dk, null); dr = null;
         if (j.found) return refresh().then(function () { detail(l.id); });
         had.push(j.offer.id);
         msg(p, "Offer sent: " + meso(j.offer.price) + (j.offer.qty > 1 ? " each for " + j.offer.qty + ", " + full(j.offer.price * j.offer.qty) + " in all" : "") + ". " + (j.dm ? "The seller got a Discord DM." : "The seller has Discord DMs closed; they'll see it here.") + " You'll get a DM when they answer.", true);
-        of.value = ""; offTotal(); refresh();
+        of.value = ""; offTotal(); sum.show(); refresh();
       });
     });
     discordLinks(p, l);
@@ -687,17 +739,19 @@ body{padding-bottom:70px}
       p.appendChild(el("h3", null, "Change Your Listing"));
       var f = el("form", "form");
       function fld(lbl, val, attrs) { var la = el("label", null, lbl), i = el(attrs && attrs.tag || "input"); i.value = val == null ? "" : val; if (attrs) Object.keys(attrs).forEach(function (k) { if (k !== "tag") i.setAttribute(k, attrs[k]); }); la.appendChild(i); f.appendChild(la); return i; }
-      var pr = fld("Price Each", meso(l.price), { inputmode: "text" }), qt = fld("How Many", l.qty, { type: "number", min: "1", max: "9999" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-Game Name", l.ign, { maxlength: "12" });
+      var pr = fld("Price Each", meso(l.price), { inputmode: "text" }), qt = fld("How Many", l.qty, { inputmode: "numeric", autocomplete: "off" }), st = fld("Stats", l.stats, { maxlength: "60" }), ig = fld("In-Game Name", l.ign, { maxlength: "12" });
       var nt = fld("Note", l.note, { tag: "textarea", maxlength: "200" }); nt.parentNode.className = "wide"; st.parentNode.className = ig.parentNode.className = "half";
       var sv = el("button", "btn go", "Save Changes"); sv.type = "submit"; var fa = el("div", "acts"); fa.appendChild(sv); f.appendChild(fa); p.appendChild(f);
       // only what this player changed is kept and put back, so a reload never brings an older value over a newer one
       var F = { price: pr, qty: qt, stats: st, ign: ig, note: nt }, was = {}, dk = "edit:" + l.id, dr = draft(dk) || {};
       Object.keys(F).forEach(function (k) { was[k] = F[k].value; if (dr[k] != null) F[k].value = dr[k]; });
+      // the price is shown short (1.23M): as long as nobody changes it, the sum uses the listing's own
+      var sum = sumLine(pr, qt, function () { return pr.value === was.price ? l.price : 0; }); sum.show();
       f.addEventListener("input", function () { var d = {}, n = 0; Object.keys(F).forEach(function (k) { if (F[k].value !== was[k]) { d[k] = F[k].value; n++; } }); draft(dk, n ? d : null); });
       f.addEventListener("submit", function (e) {
-        e.preventDefault(); sv.disabled = true;
+        e.preventDefault(); if (!sum.ok()) return; sv.disabled = true;
         // the price is shown short (1.23M), so it's only sent when it was changed
-        var body = { qty: qt.value === "" ? 1 : Number(qt.value), stats: st.value, ign: ig.value.trim(), note: nt.value }; if (pr.value !== was.price) body.price = pr.value;
+        var body = { qty: count(qt.value), stats: st.value, ign: ig.value.trim(), note: nt.value }; if (pr.value !== was.price) body.price = typed(pr.value);
         send("/market/" + l.id + "/edit", body, "/market/" + l.id, function (z) { return !z.mine ? null : z.qty === body.qty && kept(z.stats) === kept(body.stats) && kept(z.note) === kept(body.note) && (!body.ign || z.ign === body.ign) && (body.price === undefined || z.price === amount(body.price)); }).then(function (j) {
           sv.disabled = false; if (!j.ok) return msg(p, j.error || "That didn't save.");
           draft(dk, null);
@@ -782,4 +836,4 @@ body{padding-bottom:70px}
   window.fmMarket = { reload: function () { return refresh().then(route); } };
 })();
 </script>
-<!--foot--><footer class="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>
+<!--foot--><footer class="clubfoot" id="clubfoot"><div class="sf-cols"><div><b>Prices</b><a href="/">Price board</a><a href="/windia/">Windia market</a><a href="/zenith/">Zenith market</a><a href="/items/">All items</a><a href="/items/class/">Items by class</a><a href="/guides/">Guides</a><a href="/recap/">Weekly recap</a><a href="/how-it-works.html">How prices work</a></div><div><b>Trade</b><a href="/market.html">Player market</a><a href="/shop.html">Shops</a><a href="/market.html#new">List an item</a><a href="/#positions">My positions</a></div><div><b>Quests and training</b><a href="/quests.html">Quests</a><a href="/map.html">Training</a><a href="/training/">Training guides</a><a href="/maps/">All maps</a><a href="/monsters/">Monsters</a><a href="/crafting/">Crafting recipes</a></div><div><b>Club FM</b><a href="/help/">Help</a><a href="https://ko-fi.com/maplefm">Support on Ko-fi</a><a href="/contribute.html">Earn by scanning</a><a href="/streamers.html">For streamers</a><a href="/bot/">Add /price to Discord</a><a href="/how-it-works.html#who">About Club FM</a><a href="https://discord.gg/cXnVBTUUPk">Discord</a><a href="/terms.html">Terms</a></div></div><p>Club FM is a free fan project built by players. Not affiliated with or endorsed by NEXON; MapleStory is a trademark of NEXON. Item icons from <a href="https://maplestory.io" rel="noopener">maplestory.io</a>, character pictures from <a href="https://classicrank.com" rel="noopener">classicrank.com</a>. Price data © Club FM. No scraping, bulk copying or AI training without permission. <a href="/terms.html">Terms of Use</a></p></footer><!--/foot--></body></html>

@@ -22,6 +22,7 @@ import { statReport, densify, itemdb } from "./statcheck.js";
 import { cleanAlert, runAlerts, reindex, ALERT_MAX } from "./alerts.js";
 import { fastPut, fastPulled, fastDocs, LASTW, etDay, KEEP_PUB_S } from "./fast.js";
 import { dmSend } from "./dm.js";
+import { scanAlert } from "./scanalert.js";
 import { holdTable, holdSure, holdDeals, holdPosts, holdStreams, heldUntil, isHeld, itemOf, listings, looksOf, markHeld, mayHold } from "./hold.js";
 import { shownName } from "./names.js";
 import { rewardRoute } from "./rewards.js";
@@ -42,6 +43,7 @@ export default {
     ctx.waitUntil(notifyWatchers(env).catch((e) => env.ACCOUNTS.put("dm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(surpriseDMs(env).catch((e) => env.ACCOUNTS.put("sdm:err", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(watchdogAlert(env).catch(() => {}));
+    ctx.waitUntil(scanWatch(env).catch((e) => env.ACCOUNTS.put("wd:scanerr", String(e && e.stack || e).slice(0, 300))));
     ctx.waitUntil(dealFeedPublic(env).catch(() => {}));
     ctx.waitUntil(zenithOutbox(env).catch(() => {}));
     ctx.waitUntil(kofiRoleWatch(env).catch(() => {}));
@@ -614,6 +616,7 @@ async function sessionId(req, env) {
 // ---------------------------------------------------------------- the price inbox
 // Watchers without a GitHub key post their listings here (signed, compressed, in parts; tools/inbox.py checks
 // them). Posts sit in D1 for 15 days and only the pump can read them back, with INBOX_PULL_KEY.
+const SCAN_TEST_ID = "0".repeat(16);
 async function inboxPost(req, env) {
   if (!env.INBOX_DB) return json({ error: "inbox offline" }, 503);
   const TOOL = () => new URL(req.url).searchParams.get("via") === "browser" ? "browser" : "watcher";
@@ -627,6 +630,10 @@ async function inboxPost(req, env) {
   if (!m || ![1, 2, 3].includes(m.v) || !/^[0-9a-f]{16}$/.test(String(m.id || "")) || typeof m.z !== "string") { await inboxReject(env, "bad post", { tool: TOOL(), id: m && /^[0-9a-f]{16}$/.test(String(m.id || "")) ? m.id : "", nm: m && (m.nm || m.ign) }); return json({ error: "bad post" }, 400); }
   const viaB = new URL(req.url).searchParams.get("via") === "browser";
   if (viaB) { m.via = "b"; msg = JSON.stringify(m); }   // the browser scanner: kept with the post for the admin feed (not signed, never trusted)
+  if (m.id === SCAN_TEST_ID) {   // the hourly test scan (tools/scantest.py): stored like a player's, and in no list, count or deal
+    try { await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run(); } catch (e) { return json({ error: "not stored" }, 503); }
+    return json({ ok: true });
+  }
   // not stored: counted, and the scanner is told, so it sends the same listings again
   try { await env.INBOX_DB.prepare("INSERT INTO posts (t, msg) VALUES (?, ?)").bind(Date.now(), msg).run(); }
   catch (e) { await inboxReject(env, "not stored", { tool: TOOL(), id: m.id, nm: m.nm || m.ign }); return json({ error: "not stored" }, 503, { "Retry-After": "120" }); }
@@ -1079,7 +1086,7 @@ async function accuracyReport(env) {
 async function adminLiveFeed(env, url) {
   const now = Date.now(), from = now - 2 * 3600e3, nowS = Math.floor(now / 1000);
   const r = await env.INBOX_DB.prepare("SELECT id, t, msg FROM posts WHERE t > ? ORDER BY id DESC LIMIT 1500").bind(from).all();
-  const posts = (await liveDecode(r.results || [])).sort((a, b) => b.id - a.id);
+  const posts = (await liveDecode((r.results || []).filter((x) => !x.msg.includes('"id":"' + SCAN_TEST_ID + '"')))).sort((a, b) => b.id - a.id);
   const hold = await holdRule(env, "Windia");
   const ids = await simpleIds(); const names = ids && ids.byName ? ids.byName : null;
   const want = Number(url.searchParams.get("post") || 0);
@@ -3991,6 +3998,15 @@ async function watchdogAlert(env) {
   if (prevSig === null || sig === prevSig) return;
   if (!wdWorth(wd, prev)) return;
   await ownerNote(env, "alert", wdEmbeds(wd, prev));
+}
+// the private scan check (scanalert.js). Its report, the public health file and the way to the owner are all it is given
+async function scanWatch(env) {
+  if (!env.DISCORD_BOT_TOKEN) return;
+  await scanAlert(env, {
+    report: () => vaultJSON(env, "data/scan-stages.json", 240),
+    wd: () => fetch(WD_URL + "?b=" + Math.floor(Date.now() / 60000), { headers: { "User-Agent": "clubfm-worker" } }).then((r) => (r.ok ? r.json() : null)),
+    tell: async (e) => (await ownerNote(env, "alert", [e])) > 0 || (await noteQuiet(env)).alert === true,
+  });
 }
 async function watchdogTest(me, env) {
   const saved = (await env.ACCOUNTS.get("wd:admins", "json")) || [];

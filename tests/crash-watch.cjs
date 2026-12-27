@@ -23,7 +23,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     opts = opts || {};
     const p = await v.ctx.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
     // a visit kept loading: its market data answers late, so it shows the saved board and is not done yet
-    if (opts.slow) await p.route(fixture.DATA, async (r) => { await sleep(opts.slow); return r.fallback(); });
+    // (the page's own scripts and styles are in that list too, and come at once: without them it never starts)
+    if (opts.slow) await p.route(fixture.DATA, async (r) => { if (!new URL(r.request().url()).pathname.startsWith("/assets/")) await sleep(opts.slow); return r.fallback(); });
     // a page that dies without its pagehide (what a renderer crash looks like from storage): an earlier window
     // listener stops the board's own pagehide listener. Only this test's stand-in; the board's code is unchanged.
     // (a dying page gets no visibilitychange either)

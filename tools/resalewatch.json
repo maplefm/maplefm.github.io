@@ -1,13 +1,13 @@
 {
   "schema": "resalewatch-config/1",
-  "version": "2026-12-22.4",
+  "version": "2026-12-27.1",
   "about": "Resale prediction methods and alert thresholds for tools/resalewatch.py. Thread 07 (pricing research) owns the methods and numbers (dev-cycle-8/07/10-ADAPTIVE-RESALE.md, held-back test Dec 22); thread 06 owns the job. Changing this file changes only predictions sealed AFTER the change: every sealed file carries its own copy and is always scored by what it sealed. Bump version on every change.",
   "methods": [
     {
       "id": "prod-fast-5",
       "production": true,
       "keep": 0.95,
-      "about": "What the site does today: Mega Deals (tools/discord.py DEAL_FAST) and the board's sell-fast and deal profit (assets/board.js FASTPCT, default 5) relist 5% under the published typical, for rows priced from sales (kind sale)."
+      "about": "5% under the published typical, for rows priced from sales (kind sale). On the site today: the board's sell-fast price and its own deal profit (assets/board.js FASTPCT, default 5). For Mega Deals this was the whole rule until Dec 27 2026. Since then it is only their upper limit: a Mega Deal also stays just under the cheapest other shop and at what a quarter of the other sellers took or less in the last day, and without either there is no estimate and no Mega Deal (tools/discord.py resale). That rule is not one of the methods here, so what is measured for this one is not a measure of today's Mega Deals."
     },
     {
       "id": "flat-10",

@@ -24,6 +24,7 @@ async function open(b, s) {
   await c.route(/^https:\/\/api\.maplefm\.gg\/me\/settings/, (r) => J(r, { settings: {}, updated: 0 }));
   await c.route(/^https:\/\/([a-z.]*\.)?classicrank\.com\//, (r) => J(r, { data: [] }));
   await c.route(/^https:\/\/maplefm\.gg\/data\/(fmrooms\.json|fmmini\/)/, (r) => { const f = path.join(ROOT, new URL(r.request().url()).pathname); return fs.existsSync(f) ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)], body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+  await c.addInitScript(() => { if (location.protocol === "https:" && !localStorage.getItem("fm-watch")) localStorage.setItem("fm-watch", JSON.stringify({ "Red Potion": { t: 1 } })); });
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
   await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" });
   await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr"), null, { timeout: 60000 }); await p.waitForTimeout(400);
@@ -55,7 +56,7 @@ async function run(b, s) {
   const c = await place(p, s, "#side"); ok(s, "item card: a place opens its map, whole and in view", c.map && c.whole && c.seen, c);
   ok(s, "item card: the map closes again", await shut(p, s));
   // every place on the card's first screen: the top ones have the search over them, the last ones the end of the screen under them
-  const hid = [], N = await p.evaluate(() => [...document.querySelectorAll(".pin")].map((e, k) => [e, k]).filter(([e]) => { const r = e.getBoundingClientRect(), t = e.closest("#side") && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t && e.contains(t); }).map((x) => x[1]).slice(0, 12));
+  const hid = [], N = await p.evaluate(() => [...document.querySelectorAll(".pin")].map((e, k) => [e, k]).filter(([e]) => { const r = e.getBoundingClientRect(), t = e.closest("#side") && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), low = document.elementFromPoint(r.left + r.width / 2, r.bottom + 2); return t && e.contains(t) && low && e.closest("#side").contains(low); }).map((x) => x[1]).slice(0, 12));   // whole ones: a place cut off by the window's edge is scrolled into view by the press, which closes its map
   for (const k of N) { const r = await place(p, s, "#side", k); if (!(r.map && r.whole && r.seen)) hid.push([k, r]); await shut(p, s); }
   ok(s, "item card: so does every other place on the screen (" + N.length + ")", N.length > 1 && !hid.length, hid);
   // number boxes, open or not: the ones made by the page's scripts too
@@ -64,12 +65,12 @@ async function run(b, s) {
     if (u !== "/") { await p.goto("https://maplefm.gg" + u, { waitUntil: "domcontentloaded" }); await p.waitForTimeout(500); }
     const L = await p.evaluate(() => [...document.querySelectorAll('input[type="number"]')].map((i) => [i.id || i.getAttribute("aria-label"), i.inputMode])), no = L.filter((x) => !/^(numeric|decimal)$/.test(x[1]));
     ok(s, u + " every number box (" + L.length + ") asks for the number keyboard", !no.length, no);
+    // an iPhone zooms the whole page in when a box with words under 16 px is tapped, and stays there
+    if (u === "/") { const Z = await p.evaluate(() => matchMedia("(pointer: coarse)").matches ? [...document.querySelectorAll('select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"])')].map((e) => [e.id || e.getAttribute("aria-label") || e.className, parseFloat(getComputedStyle(e).fontSize)]) : null), z = Z && Z.filter((x) => x[1] < 16); if (Z) ok(s, "no box's words are under 16 px, so the page never zooms in on a tap (" + Z.length + ")", Z.length > 10 && !z.length, z); }
     // a price can be 15m, and an iPhone's number keyboard has no letters
     if (u === "/") ok(s, "the smallest profit takes K and M: the full keyboard", await p.evaluate(() => document.querySelector("#m-minprof").inputMode) === "text");
     // so can the price of an alert: its box is made for each watched item, and what is typed there must be kept
     if (u === "/") {
-      await p.evaluate(() => { localStorage.setItem("fm-watch", JSON.stringify({ "Red Potion": { t: 1 } })); history.replaceState(null, "", "/"); }); await p.reload({ waitUntil: "domcontentloaded" });
-      await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr"), null, { timeout: 60000 });
       await p.evaluate(() => document.querySelector("#tab-pos").click()); await p.waitForSelector("#watch-rows .under-in", { timeout: 10000 }).catch(() => {});
       const W = await p.evaluate(() => { const i = document.querySelector("#watch-rows .under-in"); if (!i) return null; const mode = i.inputMode, type = i.type; i.value = "1.5m"; i.dispatchEvent(new Event("change", { bubbles: true })); return { mode, type, kept: JSON.parse(localStorage.getItem("fm-watch"))["Red Potion"].under }; });
       ok(s, "an alert's price takes K and M: the full keyboard, and 1.5m is kept", !!W && W.mode === "text" && W.type === "text" && W.kept === 1500000, W);

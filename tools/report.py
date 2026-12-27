@@ -13,6 +13,7 @@ import json, os, sys, glob, math, datetime, statistics
 from zoneinfo import ZoneInfo
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import hold                 # the members' head start: this report is public, so it never counts a listing before its time
+import streamworld          # which world each stream-read row belongs to: the board's rule, read from the same file
 
 ET = ZoneInfo("America/New_York")
 DATA, DB, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -55,7 +56,11 @@ def category(name):
     return None
 
 # ---- every shop row, as (day, item, unit price, sold)
+# The stream reader can't tell worlds apart, so a stream row counts only when it is placed in Windia (tools/streamworld.py,
+# the same rule as the board); a row of a Zenith channel, or one whose world is unknown or stale, counts for no world here.
+SW = streamworld.StreamWorlds(DATA)
 obs = {}
+left_out = {}   # day -> sold stream rows not placed in Windia, so a day saved before this rule can be worked out again
 for f in glob.glob(os.path.join(DATA, "*.json")):
     b = os.path.basename(f)
     # another world's scans (inbox-zenith.json, Nov 18) are its own economy: never Windia's prices
@@ -69,6 +74,7 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
         scans = scans.get("scans") or []
     if isinstance(scans, list): scans = hold.public_docs(scans, DATA)
     seen = set()
+    stream = b in streamworld.STREAM_FILES
     for s in scans if isinstance(scans, list) else []:
         if not isinstance(s, dict) or "chat" in (s.get("src") or ""):
             continue
@@ -76,6 +82,7 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
             st = datetime.datetime.fromisoformat(s["at"]).timestamp()
         except Exception:
             st = None
+        ch = str(s.get("by") or "")
         for r in s.get("rows") or []:
             if r.get("k") == "b" or not r.get("p") or r.get("w"):
                 continue
@@ -93,7 +100,11 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
             seen.add(key)
             q = 1 if cat == "Stars" else max(1, r.get("q") or 1)
             day = datetime.datetime.fromtimestamp(t, ET).date().isoformat()
-            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], r.get("s") or "", t))
+            if stream and SW.row_world(ch, r.get("s")) != "Windia":
+                if r.get("so") and SW.ok: left_out[day] = left_out.get(day, 0) + 1   # a stale file proves nothing
+                continue
+            # su: a stream reader wasn't sure of the seller's name, so the biggest sale is told without one
+            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], "" if r.get("su") else r.get("s") or "", t))
 
 # ---- each item's price per day, junk and spot-holder prices left out
 daily, sales = {}, {}
@@ -232,10 +243,14 @@ def ended(d):
     return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=1)).replace(tzinfo=ET).timestamp()
 DOUBLE = 1.5
 made = {d: make(d) for d in days}
+# days saved with stream rows placed by world. A day saved before that counted every stream row as Windia's: it is
+# worked out again once without the rows now left out (they count in the comparison), unless it also lost rows
+by_world = store.setdefault("sw", {})
+sw_left = store["swLeft"] = {}   # this run's days first saved under the rule: the rows left out, for tools/reportdays.py
 def stays(d):
     was, now_n = saved_sales(d), made[d]["stats"]["sales"]
     if was is None: return False
-    if now_n < was: return True
+    if now_n + (0 if by_world.get(d) else left_out.get(d, 0)) < was: return True
     if saved_at.get(d, 0) >= ended(d) and was >= 20 and now_n >= DOUBLE * was:
         print("market report: %s now counts %d sales against %d saved; kept as saved" % (d, now_n, was))
         return True
@@ -251,6 +266,11 @@ for name, v in daily.items():
     for d, (m, n) in v.items():
         if d not in keep:
             px.setdefault(name, {})[d] = [round(m, 2), n]
+if SW.ok:   # a day worked out again without another world's rows drops the items only those rows had
+    redo = {d for d in days if d not in keep and not by_world.get(d)}
+    for name in list(px):
+        for d in [d for d in px[name] if d in redo and d not in daily.get(name, {})]: del px[name][d]
+        if not px[name]: del px[name]
 for d in days:
     if d in keep:
         continue
@@ -260,6 +280,9 @@ for d in days:
     dv[d] = vol
     tot[d] = past[d]["stats"]
     saved_at[d] = int(now.timestamp())
+    if SW.ok:
+        if not by_world.get(d): sw_left[d] = left_out.get(d, 0)
+        by_world[d] = 1
     big[d] = past[d]["biggest_sale"]
 json.dump(store, open(STORE, "w", encoding="utf-8"), separators=(",", ":"))
 

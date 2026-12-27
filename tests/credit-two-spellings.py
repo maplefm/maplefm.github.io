@@ -6,7 +6,9 @@ honest sellers, and keep the worlds apart.
 
 The rule: a read that repeats an earlier one by the same person, in the same known world, the same room and channel
 actually read, with the same item, price, bundle and stats, within 30 minutes, whose seller differs ONLY by letters the
-reader confuses (i/l, h/n; names are compared in lower case), is credited once. Digits, other letters, a letter added
+reader confuses (i/l, h/n; names are compared in lower case), AND whose shop shows at least two other listings the
+first spelling's shop shows too (same item, price and bundle), is credited once. Two honest sellers with look-alike
+names and identical gear in one room keep both credits unless their shops also match in two more listings. Digits, other letters, a letter added
 or dropped, another world or an unknown world: two credits, as before. A listing hovered in both worlds is two
 listings. Made-up sellers, items and scanners only.
 
@@ -37,15 +39,21 @@ def hovers(docs, zdocs=()):
     if zdocs: json.dump(list(zdocs), open(os.path.join(d, "inbox-zenith.json"), "w"))
     C.KNOWN.clear() if isinstance(getattr(C, "KNOWN", None), set) else None
     obs = C.observations(d)
-    kept = C.credits(obs, NOW - 10 * 86400, NOW + 86400)
-    return {r["name"]: r["hovers"] for r in C.tally(kept, obs, NOW - 10 * 86400, NOW + 86400)}
-def pair(a, b, gap=60, z=False, **kw):
-    """one scanner, the same listing read under seller a, then under seller b gap seconds later"""
+    since = min(NOW, C.SPELL_FROM) - 10 * 86400   # reaches back to the past week of check 5, whatever today is
+    kept = C.credits(obs, since, NOW + 86400)
+    return {r["name"]: r["hovers"] for r in C.tally(kept, obs, since, NOW + 86400)}
+OTHERS = (("Synth Ore", 500), ("Synth Cap", 9000), ("Synth Potion", 40))   # the rest of one shop, not hovered
+def shop(t, seller, others, room="FM3", ch=4, **kw):
+    """a shop read: the hovered listing plus its other listings (no stats, so no hover credit of their own)"""
+    return [row(t, seller, room=room, ch=ch, **kw)] + [row(t, seller, item=i, price=p, room=room, ch=ch, x=None) for i, p in others]
+def pair(a, b, gap=60, z=False, others=OTHERS, b_others=None, **kw):
+    """one scanner, the same listing read under seller a, then under seller b gap seconds later; by default both reads
+    show the same shop (the same other listings), as one shop read twice does"""
     kb = {k[2:]: v for k, v in kw.items() if k.startswith("b_")}
     ka = {k: v for k, v in kw.items() if not k.startswith("b_")}
     D = zdoc if z else doc
-    return hovers([], [D("SynScan", NOW, [row(NOW, a, **ka)]), D("SynScan", NOW + gap, [row(NOW + gap, b, **dict(ka, **kb))])]) if z else \
-        hovers([D("SynScan", NOW, [row(NOW, a, **ka)]), D("SynScan", NOW + gap, [row(NOW + gap, b, **dict(ka, **kb))])])
+    docs = [D("SynScan", NOW, shop(NOW, a, others, **ka)), D("SynScan", NOW + gap, shop(NOW + gap, b, others if b_others is None else b_others, **dict(ka, **kb)))]
+    return hovers([], docs) if z else hovers(docs)
 
 # 1. the real doubles: the reader's own confusions, credited once
 h = pair("SynSeIler", "SynSeller")
@@ -58,12 +66,33 @@ h = pair("SynSeIler", "SynSeller", gap=0, z=True)
 ok("0 seconds apart, as on Dec 25: one credit", h.get("SynScan") == 1, h)
 h = pair("SynSeIIer", "SynSeller")
 ok("two l read as I: one credit", h.get("SynScan") == 1, h)
-h = hovers([doc("SynScan", NOW, [row(NOW, "SynSeIler"), row(NOW, "SynSeller")])])
+h = hovers([doc("SynScan", NOW, shop(NOW, "SynSeIler", OTHERS) + shop(NOW, "SynSeller", OTHERS))])
 ok("both spellings in one upload: one credit", h.get("SynScan") == 1, h)
 h = pair("SynSeIler", "SynSeller", x={"SLOTS": 7, "WATK": 40}, b_x=STATS)
 ok("the same stats, one read without \"no upgrades used\": one credit", h.get("SynScan") == 1, h)
 
 # 2. two honest sellers: never joined, same gear, same room, within 30 minutes
+h = pair("SynSeIler", "SynSeller", others=(), b_others=())
+ok("look-alike names (I/l), identical gear, one room, a minute apart, nothing else in either shop: two credits", h.get("SynScan") == 2, h)
+h = pair("SynSeIler", "SynSeller", others=OTHERS, b_others=(("Synth Bow", 7000), ("Synth Glove", 3000)))
+ok("look-alike names, identical gear, each shop with its own other listings: two credits", h.get("SynScan") == 2, h)
+h = pair("Synhorth", "Synnorth", gap=1500, z=True, others=OTHERS, b_others=(OTHERS[0], ("Synth Glove", 3000)))
+ok("look-alike names (h/n), Zenith, 25 minutes, the shops share only one other listing: two credits", h.get("SynScan") == 2, h)
+h = pair("SynSeIler", "SynSeller", others=OTHERS, b_others=((OTHERS[0][0], 501), (OTHERS[1][0], 9001)))
+ok("look-alike names, other listings with the same items at other prices: two credits", h.get("SynScan") == 2, h)
+h = pair("SynSeIler", "SynSeller", others=OTHERS[:2], b_others=OTHERS[:2])
+ok("one shop read twice that shows two more of the same listings: one credit", h.get("SynScan") == 1, h)
+h = hovers([doc("SynScan", NOW, [row(NOW, "SynSeIler"), row(NOW, "SynSeller")])])
+ok("look-alike names, one listing each, both in one upload: two credits", h.get("SynScan") == 2, h)
+h = hovers([doc("SynScan", NOW - 3 * 3600, shop(NOW - 3 * 3600, "SynSeller", OTHERS, x=None)),
+            doc("SynScan", NOW, shop(NOW, "SynSeIler", OTHERS)), doc("SynScan", NOW + 60, [row(NOW + 60, "SynSeller")])])
+ok("look-alike names, the second shop showed the same other listings only hours earlier: two credits", h.get("SynScan") == 2, h)
+h = hovers([doc("SynScan", NOW, shop(NOW, "SynSeIler", OTHERS)), doc("SynScan", NOW + 60, [row(NOW + 60, "SynSeller")]),
+            doc("SynScan", NOW + 90, shop(NOW + 90, "SynSeller", OTHERS, ch=5, x=None))])
+ok("look-alike names, the same other listings only in another channel: two credits", h.get("SynScan") == 2, h)
+h = hovers([doc("SynScan", NOW, shop(NOW, "SynSeIler", OTHERS)), doc("SynScan", NOW + 60, [row(NOW + 60, "SynSeller")])],
+           [zdoc("SynScan", NOW + 90, shop(NOW + 90, "SynSeller", OTHERS, x=None))])
+ok("look-alike names, the same other listings only in the other world: two credits", h.get("SynScan") == 2, h)
 h = pair("Hero12", "Hero13", gap=300)
 ok("names one digit apart (Hero12, Hero13), 5 minutes: two credits", h.get("SynScan") == 2, h)
 h = hovers([doc("SynScan", NOW, [row(NOW, "Hero12"), row(NOW, "Hero13")])])
@@ -120,13 +149,13 @@ h = pair("SynSeIler", "SynSeller", gap=1800)
 ok("30 minutes apart: one credit", h.get("SynScan") == 1, h)
 h = pair("SynSeIler", "SynSeller", gap=1801)
 ok("just over 30 minutes: two credits", h.get("SynScan") == 2, h)
-h = hovers([doc("SynScan", NOW, [row(NOW, "SynSeIler")]), doc("SynScan", NOW + 60, [row(NOW + 60, "SynSeller")]),
+h = hovers([doc("SynScan", NOW, shop(NOW, "SynSeIler", OTHERS)), doc("SynScan", NOW + 60, shop(NOW + 60, "SynSeller", OTHERS)),
             doc("SynScan", NOW + 120, [row(NOW + 120, "SynSeller", item="Synth Shield")])])
 ok("another item in the same shop still earns", h.get("SynScan") == 2, h)
 
 # 5. no changes to past weeks: reads before the week of Dec 21 2026 keep the old rule
 P = C.SPELL_FROM - 3 * 86400
-h = hovers([doc("SynScan", P, [row(P, "SynSeIler")]), doc("SynScan", P + 60, [row(P + 60, "SynSeller")])])
+h = hovers([doc("SynScan", P, shop(P, "SynSeIler", OTHERS)), doc("SynScan", P + 60, shop(P + 60, "SynSeller", OTHERS))])
 ok("a past week's look-alike pair: two credits, as paid", h.get("SynScan") == 2, h)
 h = hovers([doc("SynScan", P, [row(P, "SynSeller")])], [zdoc("SynScan", P + 300, [row(P + 300, "SynSeller")])])
 ok("a past week's listing in both worlds: one credit, as paid", h.get("SynScan") == 1, h)

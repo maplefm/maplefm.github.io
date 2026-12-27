@@ -20,6 +20,7 @@ def world(name=""):
         if v: os.environ[k] = v
         else: os.environ.pop(k, None)
     spec = importlib.util.spec_from_file_location("dd%s%d" % (name, id(w)), PY); D = importlib.util.module_from_spec(spec); spec.loader.exec_module(D)
+    D.resale = lambda typ, u, s, others, now: typ * 0.95      # what other shops ask and got: tests/deal-resale.py
     D.icon_url = lambda n: ""; w.D = D; w.scan = CLOCK[0] - 60
     sfx = "-zenith" if name else ""
     json.dump({"rows": [{"item": "Cromi", "kind": "sale", "typ": 1000000, "salesN": 9, "conf": "watched", "basis": "24h", "typWho": ["Brann", "Bo"]}], "who": [{"name": "Brann", "sales": 500}]}, open(w.d + "/data/summary%s.json" % sfx, "w"))

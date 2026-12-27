@@ -49,6 +49,9 @@ ok("Zenith: never a Zenith read holding a row that contradicts it", "Mixed Strea
 ok("Zenith: never Windia's scans", "Synthetic Windia Scan" not in zi, sorted(zi))
 last = ((z.get("kpi") or {}).get("last") or 0) / 1000
 ok("Zenith: the newest scan is the stream read's, not the quiet feed's", abs(last - TS) < 120, [last, TS, TZ])
+scan_at = lambda b: ((b.get("kpi") or {}).get("scan") or 0) / 1000
+ok("Zenith: the time the Live sign goes by is still the newest shop scan's, never the stream read's", abs(scan_at(z) - TZ) < 120 and TS - TZ > 120, [scan_at(z), TS, TZ])
+ok("Windia: the same", abs(scan_at(w) - (now - 2 * 3600)) < 120, [scan_at(w), TS])
 ok("Windia: its own scans and the Windia channel's read", {"Synthetic Windia Scan", "Windia Stream Item"} <= wi, sorted(wi))
 ok("Windia: never the Zenith channel's read, an unplaced read or the mixed one", not ({"Zenith Stream Item", "Unplaced Stream Item", "Mixed Stream Item", "Synthetic Zenith Scan"} & wi), sorted(wi))
 ok("Windia: never a row that contradicts its Windia read (its other rows count)", "Stray Row Item" not in wi, sorted(wi))

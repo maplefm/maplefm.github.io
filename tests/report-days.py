@@ -109,7 +109,7 @@ src = open(os.path.join(ROOT, "tools", "report.py"), encoding="utf-8").read()
 rule = "keep = {d for d in days if stays(d)}"
 ok("6a. the rule is there to take out", rule in src)
 open(os.path.join(ft, "tools", "report.py"), "w").write(src.replace(rule, "keep = set()"))
-shutil.copy(os.path.join(ROOT, "tools", "hold.py"), os.path.join(ft, "tools"))
+shutil.copy(os.path.join(ROOT, "tools", "hold.py"), os.path.join(ft, "tools")); shutil.copy(os.path.join(ROOT, "tools", "streamworld.py"), os.path.join(ft, "tools"))
 shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(ft, "worker", "src"))
 work = tempfile.mkdtemp()
 res2, a1, a2, _ = check(run(os.path.join(ft, "tools"), work))

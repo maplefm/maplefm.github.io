@@ -11,7 +11,7 @@ const srv = http.createServer((q, r) => {
   if (!p.startsWith(ROOT) || !fs.existsSync(p) || !fs.statSync(p).isFile()) { r.writeHead(404); return r.end("nf"); }
   r.writeHead(200, { "Content-Type": TYPES[p.split(".").pop()] || "application/octet-stream" }); fs.createReadStream(p).pipe(r);
 });
-const PAGES = [["/", ".sitenav"], ["/market.html", ".ctl"], ["/shop.html", "#q"], ["/map.html", ".sitenav"], ["/quests.html", ".sitenav"], ["/contribute.html", ".sitenav"],
+const PAGES = [["/", ".sitenav:visible, .nb:visible"], ["/market.html", ".ctl"], ["/shop.html", "#q"], ["/map.html", ".sitenav"], ["/quests.html", ".sitenav"], ["/contribute.html", ".sitenav"],
   ["/report.html", ".sitenav"], ["/streamers.html", ".sitenav"], ["/how-it-works.html", ".sitenav"], ["/shortcuts.html", ".sitenav"], ["/terms.html", ".sitenav"], ["/bot/", ".sitenav"], ["/items/", ".sitenav"], ["/item/work-gloves/", ".backchip, .crumbs"], ["/map/sleepywood/", ".backchip"], ["/training/", ".sitenav"], ["/quests/", ".sitenav"], ["/training/level-30-40/", ".backchip"], ["/quest/pios-collecting-recycled-goods/", ".backchip"], ["/guides/", ".backchip, .crumbs"], ["/guides/make-mesos/", ".backchip, .crumbs"], ["/items/class/thief/", ".backchip, .crumbs"]];
 const fails = []; let checks = 0;
 const ok = (c, name) => { checks++; if (!c) fails.push(name); };
@@ -34,7 +34,9 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
       await ctx.route(/fonts\.(googleapis|gstatic)\.com|googletagmanager|google-analytics/, (r) => r.abort());
       if (tag === "small phone") await ctx.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = '*{font-family:"DejaVu Sans",Verdana,sans-serif!important}'; document.head.appendChild(st); }));
       // layout jumps: summed the way browsers score them, for the pages most visitors open
-      await ctx.addInitScript(() => { window.__cls = 0; window.__src = []; try { new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) { window.__cls += e.value; if (e.value > 0.02) window.__src.push(Math.round(e.startTime) + "ms " + e.value.toFixed(3) + " " + (e.sources || []).slice(0, 3).map((x) => { const n = x.node; return (n ? (n.id ? "#" + n.id : n.className && typeof n.className === "string" ? "." + n.className.split(" ")[0] : n.nodeName) : "?") + " " + Math.round(x.previousRect.y) + ">" + Math.round(x.currentRect.y); }).join(" | ")); } })).observe({ type: "layout-shift", buffered: true }); } catch (e) {} });
+      // each jump > 0.02 is kept with when it happened against the first paint, how far the page had loaded and the moved
+      // elements (a pseudo-element by its owner), so a jump that shows only on GitHub's machines can be traced from the log
+      await ctx.addInitScript(() => { window.__cls = 0; window.__src = []; try { const nm = (n) => !n ? "?" : n.nodeType !== 1 && n.parentNode ? nm(n.parentNode) + n.nodeName : n.nodeName && n.nodeName.startsWith("::") ? (n.parentElement ? nm(n.parentElement) : "") + n.nodeName : n.id ? "#" + n.id : n.className && typeof n.className === "string" && n.className.trim() ? n.nodeName.toLowerCase() + "." + n.className.trim().split(/\s+/)[0] : n.nodeName.toLowerCase(); new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) { window.__cls += e.value; if (e.value > 0.02) { const fcp = (performance.getEntriesByName("first-contentful-paint")[0] || {}).startTime, done = performance.getEntriesByType("resource").filter((r) => r.responseEnd <= e.startTime), last = done.sort((a, b) => b.responseEnd - a.responseEnd)[0]; window.__src.push(Math.round(e.startTime) + "ms " + e.value.toFixed(3) + " [first paint " + (fcp == null ? "?" : Math.round(fcp) + "ms") + ", " + document.readyState + ", " + done.length + " files in" + (last ? ", last " + last.name.split("/").pop().split("?")[0] : "") + "] " + (e.sources || []).slice(0, 4).map((x) => nm(x.node) + " " + Math.round(x.previousRect.y) + ">" + Math.round(x.currentRect.y) + (x.previousRect.height !== x.currentRect.height ? " h" + Math.round(x.previousRect.height) + ">" + Math.round(x.currentRect.height) : "")).join(" | ")); } } })).observe({ type: "layout-shift", buffered: true }); } catch (e) {} });
       const p = await ctx.newPage(), errs = [];
       p.on("pageerror", (e) => errs.push(e.message));
       const t0 = Date.now();
@@ -57,8 +59,11 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
         return over + "px wider: " + bad.join(" ");
       });
       ok(!wide, `${tag} ${pg}: no sideways scroll ${wide}`);
-      ok(await p.evaluate(() => document.querySelectorAll(".sitenav .sn-links a").length === 5), `${tag} ${pg}: site menu`);
-      // all five menu links fit on screen, nothing hidden off the side
+      // eight places in the top row; the pages the price job builds keep the five of their last build until they are built again
+      ok(await p.evaluate(() => document.querySelectorAll(".sitenav .sn-links a").length === (document.querySelector(".sitenav.sn-nb") ? 8 : 5)), `${tag} ${pg}: site menu`);
+      // on a phone the new menu is the bar along the bottom: its five places are on the screen, with their names
+      ok(await p.evaluate(() => { if (!document.querySelector(".sitenav.sn-nb") || innerWidth >= 1000) return true; const a = [...document.querySelectorAll(".nb a, .nb button")]; return a.length === 5 && a.every((e) => { const r = e.getBoundingClientRect(); return e.innerText.trim() && r.width > 40 && r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; }); }), `${tag} ${pg}: the bar along the bottom`);
+      // all the places fit on screen, nothing hidden off the side
       ok(await p.evaluate(() => [...document.querySelectorAll(".sitenav .sn-links a")].every((a) => { const r = a.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; })), `${tag} ${pg}: whole menu visible`);
       ok(await p.evaluate(() => !!document.querySelector(".clubfoot .sf-cols a[href='/market.html']")), `${tag} ${pg}: site footer`);
       // the menu's text stays readable on its own background (dark pages, light pages)
@@ -80,7 +85,10 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
         // the menu stays reachable: still there after scrolling down and back up a little
         await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2)); await p.waitForTimeout(1200);
         await p.mouse.move(w / 2, h / 2); await p.mouse.wheel(0, -300); await p.waitForTimeout(900);
-        const back = await p.evaluate(() => { const n = document.querySelector(".sitenav"), r = n.getBoundingClientRect(); return r.top >= -5 && r.top < 80 && r.bottom > 30 ? "" : [Math.round(r.top), Math.round(r.bottom), Math.round(scrollY), n.className, getComputedStyle(n).position].join(" "); });
+        const menuAt = () => p.evaluate(() => { const n = document.querySelector(".sitenav"), r = n.getBoundingClientRect(), c = getComputedStyle(n); return r.top >= -5 && r.top < 80 && r.bottom > 30 ? "" : [Math.round(r.top), Math.round(r.bottom), Math.round(scrollY), n.className, c.position, "top " + c.top, "box " + Math.round(n.parentElement.getBoundingClientRect().height)].join(" "); });
+        let back = await menuAt();
+        // it failed once on GitHub's machines (Dec 26 2026) and never in 336 repeats: the log says if it stays away, and if the next scroll brings it
+        if (back) { await p.waitForTimeout(2000); back += " | 2 s later: " + ((await menuAt()) || "back"); await p.mouse.wheel(0, -40); await p.waitForTimeout(900); back += " | after one more scroll: " + ((await menuAt()) || "back"); }
         ok(!back, `${tag} ${pg}: menu comes back on scroll up ${back}`);
         await p.evaluate(() => window.scrollTo(0, 0));
       }
