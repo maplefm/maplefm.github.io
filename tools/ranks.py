@@ -6,7 +6,7 @@ One scanner, one row: a scanner whose name changed (corrected, linked or typed a
 and two spellings of one name are one row (spelled). The names each scanner went by stay in DATA_DIR/ranks-names.json.
 """
 import sys, os, re, json, datetime
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog, hold; quietlog.install()   # public job logs: no exception messages
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog, hold, credits; quietlog.install()   # public job logs: no exception messages
 try:
     from zoneinfo import ZoneInfo
     ET = ZoneInfo("America/New_York")     # Eastern with daylight time: a day starts at local midnight all year
@@ -54,8 +54,7 @@ FOLDED = {}   # "Name-tag" -> Name folded this run; written to the ledger so the
 # name, never by install tag: ranks.json is public (Dec 20 2026, P8)
 AS_NAMES = {}
 
-# an older name of the same scanner, from before its names were kept (assets/board.js and tools/discord.py know it too)
-OLD_NAMES = {"yinisera": "Yint"}
+OLD_NAMES = credits.ALIAS   # an older name of the same scanner, from before its names were kept
 SPELL = {}    # a name in small letters -> the one spelling its row has
 WORLD = {}    # ladder name -> the worlds its scans of this run come from (scanners only, a stream has none)
 FILED = {}    # install tag -> [the name its scans are filed under this run, the days they cover]
@@ -70,7 +69,7 @@ def bigger(led_who, to, day, v):
     d = led_who.setdefault(to, {}); d[day] = [max(a, b) for a, b in zip(d.get(day, [0, 0, 0]), v)]
 
 def one_spelling(led_who):
-    """The feeds changed how they write a name (Foxamt, foxamt), and the days still in the files were then counted under
+    """The feeds changed how they write a name (Quillan, quillan), and the days still in the files were then counted under
     both. The same scans: the bigger count of each day stays, never the sum."""
     for who in list(led_who): spelled(who)
     for who in [w for w in led_who if spelled(w) != w]:
