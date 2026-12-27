@@ -1,9 +1,8 @@
 {
- "checked": "2026-12-27T18:57:26Z",
+ "checked": "2026-12-27T21:00:18Z",
  "shadow": true,
  "counts": {
-  "ok": 6,
-  "late": 1,
+  "ok": 7,
   "degraded": 4,
   "unverifiable": 2
  },
@@ -15,7 +14,7 @@
    "fresh_within_h": 0.5,
    "stale_after_h": 1.5,
    "verdict": "ok",
-   "result_at": "2026-12-27T18:54:42Z",
+   "result_at": "2026-12-27T20:57:27Z",
    "age_h": 0.05,
    "evidence": {
     "rows": 1946,
@@ -29,11 +28,11 @@
    "evidence_from": "ranks.json",
    "fresh_within_h": 1,
    "stale_after_h": 3,
-   "verdict": "late",
-   "result_at": "2026-12-27T17:42:38Z",
-   "age_h": 1.25,
+   "verdict": "ok",
+   "result_at": "2026-12-27T20:44:48Z",
+   "age_h": 0.26,
    "evidence": {
-    "scanners": 761
+    "scanners": 762
    },
    "intervention": false
   },
@@ -44,17 +43,18 @@
    "fresh_within_h": 2,
    "stale_after_h": 4,
    "verdict": "degraded",
-   "result_at": "2026-12-27T18:28:33Z",
-   "age_h": 0.48,
+   "result_at": "2026-12-27T20:37:33Z",
+   "age_h": 0.38,
    "evidence": {
     "checks": 39,
     "failing": [
+     "Scheduled jobs",
      "Jobs still failing",
      "Zenith listings",
      "Weekly fact check"
     ]
    },
-   "degraded": "the watchdog ran and reports: Jobs still failing, Zenith listings, Weekly fact check",
+   "degraded": "the watchdog ran and reports: Scheduled jobs, Jobs still failing, Zenith listings, Weekly fact check",
    "degraded_since": null,
    "degraded_days": null,
    "intervention": false
@@ -67,7 +67,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-27T11:31:50Z",
-   "age_h": 7.43,
+   "age_h": 9.47,
    "evidence": {
     "day": "2026-12-26",
     "sales": 17737,
@@ -83,7 +83,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-27T17:11:02Z",
-   "age_h": 1.77,
+   "age_h": 3.82,
    "evidence": {
     "built": "2026-11-29",
     "maps": 337,
@@ -103,7 +103,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-27T16:37:29Z",
-   "age_h": 2.33,
+   "age_h": 4.38,
    "evidence": {
     "result": "fallback",
     "guide_built": "2026-11-29T18:16:41Z",
@@ -124,7 +124,7 @@
    "fresh_within_h": 30,
    "stale_after_h": 54,
    "verdict": "ok",
-   "result_at": "2026-12-27T18:57:26Z",
+   "result_at": "2026-12-27T21:00:18Z",
    "age_h": 0.0,
    "evidence": {
     "urls": 2630,
@@ -139,7 +139,7 @@
    "fresh_within_h": 4.5,
    "stale_after_h": 9,
    "verdict": "ok",
-   "result_at": "2026-12-27T18:57:26Z",
+   "result_at": "2026-12-27T21:00:18Z",
    "age_h": 0.0,
    "evidence": {
     "fails_in_a_row": 0,
@@ -156,7 +156,7 @@
    "stale_after_h": 54,
    "verdict": "ok",
    "result_at": "2026-12-27T09:24:42Z",
-   "age_h": 9.55,
+   "age_h": 11.59,
    "evidence": {
     "items": 8463,
     "started_by": "pump",
@@ -173,7 +173,7 @@
    "stale_after_h": 54,
    "verdict": "degraded",
    "result_at": "2026-12-27T18:18:56Z",
-   "age_h": 0.64,
+   "age_h": 2.69,
    "evidence": {
     "last_note": "delivered",
     "last_note_day": "2026-12-26",
@@ -194,7 +194,7 @@
    "stale_after_h": 240,
    "verdict": "ok",
    "result_at": "2026-12-22T22:37:56Z",
-   "age_h": 116.33,
+   "age_h": 118.37,
    "evidence": {
     "files": 3
    },
@@ -2663,6 +2663,22 @@
     "site-updates:note-status.json": "degraded",
     "weeklyrecap:weeklyrecap-status.json": "ok"
    }
+  },
+  {
+   "at": "2026-12-27T21:00:18Z",
+   "verdicts": {
+    "pump:summary-public.json": "ok",
+    "pump:ranks.json": "ok",
+    "watchdog:watchdog.json": "degraded",
+    "report:report.json": "ok",
+    "world:world.json": "degraded",
+    "itemguide:itemguide.json": "degraded",
+    "itempages:sitemap.xml": "ok",
+    "gamefiles:gamefiles.json": "ok",
+    "itemdb:itemdb-status.json": "ok",
+    "site-updates:note-status.json": "degraded",
+    "weeklyrecap:weeklyrecap-status.json": "ok"
+   }
   }
  ],
  "changes": [
@@ -3235,6 +3251,12 @@
    "check": "pump:ranks.json",
    "from": "ok",
    "to": "late"
+  },
+  {
+   "at": "2026-12-27T21:00:18Z",
+   "check": "pump:ranks.json",
+   "from": "late",
+   "to": "ok"
   }
  ]
 }
