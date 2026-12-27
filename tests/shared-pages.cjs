@@ -13,6 +13,8 @@
 //          of Back are checked the same way.
 //   The scanner's help page wasn't in the menu builder's list, so it kept the old menu when every other page changed.
 //   So did the build guides and past recaps, which no daily run writes again: on a phone held sideways their bottom menu was cut.
+//   On a small phone held sideways, where the menu takes 80 px at the left, the build guides' "where to get it" lines were
+//          wider than their box: Safari let the page slide sideways, Chrome drew "Free Market" under its price.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/shared-pages.cjs   (exit 1 on any failure)
 const fs = require("fs"), path = require("path"); process.env.FIXTURE = process.env.FIXTURE || "market-a";
 const S = require(path.join(__dirname, "qa", "site.cjs"));
@@ -32,6 +34,22 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const kept = ["builds", "recap"].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).map((x) => d + "/" + x + "/index.html").concat(d + "/index.html")).filter((f) => f !== "recap/index.html" && fs.existsSync(path.join(ROOT, f)) && places(f) !== null);
       const stale = kept.filter((f) => places(f) !== want); ok("and so have the build guides and past recaps, " + (kept.length > 30 ? "all of them" : "but only " + kept.length + " were found"), kept.length > 30 && !stale.length, stale.join(", "));
       ok("every page written by hand has the same places in its menu", want && !old.length, old.join(", "));
+    }
+    // small phones held sideways, and an unfolded one held upright: no build guide slides sideways, and no place lies under its price
+    {
+      const guides = fs.readdirSync(path.join(ROOT, "builds")).filter((d) => fs.existsSync(path.join(ROOT, "builds", d, "index.html")) && /\.ways\{/.test(read("builds/" + d + "/index.html")));
+      const c = await context("phone"), p = await c.newPage(), slid = []; let seen = 0;
+      for (const [w, h] of [[667, 375], [736, 414], [669, 867]]) {
+        await p.setViewportSize({ width: w, height: h });
+        for (const g of guides) {
+          await p.goto("https://maplefm.gg/builds/" + g + "/", { waitUntil: "domcontentloaded" });
+          await p.waitForSelector(".way", { timeout: 5000 }).catch(() => {});
+          const by = await p.evaluate(() => { const d = document.documentElement; return [d.scrollWidth - d.clientWidth, Math.max(0, ...[...document.querySelectorAll(".way .t")].map((t) => t.scrollWidth - t.clientWidth))]; });
+          if (await p.locator(".way").count()) seen++; if (Math.max(...by) > 0) slid.push(g + " " + w + " px: " + by.join(" and under the price "));
+        }
+      }
+      ok("small phones held sideways and an unfolded one: no build guide slides, and no place lies under its price, " + (seen > 60 ? "all of them tried" : "but only " + seen + " were tried"), seen > 60 && !slid.length, slid.length + ": " + slid.join(", "));
+      await c.close();
     }
     // the crew link keeps its place; other addresses still land on #earn
     for (const [from, want] of [["/earn#crew", "#crew"], ["/earn.html#crew", "#crew"], ["/earn", "#earn"], ["/earn#anything", "#earn"]]) {
