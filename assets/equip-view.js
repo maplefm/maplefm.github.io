@@ -33,7 +33,7 @@
     return b - natRange(b) <= 0 ? 0 : null;
   }
   // the full number, for anyone who wants the exact amount (finding A: the short label is never the only one)
-  function exact(n) { return typeof n === "number" && isFinite(n) ? Math.round(n).toLocaleString("en-US") + " mesos" : ""; }
+  function exact(n) { return typeof n === "number" && isFinite(n) ? Math.round(n).toLocaleString("en-US") : ""; }
   function el(t, c, x) { return S.el(t, c, x); }
   function statKeys(name) {
     var o = [];
@@ -381,9 +381,9 @@
       td.appendChild(vb); tr.appendChild(td);
       tr.appendChild(el("td", null, r.now ? String(r.now) : "none"));
       var cp = el("td"); if (r.mixed) { cp.appendChild(el("span", "eq-conf", r.now ? "By version, below" : "none")); }
-      else if (r.cheapest != null) { cp.appendChild(el("span", "eq-pr", S.short(r.cheapest))); cp.appendChild(el("span", "eq-ex", exact(r.cheapest))); } else cp.textContent = "–"; tr.appendChild(cp);
+      else if (r.cheapest != null) { cp.appendChild(el("span", "eq-pr", S.short(r.cheapest))); cp.appendChild(el("span", "eq-ex mz", exact(r.cheapest))); } else cp.textContent = "–"; tr.appendChild(cp);
       var so = soldText(r), sd = el("td");
-      if (so.big) { sd.appendChild(el("span", "eq-pr", so.big)); sd.appendChild(el("span", "eq-ex", so.ex)); }
+      if (so.big) { sd.appendChild(el("span", "eq-pr", so.big)); sd.appendChild(el("span", "eq-ex mz", so.ex)); }
       if (so.list && so.list.length) sd.appendChild(el("span", "eq-oth", "Sold at " + so.list.slice(-4).map(S.short).join(", ")));
       sd.appendChild(el("span", "eq-conf", so.t + (so.big ? "" : "")));
       if (so.big) sd.appendChild(el("span", "eq-conf", "Confidence: " + so.conf));
@@ -409,7 +409,7 @@
         shown.forEach(function (ln) {
           var li = el("li"), so = lineSold(ln); li.setAttribute("data-key", ln.key || ""); if (!ln.exact) li.className = "eq-notex";
           li.appendChild(el("b", null, ln.label));
-          li.appendChild(document.createTextNode(": " + (ln.now ? ln.now + " listed now, cheapest " + S.short(ln.cheapest) + " (" + exact(ln.cheapest) + ")" : "none listed now")));
+          li.appendChild(document.createTextNode(": " + (ln.now ? ln.now + " listed now, cheapest " + S.short(ln.cheapest) + " (" + exact(ln.cheapest) + " mesos)" : "none listed now")));
           li.appendChild(document.createTextNode(". " + (so.big ? "Sold: " + so.big + " (" + so.ex + "), " + so.t + ", confidence " + so.conf : (so.list && so.list.length ? "Sold at " + so.list.slice(-4).map(S.short).join(", ") + ". " : "") + so.t) + "."));
           ul.appendChild(li);
         });
@@ -484,7 +484,7 @@
       pkl.appendChild(pk); tp.appendChild(pkl); tr.appendChild(tp);
       var ts = el("td", "eq-c-s"); ts.appendChild(statCell(name, c, k, true)); tr.appendChild(ts);
       var to = el("td", "eq-c-o"); var oo = others(name, c, k); to.appendChild(el("span", "eq-oth", oo.map(function (o) { return o.t == null ? (SHORTN[o.k] || o.k) + " not read" : o.t + " " + (SHORTN[o.k] || o.k); }).join(" · ") || "–")); tr.appendChild(to);
-      var tpr = el("td", "eq-c-pr"); tpr.appendChild(el("span", "eq-pr", S.short(c.l.u))); tpr.appendChild(el("span", "eq-ex", exact(c.l.u))); tr.appendChild(tpr);
+      var tpr = el("td", "eq-c-pr"); tpr.appendChild(el("span", "eq-pr", S.short(c.l.u))); tpr.appendChild(el("span", "eq-ex mz", exact(c.l.u))); tr.appendChild(tpr);
       var tk = el("td", "eq-c-k"); tk.appendChild(kindTag(c)); tr.appendChild(tk);
       var tsl = el("td", "eq-c-sl"); tsl.appendChild(el("span", "eq-oth", slotsText(name, c))); tr.appendChild(tsl);
       var tc = el("td", "eq-c-t"); tc.appendChild(el("span", "eq-tag c-" + c.cond.w, c.cond.t)); if (c.cond.odd) tc.appendChild(el("span", "eq-odd", c.cond.odd)); tr.appendChild(tc);
@@ -533,7 +533,7 @@
       tb.appendChild(r); return 1;
     }
     group("Price and evidence");
-    row("Price", P.map(function (c) { return { t: S.short(c.l.u) + " (" + exact(c.l.u) + ")", v: c.l.u }; }), "low");
+    row("Price", P.map(function (c) { return { t: S.short(c.l.u) + " (" + exact(c.l.u) + " mesos)", v: c.l.u }; }), "low");
     row("Listing", P.map(function (c) { return { t: c.kind === "now" ? "Listed now" : c.kind === "older" ? "Older listing" : "Sold" }; }));
     row("Same-value sales", P.map(function (c) {
       var v = total(name, c.l, k), r = LD.rows.filter(function (x) { return x.v === v; })[0];

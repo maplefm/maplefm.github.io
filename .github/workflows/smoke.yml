@@ -643,6 +643,11 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-b1.cjs
+      # every meso amount on an item's card carries the coin, and the first stat says its name
+      - name: Prices have the meso coin, equipment names its main stat
+        env:
+          FIXTURE: market-a
+        run: node tests/meso-coin.cjs
       - name: A seller's name that wasn't read for certain is said nowhere
         env:
           FIXTURE: market-a

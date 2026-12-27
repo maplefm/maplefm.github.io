@@ -28,9 +28,9 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   ok("no question mark anywhere on the card", !/\?/.test(t));
   let cs = await cells(p);
   const find = (re) => cs.find((c) => re.test(c.t));
-  ok("above base is green with its sign: '36 (+2)'", /b2-hi/.test((find(/^36 \(\+2\)$/) || {}).c || ""), (find(/^36 /) || {}).t);
-  ok("base is neutral: '34 (Base)'", /b2-base/.test((find(/^34 \(Base\)$/) || {}).c || ""), (find(/^34 /) || {}).t);
-  ok("below base is red with its sign: '33 (−1)'", /b2-lo/.test((find(/^33 \(\u22121\)$/) || {}).c || ""), (find(/^33 /) || {}).t);
+  ok("above base is green with its sign: 'ATT 36 (+2)'", /b2-hi/.test((find(/^ATT 36 \(\+2\)$/) || {}).c || ""), (find(/^ATT 36 /) || {}).t);
+  ok("base is neutral: 'ATT 34 (Base)'", /b2-base/.test((find(/^ATT 34 \(Base\)$/) || {}).c || ""), (find(/^ATT 34 /) || {}).t);
+  ok("below base is red with its sign: 'ATT 33 (−1)'", /b2-lo/.test((find(/^ATT 33 \(\u22121\)$/) || {}).c || ""), (find(/^ATT 33 /) || {}).t);
   // pick 35: its shops open under the row, each with the seller's name; shop titles never shown
   await p.click('#ip .eqb1 [data-row^="35"]'); await p.waitForTimeout(300);
   const shops = await p.$$eval("#ip .eqb1 .b2-shop", (e) => e.map((x) => x.innerText.replace(/\s+/g, " ")));
@@ -51,7 +51,7 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   // scrolled: never green, slots in words, no breakdown
   await p.click('#ip .eqb1 button[data-cond="scrolled"]'); await p.waitForTimeout(300);
   cs = await cells(p); t = await card(p);
-  ok("scrolled copies are never green; each reads 'value (difference)'", cs.length > 0 && cs.every((c) => !/b2-hi/.test(c.c) && /^\d+ \((Base|[+\u2212]\d+)\)$/.test(c.t)), cs.slice(0, 3).map((c) => c.t).join(", "));
+  ok("scrolled copies are never green; each reads 'stat value (difference)'", cs.length > 0 && cs.every((c) => !/b2-hi/.test(c.c) && /^ATT \d+ \((Base|[+\u2212]\d+)\)$/.test(c.t)), cs.slice(0, 3).map((c) => c.t).join(", "));
   ok("slots left said in words, never '5/7'; no natural/scroll breakdown", /\d+ slots? left/.test(t) && !/\d\/\d+ left/.test(t) && !/\bscr\b|natural/.test(t));
   // an unconfirmed clean 39 ATT (past what a Slain is expected to roll) is kept back, never drawn; a partner scan shows grey
   const held = await p.evaluate((n) => { const it = window.fmD().byName[n], now = Date.now(); it.buy.push({ i: n, s: "SynthOdd", u: 4e6, p: 4e6, q: 1, t: now - 6e5, c: 3, r: "FM3", st: "up", x: { ATT: 39, SLOTS: 7, UP: 0 } });
@@ -121,7 +121,7 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   // nothing is ruled out: a clean copy that really shows the stat brings its choice back
   await p.evaluate((n) => { const it = window.fmD().byName[n], now = Date.now(); [["ATT", 1], ["MATT", 2]].forEach(([k, v], j) => it.buy.push({ i: n, s: "SynthClean" + j, u: 5e6, p: 5e6, q: 1, t: now - 6e5, c: 3, r: "FM3", st: "up", who: "Partner", x: { [k]: v, CRIT: 1, SLOTS: 5, UP: 0 } })); return window.FMEQB.render(n, { host: document.querySelector("#ip > .eqb1"), view: "phone" }); }, WG);
   g = await wg("clean", "MATT"); const kept2 = await p.evaluate(() => ({ held: window.FMEQB.current().held.length, seen: window.FMEQB.current().copies.filter((c) => /^SynthClean/.test(c.seller || c.ign || "")).map((c) => c.cond + c.P + c.read.value) }));
-  ok("a clean glove read with M.ATT is listed, and its choice is offered", g.stats.join() === "ATT,MATT" && g.rows.length === 1 && /^2 /.test(g.rows[0]), JSON.stringify([g, kept2]).slice(0, 400));
+  ok("a clean glove read with M.ATT is listed, and its choice is offered", g.stats.join() === "ATT,MATT" && g.rows.length === 1 && /^M\.ATT 2 /.test(g.rows[0]), JSON.stringify([g, kept2]).slice(0, 400));
   ok("phone: no page errors on the gloves", p.errs.length === 0, p.errs.join(" | ").slice(0, 200));
   await p.context().close();
   // ---- the card before B1: on ?equip=cur, and whenever B1 can't load

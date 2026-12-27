@@ -40,11 +40,11 @@
   function statsOf(r) {
     var x = r.x, rg = REF && REF[r.item]; if (!x || !rg || !window.EquipRoll) return null;
     var st = {}; Object.keys(x).forEach(function (k) { if (k[0] !== "_" && SN[k] && typeof x[k] === "number") st[k] = x[k]; });
-    var pres = rg.presentation || {}, head = pres.headline && pres.headline.length ? pres.headline : ["ATT"], left = x.SLOTS === undefined ? null : x.SLOTS, out = [], slots = null;
+    var pres = window.EquipRoll.shown(rg), head = pres.headline, left = x.SLOTS === undefined ? null : x.SLOTS, out = [], slots = null;
     // a cape or a pair of earrings sells on whichever main stat the copy has, so the highest one speaks for it
     var mains = head.filter(function (k) { return MAIN.indexOf(k) >= 0 && st[k]; }).sort(function (a, b) { return st[b] - st[a]; });
     // the stat this deal's typical price rests on comes first, whatever the item is usually known for
-    (r.k && st[r.k] != null ? [r.k] : []).concat(head.filter(function (k) { return MAIN.indexOf(k) < 0 || k === mains[0]; }), pres.show || []).filter(function (k, n, a) { return SN[k] && a.indexOf(k) === n && (k === r.k || (pres.hide || []).indexOf(k) < 0); }).forEach(function (k) {
+    (r.k && r.k !== "MDEF" && st[r.k] != null ? [r.k] : []).concat(head.filter(function (k) { return MAIN.indexOf(k) < 0 || k === mains[0]; }), pres.show || []).filter(function (k, n, a) { return SN[k] && a.indexOf(k) === n && (k === r.k || (pres.hide || []).indexOf(k) < 0); }).forEach(function (k) {
       if (st[k] == null || out.length > 2) return; var o = window.EquipRoll.split(rg, { slotsLeft: left, stats: st, confirmed: r.sure ? true : undefined }, k); if (o.cls === "invalid-input") return;
       var d = window.EquipRoll.display(o); if (d.withheld) return; if (d.slots_text) slots = d.slots_text; if (out.length && d.vs_base === "0") return;   // a second stat only when it differs from the base
       out.push({ t: SN[k] + " " + d.value + (d.base_known && d.vs_base != null ? " (" + (d.vs_base === "0" ? "Base" : d.vs_base) + ")" : ""), tone: d.base_known ? d.tone : "neutral" }); });

@@ -75,7 +75,7 @@ function money(s) { const m = /^([\d.]+)([KMB]?)$/.exec(String(s).replace(/,/g, 
     ok(W + " cheapest-by-own-value", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
     bad = shown.filter((r) => r.soldBig).filter((r) => { const o = own.find((x) => x.v === r.v); return !o || o.sold < 3 || o.sellers < 2; });
     ok(W + " no-estimate-without-evidence", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
-    bad = shown.filter((r) => r.cheap && (!r.cheapEx || !/^[\d,]+ mesos$/.test(r.cheapEx) || Math.abs(money(r.cheap) - +r.cheapEx.replace(/[^\d]/g, "")) / +r.cheapEx.replace(/[^\d]/g, "") > 0.06));
+    bad = shown.filter((r) => r.cheap && (!r.cheapEx || !/^[\d,]+$/.test(r.cheapEx) || Math.abs(money(r.cheap) - +r.cheapEx.replace(/[^\d]/g, "")) / +r.cheapEx.replace(/[^\d]/g, "") > 0.06));
     ok(W + " full-meso-number-shown", bad.length === 0, JSON.stringify(bad.slice(0, 3)));
     // the copies table: a copy whose popup gave no ATT and no slots line shows "not read", never 0
     const unk = await p.evaluate(() => [...document.querySelectorAll(".eqv .eq-ct tbody tr .eq-c-s")].map((e) => e.innerText));

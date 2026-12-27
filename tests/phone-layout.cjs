@@ -168,7 +168,7 @@ async function still(b, s) {
     await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300); const at = () => p.evaluate(() => Math.round(document.getElementById("setup").getBoundingClientRect().top + scrollY)), a = await at(); answer();
     await p.waitForFunction((g) => g ? /\d/.test(document.getElementById("r100").textContent) : /Not/.test(document.getElementById("r100").textContent), good); await p.waitForTimeout(300);
     const v = await p.evaluate(() => { const e = document.getElementById("ratebox"); return { box: !!e.offsetHeight, seen: getComputedStyle(e).visibility, says: document.getElementById("ratetxt").textContent }; }), z = await at();
-    if (good) ok(s, "the Earn page stays where it is when the pay figures come in, and shows both worlds' rate", Math.abs(z - a) <= 2 && v.box && v.seen === "visible" && /46,111 mesos on Windia .* 52,000 mesos for Zenith pay$/.test(v.says), [a, z, v]);
+    if (good) ok(s, "the Earn page stays where it is when the pay figures come in, and shows both worlds' rate", Math.abs(z - a) <= 2 && v.box && v.seen === "visible" && /46,111 on Windia .* 52,000 for Zenith pay$/.test(v.says), [a, z, v]);
     else ok(s, "without pay figures the Earn page has no box for the rate", !v.box, v); await p.context().close();
   }
   // a link that searches for one plain item: the note about equipment never shows, not even for a moment

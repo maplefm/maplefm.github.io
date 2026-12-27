@@ -26,7 +26,7 @@ let fails = 0; const ok = (good, text, seen) => { if (!good) fails++; console.lo
       const look = async (q) => { await p.fill("#ss-q", q); await p.waitForTimeout(150); return p.evaluate(() => ({ rows: [...document.querySelectorAll(".ss-row")].map((a) => a.innerText), pv: [...document.querySelectorAll(".ss-pv .ss-pl")].map((d) => d.innerText.replace(/\s+/g, " ")) })); };
       for (let k = 0; k < I.length; k++) {
         const w = WANT[world][k], s = await look(I[k][0]), row = s.rows.find((t) => t.includes(I[k][0])) || "", typ = s.pv.find((t) => /^Typical price/.test(t)) || "";
-        ok(w ? row.includes("about " + w[0] + " mesos") : !/mesos/.test(row), where + I[k][0] + (w ? " shows " + world + "'s price" : " shows no price") + " in the list", row);
+        ok(w ? row.includes("about " + w[0]) : !/about/.test(row), where + I[k][0] + (w ? " shows " + world + "'s price" : " shows no price") + " in the list", row);
         ok(typ === "Typical price " + (w ? w.join(" ") : NONE), where + I[k][0] + " says the same in the preview", typ);
       }
       const drops = (await look("Test Mob")).pv; ok(I.every((x, k) => drops.includes(x[0] + " " + (WANT[world][k] ? WANT[world][k].join(" ") : NONE))), where + "a monster's drops carry " + world + "'s prices", drops);

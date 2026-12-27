@@ -67,7 +67,7 @@
     var b = btn("fd", null, function () { F.open(r); }), t = el("span", "fd-t"); b.dataset.item = r.item; b.appendChild(F.icon(r.item));
     var a = el("span", "fd-1"); a.appendChild(name(r.item)); a.appendChild(F.money(r.p)); t.appendChild(a);
     if (r.say) t.appendChild(el("span", "fd-s", said(r))); else if (noName(r)) t.appendChild(el("span", "fd-s fd-u", "Seller" + "\u2019s name not read"));
-    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + "" + (r.say && noName(r) ? " · name" + NB + "not" + NB + "read" : ""))); var g = el("span", "good", "+" + F.money(r.gain).textContent); g.title = under(r) + " typical" + (r.q > 1 ? ", profit for all " + r.q : ""); g.appendChild(el("span", "fd-pr", r.q > 1 ? " for" + NB + "all" + NB + r.q : " profit")); g.appendChild(el("span", "sr", (r.q > 1 ? " profit" : "") + ", " + under(r) + " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t);
+    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + "" + (r.say && noName(r) ? " · name" + NB + "not" + NB + "read" : ""))); var g = el("span", "good"); g.appendChild(el("span", "mz", "+" + F.money(r.gain).textContent)); g.title = under(r) + " typical" + (r.q > 1 ? ", profit for all " + r.q : ""); g.appendChild(el("span", "fd-pr", r.q > 1 ? " for" + NB + "all" + NB + r.q : " profit")); g.appendChild(el("span", "sr", (r.q > 1 ? " profit" : "") + ", " + under(r) + " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t);
     // read aloud as it stands there, with a pause between the parts; "typical" is said where there is no room to show it
     [a.firstChild, a.lastChild, t.querySelector(".fd-s"), c.firstChild].forEach(function (x) { if (x) x.appendChild(el("span", "sr", ", ")); });
     return b;
@@ -144,7 +144,7 @@
   var COUNTED = /^(vol|salesN)-?1$/;
   function done() { if (PHONE.matches && !$("fbox").hidden) $("fbtn").click(); }
   SORTS.forEach(function (s) { var b = btn("fchip", s[2], function () { F.sort(s[0], s[1]); if (!$("fbox").hidden) $("fbtn").click(); }); b.dataset.s = s[0] + s[1]; $("fsort").querySelector(".fchips").appendChild(b); });
-  var KIND = [["All", "All"]].concat(F.cats().slice(1).map(function (c) { return [c[0], c[0] === "Cash" ? "Cash Shop" : c[0]]; })); KIND.splice(5, 0, ["Stars", "Throwing Stars"]);
+  var KIND = [["All", "All"]].concat(F.cats().slice(1).map(function (c) { return [c[0], c[0] === "Cash" ? "NX" : c[0]]; })); KIND.splice(5, 0, ["Stars", "Throwing Stars"]);
   KIND.forEach(function (k) { var b = btn("fchip", k[1], function () { F.cat(k[0]); done(); }); b.dataset.k = k[0]; $("fkinds").querySelector(".fchips").appendChild(b); });
   // the days the sales on the page really cover: "Last 7 days" only when the first one is from the start of those 7 days and the newest
   // from the last day, else their dates. "" before any price is there and while the first quick prices, which carry no sales, are up

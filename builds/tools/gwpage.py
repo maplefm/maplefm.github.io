@@ -23,7 +23,7 @@ GUIDES = {"Sindit": "sindit", "Spearman, spear": "spearman-spear", "Spearman, po
 
 
 def E(s): return W.E(str(s if s is not None else ""))
-def md(s): return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", E(s))
+def md(s): return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", W.mzt(str(s if s is not None else "")))
 def exists(*p): return os.path.exists(os.path.join(ROOT, *p, "index.html"))
 
 
@@ -200,9 +200,9 @@ function needs(w){return`<div class="gneed">${w.needs.map(([k,v])=>`<span>${k?`<
 function waysHtml(w){const c=[],npcs=w.ways.filter(x=>x.k=="npc");
  const cn=liveCheap(w.item),typ=LP.typ[w.item]||w.fmv,fmNow=cn?cn[0]:typ;
  const cheapest=Math.min(...npcs.map(x=>x.p),fmNow||Infinity),both=npcs.length&&fmNow;
- for(const x of npcs)c.push([`way npc${both&&x.p==cheapest?" best":""}`,x.u,"NPC",`${E(x.t)}<small>${E(x.s)}</small>`,`${both&&x.p==cheapest?'<span class="cheap">Cheapest</span>':""}${fmt(x.p)}`]);
+ for(const x of npcs)c.push([`way npc${both&&x.p==cheapest?" best":""}`,x.u,"NPC",`${E(x.t)}<small>${E(x.s)}</small>`,`${both&&x.p==cheapest?'<span class="cheap">Cheapest</span>':""}<span class="mz">${fmt(x.p)}</span>`]);
  if(w.fmv||cn)c.push([`way fm${both&&fmNow==cheapest?" best":""}`,w.link?"/item/"+w.slug+"/":"/#item="+encodeURIComponent(w.item),"FM","Free Market",`${both&&fmNow==cheapest?'<span class="cheap">Cheapest</span>':""}<span class="cnow">${cn?"Cheapest now":"Typical"} <b class="mz">${meso(fmNow)}</b></span>`]);
- for(const k of ["drop","craft","quest"])for(const x of w.ways.filter(x=>x.k==k))c.push([`way ${k}`,x.u,k[0].toUpperCase()+k.slice(1),`${E(x.t)}<small>${E(x.s)}</small>`,""]);
+ for(const k of ["drop","craft","quest"])for(const x of w.ways.filter(x=>x.k==k))c.push([`way ${k}`,x.u,k[0].toUpperCase()+k.slice(1),`${E(x.t)}<small>${E(x.s).replace(/([\d,]+) mesos/g,'<span class="mz">$1</span>')}</small>`,""]);
  if(!c.length)return'<div class="ways"><div class="way"><span class="tg"></span><span class="t">No NPC sells it and it hasn\'t shown up on the Free Market yet.</span><span></span></div></div>';
  return'<div class="ways">'+c.map(([cl,u,tg,t,p])=>`<${u?"a":"div"} class="${cl}"${u?` href="${u}"`:""}><span class="tg">${tg}</span><span class="t">${t}</span><span class="p">${p}</span></${u?"a":"div"}>`).join("")+"</div>"}
 function draw(){const L=Math.min(D.cap,Math.max(1,Math.round(+lv.value)||1));lvdn.disabled=L<=1;lvup.disabled=L>=D.cap;lvn.textContent="Lv "+L;const s=S[L-1],pv=S[Math.max(0,L-2)],sk=D.sp[L];
@@ -360,7 +360,7 @@ def build(name):
         parts = []
         for w in g["ways"]:
             label = {"npc": "NPC", "drop": "Drop", "craft": "Craft", "quest": "Quest"}[w["k"]]
-            txt = f'{label}: {E(w["t"])}' + (f', {E(w["s"])}' if w.get("s") else "") + (f' · {w["p"]:,}' if w.get("p") else "")
+            txt = f'{label}: {E(w["t"])}' + (", " + re.sub(r"([\d,]+) mesos", r'<span class="mz">\1</span>', E(w["s"])) if w.get("s") else "") + (f' · <span class="mz">{w["p"]:,}</span>' if w.get("p") else "")
             parts.append(f'<a href="{w["u"]}">{txt}</a>' if w.get("u") else txt)
         if g["fm"]:
             fmx = f'Free Market · <span data-fmw="{E(g["item"])}" data-typ="{g["fmv"]}">typical <b class="mz">{E(g["fm"])}</b></span>'

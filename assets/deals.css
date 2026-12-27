@@ -61,7 +61,7 @@
 .dls .dl-nm .dl-ss:has(span) { display: flex; flex-wrap: wrap; margin-left: -13px; clip-path: inset(0 0 0 13px); } .dl-ss span::before { content: "\00b7"; display: inline-block; width: 13px; text-align: center; color: var(--muted); font-weight: 700; }
 .dl-ss .dl-green { color: var(--g); font-weight: 700; } .dl-ss .dl-red { color: var(--lo); font-weight: 700; } .dl-ss .dl-blue { color: var(--blue); font-weight: 700; } .dl-ss .dl-neutral { font-weight: 700; } .dl-ss .dl-grey { color: var(--grey); font-weight: 700; } .dl-ss .dl-mut { color: var(--muted); }
 .dls .num, .dls .c-ret, .dls .c-off { font-variant-numeric: tabular-nums; }
-.dls .mz { white-space: nowrap; } .dls .mz::after { content: ""; display: inline-block; width: .85em; height: .9em; margin-left: 3px; vertical-align: -.1em; background: url(/assets/meso@2x.png) center / contain no-repeat; }
+.dls .mz { white-space: nowrap; } .dls .mz::after { display: inline-block; width: .85em; height: .9em; margin-left: 3px; vertical-align: -.1em; background: url(/assets/meso@2x.png) center / contain no-repeat; }
 .dls .c-net { color: var(--g); font-weight: 800; } .dls .c-ret { font-weight: 700; }
 .dls .c-net.dn { color: var(--lo); }
 .dl-off { font-weight: 700; }

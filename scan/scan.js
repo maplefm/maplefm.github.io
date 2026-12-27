@@ -67,7 +67,10 @@
     }).catch(function () { return PRICE[k] || null; });
   }
   function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
-  function cell(tr, t, cls) { var td = document.createElement("td"); td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); return td; }
+  // C("3.5M") marks a meso amount: rich() draws it as the number plus the in-game coin (.mz in nav.css)
+  function C(t) { return "\uE000" + t + "\uE001"; }
+  function rich(e, t) { String(t).split(/(\uE000[^\uE001]*\uE001)/).forEach(function (p) { if (p.charCodeAt(0) !== 0xE000) { if (p) e.appendChild(document.createTextNode(p)); return; } var z = document.createElement("span"); z.className = "mz"; z.textContent = p.slice(1, -1); e.appendChild(z); }); return e; }
+  function cell(tr, t, cls) { var td = document.createElement("td"); rich(td, t); if (cls) td.className = cls; tr.appendChild(td); return td; }
   var DEALT = {};
   // quiet: drawn again after a pick, with no deal sound or log line (the shop was already open)
   function showShop(last, quiet) {
@@ -82,9 +85,9 @@
         var tr = document.createElement("tr"); if (r.so) tr.className = "sold";
         var each = r.p && r.q ? r.p / r.q : 0;
         cell(tr, (r.i || "?") + (r.q > 1 ? " ×" + r.q : ""));
-        cell(tr, r.p ? short(r.p) + (r.q > 1 ? " (" + short(each) + " each)" : "") : "", "n");
+        cell(tr, r.p ? C(short(r.p)) + (r.q > 1 ? " (" + C(short(each)) + " each)" : "") : "", "n");
         var row = P && r.k && r.i ? P[r.i.toLowerCase()] : null;
-        cell(tr, row ? short(row.typ) : "", "n");
+        cell(tr, row ? C(short(row.typ)) : "", "n");
         if (row) priced++;
         // an equip's price depends on its stats, which the list doesn't show: the clean price is given, never a
         // verdict. What the scanner needs to know is whether its stats are read yet.
@@ -131,7 +134,7 @@
     fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
       var el = $("payline"); if (!st || !st.signedIn) { el.hidden = true; return; }
       el.hidden = false; el.textContent = "";
-      if (st.week) el.appendChild(document.createTextNode("This week so far: " + num(st.week.credits) + " credits, about " + num(st.week.mesos) + " mesos. Paid Friday. "));
+      if (st.week) rich(el, "This week so far: " + num(st.week.credits) + " credits, about " + C(num(st.week.mesos)) + ". Paid Friday. ");
       else el.appendChild(document.createTextNode("No credits yet this week. They start with your first shop. "));
       if (!st.ready) { var a = document.createElement("a"); a.href = "/contribute.html"; a.textContent = "Finish set-up to get paid"; el.appendChild(a); }
     }).catch(function () {});

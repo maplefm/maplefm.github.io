@@ -91,7 +91,7 @@
 .b2-done { border: 0; background: var(--accent); color: #fff !important; border-radius: 999px; padding: 6px 18px; font-weight: 800; min-height: 34px; }
 .b2-count { font-size: .74rem; font-weight: 700; color: var(--muted); margin: 8px 2px 4px; }
 .b2-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
-.b2-shop { display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }
+.b2-shop { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }
 .b2-shop:first-child { border-top: 0; }
 .b2-pr { font-family: var(--display); font-weight: 700; font-size: 1.12rem; font-variant-numeric: tabular-nums; }
 .b2-wh { min-width: 0; }
@@ -114,7 +114,7 @@
 .b2-phone .b2-inline { padding: 8px; background: var(--b-sel-s); border-top: 1px solid var(--line); }
 .b2-phone .b2-inline .b2-shops { margin-top: 0; }
 .b2-phone .b2-inline .b2-for { background: var(--panel); }
-.b2-phone .b2-shop { grid-template-columns: 64px 1fr auto; gap: 8px; }
+.b2-phone .b2-shop { grid-template-columns: 78px 1fr auto; gap: 8px; }
 .b2-phone .b2-pr { font-size: 1.02rem; }
 
 /* desktop: table left, shops right and always in view */
@@ -123,7 +123,7 @@
 .b2-side .b2-shops { margin-top: 0; }
 @media (max-width: 360px) {
   .b2-phone .b2-tr { grid-template-columns: minmax(0, 1.5fr) 0.85fr 0.85fr 44px; font-size: 13px; }
-  .b2-phone .b2-shop { grid-template-columns: 58px 1fr auto; }
+  .b2-phone .b2-shop { grid-template-columns: 74px 1fr auto; }
 }
 .b2-v em.b2-scrt { font-style: normal; color: var(--b-scr); }
 /* dark: the light purple accent needs dark text to reach 4.5:1 */
@@ -132,7 +132,7 @@
 .b2-ign { font-weight: 600; }
 
 /* the board's report button at the end of each listing (Dec 22 2026) */
-.b2-shop:has(> .b2-rep) { grid-template-columns: 76px minmax(0, 1fr) auto auto; } .b2-phone .b2-shop:has(> .b2-rep) { grid-template-columns: 58px minmax(0, 1fr) auto auto; }
+.b2-shop:has(> .b2-rep) { grid-template-columns: 92px minmax(0, 1fr) auto auto; } .b2-phone .b2-shop:has(> .b2-rep) { grid-template-columns: 78px minmax(0, 1fr) auto auto; }
 /* fingers: 44 px to hit, whatever the control looks like */
 @media (pointer: coarse) {
   .b2-seg button, .b2-fbtn, .b2-more { position: relative; } .b2-seg button::after, .b2-fbtn::after, .b2-more::after { content: ""; position: absolute; inset: -6px 0; }
@@ -156,7 +156,7 @@
 .b2-av { display: flex; flex-direction: column; align-items: flex-end; }
 .b2-plainb::before { display: none !important; }
 .b2-pick { cursor: pointer; }
-.b2 .b2-shop.b2-pick { grid-template-columns: 26px 64px 1fr auto; }
+.b2 .b2-shop.b2-pick { grid-template-columns: 26px 78px 1fr auto; }
 .b2-pick.on { background: var(--b-sel-s); box-shadow: inset 4px 0 0 var(--b-sel); }
 .b2-tick { width: 22px; height: 22px; margin: 0; accent-color: var(--b-sel); }
 li > .b2-shop { border-top: 0; } li + li > .b2-shop { border-top: 1px solid var(--line); }

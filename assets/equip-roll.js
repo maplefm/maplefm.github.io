@@ -171,7 +171,23 @@
     d.say = w.join(", ");
     return d;
   }
-  var api = {VERSION: VERSION, band: band, split: split, classify: classify, label: label, display: display, publishable: publishable,
+  // which stats a visitor is shown for an item, one rule for every page (owner, Dec 27 2026). Magic defense never; weapon defense
+  // only on shields and on what has no other stat. Display only: both are still read, kept and searched
+  var PRIORITY = ["ATT", "MATT", "STR", "DEX", "INT", "LUK", "HP", "MP", "SPEED", "JUMP", "ACC", "AVOID", "CRIT", "CRITDMG", "WDEF"];
+  function shown(rg) {
+    var p = (rg && rg.presentation) || {}, b = (rg && rg.base) || {}, shield = !!rg && rg.category === "Shield";
+    var other = PRIORITY.filter(function (k) { return k !== "WDEF" && b[k]; });
+    var wdef = shield || (!other.length && !!b.WDEF);
+    var ok = function (k) { return k !== "MDEF" && (k !== "WDEF" || wdef); };
+    var head = (p.headline && p.headline.length ? p.headline : ["ATT"]).filter(ok);
+    if (!head.length) head = other.length ? [other[0]] : wdef ? ["WDEF"] : ["ATT"];
+    var hide = (p.hide || []).filter(function (k) { return head.indexOf(k) < 0; });
+    ["MDEF"].concat(wdef ? [] : ["WDEF"]).forEach(function (k) { if (hide.indexOf(k) < 0) hide.push(k); });
+    var o = {}; for (var k in p) o[k] = p[k];
+    o.headline = head; o.show = (p.show || []).filter(ok); o.hide = hide;
+    return o;
+  }
+  var api = {VERSION: VERSION, PRIORITY: PRIORITY, shown: shown, band: band, split: split, classify: classify, label: label, display: display, publishable: publishable,
              internal: {rarity: internalRarity}};
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.EquipRoll = api;
 })(this);
