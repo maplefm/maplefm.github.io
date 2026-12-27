@@ -142,7 +142,8 @@ def route():
     quest, hunt for any quest you carry, hand one in), and there do everything that map allows. A level stretch opens when
     the one before it is finished. Hand-ins and hunts carry over between towns."""
     pos = START; done = set(); taken = {}; stops = []; total = 0; per = collections.Counter(); exp = collections.Counter()
-    need = {}   # quest id -> set of mobs still to hunt
+    need = {}   # quest id -> mobs still to hunt, in the quest's own hunt order (a dict, never a set: a set's order changes
+                # with every start, and so would the route)
     for bi in range(len(BANDS)):
         pool = {q["id"]: q for q in ON if band(q["lv"]) <= bi and q["id"] not in done}
         while True:
@@ -168,7 +169,7 @@ def route():
                 for qid, q in pool.items():
                     if qid in done: continue
                     if qid not in taken and start_map(q) == m and all(p in done or p not in ONID for p in q.get("pre") or []):
-                        s0, st, e = plan(q); taken[qid] = (s0, e); need[qid] = {mob for _, mob in st}
+                        s0, st, e = plan(q); taken[qid] = (s0, e); need[qid] = dict.fromkeys(mob for _, mob in st)
                         # anything to bring that no hunt on the route covers: say where it comes from, never drop it silently
                         hunted = {mob for _, mob in st}; extra = []
                         own = {i[0] for i in q.get("start") or []}
@@ -188,7 +189,7 @@ def route():
                 hunts = collections.defaultdict(list)
                 for qid in list(taken):
                     if qid in done: continue
-                    for mob in list(need[qid] & here): hunts[mob].append(qid); need[qid].discard(mob); again = True
+                    for mob in [x for x in need[qid] if x in here]: hunts[mob].append(qid); del need[qid][mob]; again = True
                 for mob, qids in hunts.items():
                     n = sum(k[1] for qid in qids for k in BYID[qid].get("kill") or [] if k[0] == mob)
                     keep = collections.Counter()
