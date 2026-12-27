@@ -82,6 +82,7 @@ OVERLAP, FULL_EVERY, LATE_MAX = 3600, 3 * 3600, 20
 PULL_IDS = []      # the id of each post fetch_worker_rows gave back, in the same order
 LATE = []          # payloads(): which of its rows belong to uploads still missing a part
 STG = scanstages.Notes()   # what became of every upload this pass read, by tool and world (tools/scanstages.py)
+STG.skip = hid(scanstages.TEST_ID)     # what happens to posts under the made-up scanner is nobody's lost upload
 
 
 def pull_after(state, now):
@@ -228,6 +229,8 @@ WORLDS = ("Zenith",)
 DROPS = {}   # why uploads or rows were dropped this run, folded into the state per day (merge)
 def drop(why, n=1): DROPS[why] = DROPS.get(why, 0) + n
 WRONGW = [0]   # untagged rows left out of Windia as another world's shop (see publish)
+AGAIN = {}     # world -> the sold sightings of listings that are for sale again, which publish leaves out: only what a
+               # sale is made of, for data/relisted.json. Only credits read it: the site shows the newer sighting
 RESENT = [0]   # sold rows left out of the last publish as resends of a sale already published (see publish)
 
 
@@ -347,7 +350,7 @@ def payloads(rows, block, now):
         if not isinstance(m, dict) or m.get("v") not in (1, 2, 3):
             continue
         sid, seq, k, n, z = m.get("id"), m.get("seq"), m.get("k"), m.get("n"), m.get("z")
-        if not (isinstance(sid, str) and re.fullmatch(r"[0-9a-f]{16}", sid)) or hid(sid) in block or sid in block:
+        if not (isinstance(sid, str) and re.fullmatch(r"[0-9a-f]{16}", sid)) or (hid(sid) in block or sid in block) and sid != scanstages.TEST_ID:
             continue
         try: arr = int(datetime.datetime.fromisoformat(str(row[0]).replace("Z", "+00:00")).timestamp())   # when the server received it
         except Exception: arr = 0
@@ -357,7 +360,8 @@ def payloads(rows, block, now):
         reg = m.get("reg") if m.get("v") == 3 else None
         if m.get("v") == 3:
             if not (isinstance(reg, str) and re.fullmatch(r"[0-9a-f]{64}", reg)) or not sig_ok(reg, m):
-                drop("bad signature"); STG.bad(up, hid(sid), arr, tool, "signature"); continue   # a v3 post that doesn't verify against its own key is junk
+                if sid != scanstages.TEST_ID: drop("bad signature")
+                STG.bad(up, hid(sid), arr, tool, "signature"); continue   # a v3 post that doesn't verify against its own key is junk
         g = groups.setdefault((sid, seq), {"reg": reg, "n": {}})
         if g["reg"] != reg:
             STG.bad(up, hid(sid), arr, tool, "key"); continue
@@ -384,7 +388,7 @@ def payloads(rows, block, now):
         for n, ks in g["n"].items():
             if len(ks) != n:
                 LATE.extend(meta["i"] for texts in ks.values() for meta in texts.values())
-                drop("incomplete upload")
+                if sid != scanstages.TEST_ID: drop("incomplete upload")
                 p = min((meta for texts in ks.values() for meta in texts.values()), key=lambda meta: meta["i"])
                 STG.bad(scanstages.upload_id(sid, seq), hid(sid), p["arr"], p["tool"], "incomplete"); continue
             cands = [list(ks[k].items()) for k in range(n)]
@@ -416,6 +420,10 @@ def payloads(rows, block, now):
         # the upload's id for the sales ledger (tools/salesledger/hook.py): its seq and a CRC-32 of its bytes
         uid = seq << 32 | zlib.crc32(blob)
         up = scanstages.upload_id(sid, seq); STG.up[(sid, uid)] = (up, p["tool"])
+        # a test scan (tools/scantest.py) goes through all of the above like a player's, and stops here: no price, count,
+        # name or list ever holds it, nor what somebody else posts under the made-up scanner
+        if sid == scanstages.TEST_ID:
+            STG.test(docs, p, lambda r: clean_row(r, now)); continue
         if p.get("raw_ver") == "simple.1": SIMPLE1_FIXED[0] += simple1_fix(docs); SIMPLE1_SIDS.add(sid)
         if str(p.get("raw_ver") or "").startswith("simple."): slots_fix(docs)
         out.append((sid, p["nm"], p["v"], docs, p["reg"], p["ver"], p.get("arr") or 0, uid))
@@ -436,8 +444,13 @@ def sold_elsewhere(ids):
             day, src = key.split("|", 1)
             if src != "watcher-shop" or key in (me.get("trim") or {}) or len(doc["rows"]) > MAX_ROWS_DOC: continue
             for r in doc["rows"].values():
-                if r.get("so") and r.get("k") != "b": out.setdefault(day, {}).setdefault(listing(r), set()).add(h)
+                if (r.get("so") or r.get("st")) and r.get("k") != "b": out.setdefault(day, {}).setdefault(listing(r), set()).add(h)
     return out
+
+
+def sold_time(r, got):
+    """When a scanner saw this row sold: its own time, but no more than half an hour before the pump had it (credits.py)."""
+    return max(int(r.get("t") or 0), int(got) - 1800)
 
 
 def near(both, h, key):
@@ -454,7 +467,8 @@ def trim_day(rows, cap=None, each=None, sales_first=False, both=()):
     """A scanner's day, cut to cap rows: the newest few of every item (open and sold apart, each world apart), then
     whatever was seen last (sales_first: every sale before any more open listings). Until Dec 7 2026 the first 40,000 rows of the UTC day stayed and the rest were dropped: the
     partner sends 200,000 to 280,000 a day, so nothing he found between about 9 PM and 7 PM Eastern was ever stored.
-    both: listings another scanner reported sold; their sold rows stay as well, on top of cap (the newest KEEP_BOTH)."""
+    both: listings another scanner reported sold; their sold rows (st: seen sold, then listed again) stay as well, on top
+    of cap (the newest KEEP_BOTH)."""
     cap = MAX_ROWS_DOC if cap is None else cap; each = KEEP_EACH if each is None else each
     if len(rows) <= cap: return rows
     seen, order = {}, []
@@ -462,7 +476,7 @@ def trim_day(rows, cap=None, each=None, sales_first=False, both=()):
         so = bool(r.get("so")); g = (r.get("i"), r.get("w") or "", so); n = seen[g] = seen.get(g, 0) + 1
         order.append((n if n <= each[so] else max(each) + (1 if so or not sales_first else 2), len(order), k))
     order.sort()
-    more = sorted((o[1], o[2]) for o in order[cap:] if both and rows[o[2]].get("so") and listing(rows[o[2]]) in both)[:KEEP_BOTH]
+    more = sorted((o[1], o[2]) for o in order[cap:] if both and (rows[o[2]].get("so") or rows[o[2]].get("st")) and listing(rows[o[2]]) in both)[:KEEP_BOTH]
     return {k: rows[k] for k in [o[2] for o in order[:cap]] + [k for _, k in more]}
 
 
@@ -542,6 +556,8 @@ def merge(state, rows, block=()):
                 t = datetime.datetime.fromisoformat(at)
             except Exception:
                 continue
+            if at[:10] < cutoff and arr and at[:10] >= (datetime.date.fromtimestamp(arr) - datetime.timedelta(days=KEEP_DAYS)).isoformat():
+                cut = True; continue                    # in date when it came, past its days now: aged out, not a failed upload
             if at[:10] < cutoff or t.timestamp() > now + 86400:
                 STG.bad(sup, hid(sid), arr, tool, "clock" if arr and abs(sent / 1000 - arr) > 86400 else "date", docs); continue
             key = at[:10] + "|" + d["src"]
@@ -588,8 +604,14 @@ def merge(state, rows, block=()):
                     c["ss"] = old["ss"]
                 if ledger: ledger.see(h, arr, c, now, up)   # every sale reaches the ledger before trim_day can cut the day
                 if old is None or c.get("t", 0) >= old.get("t", 0):
+                    if old and not c.get("so"):     # sold before, for sale again: st keeps when it was seen sold
+                        sold = sold_time(old, old.get("ss") or 0) if old.get("so") else old.get("st")
+                        if sold: c["st"] = sold
                     if old != c: before.setdefault((h, key), {}).setdefault(ik, old)
                     doc["rows"][ik] = c
+                elif c.get("so") and not old.get("so") and not old.get("st"):   # the older, sold sighting came second
+                    before.setdefault((h, key), {}).setdefault(ik, old)
+                    doc["rows"][ik] = dict(old, st=sold_time(c, min(c["ss"], arr or c["ss"])))
         if kept: me["kept"] = 1; STG.good(sup, arr, tool, news)
         elif not cut and any(isinstance(d, dict) and d.get("rows") for d in docs): STG.bad(sup, hid(sid), arr, tool, "rows", docs)
     # rows taken back on the owner's word (scanner tag, from, to: unix seconds of the scan). The posts stay in the
@@ -720,17 +742,18 @@ def publish(state, world=None):
         ts = other.get((sid,) + shopk(r))
         return bool(ts) and any(abs(int(r.get("t") or 0) - t) <= 86400 for t in ts)
     wrongw = 0
-    out = []
+    out, again = [], []
     for sid, me in state.get("ids", {}).items():
         total = 0
         for key in sorted(me["docs"], reverse=True):
             day, src = key.split("|", 1)
             doc = me["docs"][key]
-            rows = []
+            rows, sold = [], []
             for k in sorted(doc["rows"]):              # a fixed order, so an unchanged copy writes the same file
                 if doc["rows"][k].get("w") != world or (sid, key, k) in resent: continue
                 if other and src == "watcher-shop" and lost_label(sid, doc["rows"][k]): wrongw += 1; continue
                 r = dict(doc["rows"][k]); r.pop("_o", None)
+                if r.get("st"): sold.append(dict({f: r[f] for f in ("s", "i", "p", "q", "k", "w") if f in r}, t=r.pop("st"), so=True))
                 rows.append(infer(r, sid) if src == "watcher-shop" else r)
             if not rows and (world or doc["rows"]): continue   # every row was another world's
             total += max(0, len(rows) - (doc.get("top") or {}).get(world or "", 0))
@@ -741,7 +764,9 @@ def publish(state, world=None):
             if me.get("ver"): o["ver"] = me["ver"]
             if doc.get("hv"): o["hv"] = doc["hv"]
             out.append(o)
+            if sold: again.append({"at": doc["at"], "src": src, "rows": sold, "who": names[sid], "inbox": sid[:4], "day": day})
     if world is None: WRONGW[0] = wrongw
+    AGAIN[world] = again
     out.sort(key=lambda d: (d["at"], d["who"], d["src"]))
     return out
 
@@ -772,6 +797,9 @@ def main():
     if statep and statefile.exists(statep):
         state = statefile.load(statep)
     now = int(time.time())
+    if statep:                                              # the test scans really sent (tools/scantest.py); no other counts
+        try: STG.sent = {str(x["n"]) for x in json.load(open(os.path.join(os.path.dirname(statep), "scan-test.json"), encoding="utf-8"))}
+        except Exception: STG.sent = set()
     start = pull_after(state, now)
     rows = fetch_rows(start, state.get("late") or []) if start else fetch_rows()
     if PULL.get("full"): state.pop("need_full", None)
@@ -792,6 +820,9 @@ def main():
         wd = publish(state, w)
         json.dump(wd, open(out.replace(".json", "-" + w.lower() + ".json"), "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
         if wd: print(w + ":", len(wd), "documents,", sum(len(d["rows"]) for d in wd), "rows")
+    both = [d for w in (None,) + WORLDS for d in AGAIN[w]]
+    json.dump(both, open(os.path.join(os.path.dirname(out), "relisted.json"), "w", encoding="utf-8"), separators=(",", ":"), ensure_ascii=False)
+    print("sold, then for sale again:", sum(len(d["rows"]) for d in both))
     print(len(docs), "documents,", sum(len(d["rows"]) for d in docs), "rows, from", len(state.get("ids", {})), "watchers")
     print("resent sold slots left out:", RESENT[0])
     print("untagged rows from another world's shops left out of Windia:", WRONGW[0])
