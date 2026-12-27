@@ -668,6 +668,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: node tests/equip-card-shops.cjs phone,desk
+      - name: The equipment card says what an NPC shop pays, and only when that is certain
+        env:
+          FIXTURE: market-a
+        run: node tests/equip-npc-price.cjs
       - name: One rule for Cheapest now on the board, the card and a live update (misread, one shop two prices, a stack, an update)
         env:
           FIXTURE: market-a

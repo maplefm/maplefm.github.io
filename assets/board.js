@@ -518,7 +518,14 @@
     ["Sky Snowboard", 0, "Equip:Pole Arm", { ATT: 18 }], ["Aqua Snowboard", 12, "Equip:Pole Arm", { ATT: 30 }], ["Silver Snowboard", 24, "Equip:Pole Arm", { ATT: 42 }]];
   var DB = {}, DBB = {}, DBK = [], DBN = 0, tieredCache = {};   // DBN: how many names the list holds, so hot paths never count the keys
   // what an NPC shop pays for the item (from the game data); a listing below this is money left on the table
-  var VEND = {};
+  var VEND = {}, NPCID = {};
+  // What an NPC shop pays for one of this item, by its game id. 0, and then nothing is shown, when the list holds none,
+  // or only the 1 meso it writes for items the game's files give no price for, or when another item of the same name has
+  // a different price: which of the two a shop is selling isn't certain (Blue Moon is a top and a pair of earrings).
+  function npcPays(id, name) {
+    var v = NPCID[id]; if (!(v > 1)) return 0;
+    return (DBIDS[String(name).toLowerCase()] || []).some(function (o) { return NPCID[o] > 1 && NPCID[o] !== v; }) ? 0 : v;
+  }
   function vendor(name) { return VEND[String(name).toLowerCase()] || 0; }
   // Cash Shop prices in NX (data/nx_prices.json, from Nexon's shop update). With the typical meso sale of the same
   // items this gives the going rate: how many mesos a thousand NX fetches on the Free Market.
@@ -885,7 +892,7 @@
       if (!j || !j.items) return; mark("dbIn");
       DBK = j.kinds || [];
       j.items.forEach(function (r) {
-        var k = r[0].toLowerCase(); if (r[6] > (VEND[k] || 0)) VEND[k] = r[6]; (DBIDS[k] || (DBIDS[k] = [])).push(r[1]); if (!DB[k]) { DB[k] = r; var b = k.slice(0, 2); (DBB[b] || (DBB[b] = [])).push(k); }
+        var k = r[0].toLowerCase(); if (r[6] > (VEND[k] || 0)) VEND[k] = r[6]; if (r[1]) NPCID[r[1]] = r[6]; (DBIDS[k] || (DBIDS[k] = [])).push(r[1]); if (!DB[k]) { DB[k] = r; var b = k.slice(0, 2); (DBB[b] || (DBB[b] = [])).push(k); }
         else if (SAMENAME[k]) { (SAMEALT[k] || (SAMEALT[k] = [DB[k]])).push(r); if (DBK[r[5]] === SAMENAME[k]) DB[k] = r; }
         // one name in the game data, two items in the shop window: each colour is its own item with its own price
         var cv = COLOURS[r[0]] && COLOURS[r[0]][r[1]];
@@ -6458,7 +6465,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       b1Load().then(function (B) {
         if (!b1h.isConnected) return;
         if (!B) { EQB1 = false; renderItem0(); return; }
-        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) / (parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1) >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
+        B.render(i.item, { host: b1h, view: (b1h.clientWidth || window.innerWidth) / (parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1) >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, npc: npcPays, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
       });
       return;
     }
@@ -9096,7 +9103,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "e4969465", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "9f7d5fe3", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "fb1ba6c6", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

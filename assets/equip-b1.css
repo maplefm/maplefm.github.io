@@ -17,6 +17,7 @@
 .b2-meta { color: var(--muted); font-size: .8rem; font-weight: 600; margin-top: 2px; }
 .b2-ref { font-size: .86rem; margin-top: 3px; font-weight: 600; }
 .b2-ref b { font-weight: 800; }
+.b2-npc { font-size: .8rem; margin-top: 2px; font-weight: 600; color: var(--muted); } .b2-npc b { font-weight: 700; color: var(--ink); }
 
 /* condition switch and legend */
 .b2-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 2px 8px; border-top: 1px solid var(--line); }
