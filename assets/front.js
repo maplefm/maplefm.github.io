@@ -259,7 +259,7 @@
   }
   // signed out: what a member saw here goes with it, also from the parts that are out of sight (board.js memberOut)
   F.out = function () { away(); peek.textContent = told.textContent = ""; sugg.textContent = ""; sugg.hidden = true; q.setAttribute("aria-expanded", "false"); box.textContent = ""; sig = ""; drawDeals(); };
-  drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) { drawDeals(); old(); } }, 30000); new MutationObserver(old).observe($("livepill"), { attributes: true, attributeFilter: ["data-last", "data-cut", "data-age"] }); addEventListener("resize", function () { words(); drawDeals(); }); words();
+  drawDeals(); setInterval(tick, 100); setInterval(function () { if (!document.hidden) F.after(function () { drawDeals(); old(); }); }, 30000); new MutationObserver(old).observe($("livepill"), { attributes: true, attributeFilter: ["data-last", "data-cut", "data-age"] }); addEventListener("resize", function () { words(); drawDeals(); }); words();
   // Folding or turning the phone lays the rows out again, some taller, some shorter: the row on top of the list stays on top. A phone
   // scrolls the page, a computer (and a tablet held sideways) the list's own box, so the row is carried over between the two.
   // Only a new width counts, because the height changes whenever the browser's bars shrink

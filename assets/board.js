@@ -876,7 +876,7 @@
         else if (n < 4) setTimeout(function () { getAbbr(n + 1); }, 1500 * (n + 1));
       });
     })(0);
-    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) redraw(); } }).catch(function () {});
+    fetch("data/mapnames.json?v=1").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.length) { j.forEach(function (n) { MAPSET[n] = 1; }); frCache = {}; DIRTY = true; if (D && !ENGINE) afterPress(redraw); } }).catch(function () {});
     // items no source has an icon for (i/missing.json, tools/iconmirror.py): never asked for, so no failed requests
     var noIcon = fetch("/i/missing.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) (Array.isArray(j) ? j : Object.keys(j)).forEach(function (i) { NOICON[i] = 1; }); }).catch(function () {});
     // the weekly refreshed list lives with the price data; the copy next to the page is the fallback
@@ -2758,7 +2758,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!force && Date.now() - GONE_AT < 60e3) return; GONE_AT = Date.now();
     fetch(ACCT + "/public/gone").then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.items) return; var sig = JSON.stringify(j); if (sig === JSON.stringify(GONE)) return;
-      GONE = j; if (D) { applyMarks(D); DIRTY = true; redraw(); }
+      GONE = j; if (D) { applyMarks(D); DIRTY = true; afterPress(redraw); }
     }).catch(function () {});
   }
   // your marks: seller|item|price[|copy] -> when you reported it, or minus the time you took the report back
@@ -2767,7 +2767,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     try { localStorage.setItem("fm-sold", JSON.stringify(keep)); } catch (er) {}
   }
   // another tab of this browser reported or undid one
-  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; redraw(); } });
+  window.addEventListener("storage", function (e) { if (e.key !== "fm-sold") return; try { MYSOLD = JSON.parse(e.newValue || "{}") || {}; } catch (er) { return; } if (D) { applyMarks(D); DIRTY = true; afterPress(redraw); } });
   // a report on its way, or one that failed, by copy: the list is redrawn on every live update, so the button can't hold it
   var B1H = null, REPS = {}, SHOWMINE = false, DOCKT = 0;
   // how many identical copies in that shop you say are sold: the server keeps that one number per player
@@ -2794,14 +2794,14 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (document.hidden && PRESSED) PRESSED.go(); });
   function sendSold(x) {
     var q = myKey(x); REPS[q] = "busy"; redrawItem(); if (!PRESSED) dock();
-    sendGone(x, myCount(x) + 1).then(function (z) {
+    sendGone(x, myCount(x) + 1).then(function (z) { afterPress(function () {   // the next report may be under the finger when this answer comes
       var i = D.byName[x.i], was = i && i.best;
       if (z !== "ok") { REPS[q] = "bad"; redrawItem(); if (!PRESSED) dock(x.i, z === "wait" ? "Too many reports at once. Try again in a few minutes." : z === "lost" ? "No answer from the server. Still on your list." : "Not reported. The listing is unchanged.", z === "wait" ? "" : "Retry", function () { reportSold(x); }, true); return; }
       delete REPS[q]; MYSOLD[q] = Math.max(Date.now(), x.t + 1);   // a computer whose clock runs behind the scans still counts
       saveSold(); applyMarks(D); loadGone(true); DIRTY = true; redraw(); i = D.byName[x.i];
       var same = i ? (i.buy || []).filter(function (y) { return y !== x && soldKey(y) === soldKey(x) && y.st !== "sold" && y.st !== "gone"; }).length : 0;
       if (!PRESSED) dock(x.i, "Reported sold." + (same ? " This shop has " + same + " more at this price." : i && !cleanTyp(i) && i.best && i.best !== was ? " Cheapest is now " + short(i.best) + "." : ""), "Undo", function () { undoSold(x); });
-    });
+    }); });
   }
   // back on your list at once; the server is told too, and only a server that can take a report back (v2) is said to have
   function undoSold(x) {
@@ -3662,8 +3662,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       MEGA = x.st === 200 ? (x.j.deals || []) : x.st === 401 || x.st === 403 ? null : MEGA;
       MEGA_AGAIN = x.st !== 200 && x.st !== 401 && x.st !== 403;
       MEGA_ERR = x.st === 401 ? "Sign in with Discord to see your Mega Deals here." : x.st === 403 ? "Mega Deals are for the Club and Mega Deals roles." : x.st === 200 ? "" : "Mega Deals couldn't load";
-      if (state.tab === "mega") renderMega(true);
-    }).catch(function () { if (n !== MEGA_N) return; MEGA_ERR = "Mega Deals couldn't load"; MEGA_AGAIN = true; if (state.tab === "mega") renderMega(true); });
+      afterPress(megaIn);
+    }).catch(function () { if (n !== MEGA_N) return; MEGA_ERR = "Mega Deals couldn't load"; MEGA_AGAIN = true; afterPress(megaIn); });
   }
   // a name that reached the page by itself, in a link or a post: unsure when the board has it and never for certain
   function oddName(i, s) {
@@ -3781,7 +3781,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
+  window.FMFRONT = { after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
     sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return [state.sortK, state.sortDir]; }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
@@ -3795,7 +3795,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var DWAIT = 0;
   function dealsWait() {
     if (!D || DWAIT < 0 || !(D.preview || !D.list.length && !D.snap && performance.now() < 1e4)) return false;
-    if (!DWAIT) DWAIT = setTimeout(function () { DWAIT = -1; if (state.tab === "deals" || state.tab === "mega") render(); }, 1e4); return true;
+    if (!DWAIT) DWAIT = setTimeout(function () { DWAIT = -1; afterPress(function () { if (state.tab === "deals" || state.tab === "mega") render(); }); }, 1e4); return true;
   }
   // the words in the search box, on Mega Deals: the same items they find on the other lists
   function megaFind(L) {
@@ -3806,6 +3806,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // from Deals to every price: the words stay in the box, only the list changes
   function lookWord() { var q = boardQ().trim(); return "See \u201c" + (q.length > 24 ? q.slice(0, 23) + "\u2026" : q) + "\u201d in all prices"; }
   function lookAll() { NBAT.prices = { t: "prices", y: 0 }; window.FMNAV("prices", function () {}); var v = $("prices-view"); v.tabIndex = -1; v.style.outline = "none"; v.focus({ preventScroll: true }); }
+  function megaIn() { if (state.tab === "mega") renderMega(true); }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
     $("count").textContent = "";
@@ -3877,8 +3878,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       Object.keys(BASEMAP).forEach(function (k) { if (j.metaInfo[k] != null) b[BASEMAP[k]] = j.metaInfo[k]; });
       b.cash = !!j.metaInfo.cash; b.job = j.metaInfo.reqJob || 0; b.sub = j.typeInfo ? j.typeInfo.subCategory : "";
       BASE[name] = b;
-      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; redraw(); }      // rolls can be worked out now; the list keeps the rows already scrolled in
-      else if (state.sel === name) renderItem();
+      if ((b.ATT || b.MATT) && D && D.byName[name] && D.byName[name].equip) { DIRTY = true; afterPress(redraw); }      // rolls can be worked out now; the list keeps the rows already scrolled in
+      else if (state.sel === name) afterPress(function () { if (state.sel === name) renderItem(); });
       if (hovName === name) showHov(name);
       var gi = GTIP_ON && TIPL && TIPL.get(GTIP_ON); if (gi && gi.n === name) { var t = $("gtip"); t.textContent = ""; t.appendChild(gameTip(gi.l, gi.n)); }
     }).catch(function () { if (!BASE[name]) BASE[name] = {}; });
@@ -4208,7 +4209,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the previous card (shared links, ?equip=cur) doesn't load the new one: fetch the reference once, then draw again
     if (!window.FMEQB && !BREF_ASKED) {
       BREF_ASKED = true;
-      b1Load().then(function (B) { return B && B.ref ? B.ref() : null; }).then(function () { try { if (state.sel) renderItem(); } catch (er) {} }, function () {});
+      b1Load().then(function (B) { return B && B.ref ? B.ref() : null; }).then(function () { afterPress(function () { try { if (state.sel) renderItem(); } catch (er) {} }); }, function () {});
     }
     var e = null; try { e = window.FMEQB && window.FMEQB.baseNow ? window.FMEQB.baseNow(name) : null; } catch (er) {}
     if (e && e.known) return e.base[k] != null ? e.base[k] : 0;
@@ -4459,11 +4460,23 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Right after a world switch it waits a second more, and a switch made while one is waiting takes its place (Dec 24 2026):
   // the switch has just drawn the whole board, and a tap straight back to the other world stood behind the extra redraws.
   var QR_T = 0, QR_N = 0, QR_HOLD = 0;
+  // A redraw between pressing a button and letting go swaps the button, and the browser then reports no click at all: what
+  // redraws by itself waits until the press is over (its click came, or it became a scroll), three seconds at the most
+  var PRESS_TILL = 0;
+  [["pointerdown", 3000], ["pointerup", 120], ["pointercancel", 0], ["click", 0]].forEach(function (e) {
+    document.addEventListener(e[0], function () { PRESS_TILL = e[1] ? Date.now() + e[1] : 0; }, { capture: true, passive: true });
+  });
+  // the Space key presses a button the same way: it counts when the key comes up
+  [["keydown", 3000], ["keyup", 120]].forEach(function (e) {
+    document.addEventListener(e[0], function (k) { if (k.key === " " && !k.repeat && k.target.closest && k.target.closest("button, [role=button]")) PRESS_TILL = Date.now() + e[1]; }, { capture: true, passive: true });
+  });
+  function pressed() { return Date.now() < PRESS_TILL; }
+  function afterPress(f) { if (pressed()) setTimeout(function () { afterPress(f); }, 40); else f(); }
   function quietRender() {
     if (QR_T) return;
     var n = QR_N, go = function () {
       if (n !== QR_N) return;
-      var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : QR_HOLD - Date.now();
+      var wait = document.documentElement.classList.contains("fm-scrolling") ? 300 : pressed() ? 40 : QR_HOLD - Date.now();
       if (wait > 0) { QR_T = setTimeout(go, wait); return; }
       QR_T = 0; if (!D) return; redraw(); tint();
     };
@@ -5784,7 +5797,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function loadGuide() {
     if (guideAsked) return; guideAsked = true;
     afterFirst(function () { return fetch(LIVE + "data/itemguide.json?h=" + Math.floor(Date.now() / 36e5)); }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-      .then(function (j) { if (j && j.items) { GUIDE = j; GUIDE.low = {}; Object.keys(j.items).forEach(function (k) { GUIDE.low[k.toLowerCase()] = j.items[k]; }); if (state.sel) renderItem(); } });
+      .then(function (j) { if (j && j.items) { GUIDE = j; GUIDE.low = {}; Object.keys(j.items).forEach(function (k) { GUIDE.low[k.toLowerCase()] = j.items[k]; }); afterPress(function () { if (state.sel) renderItem(); }); } });
   }
   function guideFor(name) {
     if (!GUIDE || !name) return null;
@@ -8959,10 +8972,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function poll() {
     loadGone();
-    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; redraw(); }
+    if (Date.now() >= HELD && D) { HELD = Infinity; DIRTY = true; afterPress(redraw); }
     getJSON("data/maintenance.json").then(function (m) { if (m && m.notices) { MAINT = m; renderMaint(); try { localStorage.setItem("fm-maint", JSON.stringify(m)); } catch (e) {} } });
     lifeLoad();
-    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; redraw(); } } });
+    getJSON("data/ranks.json").then(function (r) { if (r && r.who) { var ch = !RANKS || RANKS.updated !== r.updated; RANKS = r; if (ch && D) { DIRTY = true; afterPress(redraw); } } });
     // Visitors on the server's finished board (the snap) never download the raw listings: they are 6 MB and
     // building the board from them froze phones for 10 seconds. The snap refreshes itself; club members, a
     // missing or stale snap, and anyone already on raw listings keep the old path.
@@ -8975,7 +8988,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var sig = FILES.map(function (f) { var x = live[f[0]]; return x ? x.length + ":" + (x[x.length - 1] || {}).at : "-"; }).join("|");
       var changed = sig !== lastSig; lastSig = sig; scans = all;
       loadGame().then(function () {
-        if (changed) { DIRTY = true; redraw(); } else livePill();
+        if (changed) { DIRTY = true; afterPress(redraw); } else livePill();
         armed = true; wArmed = true;
       });
     });
@@ -9445,7 +9458,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (CARD && !d) { cardSay({ failed: 1 }); return; }   // a card never builds the whole board itself
     if (!d || hasRaw() || (D && !D.preview && !D.snap && D.list.length)) { getBundle(); return; }
     if (!CARD && (clock() || Date.now()) - d.snapAt > 90 * 6e4) { lastUp(WORLD, d.snapAt); getBundle(); return; }   // stale copy: build it here instead
-    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); redraw(); mark("live");
+    D = d; WBOARD[WORLD] = d; CHECKT = Date.now(); setTimeout(livePill, 8100); SNAP_OK = true; lastBuild = Date.now(); DIRTY = false; SIDX = null; mark("snap"); if (CARD) redraw(); else afterPress(redraw); mark("live");
     setInterval(snapRefresh, 90000);
     freshPoll();
     // the other world's board, fetched once this one is up and the page is quiet, so the switch is instant. A phone

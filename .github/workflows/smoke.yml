@@ -657,6 +657,13 @@ jobs:
           ONLY=front,own,two node tests/sign-out-clears.cjs desk Windia & P=$!
           VIEWS=tab-prices,tab-mega ONLY=views,loading node tests/sign-out-clears.cjs phone Zenith; Z=$?
           wait $P && [ $Z = 0 ]
+      - name: A press counts even when new prices, or the answer to the last one, come before the button is let go
+        env:
+          FIXTURE: market-a
+        run: |
+          node tests/press-kept.cjs phone & P=$!
+          node tests/press-kept.cjs desk; D=$?
+          wait $P && [ $D = 0 ]
       - name: The equipment card's shop list has Report sold, the shop's map, recent sales, side by side and the stream link
         env:
           FIXTURE: market-a
