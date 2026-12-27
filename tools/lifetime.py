@@ -42,7 +42,7 @@ def names_now(data_dir):
     out = {}
     for p in glob.glob(os.path.join(glob.escape(data_dir), "inbox_state", "ids", "*.json")):
         j = load(p, None); me = j.get("me") if isinstance(j, dict) else None
-        if isinstance(me, dict) and me.get("nm"): out[os.path.basename(p)[:4]] = str(me["nm"])
+        if isinstance(me, dict) and me.get("nm") and me.get("tag") != "none": out[me.get("tag") or os.path.basename(p)[:4]] = str(me["nm"])
     return out
 
 

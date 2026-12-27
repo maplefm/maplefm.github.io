@@ -82,7 +82,8 @@ def double_scans(state, now, links_path="/tmp/links.json", credits=None):
     since = now - 86400
     spans, seen, names, feeds = {}, {}, {}, set()
     for h, me in (state.get("ids") or {}).items():
-        tag = h[:4]; nm = me.get("nm") or tag
+        tag = me.get("tag") or h[:4]; nm = me.get("nm") or tag
+        if tag == "none": continue                       # waits for its tag, nothing published (tools/scannertags.py)
         names[tag] = nm
         if str(me.get("nm") or "").lower() in NOT_PERSON: feeds.add(tag)
         person = (links.get(tag) or nm).lower()
@@ -261,6 +262,8 @@ def main():
                 flags.append(f"{who}: {round(s['late_share7'] * 100, 1)}% of rows reached us over an hour late this week")
             if s["behind"] is not None and s["behind"] >= BARS["behind"]:
                 flags.append(f"{who}: watcher {s['ver']}, {s['behind']} releases behind")
+    wait = (state.get("tags") or {}).get("wait") or 0
+    if wait: flags.append(f"{wait} new scanner{'s wait' if wait > 1 else ' waits'} for a tag: no new one is free today, so nothing they send is published yet")
     drops = state.get("drops") or {}
     rej = rejects()
     # Only today's (UTC) count: the Worker keeps 15 days, so the newest day with rejects can be days old and would

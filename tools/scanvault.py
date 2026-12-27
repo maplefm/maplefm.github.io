@@ -105,14 +105,14 @@ def days_of(rows, known, block):
     """Every listing in the posts, uncut, by UTC day. known: the live state, for each scanner's pinned key."""
     inbox.MAX_ROWS_DOC = inbox.HARD_ROWS_DOC = 10 ** 8
     inbox.KEEP_DAYS = 16
-    keys = {h: dict({k: me[k] for k in ("nm", "key") if me.get(k)}, h=1, docs={}) for h, me in (known.get("ids") or {}).items()}
+    keys = {h: dict({k: me[k] for k in ("nm", "key", "tag") if me.get(k)}, h=1, docs={}) for h, me in (known.get("ids") or {}).items()}
     for me in keys.values(): me.setdefault("nm", "")
     st = inbox.merge({"slots0_cleaned": 1, "ids": keys}, rows, block)
     out = {}
     for h, me in st["ids"].items():
         for key, doc in me["docs"].items():
             day, src = key.split("|", 1)
-            for k in sorted(doc["rows"]): out.setdefault(day, []).append(dict(doc["rows"][k], h=h[:4], src=src))
+            for k in sorted(doc["rows"]): out.setdefault(day, []).append(dict(doc["rows"][k], h=me.get("tag") or h[:4], src=src))
     return out
 
 
