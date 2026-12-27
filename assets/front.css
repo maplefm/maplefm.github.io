@@ -137,7 +137,7 @@
 }
 @media (min-width: 1400px) { .fr .top .sn-links a { font-size: 15px; } }
 @media (min-width: 1000px) and (max-width: 1399px) {
-  .fr header.top { gap: 12px; } .fr .top .sn-links a { padding: 0 8px; font-size: 14px; } .fr .top-right { gap: 8px; } .fr .worldsw button { padding: 0 9px 0 6px; } .fr .signpill { padding: 0 11px; }
+  .fr header.top { gap: 12px; } .fr .top .sn-links a { padding: 0 7px; font-size: 14px; } .fr .top-right { gap: 8px; } .fr .worldsw button { padding: 0 9px 0 6px; } .fr .signpill { padding: 0 11px; }
   .fr .cchip { padding: 0 11px; } .fr body[data-tab="prices"] .tools #chips { gap: 6px; } .fr .fd { padding: 7px 10px; gap: 9px; }
 }
 @media (min-width: 1000px) and (max-width: 1279px) { .fr .top .brand p { display: none; } .fr .worldsw button[aria-pressed="false"] { font-size: 0; gap: 0; padding: 0 5px; } } @media (min-width: 1000px) and (max-width: 1239px) { .fr #prices-view .col-trend { display: none; } }
@@ -145,18 +145,19 @@
    of sight whole, before any place in the menu is cut */
 /* the item window's top bar is as high with the item's name in it as without: the shops under it stay where they are */
 .fr .side .wtitle { min-height: 58px; }
-@media (min-width: 1280px) { .fr .top .brand { display: flex; flex-wrap: wrap; flex: 0 1000 auto; min-width: 137px; height: 40px; overflow: hidden; } .fr .top .brand > * { height: 40px; } .fr .top .brand p { margin: 0; line-height: 40px; } }
+@media (min-width: 1280px) { .fr .top .brand { display: flex; flex-wrap: nowrap; flex: 0 99999 auto; min-width: 137px; height: 40px; overflow: hidden; } .fr .top .brand > * { flex: none; height: 40px; } .fr .top .brand p { white-space: normal; flex: 0 1 auto; min-width: 0; overflow: hidden; margin: 0; line-height: 40px; } .fr .top .brand p::before { content: ""; display: inline-block; } }   /* the words that don't fit go to a second line nobody sees, inside their own box: nothing moves when the letters arrive */
 /* a long name gives way to the places, never the other way round; the whole name stands in the button's title and in the menu */
 @media (min-width: 1000px) { .fr .top #signtxt { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 @media (min-width: 1000px) and (max-width: 1279px) { .fr .top #signtxt { max-width: 74px; } .fr .top #signtxt .wd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 @media (min-width: 1000px) and (max-width: 1139px) { .fr .top .signpill .clubtag { display: none; } .fr .top #signtxt { max-width: 56px; } }
 /* eight places in one row on the narrowest computer windows too */
-@media (min-width: 1000px) and (max-width: 1069px) { .fr header.top { gap: 8px; } .fr .top .sn-links a { padding: 0 5px; } }
+@media (min-width: 1000px) and (max-width: 1069px) { .fr header.top { gap: 6px; } .fr .top .top-right { gap: 6px; } .fr .top .signpill { padding: 0 8px; } .fr .top .sn-links a { padding: 0 5px; } }
 
 /* ================= phones and small tablets ================= */
 @media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
   .fr .fdeals { display: none; } .fr .top .sitenav { display: none; }
-  .fr .worldsw { height: 48px; box-sizing: border-box; padding: 1px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); } .fr .worldsw button { width: 44px; height: 44px; border-radius: 10px; } .fr .worldsw button[aria-pressed="true"] { width: auto; padding: 0 12px 0 8px !important; font: 600 14px var(--body) !important; gap: 6px; }
+  .fr .top { border-bottom: 0; background: var(--bg) !important; } .fr body:is(.sheet, :not([data-tab="prices"])) .hero.v2 .hsearch .search input { background: var(--panel); }   /* the colors every other page's header has */
+  .fr .worldsw { height: 48px; box-sizing: border-box; padding: 1px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); } .fr .worldsw button { width: 44px; height: 44px; border-radius: 10px; } .fr .worldsw button[aria-pressed="true"] { width: auto; padding: 0 12px 0 8px !important; font: 600 14px var(--body) !important; gap: 6px; }
   .fr .hero.v2 .hsearch .search { right: calc(166px + env(safe-area-inset-right, 0px)); }
   /* beside the worlds the box is too narrow to type in on a small phone (98 px at 320): it takes their place while it is used */
   .fr body:is(.sheet, :not([data-tab="prices"])) .hero.v2 .hsearch .search:focus-within { right: calc(12px + env(safe-area-inset-right, 0px)); z-index: 90; }
@@ -239,6 +240,10 @@
 }
 
 /* the day's totals with the way into the coverage map, then Scan from this tab and Support, sit under everything else, on the page and for the Tab key */
+/* who scanned most in the last 7 days: one line under the list, the ranks have their own page */
+.fr .tscan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 14px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); font-size: 14.5px; } .fr .tscan h2 { margin: 0; font: 700 14.5px/1.4 var(--body); }
+.fr .tscan ol { flex: 1 1 0; min-width: min(100%, 13em); display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; } .fr .tscan li { min-width: 0; overflow-wrap: anywhere; } .fr .tscan a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 700; text-decoration: none; } .fr .tscan a:hover { background: var(--accent-soft); }
+@media (max-width: 999px) { .fr .tscan { gap: 6px 16px; margin: 0 0 6px; padding: 12px 14px; } } @media (max-width: 599px) { .fr .tscan h2, .fr .tscan ol { flex: 1 1 auto; } .fr .tscan ol { min-width: 0; min-height: 21px; } .fr .tscan a { flex: 1 0 100%; min-height: 44px; } }
 .fr .wrap > .life { order: 9; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 14px 12px; padding: 0; border: 0; background: none; font-size: 13.5px; color: var(--muted); text-align: center; } .fr .life > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; } .fr .life b { color: var(--ink); font-weight: 600; } .fr .life .hcov { min-height: 24px; padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .fr body:not([data-tab="prices"]) .life { display: none !important; }
 .fr .wrap > .cards.strip { order: 9; justify-content: center; border-top: 0; padding: 0; margin: 4px 0 20px; gap: 8px 18px; }
 @media (max-width: 760px) { .fr .wrap > .cards.strip { display: grid; grid-template-columns: minmax(0, 1fr); margin: 12px 12px 16px; } .fr body:not([data-tab="prices"]) .wrap > .cards.strip { display: none; } }
@@ -402,3 +407,76 @@
 .fr :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }   /* example words in a box: Safari's own grey is 2.4 to 1 */
 /* an open folding phone: the note about the other world keeps its × at the right, never alone at the start of a new line */
 @media (min-width: 600px) and (max-width: 767px) { .fr .worldnote { position: relative; padding-right: 60px; } .fr .worldnote #worldnotex { position: absolute; top: 8px; right: 14px; } }
+
+/* ---------- the changes of Dec 26: one column of deals, color on the kinds, the line at the change, the sign beside the worlds */
+.fr #oldline:not(.fail) { display: none; }   /* the sign beside the worlds says it */
+/* only when the newest prices didn't load, and where no deals stand beside the list with their own Try again: a quiet line, not a bar */
+.fr #oldline.fail { margin-block: 0; color: var(--ink); font-weight: 600; text-wrap: wrap; /* balanced, Safari kept the button where a second line would be */ } .fr .plbl:has(#oldline.fail:not([hidden])) #flife { display: none; }
+/* Try again can be pressed well past its own thin line: over the heading below it, never over the search or a card */
+.fr #oldline.fail .fback { position: relative; z-index: 1; padding: 6px 8px 8px; margin: -6px 0 -8px; }
+@media (max-width: 700px) { .fr #oldline.fail .fback { padding-bottom: 18px; margin-bottom: -18px; } }
+.fr[data-theme="dark"] .top-right #livepill:is(.stale, :not(.stale)) { background: none; color: var(--ink); }
+.fr .top-right #livepill { display: inline-flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 12px; background: none; box-shadow: none; color: var(--ink); font: 600 14px var(--body); cursor: pointer; } .fr .top-right #livepill:hover { background: var(--panel2); }
+.fr #livepill .live { width: 10px; height: 10px; background: #17a05d; box-shadow: none; position: relative; } .fr #livepill.stale .live { background: none; border: 3px solid #b86e00; box-sizing: border-box; } .fr[data-theme="dark"] #livepill.stale .live { border-color: #f0b440; }   /* a ring, not only another color: the light stands alone where there is no room for the word */
+.fr #livepill:not(.stale) .live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #17a05d; animation: frlive 1.8s ease-out infinite; } @keyframes frlive { from { transform: scale(1); opacity: .55; } to { transform: scale(2.6); opacity: 0; } } @media (prefers-reduced-motion: reduce) { .fr #livepill:not(.stale) .live::after { animation: none; opacity: 0; } }
+.fr { --k-scrolls: #fdf0d8; --k-scrolls-l: #e9c88a; --k-weapons: #e5eefc; --k-weapons-l: #b0c8f0; --k-equips: #e3f4e9; --k-equips-l: #a9d6ba; --k-use: #fde7ea; --k-use-l: #f0b7c1; --k-etc: #efebe4; --k-etc-l: #d3c8b6; --k-cash: #f3e6fc; --k-cash-l: #d5b5ef; --chl: #a79cc0; }
+.fr[data-theme="dark"] { --k-scrolls: #3a2d14; --k-scrolls-l: #7a5f2c; --k-weapons: #1b2a45; --k-weapons-l: #41608f; --k-equips: #17342a; --k-equips-l: #357257; --k-use: #402029; --k-use-l: #86485a; --k-etc: #322d29; --k-etc-l: #6b6157; --k-cash: #35204a; --k-cash-l: #704a94; --chl: #83789d; }
+.fr .cchip[data-k="Scrolls"] { --kb: var(--k-scrolls); --kl: var(--k-scrolls-l); } .fr .cchip[data-k="Weapons"] { --kb: var(--k-weapons); --kl: var(--k-weapons-l); } .fr .cchip[data-k="Equips"] { --kb: var(--k-equips); --kl: var(--k-equips-l); } .fr .cchip[data-k="Use"] { --kb: var(--k-use); --kl: var(--k-use-l); } .fr .cchip[data-k="Etc"] { --kb: var(--k-etc); --kl: var(--k-etc-l); } .fr .cchip[data-k="Cash"] { --kb: var(--k-cash); --kl: var(--k-cash-l); }
+.fr .cchip:not(.all) { background: var(--kb); border-color: var(--kl); }
+@media (min-width: 701px) { .fr .cchip:not(.all) { gap: 7px; padding: 0 13px 0 9px; } .fr .cchip:not(.all) img { display: block; width: 24px; height: 24px; object-fit: contain; margin: 0; } }
+.fr :is(#rows, .rowg) .col-chg .chl { display: inline-block; vertical-align: middle; margin-right: 10px; } .fr .col-chg .cha { display: inline-block; vertical-align: middle; width: 56px; margin-right: 10px; text-align: center; font-size: 11px; line-height: 1; } .fr .cha.up { color: var(--up); } .fr .cha.down { color: var(--down); } .fr :is(#rows, .rowg) .col-chg .pct { display: inline-block; min-width: 40px; text-align: right; } .fr #prices-view .col-trend { display: none; }
+.fr .fd .fd-2 .good { font-size: 14px; font-weight: 700; } .fr .fd-pr { font-weight: 600; }
+.fr .fp-c { margin: 4px 0 0; font: 500 14px var(--body); color: var(--muted); } .fr .fp-c .pct { padding: 0; min-width: 0; border: 0; background: none; font: 700 15px var(--body); } .fr .fp-g { margin: 14px 0 0; } .fr .fp-g svg.bchart { display: block; width: 100%; height: auto; }
+@media (min-width: 1760px) { .fr body[data-tab="prices"] .wrap { grid-template-columns: minmax(0, 1fr) 420px; } .fr .fdl:not([hidden]) { display: block; } .fr .fd:nth-child(odd) { border-right: 0; } }
+/* a narrow computer window: only the light, as the menu needs the room */
+@media (min-width: 1000px) and (max-width: 1279px) { .fr .top-right .livew { flex: none; } .fr .top-right #livepill { position: relative; min-width: 0; width: 14px; padding: 0 2px; } .fr #livepill:not(.stale) #livetxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .fr .top-right #livepill.stale { width: auto; gap: 5px; font-size: 13px; } }
+@media (min-width: 1000px) and (max-width: 1139px) { .fr .top-right #livepill.stale { font-size: 12.5px; gap: 4px; padding: 0; } .fr .top .sn-links a { padding: 0 5px; } .fr .top-right { gap: 6px; } } @media (min-width: 1000px) and (max-width: 1069px) { .fr .top .sn-links a { padding: 0 3px; } .fr #livepill.stale .live { width: 8px; height: 8px; border-width: 2.5px; } }
+@media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
+  .fr :is(#rows, .rowg) .col-chg .chl { width: 40px; height: 16px; margin-right: 6px; } .fr .col-chg .cha { width: auto; margin-right: 5px; } .fr :is(#rows, .rowg) .col-chg .pct { min-width: 0; } .fr :is(#rows, .rowg) .col-chg { white-space: nowrap; }
+  .fr body[data-tab="prices"]:not(.sheet) .top .brand p { visibility: hidden; }   /* the sign stands there, left of the worlds */
+  .fr .top-right .livew { position: absolute; left: 54px; top: 28px; } .fr .top-right #livepill { display: inline-flex !important; min-width: 0; min-height: 0; justify-content: flex-start; height: 20px; margin: 0; padding: 0 4px 0 1px; gap: 6px; font-size: 12.5px; } .fr #livepill::before { content: ""; position: absolute; inset: -14px -10px; } .fr #livepill .live { width: 8px; height: 8px; }
+  .fr body.sheet .top-right .livew, .fr .top-right .adminpill { display: none !important; }   /* Admin is under More: beside the worlds it pushed the second one off the screen */
+  .fr body:not([data-tab="prices"]) .top-right .livew { position: static; } .fr body:not([data-tab="prices"]) .top-right #livepill { position: relative; width: 14px; padding: 0 3px; } .fr body:not([data-tab="prices"]) #livetxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fr body:not([data-tab="prices"]):not(.sheet) .hero.v2 .hsearch .search:not(:focus-within) { margin-right: 18px; } .fr:not(.tx) body:not([data-tab="prices"]):not(.sheet) .hero.v2 .hsearch .search input { padding-left: 34px; padding-right: 4px; } .fr body:not([data-tab="prices"]):has(.hsearch .search:focus-within) .livew { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 359px) and (orientation: portrait) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 3px; } }
+/* a phone held sideways: under the name too, which moves up for it */
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 2px; } .fr .top-right .livew { position: fixed; left: calc(var(--nbw, 0px) + 54px); top: 28px; z-index: 58; } }
+/* the wide, short phone upright has one row for everything: only the light, between the search and the worlds */
+@media (min-width: 370px) and (max-width: 479px) and (max-device-height: 680px) and (orientation: portrait) {
+  .fr:not(.tx) .top-right .livew { position: static; } .fr:not(.tx) .top-right #livepill { position: relative; width: 14px; padding: 0 3px; } .fr:not(.tx) #livetxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search:not(:focus-within) { margin-right: 182px; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search input { padding-left: 34px; padding-right: 4px; } .fr:not(.tx) body:has(.hsearch .search:focus-within) .livew { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* one row on a phone: Delayed says so under its ring, Live is the light alone */
+@media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
+  .fr body:not([data-tab="prices"]) .top-right #livepill.stale { flex-direction: column; justify-content: center; gap: 4px; width: 48px; height: 40px; padding: 0; font-size: 12px; } .fr body:not([data-tab="prices"]) #livepill.stale #livetxt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .fr body:not([data-tab="prices"]):not(.sheet):has(#livepill.stale) .hero.v2 .hsearch .search:not(:focus-within) { margin-right: 54px; }
+}
+@media (min-width: 370px) and (max-width: 479px) and (max-device-height: 680px) and (orientation: portrait) {
+  .fr:not(.tx) .top-right #livepill.stale { flex-direction: column; justify-content: center; gap: 4px; width: 48px; height: 40px; padding: 0; font-size: 12px; } .fr:not(.tx) #livepill.stale #livetxt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .fr:not(.tx) body[data-tab="prices"]:not(.sheet):has(#livepill.stale) .hero.v2 .hsearch .search:not(:focus-within) { margin-right: 218px; }
+}
+/* "Not saved" beside the name: the name is shorter then, so that every place in the menu stays whole */
+@media (min-width: 1280px) and (max-width: 1459px) { .fr .top .signpill.unsaved #signtxt { max-width: 62px; } }
+/* larger letters: the sign stands in the row like everything else, and front.js counts its width before the name or a world's word goes */
+@media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
+  .fr.tx body .top-right .livew { position: static; } .fr.tx body .top-right #livepill { position: relative; width: 14px; height: 40px; padding: 0 3px; justify-content: center; }
+  .fr.tx body #livetxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fr.tx body .top-right #livepill.stale { flex-direction: column; gap: 3px; width: auto; padding: 0 1px; font-size: calc(12px * min(var(--tk, 1), 1.35) / var(--tk, 1)); line-height: 1.1; } .fr.tx body #livepill.stale #livetxt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .fr.tx body:not([data-tab="prices"]):not(.sheet) .hero.v2 .hsearch .search:not(:focus-within) { margin-right: var(--lw, 18px) !important; }
+}
+/* the logo's shadow was cut into a square by its box, the only thing in the header that differed from the other pages */
+.fr .top .brand::before, .fr .top .brand h1::before { box-shadow: none; }
+.fr .top, .fr .top button { --body: "Club FM head", Inter, "Segoe UI", system-ui, sans-serif; font-family: var(--body); }   /* the header's letters, as on the other pages (assets/nav.css) */
+/* an open folding phone: the note about the other world keeps its × at the right, never alone at the start of a new line */
+@media (min-width: 600px) and (max-width: 767px) { .fr .worldnote { position: relative; padding-right: 60px; } .fr .worldnote #worldnotex { position: absolute; top: 8px; right: 14px; } }
+/* the narrowest computer windows: the six kinds and Sort & filter share one row */
+@media (min-width: 1000px) and (max-width: 1139px) { .fr .cchip:not(.all) { gap: 4px; padding: 0 7px 0 4px; } .fr .hsf .chips { gap: 4px; } .fr #fbtn { padding: 0 8px; gap: 5px; } }
+@media (min-width: 1000px) and (max-width: 1023px) { .fr .cchip:not(.all) { gap: 3px; } .fr .cchip:not(.all) img { width: 18px; height: 18px; } }
+/* a phone zoomed to 150% and further: the sign keeps its own place beside the logo and is never under the worlds. There the worlds show their
+   pictures only, from 200% on the logo gives way, and at 300% the sign has a line of its own */
+@media (max-width: 299px) {
+  .fr .top .brand { margin-right: auto; } .fr .top-right .worldsw button[data-world] { width: 44px; min-width: 44px; padding: 0; justify-content: center; gap: 0; font-size: 0 !important; } .fr .top-right .worldsw button img { display: block; margin: 0; }
+  .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top-right .livew { top: 17px; left: 58px; }
+}
+@media (max-width: 239px) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .brand { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .top-right { margin-left: auto; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top-right .livew { left: 10px; } }
+@media (max-width: 189px) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .wrap { padding-top: 78px !important; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top { height: 76px; align-items: flex-start; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top-right .livew { top: 53px; } }

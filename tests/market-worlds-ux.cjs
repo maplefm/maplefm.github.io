@@ -21,6 +21,7 @@ const L = (id, item, world) => ({ id, item, qty: 1, price: 100000, stats: "", no
     await ctx.route(/api\.maplefm\.gg\/(?!market)/, (r) => r.fulfill({ status: 204, body: "" }));
     await ctx.route(/raw\.githubusercontent\.com\/.*summary(-zenith)?-public\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ world: /zenith/.test(r.request().url()) ? "Zenith" : "Windia", rows: [{ item: "Cromi", typ: 1e6 }, { item: "Pan Lid", typ: 2e5 }, { item: "Work Gloves", typ: 3000 }] }) }));
     await ctx.route(/^https:\/\/maplefm\.gg\/market\.html/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: fs.readFileSync(R + "/market.html") }));
+    await ctx.route(/^https:\/\/maplefm\.gg\/assets\/head\.js/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: fs.readFileSync(R + "/assets/head.js") }));     // the header's worlds
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto("https://maplefm.gg/market.html"); await p.waitForTimeout(2500);
     const txt = () => p.evaluate(() => document.getElementById("view").innerText);
@@ -28,9 +29,9 @@ const L = (id, item, world) => ({ id, item, qty: 1, price: 100000, stats: "", no
       ok("signed out: asks the Worker for Windia", asked.includes("Windia"), asked);
       let t = await txt();
       ok("shows Windia's listings only", /Cromi/.test(t) && !/Pan Lid/.test(t), t.slice(0, 200));
-      const sw = await p.$$("#worldbar button");
-      ok("a world switch for a signed-out visitor", sw.length === 2, sw.length);
-      await p.click("#worldbar button:has-text('Zenith')"); await p.waitForTimeout(1500);
+      const sw = await p.$$(".sitenav [data-hw]");
+      ok("one world switch for a signed-out visitor, in the header", sw.length === 2 && (await p.$$("#worldbar button")).length === 0, sw.length);
+      await p.click(".sitenav [data-hw=Zenith]"); await p.waitForTimeout(1500);
       t = await txt();
       ok("switching shows Zenith's listings only", /Pan Lid/.test(t) && !/Cromi/.test(t), t.slice(0, 200));
       ok("and remembers it like the board does", (await p.evaluate(() => localStorage.getItem("fm-world"))) === "zenith");

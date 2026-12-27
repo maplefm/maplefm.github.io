@@ -144,7 +144,7 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
       }
       if (pg === "/market.html") {
         // Dec 1 2026: the menu's one box searches items, quests, maps and monsters; Enter opens the first result's page
-        await p.fill(".sitenav .sn-search input", "work gloves"); await p.waitForTimeout(1500);
+        await p.locator(":is(.sitenav, .hd-2) .sn-search input:visible").first().fill("work gloves"); await p.waitForTimeout(1500);
         const ssOpen = await p.evaluate(() => { const d = document.querySelector("dialog.ss-dlg"); return !!(d && d.open) && (document.getElementById("ss-q") || {}).value === "work gloves"; });
         ok(ssOpen, `${tag} menu search opens the search with the text`);
         await p.keyboard.press("Enter"); await p.waitForURL(/\/item\/work-gloves\//, { timeout: 20000 }).catch(() => {});

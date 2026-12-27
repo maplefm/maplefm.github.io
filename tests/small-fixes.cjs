@@ -257,6 +257,15 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       ok("the front page fits a screen " + w + " px wide", r.wide <= 0 && !r.out.length, r.wide + " px too wide, outside: " + r.out.join(", "));
       await c.close();
     }
+    // a zoomed phone: Live or Delayed stands whole beside the logo and the worlds, nothing on top of anything
+    for (const w of [130, 195, 215, 260, 299, 320]) {
+      const c = await context("phone"), p = await c.newPage(); await p.setViewportSize({ width: w, height: 640 }); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForSelector("#rows tr[data-item]", { state: "attached", timeout: 20000 }).catch(() => {}); await p.waitForTimeout(400);
+      const r = await p.evaluate((w) => { const b = document.getElementById("livepill"), t = document.getElementById("livetxt"); b.classList.add("stale"); t.textContent = "Delayed";
+        const box = (e) => e.getBoundingClientRect(), worlds = [...document.querySelectorAll("#worldsw button")], h1 = document.querySelector(".top .brand h1"), S = [["dot", b.querySelector(".live")], ["word", t], ["worlds", document.getElementById("worldsw")], ["search", document.querySelector(".hsearch .search")], ["logo", box(h1.parentElement).width > 2 ? h1.querySelector("img") || h1 : null]].filter((x) => x[1]).map(([n, e]) => [n, box(e)]), hit = [];
+        S.forEach(([n, a], i) => { if (a.left < 0 || a.right > w || !a.width) hit.push(n + " outside"); S.slice(i + 1).forEach(([m, z]) => { if (a.left < z.right - 1 && z.left < a.right - 1 && a.top < z.bottom - 1 && z.top < a.bottom - 1) hit.push(n + " on " + m); }); });
+        worlds.forEach((e) => { const i = e.querySelector("img"), B = box(e), I = box(i); if (I.left < B.left - 1 || I.right > B.right + 1 || e.scrollWidth > e.clientWidth + 1) hit.push(e.dataset.world + " cut"); }); return hit; }, w);
+      ok("on a screen " + w + " px wide the sign, the worlds, the logo and the search stand apart", !r.length, JSON.stringify(r)); await c.close();
+    }
     // the longest Discord name of a signed-in Club member doesn't make the page wider than a phone either
     for (const w of [390, 195, 130]) {
       const c = await context("phone"), J = (o) => (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" }, body: JSON.stringify(o) });
@@ -277,7 +286,7 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       const got = [];
       for (const o of ["Highest price", "Lowest price", "Most seen sold", "Mesos asked"]) {
         await p.click("#fbtn"); await p.locator("#fsort .fchip", { hasText: o }).click(); await p.waitForTimeout(500);
-        got.push(await p.evaluate((o) => [o, document.getElementById("fnow").firstElementChild.textContent.toLowerCase().startsWith("sorted by " + o.toLowerCase()), document.querySelector('#fsort [aria-pressed="true"]').innerText === o, !!document.querySelector("#fby #fback, #fby button") === (o !== "Mesos asked")], o));
+        got.push(await p.evaluate((o) => [o, document.getElementById("fnow").firstElementChild.textContent.toLowerCase().startsWith("sorted by " + o.toLowerCase()), document.querySelector('#fsort [aria-pressed="true"]').innerText.toLowerCase() === o.toLowerCase(), !!document.querySelector("#fby #fback, #fby button") === (o !== "Mesos asked")], o));
       }
       ok(dev + ": the line over the list names the order chosen, and the way back stands there only when it leads somewhere", got.every((g) => g[1] && g[2] && g[3]), JSON.stringify(got)); await c.close();
     }

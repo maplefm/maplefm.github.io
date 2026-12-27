@@ -35,8 +35,8 @@
   try { sessionStorage.setItem("fm-trail", JSON.stringify(trail)); } catch (e) {}
   if (trail.length < 2) {
     // came from a list or a tool page: the chip goes back there, with its filters, instead of to the section list
-    var LIST = { "/map.html": "Where to train", "/quests.html": "Quest log", "/": "Prices", "/maps/": "Maps", "/monsters/": "Monsters",
-                 "/quests/": "All quests", "/training/": "Training guides", "/crafting/": "Crafting", "/items/": "All items", "/market.html": "Player market" };
+    var LIST = { "/map.html": "Where to Train", "/quests.html": "Quest Log", "/": "Prices", "/maps/": "Maps", "/monsters/": "Monsters",
+                 "/quests/": "All Quests", "/training/": "Training Guides", "/crafting/": "Crafting", "/items/": "All Items", "/market.html": "Player Market" };
     var c0 = document.querySelector("main .backchip"), rf = null;
     try { rf = new URL(document.referrer); } catch (e) {}
     if (c0 && rf && rf.origin === location.origin && LIST[rf.pathname]) { c0.href = rf.pathname + rf.search; c0.innerHTML = ""; c0.appendChild(Object.assign(document.createElement("span"), { className: "bk", textContent: "Back to " })); c0.appendChild(document.createTextNode(LIST[rf.pathname])); }
@@ -48,9 +48,10 @@
   if (!chip) {
     var row = document.createElement("nav"); row.className = "backrow"; row.setAttribute("aria-label", "Back");
     chip = document.createElement("a"); chip.className = "backchip"; row.appendChild(chip);
-    var after = document.querySelector("main .crumbs") || document.querySelector("main .sitenav");
+    var line = document.querySelector("main .hd-2"), after = document.querySelector("main .crumbs") || line || document.querySelector("main .sitenav");
     if (!after || !after.parentNode) return;
-    after.parentNode.insertBefore(row, after.nextSibling);
+    if (after === line && !line.querySelector(".playbar")) line.insertBefore(row, line.firstChild);      // beside the search, under the header
+    else after.parentNode.insertBefore(row, after.nextSibling);
   }
   chip.href = prev.u; chip.innerHTML = ""; chip.appendChild(Object.assign(document.createElement("span"), { className: "bk", textContent: "Back to " })); chip.appendChild(document.createTextNode(prev.t));
   chip.title = "The " + (KIND[prev.k] || "page").toLowerCase() + " you came from";

@@ -62,7 +62,7 @@ async function open(url, o) {
 }
 const fps = (p) => p.$$eval(".fp", (e) => e.map((x) => ({ i: x.dataset.fmi || "", t: x.textContent })));
 const fps2 = (p) => p.$$eval("[data-fmi]", (e) => e.map((x) => x.textContent));
-const pageText = (p) => p.evaluate(() => (document.querySelector("main") || document.body).textContent);
+const pageText = (p) => p.evaluate(() => { const b = (document.querySelector("main") || document.body).cloneNode(true); b.querySelectorAll(".sitenav, .hd-2, script, style").forEach((e) => e.remove()); return b.textContent; });   // what a visitor reads, without the header: it names both worlds
 const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zenith"], ["address over the saved choice", { pick: "Windia" }, "?w=zenith"]];
 
 (async () => {

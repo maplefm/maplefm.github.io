@@ -108,7 +108,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
         title = f"{cn} equipment prices · MapleStory Classic · Club FM"
         desc = f"Every {cn.lower()} weapon and armor piece in MapleStory Classic with its typical Free Market price from real sales, by slot and level. Updated {when}."
         write(f"/items/class/{cs}/", title, desc, body, [("Item prices", "/items/"), ("By class", "/items/class/"), (cn, f"/items/class/{cs}/")],
-              [("Prices", "/"), ("All items", "/items/"), ("By class", "/items/class/"), (cn, "")])
+              [("Prices", "/"), ("All Items", "/items/"), ("By class", "/items/class/"), (cn, "")])
         cls_links.append((cs, cn, len(mine)))
     if cls_links:
         cards = "".join(f'<a href="/items/class/{cs}/"><b>{cn}</b><span>{n} equips priced</span></a>' for cs, cn, n in cls_links)
@@ -116,7 +116,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
                 f'<p>Pick a class to see every weapon and armor piece it can wear, with today\'s typical Free Market price.</p><div class="ghub">{cards}</div></div>')
         write("/items/class/", "Equipment prices by class · MapleStory Classic · Club FM",
               "MapleStory Classic warrior, magician, bowman and thief equipment with typical Free Market prices from real sales.", body,
-              [("Item prices", "/items/"), ("By class", "/items/class/")], [("Prices", "/"), ("All items", "/items/"), ("By class", "")])
+              [("Item prices", "/items/"), ("By class", "/items/class/")], [("Prices", "/"), ("All Items", "/items/"), ("By class", "")])
 
     # ---------- guides
     G = [("price-an-item", "How to price an item", "Find what an item really sells for before you list or buy."),

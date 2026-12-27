@@ -273,10 +273,10 @@ def page0(title, desc, canon, body, ld=None, og=None, active="catalog", crumbs=N
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{fit_named(t)}</title><meta name="description" content="{d}"><link rel="canonical" href="{canon}">
 <meta property="og:title" content="{ogt(t)}"><meta property="og:description" content="{d}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main{' class="zoomfit"' if canon.startswith(SITE + "/item/") else ''}>
-{NAV(active)}
-{crumbs_html(crumbs)}{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=1" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/assets/nav.css?v=15"><link rel="stylesheet" href="/assets/pages.css?v=3">{ld or ''}</head><body><main{' class="zoomfit"' if canon.startswith(SITE + "/item/") else ''}>
+{NAV(active, left=crumbs_html(crumbs))}
+{body.replace('<div class="card">', '<div class="card">' + BRAND, 1)}
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=2" defer></script>{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}</body></html>"""
 
 
 NX = {}
@@ -935,7 +935,7 @@ def main():
         pp = os.path.join(d, "index.html")
         g0 = GUIDE.get(name) or {}
         if (r.get("salesN") or 0) < 5 and not (g0.get("d") or g0.get("q") or g0.get("c")) and s not in SEO_CLICKED and s not in SEO_KEEP: thin.add(s)
-        pdate[s], txt = stamp(pp, page(title, desc, f"{SITE}/item/{s}/", body, ld, og_url(s, r), crumbs=[("Prices", "/"), ("All items", "/items/"), (nm, "")], robots="noindex,follow" if s in thin else None), today)
+        pdate[s], txt = stamp(pp, page(title, desc, f"{SITE}/item/{s}/", body, ld, og_url(s, r), crumbs=[("Prices", "/"), ("All Items", "/items/"), (nm, "")], robots="noindex,follow" if s in thin else None), today)
         sig[s] = sigof(r, g0, s in thin)
         open(pp, "w", encoding="utf-8").write(txt)
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)
@@ -959,7 +959,7 @@ def main():
         pp = os.path.join(d, "index.html")
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)
         open(os.path.join(out, "c", s, "index.html"), "w", encoding="utf-8").write(short_page(s, name, ptitle, desc, ""))
-        pdate[s], txt = stamp(pp, page(ptitle, desc, f"{SITE}/item/{s}/", body, f'<meta name="fm-date" content="{D_ISO}">' + card_jump(name), crumbs=[("Prices", "/"), ("All items", "/items/"), (nm, "")], robots=None if s in SEO_KEEP else "noindex,follow"), today)
+        pdate[s], txt = stamp(pp, page(ptitle, desc, f"{SITE}/item/{s}/", body, f'<meta name="fm-date" content="{D_ISO}">' + card_jump(name), crumbs=[("Prices", "/"), ("All Items", "/items/"), (nm, "")], robots=None if s in SEO_KEEP else "noindex,follow"), today)
         sig[s] = sigof(None, g, s not in SEO_KEEP)
         open(pp, "w", encoding="utf-8").write(txt)
         made.append((s, nm, None))
@@ -998,7 +998,7 @@ def main():
             body = (f'<div class="card"><h1>{html.escape(name)}</h1><p>This page moved to <a href="{to}">{html.escape(name)}</a>: every star and arrow '
                     'with attack, set size, the NPC that sells it and today\'s Free Market price.</p></div>')
             text = page(f"{name} · Club FM", f"{name} in MapleStory Classic moved to a new page.", SITE + to, body, robots="noindex, follow",
-                        crumbs=[("Prices", "/"), ("All items", "/items/"), (name, to)])
+                        crumbs=[("Prices", "/"), ("All Items", "/items/"), (name, to)])
             text = text.replace("<head>", f'<head><meta http-equiv="refresh" content="0; url={to}">', 1)
             open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(text)
             continue
@@ -1021,7 +1021,7 @@ def main():
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"}, {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
             {"@type": "ListItem", "position": 3, "name": what[0].upper() + what[1:], "item": f"{SITE}/items/{hs}/"}]}) + "</script>"
-        open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(page(title, desc, f"{SITE}/items/{hs}/", body, ld, crumbs=[("Prices", "/"), ("All items", "/items/"), (what[0].upper() + what[1:], "")]))
+        open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(page(title, desc, f"{SITE}/items/{hs}/", body, ld, crumbs=[("Prices", "/"), ("All Items", "/items/"), (what[0].upper() + what[1:], "")]))
         hubs.append((hs, what))
     # one page per world (Dec 4 2026): /windia/ and /zenith/
     zwhen = datetime.datetime.fromtimestamp((zsumm.get("at") or 0) / 1000, datetime.timezone.utc).strftime("%B %-d, %Y") if zsumm else when
@@ -1035,7 +1035,7 @@ def main():
     hublinks = '<p class="note" style="margin:6px 0 10px">By category: ' + " · ".join(f'<a href="/items/{h}/">{html.escape(w[0].upper() + w[1:])}</a>' for h, w in hubs) + "".join(f' · <a href="{to}">{html.escape(name)}</a>' for to, name in MOVED.values()) + (' · <a href="/items/class/">By class</a> · <a href="/guides/">Guides</a>' if guide_paths else "") + "</p>"
     idx = idx.replace('<input id="q"', hublinks + '<input id="q"', 1)
     os.makedirs(os.path.join(out, "items"), exist_ok=True)
-    open(os.path.join(out, "items", "index.html"), "w", encoding="utf-8").write(page("MapleStory Classic item prices · Club FM", f"Free Market prices for {len(made)} MapleStory Classic items, from sales players watched happen.", SITE + "/items/", idx, crumbs=[("Prices", "/"), ("All items", "/items/")]))
+    open(os.path.join(out, "items", "index.html"), "w", encoding="utf-8").write(page("MapleStory Classic item prices · Club FM", f"Free Market prices for {len(made)} MapleStory Classic items, from sales players watched happen.", SITE + "/items/", idx, crumbs=[("Prices", "/"), ("All Items", "/items/")]))
     # remove pages for items that dropped out, so stale prices don't linger in search
     keep = {s for s, _, _ in made}
     root = os.path.join(out, "item")
@@ -1055,7 +1055,7 @@ def main():
             try: os.rmdir(os.path.join(croot, s))
             except OSError: pass
     open(os.path.join(out, "item", "item.css"), "w").write(CSS + "\n")
-    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/help/", f"{SITE}/terms.html", f"{SITE}/scan/help.html", f"{SITE}/quests/route/", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
+    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/ranks/", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/help/", f"{SITE}/terms.html", f"{SITE}/scan/help.html", f"{SITE}/quests/route/", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
     # lastmod only moves when a page's content does: item prices daily, world pages when the game data changed
     wbuilt = (WBUILT[0] or today)[:10]
     world = {SITE + p for p in world_paths}

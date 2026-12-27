@@ -94,8 +94,9 @@
   }
   function again() { fit(true); }
   again();
-  var tm, w = window.innerWidth;
-  window.addEventListener("resize", function () { if (window.innerWidth === w) return; w = window.innerWidth; clearTimeout(tm); tm = setTimeout(again, 120); });
+  // the page can get narrower without the window doing so: a low window has the menu at its side. So its own width counts too
+  var tm, page = document.querySelector("main"), room = function () { return window.innerWidth + " " + (page ? page.clientWidth : ""); }, w = room();
+  window.addEventListener("resize", function () { var r = room(); if (r === w) return; w = r; clearTimeout(tm); tm = setTimeout(again, 120); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fit(document.fonts.size > 0); });
   window.addEventListener("load", fit);                                          // pictures that arrive late change widths
   // a tab that was hidden has no width until it opens: fit again after a tap

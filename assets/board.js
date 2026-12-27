@@ -170,7 +170,6 @@
   function sub4(txt) { var h = el("h4", null, txt); h.setAttribute("aria-level", "3"); return h; }
   function name3(txt) { var h = el("h3", null, txt); h.setAttribute("aria-level", "2"); return h; }
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) { if (typeof txt === "string" && txt.indexOf("\uE000") >= 0) rich(e, txt); else e.textContent = txt; } return e; }
-  function ssCrown() { var i = document.createElement("img"); i.src = "assets/superstar@4x.png"; i.alt = "Crown"; i.className = "ssi"; return i; }
   function coin() { return el("span", "coin"); }
   function money(n, cls) { return el("span", "num mz" + (cls ? " " + cls : ""), short(n)); }
   // ---------- New pricing (v2): Sells for, List at, Good buy under
@@ -2321,36 +2320,8 @@
     out.forEach(function (w, k) { w.rank = k + 1; });
     return out;
   }
-  // find your own row: the closest name slides into view and lights up, nobody else is hidden
-  var BQ_T = null, BQ_HIT = null;
-  function boardFind(q) {
-    var all = (D && D.whoAll) || [], hint = $("bqhint");
-    if (BQ_HIT) { BQ_HIT.classList.remove("hit"); BQ_HIT = null; }
-    q = (q || "").trim().toLowerCase(); if (!q || !all.length) { hint.textContent = ""; return; }
-    var best = null, score = -1;
-    all.forEach(function (w) {
-      var n = w.name.toLowerCase(), sc = n === q ? 4 : n.indexOf(q) === 0 ? 3 : n.indexOf(q) > -1 ? 2 : 0;
-      if (!sc) { var i = 0, j = 0; while (i < q.length && j < n.length) { if (q[i] === n[j]) i++; j++; } if (i === q.length) sc = 1; }
-      if (sc && (sc > score || (sc === score && best && w.rank < best.rank))) { score = sc; best = w; }
-    });
-    if (!best) { hint.textContent = "No match"; return; }
-    if (best.rank > BSHOWN) { BSHOWN = 9999; renderBoard(); }
-    var r = BROWS[best.name]; if (!r) return;
-    hint.textContent = "#" + best.rank + " " + best.name;
-    r.classList.add("hit"); BQ_HIT = r;
-    var box = $("bbody"); if (box.scrollHeight <= box.clientHeight + 2) box = $("bl");
-    var top = r.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 + r.offsetHeight / 2;
-    if (box.scrollHeight > box.clientHeight + 2) box.scrollTo({ top: Math.max(0, top), behavior: "smooth" }); else r.scrollIntoView({ block: "center", behavior: "smooth" });
-  }
-  $("bq").addEventListener("input", function () { clearTimeout(BQ_T); var v = this.value; BQ_T = setTimeout(function () { boardFind(v); }, 120); });
-  $("bq").addEventListener("keydown", function (e) { if (e.key === "Enter" && BQ_HIT) { e.preventDefault(); BQ_HIT.click(); } if (e.key === "Escape") { this.value = ""; boardFind(""); this.blur(); } });
   // ---------- badges: a rank badge for the top 10, and a tier everyone earns by the sales they've caught
   var TIERS = [[100000, "Mythic", "mythic"], [50000, "Titan", "titan"], [25000, "Immortal", "immortal"], [10000, "Legend", "tlegend"], [5000, "Monarch", "monarch"], [2500, "Royal", "royal"], [1000, "Tycoon", "tycoon"], [400, "Broker", "broker"], [150, "Trader", "trader"], [50, "Merchant", "merchant"], [10, "Apprentice", "apprentice"], [0, "Scout", "scout"]];
-  // Ko-fi supporters, by in-game name: a heart next to the name on the board, with the tier in the tooltip
-  var SUPP = {};
-  fetch("https://api.maplefm.gg/public/supporters").then(function (r) { return r.ok ? r.json() : []; }).then(function (l) { (l || []).forEach(function (x) { if (x.ign) SUPP[x.ign.toLowerCase()] = x; }); if (D) renderBoard(); }).catch(function () {});
-  function supporterOf(name) { return SUPP[String(name || "").toLowerCase()] || null; }
-  function heart(sp) { var h = el("span", "heart", "♥"); h.title = "Supports Club FM on Ko-fi" + (sp.tier ? ": " + sp.tier + " tier" : "") + (sp.lifetime ? " · lifetime supporter" : ""); h.setAttribute("aria-label", h.title); return h; }
   function tierOf(n) { for (var k = 0; k < TIERS.length; k++) if (n >= TIERS[k][0]) return { name: TIERS[k][1], cls: TIERS[k][2], next: k ? TIERS[k - 1] : null, at: TIERS[k][0] }; }
   var CROWN_SVG = '<img src="assets/superstar@4x.png" alt="" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated">';
   var GEM = { mythic: "✦", titan: "⬢", immortal: "✧", tlegend: "★", monarch: "♛", royal: "♛", tycoon: "◆", broker: "◆", trader: "●", merchant: "●", apprentice: "●", scout: "○" };
@@ -2370,7 +2341,7 @@
   // (ranks.json "world": none said = Windia, "both" = only when one character has that name). The letter stays otherwise.
   // NOPIC: names whose picture there is known to be wrong
   var PHOTOS = loadLS("fm-photos2", {}), PHOTO_Q = [], PHOTO_T = null, PHOTO_WAIT = {}, NOPIC = { maya: 1 }, PHOTO_DOWN = 0;
-  // PHOTO_DOWN: classicrank.com gave no answer (it says 429 when asked too often): ask nothing more for 10 minutes.
+  // PHOTO_DOWN: classicrank.com gave no answer (it says 429 when asked too often): ask nothing more for 10 minutes, then ask for all of them again.
   // Not saved, so the next visit asks again; without it every redraw of the ranks asked again and kept it at 429.
   try { localStorage.removeItem("fm-photos"); } catch (e) {}
   function photoWorld(k) {
@@ -2391,7 +2362,7 @@
       if (!j || !Array.isArray(j.data)) throw new Error("no answer");      // asked again on the next visit, not remembered as "no picture"
       names.forEach(function (n) { var k = n.toLowerCase(); PHOTOS[k] = { u: photoPick(j.data, k), t: Date.now() }; (PHOTO_WAIT[k] || []).forEach(function (cb) { cb(PHOTOS[k].u); }); delete PHOTO_WAIT[k]; });
       saveLSRaw("fm-photos2", JSON.stringify(PHOTOS));
-    }).catch(function () { PHOTO_DOWN = Date.now() + 6e5; PHOTO_Q.length = 0; if (PHOTO_T) { clearTimeout(PHOTO_T); PHOTO_T = null; } names.forEach(function (n) { delete PHOTO_WAIT[n.toLowerCase()]; }); });
+    }).catch(function () { PHOTO_DOWN = Date.now() + 6e5; PHOTO_Q.length = 0; if (PHOTO_T) { clearTimeout(PHOTO_T); PHOTO_T = null; } PHOTO_WAIT = {}; });
     if (PHOTO_Q.length) PHOTO_T = setTimeout(photoFlush, 2500);
   }
   function charPhoto(name, cb) {
@@ -2464,25 +2435,6 @@
   // scanners now: players (the server's count, or the board's own) plus streams reading shops
   function liveScanners() { loadLive(); var s = Lstat(), b = s ? s.live : 0; return Math.max(LIVE_N, b) + (s ? s.liveSt : 0); }
   function coverage24() { var s = Lstat(); return s ? s.cov : null; }
-  // Streamers whose broadcasts fed the board this week, credited by name with a link to their channel
-  function renderStreams() {
-    var box = $("bstreams"), list = $("bstr"); if (!box || !D || !D.L) return;
-    var now = Date.now(), by = (Lstat() || {}).streams || {};
-    var ws = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (now - b.last < 20 * 6e4) - (now - a.last < 20 * 6e4) || Object.keys(b.shops).length - Object.keys(a.shops).length; });
-    box.hidden = !ws.length; if (!ws.length) return;
-    var sig = ws.slice(0, 12).map(function (w) { return w.name + Object.keys(w.shops).length + "/" + w.sales + (now - w.last < 20 * 6e4) + ago(w.last); }).join("|");
-    if (list.dataset.sig === sig) return; list.dataset.sig = sig;   // nothing changed: leave the strip as it is
-    $("bstr-sub").textContent = ws.length + (ws.length === 1 ? " streamer" : " streamers") + " this week";
-    list.textContent = "";
-    ws.slice(0, 12).forEach(function (w) {
-      var a = el("a"); a.href = "https://www.twitch.tv/" + encodeURIComponent(w.name); a.target = "_blank"; a.rel = "noopener"; a.title = "Open " + w.name + "'s Twitch channel. Shops seen on their broadcast feed the board.";
-      var im = el("img"); im.src = "assets/emoji/stream.png"; im.alt = ""; a.appendChild(im);
-      a.appendChild(el("b", null, w.name));
-      if (now - w.last < 20 * 6e4) a.appendChild(el("span", "live", "LIVE"));
-      var ns = Object.keys(w.shops).length; a.appendChild(el("small", null, ns + (ns === 1 ? " shop · " : " shops · ") + w.sales + (w.sales === 1 ? " sale" : " sales") + " · " + ago(w.last)));
-      list.appendChild(a);
-    });
-  }
   // Share: the link to this item on the board, or a price card image for Discord and chat
   function shareBox(i) {
     var box = el("div", "share");
@@ -2617,7 +2569,6 @@
   }
   function renderCards() {
     if (D && !D.preview) bootDone();
-    renderStreams();
     var c = $("cards"); c.textContent = "";
     var k = D.preview && D.kpi;
     function st(icon, num, txt, tag, fn, tip) {
@@ -3094,7 +3045,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function drawSub(box, basel) {
     // Use and Etc: their one smaller kind (throwing stars; chairs and the rest) beside everything in the bag
-    var bag = state.cat === "Use" || state.cat === "Stars" ? ["Use", "All use items", "Stars", "Throwing stars"] : state.cat === "Etc" || state.cat === "Other" ? ["Etc", "All etc items", "Other", "Chairs and more"] : null;
+    var bag = state.cat === "Use" || state.cat === "Stars" ? ["Use", "All Use Items", "Stars", "Throwing Stars"] : state.cat === "Etc" || state.cat === "Other" ? ["Etc", "All Etc Items", "Other", "Chairs and More"] : null;
     var on = state.cat === "Weapons" || state.cat === "Equips" || !!bag, slid = box.dataset.cat === state.cat ? box.scrollLeft : 0; box.dataset.cat = state.cat; box.hidden = !on; box.textContent = "";
     if (bag) {
       [[bag[0], bag[1]], [bag[2], bag[3]]].forEach(function (x) {
@@ -3113,7 +3064,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       b.addEventListener("click", function () { state.sub = state.sub === k ? "" : k; renderView(); }); return b;
     };
     var tot = 0; keys.forEach(function (k) { tot += cnt[k] || 0; });
-    box.appendChild(mk("", state.cat === "Weapons" ? "All weapons" : "All equips", tot));
+    box.appendChild(mk("", state.cat === "Weapons" ? "All Weapons" : "All Equips", tot));
     keys.forEach(function (k) { if (k !== "Other") box.appendChild(mk(k, k, cnt[k])); });
     var lv = el("span", "slv"); lv.appendChild(el("b", null, "Level"));
     [["lv-min", "from"], ["lv-max", "to"]].forEach(function (p, n) {
@@ -3122,7 +3073,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (n) lv.appendChild(el("span", null, "to")); lv.appendChild(inp);
     });
     box.appendChild(lv);
-    var bs = el("button", "schip bystat", "Search by stats"); bs.type = "button"; bs.addEventListener("click", function () { $("advbtn").click(); }); box.appendChild(bs);
+    var bs = el("button", "schip bystat", "Search by Stats"); bs.type = "button"; bs.addEventListener("click", function () { $("advbtn").click(); }); box.appendChild(bs);
     // on a phone this is one line that slides: it stays where it was, with the chosen kind whole
     if (slid) box.scrollLeft = slid; var pick = box.querySelector('[aria-pressed="true"]'); if (pick && box.scrollWidth > box.clientWidth) { var pr = pick.getBoundingClientRect(), br = box.getBoundingClientRect(); if (pr.left < br.left) box.scrollLeft += pr.left - br.left - 8; else if (pr.right > br.right - 28) box.scrollLeft += pr.right - br.right + 36; }
   }
@@ -3161,6 +3112,20 @@ function holdNote(seen, post, bits, t, open, rec) {
     var pl = document.createElementNS(s, "polyline"); pl.setAttribute("points", P.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", col); pl.setAttribute("stroke-width", "1.8"); pl.setAttribute("stroke-linejoin", "round"); svg.appendChild(pl);
     var dot = document.createElementNS(s, "circle"); dot.setAttribute("cx", P[P.length - 1][0]); dot.setAttribute("cy", P[P.length - 1][1]); dot.setAttribute("r", "2.2"); dot.setAttribute("fill", col); svg.appendChild(dot);
     return svg;
+  }
+  // a small line beside the 24 hour change. Its last step IS that change, so the two can never disagree, whatever the change is
+  // worked out from. The days before it come from the item's daily prices; equipment has none, because its price depends on the stats
+  function changeLine(i) {
+    var v = i.mv[0]; if (v == null || v === -9) return null; var now = 1, was = 1 / (1 + v), d = cleanTyp(i) || i.equip ? [] : i.daily.slice(-7, -1), last = d.length && d[d.length - 1][1];
+    var ys = last > 0 ? d.map(function (x) { return x[1] / last * was; }) : [was]; ys.push(now);
+    // a line of two points says nothing the figure doesn't: only an arrow then
+    if (ys.length < 3) { var r = Math.round(v * 100); return r ? el("span", "cha " + (r > 0 ? "up" : "down"), r > 0 ? "▲" : "▼") : null; }
+    var w = 56, h = 22, lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = Math.max(hi - lo, .06), mid = (hi + lo) / 2, n = ys.length, s = "http://www.w3.org/2000/svg", up = Math.round(v * 100);
+    var P = ys.map(function (y, k) { return [(k / (n - 1) * (w - 8) + 3).toFixed(1), (h / 2 - (y - mid) / sp * (h - 8)).toFixed(1)]; }), col = up > 0 ? "var(--up)" : up < 0 ? "var(--down)" : "var(--muted)";
+    var g = document.createElementNS(s, "svg"); g.setAttribute("viewBox", "0 0 " + w + " " + h); g.setAttribute("width", w); g.setAttribute("height", h); g.setAttribute("class", "chl"); g.setAttribute("aria-hidden", "true");
+    function line(Q, c, wd) { var p = document.createElementNS(s, "polyline"); p.setAttribute("points", Q.map(function (q) { return q.join(","); }).join(" ")); p.setAttribute("fill", "none"); p.setAttribute("stroke", c); p.setAttribute("stroke-width", wd); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-linecap", "round"); g.appendChild(p); }
+    if (n > 2) line(P.slice(0, -1), "var(--chl, #a79cc0)", 1.6); line(P.slice(-2), col, 2.2);
+    var c = document.createElementNS(s, "circle"); c.setAttribute("cx", P[n - 1][0]); c.setAttribute("cy", P[n - 1][1]); c.setAttribute("r", 2.6); c.setAttribute("fill", col); g.appendChild(c); return g;
   }
   function pctPill(v) {
     if (v == null || v === -9) return el("span", "pct none", "–");
@@ -3241,7 +3206,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var tc = el("td"), CL = cleanTyp(i);
       if (CL) { var gt = el("small", "lgt", "clean"); gt.title = "What a clean copy (no scroll used) sells for. Open the item for prices by stat."; tc.appendChild(gt); tc.appendChild(document.createTextNode(" ")); }
       tc.appendChild(money(i.typ)); tr.appendChild(tc);
-      var cc = el("td", "c col-chg"); cc.appendChild(pctPill(i.mv[0])); tr.appendChild(cc);
+      var cc = el("td", "c col-chg"), ln = changeLine(i); if (ln) { ln.setAttribute("aria-hidden", "true"); cc.appendChild(ln); } cc.appendChild(pctPill(i.mv[0])); tr.appendChild(cc);
       var bc = el("td", "c col-src clubonly");
       // an equip priced clean: the cheapest clean copy up, tagged Clean (owner's call, Nov 30 2026)
       var CB = CL ? cleanCheap(i) : null;
@@ -3279,7 +3244,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (tb.__next) { tb.__next = false; if (first) first.focus({ preventScroll: true }); }   // the button is gone: a keyboard goes on from the first new row
       if (state.tab === "prices") $("count").textContent = countLine;
       if (b < shown.length) {
-        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show more prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
+        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show More Prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
           if (!more.isConnected || on) return; on = true; tb.__upto = b + PAGE; if (priceIO) priceIO.disconnect();
           if (more.getBoundingClientRect().top < innerHeight) { mb.disabled = true; mb.textContent = "Loading more…"; }   // only where it can be read: a new word in the table is a new layout of the table, and scrolling showed it
@@ -3848,7 +3813,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "e0ab1ac0", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "01549774", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3905,7 +3870,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure,
+  window.FMFRONT = { after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: function (i) { return [changeLine(i), pctPill(i.mv[0])]; },
     sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return [state.sortK, state.sortDir]; }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
@@ -4527,25 +4492,28 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (stats.length) {
       var pLo = up != null ? up : 0, pHi = up != null ? up : su, opts = {}, nGrades = 0;
       lines.forEach(function (ln) { ln[1].forEach(function (g) { nGrades++; var v = stats.map(function (k) { return g[1][k] || 0; }); if (v.some(Boolean)) opts[v.join(",")] = v; }); });
+      var cap = stats.map(function (k) { return tot[k] + natRange(b[k] || 0); }), n = stats.length;
       var ov = Object.keys(opts).map(function (k) { return opts[k]; }), zero = ov.length < nGrades || !lines.length;
-      var cap = stats.map(function (k) { return tot[k] + natRange(b[k] || 0); });
-      var nat = {}, gain = {}, any = false, pass = [99, -1], cur = {};
-      cur[stats.map(function () { return 0; }).join(",")] = 1;
+      ov = ov.filter(function (o) { return o.every(function (a, i) { return a <= cap[i]; }); });   // one pass already too much: never part of a fit
+      // Every sum of gains is met once per number of passes. It is told apart by one number instead of a line of text:
+      // text took a quarter of a second for one overall with a few hundred copies (Dec 25 2026). Past what a number
+      // can hold exactly, text again.
+      var mul = [], span = 1; cap.forEach(function (c) { mul.push(span); span *= Math.floor(c) + 1; });
+      var big = !(span < 9e15), code = function (v) { if (big) return v.join(","); var c = 0; for (var i = 0; i < n; i++) c += v[i] * mul[i]; return c; };
+      var nat = {}, gain = {}, any = false, pass = [99, -1], cur = [stats.map(function () { return 0; })];
       for (var p = 0; p <= pHi; p++) {
-        if (p >= pLo) Object.keys(cur).forEach(function (key) {
-          var v = key.split(",").map(Number);
-          for (var i = 0; i < stats.length; i++) if (Math.abs(tot[stats[i]] - v[i]) > natRange(b[stats[i]] || 0)) return;
+        if (p >= pLo) cur.forEach(function (v) {
+          for (var i = 0; i < n; i++) if (Math.abs(tot[stats[i]] - v[i]) > natRange(b[stats[i]] || 0)) return;
           any = true; pass[0] = Math.min(pass[0], p); pass[1] = Math.max(pass[1], p);
-          stats.forEach(function (k, i) { var n = tot[k] - v[i]; nat[k] = nat[k] ? [Math.min(nat[k][0], n), Math.max(nat[k][1], n)] : [n, n]; gain[k] = gain[k] ? [Math.min(gain[k][0], v[i]), Math.max(gain[k][1], v[i])] : [v[i], v[i]]; });
+          stats.forEach(function (k, i) { var d = tot[k] - v[i]; nat[k] = nat[k] ? [Math.min(nat[k][0], d), Math.max(nat[k][1], d)] : [d, d]; gain[k] = gain[k] ? [Math.min(gain[k][0], v[i]), Math.max(gain[k][1], v[i])] : [v[i], v[i]]; });
         });
         if (p === pHi) break;
-        var nx = {};
-        Object.keys(cur).forEach(function (key) {
-          var v = key.split(",").map(Number);
-          if (zero) nx[key] = 1;           // a pass on a stat this copy's popup didn't show leaves the stats read as they were
-          ov.forEach(function (o) { var w = v.map(function (a, i) { return a + o[i]; }); for (var i = 0; i < w.length; i++) if (w[i] > cap[i]) return; nx[w.join(",")] = 1; });
+        var nx = [], met = new Set(), add = function (w) { var c = code(w); if (!met.has(c)) { met.add(c); nx.push(w); } };
+        cur.forEach(function (v) {
+          if (zero) add(v);           // a pass on a stat this copy's popup didn't show leaves the stats read as they were
+          ov.forEach(function (o) { for (var i = 0; i < n; i++) if (v[i] + o[i] > cap[i]) return; add(v.map(function (a, j) { return a + o[j]; })); });
         });
-        cur = nx; if (!Object.keys(cur).length) break;
+        cur = nx; if (!cur.length) break;
       }
       res = { ok: any && !badStats.length, nat: nat, gain: gain, passed: any ? pass : null, su: su, drop: drop, badStats: badStats };
     } else if (drop.length || badStats.length) res = { ok: !badStats.length, nat: {}, gain: {}, passed: null, su: su, drop: drop, badStats: badStats };
@@ -4612,14 +4580,27 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (LADQS.has(i)) return; LADQS.add(i); LADQ.push(i);
     if (!LADQ_T) LADQ_T = setTimeout(ladRun, 0);
   }
+  var LADI = null, LADN = 0;   // the item being read, and how far: a copy is looked at once, so it always comes to an end
+  function ladRead(i, end) {
+    if (LADI !== i) { LADI = i; LADN = 0; }
+    for (var both = (i.buy || []).concat(i.sales || []); LADN < both.length; LADN++) {
+      var l = both[LADN]; if (!l || !l.x || l.chat || l.x._ss) continue;
+      if (performance.now() >= end) return false;
+      scrollSplit(i.item, l);
+    }
+    LADI = null; return true;
+  }
   function ladRun() {
     // never while the page is being scrolled: one item's ladder can take 150 ms on a slow phone, and the redraw at the
     // end rebuilds the whole table (speed plan, Nov 28 2026)
     if (document.documentElement.classList.contains("fm-scrolling")) { LADQ_T = setTimeout(ladRun, 250); return; }
     var end = performance.now() + 12, moved = false;
     while (LADQ.length && performance.now() < end) {
-      var i = LADQ.shift(); LADQS.delete(i);
-      if (!D || !D.byName || D.byName[i.item] !== i) continue;   // a newer board replaced this item
+      var i = LADQ[0], here = D && D.byName && D.byName[i.item] === i;
+      // an item with hundreds of copies has them read a few at a time, across turns (each copy keeps its answer)
+      if (here && !ladRead(i, end)) break;
+      LADQ.shift(); LADQS.delete(i);
+      if (!here) continue;   // a newer board replaced this item
       var was = i.ltop, L = ladderOf(i), top = L && L.top && L.top.basis === "sold" ? L.top : null;
       i.ltop = top; if ((was && was.mid) !== (top && top.mid) || !was !== !top) moved = true;
     }
@@ -6900,7 +6881,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       arg: function () { return state.sel; }, go: function (n) { return "Watch " + n; }, act: function (n) { if (!n) return; WATCH[n] = { t: Date.now() }; saveLS("fm-watch", WATCH); try { renderView(); } catch (e) {} } },
     { id: "dm", when: function () { return tipWatchN() > 0 && !loadLS("fm-digest", false) && NUDGE.v >= 2; },
       b: "Your watchlist, in Discord", t: "A free DM once a day with your watched items' prices.", go: function () { return ME_ACCT ? "Turn on Daily DM" : "Sign in with Discord"; },
-      act: function () { if (!ME_ACCT) { location.href = ACCT + "/login?back=home"; return; } saveLS("fm-digest", true); try { digestBtn(); } catch (e) {} tipHit("dm", "on"); } },
+      act: function () { if (!ME_ACCT) { toLogin(); return; } saveLS("fm-digest", true); try { digestBtn(); } catch (e) {} tipHit("dm", "on"); } },
     { id: "earn", when: function () { return (NUDGE.s >= 3 || NUDGE.v >= 2) && !(ME_ACCT && ME_ACCT.watchers && ME_ACCT.watchers.length); },
       b: "Get paid in mesos for the shops you already browse", t: "Claimed in one tap every Friday. Free, never touches your game.", go: "Earn by scanning", href: "contribute.html" },
     { id: "discord", when: function () { return NUDGE.v >= 3 && !ME_ACCT; },
@@ -7105,6 +7086,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   // Signed in, the board's own settings (watchlist, positions, filters, theme, club key...) are kept with the
   // account, so a cleared browser or another PC gets them back. Nothing is sent when you are not signed in.
   var ACCT = "https://api.maplefm.gg", ME_ACCT = null, syncTimer = null;
+  // On the other pages the header (head.js) keeps "nobody is signed in" for ten minutes. It ends with the press on any way to sign in
+  function signsIn() { if (getLS("fm-in") !== "2") saveLSRaw("fm-in", "1"); }
+  function toLogin() { signsIn(); location.href = ACCT + "/login?back=home"; }
+  ["click", "auxclick"].forEach(function (k) { document.addEventListener(k, function (e) { var l = e.target.closest && e.target.closest('a[href*="/login"]'); if (l && l.href.indexOf(ACCT + "/login") === 0) signsIn(); }, true); });
   // fm-tiers-seen (every scanner's tier, to celebrate a move) is not kept with the account: it is a copy of public data,
   // grew with every scanner to a quarter of a large account's settings, and was saved again on every board refresh.
   var SYNC_KEYS = ["fm-watch", "fm-watch-th", "fm-watch-seen", "fm-pos", "fm-trades", "fm-fee", "fm-pf-period", "fm-sell", "fm-sell-hide", "fm-sold", "fm-min-profit", "fm-night", "fm-activity", "fm-fast-pct", "fm-sound", "fm-me", "fm-sell-src", "fm-buy-sort", "fm-club", "fm-fb-tuck", "fm-ranks-open", "fm-gatherer", "fm-upd-hide", "fm-digest"];
@@ -7543,7 +7528,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     n.appendChild(el("span", null, "Mega Deals are for members. These are the Best deals, open to everyone."));
     var add = function (t, h) { var a = el("a", null, t); a.href = h; n.appendChild(a); };
     if (!ME_ACCT) add("Sign in with Discord", ACCT + "/login?back=home");
-    var how = el("button", "howb", "How to get Mega Deals"); how.type = "button"; how.addEventListener("click", megaHow); n.appendChild(how);
+    var how = el("button", "howb", "How to Get Mega Deals"); how.type = "button"; how.addEventListener("click", megaHow); n.appendChild(how);
     n.hidden = false; $("tab-deals").click();
   }
   var meWait = 0, meTimer = 0, meAsked = false;
@@ -7584,7 +7569,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   $("m-acct").addEventListener("click", function () {
     closeMenus();
     if (ME_ACCT) { fetch(ACCT + "/logout", { method: "POST", credentials: "include" }).then(function () { ME_ACCT = null; outTell(); if (unsent()) syncState("signed out, new changes are only in this browser", "out"); else { saveLSRaw("fm-signed-out", "1"); syncState(""); } }); }
-    else location.href = ACCT + "/login?back=home";
+    else toLogin();
   });
   if (/^#signed-in/.test(location.hash)) history.replaceState(null, "", location.pathname);
   acctLoad();
@@ -7875,7 +7860,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var AFTER_P = 0;
   function afterPaint() {
     if (AFTER_P) return;
-    var run = function () { AFTER_P = 0; if (!D) return; renderBoard(); renderTicker(); if (RANKS && armed) seenTiers(); if ($("ranks").open) renderRanks(); renderActivity(); renderDrawer(); };
+    var run = function () { AFTER_P = 0; if (!D) return; renderBoard(); renderTicker(); if (RANKS && armed) seenTiers(); renderActivity(); renderDrawer(); };
     AFTER_P = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 700 }) : setTimeout(run, 60);
   }
   // What time it is by the price server, never by this device alone: a computer whose clock runs behind would call an hour
@@ -7933,20 +7918,17 @@ function holdNote(seen, post, bits, t, open, rec) {
     var now = real || (got ? Math.max(D.preview ? D.at || 0 : 0, D.snapAt || 0) : 0), old = !!t && now - t >= 30 * 6e4, live = !!t && !!real && !old;
     var since = !got ? 0 : D._heard ? dev - D._heard : (real || dev) - (D.preview ? D.at : D.snapAt || 0);   // since the server last said how things are
     var heard = !got ? 0 : D.preview ? since < 15 * 6e4 : !D.snap ? !!(D.engine || bundleOk) : since < 12e4 || dev - CHECKT > 8e3;
+    var from = got && D.preview ? Math.min(D.at, t || D.at) : 0, stuck = !!from && !!real && performance.now() > 1e4 && real - from >= 30 * 6e4;   // only the quick first prices came, and they are old
     var cut = got && !!D.snap && !hasRaw() && since >= 12e4;   // the connection went: the page can't say that nobody scanned
     var none = !!D && !D.preview && !D.list.length && !WWAIT && !!(D.snap || D.engine || bundleOk), late = !WWAIT && performance.now() > 1e4;
-    var say = live ? "Live" : old && heard ? "Delayed" : none ? "No prices" : "Loading", age = t && (real || old) ? "Newest shop scan in " + WORLD + ": " + (real ? "" : "at least ") + longAgo(now - t) + "." : "";
-    var why = live ? age : say === "Delayed" ? (cut ? "This page can't reach the newest scans right now. " : "No new shop scans in the last 30 minutes. ") + age + (!cut && streamNew(now) ? " Prices read from streams are newer. This sign counts shop scans only." : "")
+    var say = live ? "Live" : old && heard || stuck ? "Delayed" : none ? "No prices" : "Loading", age = t && (real || old) ? "Newest shop scan in " + WORLD + ": " + (real ? "" : "at least ") + longAgo(now - t) + "." : "";
+    var why = live ? age : stuck ? "The newest prices didn't load. " + (age || "These are from " + longAgo(real - from) + ".") : say === "Delayed" ? (cut ? "This page can't reach the newest scans right now. " : "No new shop scans in the last 30 minutes. ") + age + (!cut && streamNew(now) ? " Prices read from streams are newer. This sign counts shop scans only." : "")
       : none ? (neverHad() ? "There are no prices for " + WORLD + " yet." : "No prices for " + WORLD + " right now. The page tries again every minute." + lastUpSay())
       : age ? "Looking for newer scans. " + age : got && late ? (t ? "This page can't check the time with the price server, so it can't say how old the newest scan is." : "The time of the newest scan isn't known yet.") : late ? "Prices didn't load. The page tries again every minute." + lastUpSay() : "Prices are loading.";
     var b = $("livepill"), x = $("livetxt"), tip = $("livetip"); b.classList.toggle("stale", !live); noneSay();
     if (x.textContent !== say) x.textContent = say; if (b.title !== why) b.title = why; if (!tip.hidden && tip.textContent !== why) tip.textContent = why;
-    b.dataset.say = say; b.dataset.cut = cut ? 1 : ""; b.dataset.last = say === "Delayed" ? t : 0;
+    b.dataset.say = say; b.dataset.cut = cut ? 1 : ""; b.dataset.last = say === "Delayed" && !stuck ? t : 0;
     b.dataset.age = age && age + (!live && !cut && streamNew(now) ? " Prices read from streams are newer." : "");   // the front page says it in words instead (front.js)
-    // the ranks say LIVE only while scans are landing, the board they are drawn from was built in the last 30 minutes and
-    // their own totals (counted about every 2 hours) are recent; the badge keeps its space, so nothing moves
-    var rkT = RANKS && Date.parse(RANKS.updated) || 0, built = !D ? 0 : D.snap ? D.snapAt || 0 : D.preview ? D.at || 0 : now || dev;
-    $("blive").style.visibility = live && (now || dev) - built < 30 * 6e4 && (now || dev) - rkT < 5 * 36e5 ? "" : "hidden";
     clearTimeout(PILLT); if (live) PILLT = setTimeout(livePill, Math.max(50, t + 30 * 6e4 - now + 20));   // it turns on the minute, not at the next look
   }
   // the server's time, asked for once when the page opens and again until it is known; after that each look for new scans brings it
@@ -8005,9 +7987,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- stat alerts (Mega Deals): set on an equip's card or from the watchlist, a Discord DM when a listing
   // with those stats is read. The Worker checks access on every save and every DM; this only draws the form.
   var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic Attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
+  // out: an answer to what one player asked is dropped once that player signed out
   function alertsLoad(ms) {
-    if (ALERTS) return Promise.resolve(ALERTS);
-    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { ALERTS_OK = null; return []; });
+    if (ALERTS) return Promise.resolve(ALERTS); var out = OUTS;
+    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { if (out !== OUTS) return []; ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { if (out === OUTS) ALERTS_OK = null; return []; });
   }
   // a request that always ends: no answer in 30 seconds is a failure like any other
   function answer(url, o, ms) {
@@ -8018,16 +8001,18 @@ function holdNote(seen, post, bits, t, open, rec) {
   function alertsSave(list) {
     // no answer, or an error page: it may be saved all the same, so the list there is read before anything is said. With
     // the device offline from the start nothing was sent
-    var off = navigator.onLine === false, was = ALERTS || [], by = function (l) { var o = {}; l.forEach(function (a) { o[a.id] = a.on === false ? "off" : "on"; }); return o; }, no = function () {
+    var out = OUTS, never = function () { return new Promise(function () {}); }, off = navigator.onLine === false, was = ALERTS || [], by = function (l) { var o = {}; l.forEach(function (a) { o[a.id] = a.on === false ? "off" : "on"; }); return o; }, no = function () {
+      if (out !== OUTS) return never();
       if (off) throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
       ALERTS = null; return alertsLoad(10000).then(function (now) {
+        if (out !== OUTS) return never();
         var a = by(was), b = by(list), c = by(now), ids = Object.keys(Object.assign({}, a, b));
         if (!ALERTS) { ALERTS = was; ALERTS_OK = true; throw new Error("Club FM didn't answer. Reload to see if it went through before you try again."); }
         if (ids.every(function (k) { return a[k] === b[k] || c[k] === b[k]; })) return now; throw new Error("Couldn't reach Club FM, so that didn't save. Try again.");
       });
     };
     return answer(ACCT + "/me/alerts", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alerts: list, was: ALERTS || [] }) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status >= 500) return no(); if (!r.ok || !j.alerts) throw new Error(r.status === 401 ? "You're signed out, so that didn't save. Sign in again." : j.error || "That didn't save. Try again in a minute."); ALERTS = j.alerts; return ALERTS; }); }, no);
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (out !== OUTS) return never(); if (r.status >= 500) return no(); if (!r.ok || !j.alerts) throw new Error(r.status === 401 ? "You're signed out, so that didn't save. Sign in again." : j.error || "That didn't save. Try again in a minute."); ALERTS = j.alerts; return ALERTS; }); }, no);
   }
   function alertText(a) {
     var p = a.stats.map(function (s) { return (s.rel ? "+" + s.min + " " : s.min + "+ ") + (STATN2[s.k] || s.k); });
@@ -8042,7 +8027,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // the one small window for stat alerts and for how to get Mega Deals
   function smallDlg(title) {
     var d = $("alertdlg"); if (!d) { d = document.createElement("dialog"); d.id = "alertdlg"; d.className = "alertdlg"; d.setAttribute("aria-labelledby", "adhead"); d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); document.body.appendChild(d); }
-    d.textContent = "";
+    d.textContent = ""; d.removeAttribute("data-own");
     var hd = el("div", "adh"), h = el("b", null, title); h.id = "adhead"; hd.appendChild(h);
     var x = el("button", "nx", "×"); x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", function () { d.close(); }); hd.appendChild(x); d.appendChild(hd);
     var body = el("div", "adb"); d.appendChild(body);
@@ -8069,7 +8054,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       body.appendChild(el("p", null, "Get a Discord DM when an equip with the stats you want is read in a shop."));
       var si = el("a", "pbtn", "Sign in with Discord"); si.href = ACCT + "/login?back=home"; body.appendChild(si); return;
     }
-    body.appendChild(el("p", "note", "Loading…"));
+    d.dataset.own = "1"; body.appendChild(el("p", "note", "Loading…"));
     alertsLoad().then(function (list) {
       body.textContent = "";
       if (ALERTS_OK === null) { body.appendChild(el("p", null, "Couldn't load your alerts. Try again in a minute.")); return; }
@@ -8152,7 +8137,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   if ($("walerts")) $("walerts").addEventListener("click", function () { alertDlg(null); });
   $("wdm").addEventListener("click", function () {
-    if (!ME_ACCT) { location.href = ACCT + "/login?back=home"; return; }
+    if (!ME_ACCT) { toLogin(); return; }
     var cur = loadLS("fm-digest", false), next = cur === "week" ? false : cur ? "week" : true; saveLS("fm-digest", next); digestBtn();
     try { navigator.sendBeacon("https://api.maplefm.gg/hit", new Blob([JSON.stringify({ p: next === "week" ? "#digest:week" : next ? "#digest:on" : "#digest:off", r: "", q: "" })], { type: "text/plain" })); } catch (e) {}
   });
@@ -8380,13 +8365,6 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- ranks window, your own progress, and promotions
   var RK_ME = ""; try { RK_ME = localStorage.getItem("fm-me") || ""; } catch (e) {}
   function tierIdx(n) { for (var k = 0; k < TIERS.length; k++) if (n >= TIERS[k][0]) return TIERS.length - 1 - k; return 0; }
-  function progressOf(w) {
-    var t = tierOf(w.sales); if (!t.next) return { pct: 100, txt: "Top tier reached. Legendary." };
-    var span = t.next[0] - t.at, got = w.sales - t.at;
-    return { pct: Math.max(2, Math.min(100, got / span * 100)), txt: fmt(t.next[0] - w.sales) + " sales to " + t.next[1], next: t.next };
-  }
-  function rkBar(w) { var b = el("div", "rk-bar"), i = el("i"); b.appendChild(i); var pr = progressOf(w); requestAnimationFrame(function () { requestAnimationFrame(function () { i.style.width = pr.pct + "%"; }); }); return b; }
-  function badgeFor(name, rank) { var a = el("span", "avb"); a.appendChild(avatarPhoto(name)); if (rank && rank <= 10) a.appendChild(rankBadge(rank)); return a; }
   // The coverage map: every room and channel, colored by when a scanner last read it. The Free Market is
   // ROOMS rooms by CHANS channels; rooms past the ones anyone has walked are drawn too, since those are the cold ones.
   var ROOMS = 20, CHANS = 40;
@@ -8439,117 +8417,15 @@ function holdNote(seen, post, bits, t, open, rec) {
     getJSON("data/covhours.json").then(function (j) { COVH = j; COVHAT = Date.now(); draw(j); }, function () { draw(null); });
   }
   function openCoverage() { coverageMap(); coverageHours(); if (!$("covdlg").open) $("covdlg").showModal(); }
-  function openRanks() { renderRanks(); if (!$("ranks").open) $("ranks").showModal(); loadPaid(); }
-  // lifetime payouts per scanner, from the payout record (data/payouts.json), shown on the ranks
-  var PAIDOUT = null, PAID_AT = 0;
-  // earnings are private from Nov 30 2026 (pay in mesos, seen only by people who scan): the ranks show no payouts
-  function loadPaid() {
-    return;
-    fetch("/data/payouts.json?t=" + Math.floor(Date.now() / 6e5), { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (po) {
-      if (!po) return; var m = {};
-      Object.keys(po).forEach(function (n) { var t = 0; (po[n] || []).forEach(function (x) { t += +x.amount || 0; }); if (t > 0) m[n.toLowerCase()] = Math.round(t * 100) / 100; });
-      PAIDOUT = m; if ($("ranks").open) renderRanks();
-    }).catch(function () {});
-  }
-  function paidOf(name) { return PAIDOUT && PAIDOUT[String(name || "").toLowerCase()] || 0; }
-  // Dec 1 2026 (owner): the ranks no longer show what anyone was paid
-  function paidTxt(name) { return ""; }
-  // ---------- the live leaderboard on the left: every scanner, first to last. Rows are kept between renders and
-  // slide to their new place when the order changes, so a climb is seen rather than just read.
-  var BROWS = {}, BLAST = {}, BSHOWN = 30;
-  // the ranks bar: collapsed by default, remembered once opened
-  (function () {
-    var t = $("btog"), body = $("bbody"); if (!t || !body) return;
-    function set(open) { body.hidden = !open; t.setAttribute("aria-expanded", open ? "true" : "false"); saveLS("fm-ranks-open", !!open); }
-    set(!!loadLS("fm-ranks-open", false));
-    t.addEventListener("click", function () { set(body.hidden); });
-  })();
-  function boardSummary(all) {
-    var s = $("bsum"); if (!s) return; s.textContent = "";
-    all.slice(0, 3).forEach(function (w, i) { var b = el("span"); var bb = el("b", null, (i === 0 ? " " : "#" + (i + 1) + " ") + w.name); if (i === 0) bb.insertBefore(ssCrown(), bb.firstChild); b.appendChild(bb); b.appendChild(document.createTextNode(" " + fmt(w.sales))); s.appendChild(b); if (i < 2) s.appendChild(document.createTextNode(" · ")); });
-    if (all.length > 3) s.appendChild(document.createTextNode(" · " + all.length + " scanners"));
-  }
+  // the ranks have a page of their own (/ranks/)
+  function openRanks() { location.href = "/ranks/"; }
+  // ---------- one line under the list: who caught the most sales in the last 7 days, by the ledger the ranks page reads.
+  // Players only: no streams, and no guest whose scans have no character name yet
   function renderBoard() {
-    var all = (D && D.whoAll) || [], list = $("bl"); if (!list) return; boardSummary(all);
-    if ($("bladder")) renderLadder($("bladder"), all);
-    var before = {}; Object.keys(BROWS).forEach(function (n) { var r = BROWS[n]; if (r.parentNode) before[n] = r.getBoundingClientRect().top; });
-    var show = all.slice(0, BSHOWN); var me = all.filter(function (w) { return w.name === RK_ME; })[0]; if (me && me.rank > BSHOWN) show.push(me);
-    var keep = {};
-    show.forEach(function (w) {
-      keep[w.name] = 1;
-      var r = BROWS[w.name]; if (!r) { r = BROWS[w.name] = el("div", "brow"); r.addEventListener("click", openRanks); r.dataset.name = w.name; }
-      var old = BLAST[w.name];
-      r.className = "brow" + (w.rank === 1 ? " top1" : "") + (w.name === RK_ME ? " me" : "");
-      r.textContent = "";
-      var ps = el("span", "pos" + (w.rank === 1 ? " p1" : ""), w.rank === 1 ? null : "#" + w.rank); if (w.rank === 1) ps.appendChild(ssCrown()); r.appendChild(ps);
-      r.appendChild(badgeFor(w.name, w.rank));
-      var bn = el("div", "bn"), nb = el("b", null, w.name); bn.appendChild(nb); var sp = supporterOf(w.name); if (sp) nb.appendChild(heart(sp));
-      var tb = tierBadge(w); if (old && old.r !== w.rank) { var dl = el("span", "dlt " + (w.rank < old.r ? "u" : "d"), (w.rank < old.r ? "▲" : "▼") + Math.abs(old.r - w.rank)); dl.title = "was #" + old.r; tb.appendChild(dl); }
-      bn.appendChild(tb); bn.appendChild(rkBar(w)); r.appendChild(bn);
-      var bt = el("div", "bt", fmt(w.sales)); bt.appendChild(el("small", w.week ? "" : "dim", w.week ? "+" + fmt(w.week) + " wk" : "sales")); r.appendChild(bt);
-      r.title = w.name + ": " + fmt(w.sales) + " sales caught, #" + w.rank + " of " + all.length + ". " + progressOf(w).txt;
-      list.appendChild(r);
-    });
-    Object.keys(BROWS).forEach(function (n) { if (!keep[n] && BROWS[n].parentNode) BROWS[n].remove(); });
-    // slide rows from where they were to where they are now
-    var moved = [];
-    show.forEach(function (w) {
-      var r = BROWS[w.name], old = BLAST[w.name]; if (before[w.name] == null) return;
-      var dy = before[w.name] - r.getBoundingClientRect().top; if (Math.abs(dy) < 1) return;
-      r.style.transition = "none"; r.style.transform = "translateY(" + dy + "px)"; moved.push([r, old && old.r !== w.rank ? (w.rank < old.r ? "up" : "down") : ""]);
-    });
-    if (moved.length) requestAnimationFrame(function () { moved.forEach(function (m) { var r = m[0]; r.classList.add("moving"); if (m[1]) r.classList.add(m[1]); r.style.transition = ""; r.style.transform = ""; setTimeout(function () { r.classList.remove("moving", "up", "down"); }, 2600); }); });
-    BLAST = {}; all.forEach(function (w) { BLAST[w.name] = { r: w.rank, s: w.sales }; });
-    var bf = $("bfoot"); bf.textContent = "";
-    if (all.length > BSHOWN) { var b = el("button", null, "Show all " + all.length + " scanners"); b.type = "button"; b.addEventListener("click", function () { BSHOWN = 9999; renderBoard(); }); bf.appendChild(b); }
-    else if (all.length) bf.appendChild(document.createTextNode(all.length + " scanning · most sales caught of all time"));
-    else bf.appendChild(document.createTextNode("Nobody on the board yet. Run FM Watcher and be the first."));
-  }
-  function renderRanks() {
-    if (!D) return;
-    var all = D.whoAll || [], me = all.filter(function (w) { return w.name === RK_ME; })[0];
-    var mb = $("rk-me"); mb.textContent = "";
-    if (me) {
-      var box = el("div", "rk-me"); box.appendChild(badgeFor(me.name, me.rank));
-      var t = el("div"), h = el("h3"); h.appendChild(document.createTextNode(me.name)); h.appendChild(tierBadge(me)); h.appendChild(el("span", "rk-num", "#" + me.rank + " of " + all.length)); t.appendChild(h);
-      t.appendChild(rkBar(me)); var pr = progressOf(me), sub = el("div", "rk-sub");
-      sub.innerHTML = "<b>" + fmt(me.sales) + "</b> sales caught · " + esc(pr.txt) + (me.week ? " · <b>+" + fmt(me.week) + "</b> this week" : "") + esc(paidTxt(me.name));
-      t.appendChild(sub); box.appendChild(t); mb.appendChild(box);
-    }
-    var pick = el("label", "rk-pick"); pick.appendChild(document.createTextNode(me ? "Not you?" : "Which one is you? Pick your name to track your climb:"));
-    var sel = el("select"); sel.appendChild(new Option("Choose…", ""));
-    all.forEach(function (w) { var o = new Option(w.name + (w.stream ? " (stream)" : ""), w.name); if (w.name === RK_ME) o.selected = true; sel.appendChild(o); });
-    sel.addEventListener("change", function () { RK_ME = sel.value; try { localStorage.setItem("fm-me", RK_ME); syncTouch("fm-me"); } catch (e) {} seenTiers(true); renderRanks(); });
-    pick.appendChild(sel); mb.appendChild(pick);
-    var pod = $("rk-pod"); pod.textContent = "";
-    [1, 0, 2].forEach(function (k) {
-      var w = all[k]; if (!w) { pod.appendChild(el("div")); return; }
-      var d = el("div", "pod p" + (k + 1)); d.appendChild(el("span", "place", k === 0 ? "THE CROWN" : "#" + (k + 1)));
-      d.appendChild(badgeFor(w.name, k + 1)); d.appendChild(el("b", null, w.name)); var tb = tierBadge(w); d.appendChild(tb);
-      var n = el("div", "n", fmt(w.sales)); n.appendChild(el("small", null, " sales")); d.appendChild(n);
-      pod.appendChild(d);
-    });
-    var list = $("rk-list"); list.textContent = "";
-    var rows = all.slice(3, 25); if (me && me.rank > 25) rows.push(me);
-    rows.forEach(function (w) {
-      var r = el("div", "rk-row" + (w.name === RK_ME ? " me" : "")); r.appendChild(el("span", "pos", "#" + w.rank)); r.appendChild(badgeFor(w.name, w.rank));
-      var nm = el("div", "rk-nm"), top = el("div"); top.appendChild(el("b", null, w.name)); var sp2 = supporterOf(w.name); if (sp2) top.appendChild(heart(sp2)); top.appendChild(tierBadge(w)); if (w.club) top.appendChild(el("span", "clubtag", "Club")); if (w.stream) top.appendChild(el("span", "clubtag", "Stream"));
-      nm.appendChild(top); nm.appendChild(rkBar(w)); nm.appendChild(el("div", "rk-sub", progressOf(w).txt + paidTxt(w.name))); r.appendChild(nm);
-      var tot = el("div", "tot", fmt(w.sales)); tot.appendChild(el("small", null, w.week ? "+" + fmt(w.week) + " this week" : fmt(w.daysN) + (w.daysN === 1 ? " day" : " days"))); if (w.week) tot.lastChild.className = "wk"; r.appendChild(tot);
-      list.appendChild(r);
-    });
-    renderLadder($("rk-ladder"), all);
-  }
-  function renderLadder(lad, all) {
-    lad.textContent = "";
-    TIERS.slice().reverse().forEach(function (t) {
-      var n = all.filter(function (w) { return tierOf(w.sales).name === t[1]; }).length;
-      var d = el("div", n ? "has" : ""), b = el("span", "tbadge " + t[2]); b.appendChild(el("i", null, GEM[t[2]])); b.appendChild(document.createTextNode(t[1])); d.appendChild(b);
-      d.appendChild(el("small", null, (t[0] ? fmt(t[0]) + " sales" : "Start") + " · " + n + (n === 1 ? " scanner" : " scanners")));
-      if (t[2] === "titan") { d.classList.add("unlock"); d.appendChild(el("span", "perk", "🔔 Mega Deals unlock")); }
-      if (t[2] === "broker") { d.appendChild(el("span", "perk", "💵 pay unlocks at 500 credits")); }
-      lad.appendChild(d);
-    });
+    var box = $("top3"); if (!box || !D || !RANKS) return;
+    var top = (D.whoAll || []).filter(function (w) { return !w.stream && w.week > 0 && !/^guest(-[0-9a-f]{4})?$/i.test(w.name); }).sort(function (a, b) { return b.week - a.week || a.rank - b.rank; }).slice(0, 3).map(function (w) { return w.name; });
+    if (box.dataset.sig === top.join("|")) return; box.dataset.sig = top.join("|"); box.textContent = "";
+    top.forEach(function (n) { box.appendChild(el("li", null, n)); });
   }
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   // remember everyone's tier and the top 10 order; when it moves, celebrate
@@ -9648,6 +9524,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function memberOut() {
     memberNotes(); armed = false; ALERTHOT = []; OUTS++;
+    // the stat alerts are this player's own: the list goes, and so does the window that shows it
+    ALERTS = ALERTS_OK = null; UNSAVED = []; var ad = $("alertdlg"); if (ad && ad.dataset.own) { ad.textContent = ""; ad.removeAttribute("data-own"); if (ad.open) ad.close(); }
     if (titleTimer) { clearInterval(titleTimer); document.title = baseTitle; }
     var held = DEALS_ON || MEGA; megaClear(); RSMEMO = null; if (!held) return;
     if (CAME) { CAME = null; if (window.FMEQB && FMEQB.came) FMEQB.came(null); }

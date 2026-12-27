@@ -20,7 +20,7 @@ const WIN = /11\.1K|1\.11M/, ZEN = /13K|1\.3M/;
       if (u.origin !== API) return r.abort();
       if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: H });
       if (q.method() !== "GET") p.wrote++;
-      if (u.pathname === "/earn/rate") return rates === "cut" ? r.abort() : typeof rates === "number" ? send(rates, '{"error":"x"}') : send(200, rates);
+      if (u.pathname === "/earn/rate") { if (o.slow) await o.slow; return rates === "cut" ? r.abort() : typeof rates === "number" ? send(rates, '{"error":"x"}') : send(200, rates); }
       if (u.pathname === "/earn/status") { if (o.late) await new Promise((z) => setTimeout(z, 500)); return send(200, o.st || OFF); }
       return send(200, {}); });
     await p.goto("https://maplefm.gg/contribute.html" + (o.q || ""), { waitUntil: "load" }); await p.waitForTimeout(o.late ? 1000 : 400); return p;
@@ -36,6 +36,15 @@ const WIN = /11\.1K|1\.11M/, ZEN = /13K|1\.3M/;
   await see("a player paid on Zenith sees Zenith's, whatever the site shows", own(), { st: PAID }, isZ);
   await see("... also when their account answers late", own(), { st: PAID, late: 1 }, isZ);
   await see("signed in with no pay world yet, on Zenith: Zenith's", own(), { st: NEW, world: "Zenith" }, isZ);
+  // the figures come a moment late: what is under them stands where it stood, and nothing made up can be read before. With no answer
+  // the box with the rate is taken away (phone-layout.cjs)
+  for (const [n, w, rates, world] of [["phone, Windia", 390, { Windia: W, Zenith: Object.assign({}, W, { src: "windia" }) }, "Windia"], ["phone, Zenith", 390, { Windia: W, Zenith: Object.assign({}, W, { src: "windia" }) }, "Zenith"], ["computer, Zenith", 1366, { Windia: W, Zenith: Object.assign({}, W, { src: "windia" }) }, "Zenith"]]) {
+    let go; const p = await open(rates, { w, world, slow: new Promise((z) => { go = z; }) }), at = () => p.evaluate(() => [document.getElementById("setup").getBoundingClientRect().top + scrollY, document.body.innerText.includes("0,000,000")]), was = await at(); go(); await p.waitForFunction(() => document.getElementById("r100").textContent !== "\u2026", null, { timeout: 5000 }); await p.waitForTimeout(300); const is = await at();
+    ok("late figures move nothing under them: " + n, Math.abs(is[0] - was[0]) <= 4 && !was[1] && !is[1], [was, is]); await p.context().close(); }
+  // a phone's bars slide away on the first scroll and change the window's height: still nothing moves. Another width lays the page out anew
+  { let go; const p = await open({ Windia: W }, { w: 390, slow: new Promise((z) => { go = z; }) }), at = () => p.evaluate(() => [Math.round(document.getElementById("setup").getBoundingClientRect().top + scrollY), document.getElementById("ratebox").style.marginBottom]), h = p.viewportSize().height, was = await at(); go(); await p.waitForFunction(() => document.getElementById("r100").textContent !== "\u2026", null, { timeout: 5000 }); await p.waitForTimeout(300);
+    const come = await at(); await p.setViewportSize({ width: 390, height: h - 90 }); await p.waitForTimeout(300); const low = await at(); await p.setViewportSize({ width: 600, height: h - 90 }); await p.waitForTimeout(300); const wide = await at();
+    ok("a window that only gets lower moves nothing either, and another width gives the kept space back", !!come[1] && Math.abs(come[0] - was[0]) <= 4 && low[0] === come[0] && !wide[1], [was, come, low, wide]); await p.context().close(); }
   // the server's word on where a rate comes from
   await see("Zenith paid at Windia's rate says so", { Windia: W, Zenith: Object.assign({}, W, { src: "windia" }) }, { world: "Zenith" }, (t, a) => /Zenith currently uses Windia's rate\./.test(t) && WIN.test(t) && /for Zenith \(Windia's rate\)/.test(a));
   await see("no word on the source: the server's note as it is, nothing guessed", { Windia: W, Zenith: Object.assign({}, W, { note: "Same as Windia for now" }) }, { world: "Zenith" }, (t) => /Zenith: Same as Windia for now\./.test(t) && !/currently uses/.test(t));

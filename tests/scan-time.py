@@ -38,4 +38,12 @@ for world, name in (("", "summary-public.json"), ("zenith", "summary-zenith-publ
     try: B = json.load(open(live + "/snap.json"))["D"]
     except Exception as e: B = {"error": str(e)}
     ok((W or "Windia") + ": the board file says the same time, and carries nothing left over from the build", abs((B.get("scanAt") or 0) / 1000 - (now - 2400)) < 2 and "_scanT" not in B, [B.get("scanAt"), sorted(B)[:60], B.get("error")])
+    # the small file with only this time (the sign in the header of the other pages reads it). A fault while writing it, here a folder
+    # in its place, must not stop the job: the finished board is sent to the server after it
+    f = os.path.join(live, "scan-%s.json" % (world or "windia")); k = json.load(open(f)) if os.path.isfile(f) else {}
+    ok((W or "Windia") + ": the small file has the same time, and besides it only when it was built", sorted(k) == ["at", "scan"] and abs(k["scan"] / 1000 - (now - 2400)) < 2, k)
+    if os.path.isfile(f): os.remove(f)
+    os.mkdir(f)
+    r = subprocess.run([sys.executable, root + "/tools/snapshot.py", root, live, live + "/summary.json"], capture_output=True, text=True, timeout=900, env=env)
+    ok((W or "Windia") + ": when that small file can't be written the job says so and still finishes", r.returncode == 0 and "scan time IsADirectoryError" in r.stdout, [r.returncode, r.stdout[-200:], r.stderr[-300:]])
 print("%d failed" % bad if bad else "all passed"); sys.exit(1 if bad else 0)

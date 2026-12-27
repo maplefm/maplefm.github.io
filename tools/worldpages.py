@@ -80,7 +80,11 @@ table.rows tr{position:relative}
 table.rows.one td:first-child{white-space:nowrap}
 table.exits .where{display:none}
 table.rows .spn{white-space:nowrap;font-weight:600;color:var(--muted,#6b6280);margin-left:3px}
-@media (max-width:560px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
+/* also where two cards share a screen this wide: the table was wider than its card and pushed the Directions buttons off the side */
+@media (max-width:560px),(min-width:761px) and (max-width:920px),(min-width:761px) and (max-width:1000px) and (max-height:640px){table.exits th:nth-child(3),table.exits td:nth-child(3){display:none}table.exits .where{display:block;font-weight:400;color:var(--muted,#6b6280);margin-top:1px}}
+@media (min-width:761px) and (max-width:920px),(min-width:761px) and (max-width:1000px) and (max-height:640px){.lay-map table.rows td,.lay-map table.rows th{padding-left:5px;padding-right:5px}.lay-map table.rows th{white-space:normal}.lay-map table.rows a.lv{font-size:0;width:8px;height:8px;padding:6px;margin:-6px -6px -6px -3px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
+/* small phones held sideways, with the menu at the side: a little smaller, or the prices don't fit */
+@media (min-width:761px) and (max-width:811px) and (max-height:640px){.lay-map section.blk{padding-left:12px;padding-right:12px}.lay-map table.rows{font-size:.88rem}.lay-map table.rows td,.lay-map table.rows th{padding-left:3px;padding-right:3px}}
 .qtag{font-size:.7rem;font-weight:700;color:var(--muted,#6b6280);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 6px;margin-left:4px;vertical-align:1px}
 @media (max-width:560px){main table.rows td,main table.rows th{padding-left:5px;padding-right:5px}table.rows a.lv{font-size:0;width:8px;height:8px;padding:6px;margin:-6px -6px -6px -3px;border:0;border-radius:50%;background:var(--up,#1f9d55);background-clip:content-box;display:inline-block;vertical-align:middle;box-sizing:content-box}}
 table.rows td:first-child a:not(.lv){color:var(--ink,#22183d);text-decoration:none;font-weight:700;background:none;border:0;padding:0}
@@ -255,17 +259,18 @@ def page(title, desc, path, crumbs, body, og=None, robots=None, related=""):
     detail = path.count("/") == 3
     one = 'data-fmi=' in body and 'data-fmworld=' not in body   # shows the visitor's world, unless the page keeps to one
     nav = f'<a class="backchip" href="{up[1]}"><span class="bk">Back to </span>{E(up[0])}</a>' if up and detail else ''
+    back = '<nav class="backrow" aria-label="Back">' + nav + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''   # beside the search, on a line of its own on phones
     body = body.replace('.gif" alt="', '.gif" onerror="this.remove()" alt="')   # a monster with no picture on file: no broken frame
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{E(title)}</title><meta name="description" content="{E(desc)}">{f'<meta name="robots" content="{robots}">' if robots else ""}<link rel="canonical" href="{canon}">
 <meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{og or SITE + "/og.png"}"><meta property="og:type" content="article"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=12"><link rel="stylesheet" href="/assets/nav.css?v=14"><link rel="stylesheet" href="/assets/pages.css?v=3">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/item/item.css?v=14"><link rel="stylesheet" href="/item/world.css?v=13"><link rel="stylesheet" href="/assets/nav.css?v=15"><link rel="stylesheet" href="/assets/pages.css?v=3">
 <script type="application/ld+json">{json.dumps(ld)}</script>{f'<meta name="thumbnail" content="{og}">' if og else ''}</head><body><main{' class="zoomfit"' if path.startswith(("/map/", "/monster/")) else ''}>
-{OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps")}
+{OTHER_WORLD if one else ''}{WORLD_NOW if 'class="fz"' in body else ''}{NAV(sub_row=not detail, active="qlevels" if path.startswith("/quests/") else "quests" if path.startswith("/quest") else "crafting" if path.startswith("/crafting") else "guides" if path.startswith("/training") else "monsters" if path.startswith(("/monster", "/monsters")) else "maps", left=back)}
 
-{f'<nav class="backrow" aria-label="Back">{nav}' + (f'<div class="relrow scroll">{related}</div>' if related else '') + '</nav>' if nav else ''}<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
+<div class="card{' wide' if 'class="lay ' in body else ''}">{itempages.BRAND}{body}</div>{'<script>fmBlocks()</script>' if 'class="fz"' in body else ''}
 <p class="foot">MapleStory Classic World facts from the game files and the <a href="https://mapleclassic.wiki/" rel="noopener">MapleStory Classic Wiki</a> (CC BY-NC-SA 4.0).{WIKI_NOTE}</p>
-</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=1" defer></script>{f'<script src="/assets/fmprice.js?v=4" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=2" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
+</main>{FOOT()}<script src="/assets/hit.js" defer></script><script src="/assets/trail.js?v=4" defer></script><script src="/assets/fitline.js?v=2" defer></script>{f'<script src="/assets/fmprice.js?v=4" defer{chr(32) + "onerror=" + chr(34) + OTHER_WORLD_ERR + chr(34) if one else ""}></script>' if 'data-fmi=' in body else ''}{'<script src="/assets/pagetabs.js?v=1" defer></script>' if 'data-tabs' in body else ''}{'<script src="/assets/mapnav.js?v=3" defer></script>' if path.startswith("/map/") else ''}</body></html>"""
 
 
 def write(out, path, text):
@@ -847,7 +852,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         if rw and not rw.startswith("<h2>"): rw = "<h2>What's next</h2>" + rw
         b = sec(hd, "head band", "") + lay("quest", [sec(stt, "", "Start"), sec(hu, "", "Hunt"), sec(br_, "", "Bring"), sec(rw, "", "Rewards")], tabs=True) + nb
         b += f'<p class="note">Updated {max(built, q.get("upd") or "")}.</p>' + BOARD_CTA
-        crumbs = [("All quests", "/quests/"), (q["n"], f"/quest/{s}/")]
+        crumbs = [("All Quests", "/quests/"), (q["n"], f"/quest/{s}/")]
         # a quest that is only talking (nothing to bring, hunt or win) stays out of search unless people found it there
         thin = not (q.get("need") or q.get("kill") or q.get("get") or q.get("get2")) and s not in QKEEP
         write(out, f"quest/{s}", page(itempages.fit_title(qtitle(q), "MapleStory Classic quest guide", "Club FM"), desc, f"/quest/{s}/", crumbs, b, robots="noindex,follow" if thin else None, related=related_quests(q)))
@@ -928,7 +933,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         hd += "<p><b>By class:</b> " + " · ".join(f'<a href="/training/{c.lower()}/">{c}</a>' for c in CLASSES) + "</p>"
         # wide: the players' picks on the left (two across on big screens), each job's best maps on the right
         b = sec(hd, "head band1", "") + lay("train", [sec(b, "picks", "Players recommend"), sec(rk, "", "Best by job")], tabs=True)
-        crumbs = [("Training guides", "/training/"), (f"Level {lo} to {hi}", f"/training/{s}/")]
+        crumbs = [("Training Guides", "/training/"), (f"Level {lo} to {hi}", f"/training/{s}/")]
         desc = f"Where to train at level {lo} to {hi} in MapleStory Classic: " + ", ".join(list(picks)[:3]) + f" and the best training spots for every job at level {L}, with EXP an hour, monsters and potion costs."
         write(out, f"training/{s}", page(itempages.fit_title(f"MapleStory Classic training spots, level {lo} to {hi}", "Club FM"), desc, f"/training/{s}/", crumbs, b)); paths.append(f"/training/{s}/")
         tr_links.append((lo, hi, s, list(picks)[:3]))
@@ -942,7 +947,7 @@ def build(world, guide, summary, notes, out, zenith=None):
                       + f'<p class="note"><a href="/training/level-{lo}-{hi}/">All of level {lo} to {hi}</a></p>')
         # each level bracket a card, as many across as fit
         b = sec(b, "head band1", "") + f'<div class="lay lay-brk">{bs}</div>'
-        crumbs = [("Training guides", "/training/"), (cls, f"/training/{cls.lower()}/")]
+        crumbs = [("Training Guides", "/training/"), (cls, f"/training/{cls.lower()}/")]
         write(out, f"training/{cls.lower()}", page(itempages.fit_title(f"{cls} training guide, every level", "MapleStory Classic", "Club FM"),
                                                     f"Where a {cls} should train in MapleStory Classic from level 1 to 100, by 2nd job: the best maps at each level with EXP an hour.", f"/training/{cls.lower()}/", crumbs, b))
         paths.append(f"/training/{cls.lower()}/")

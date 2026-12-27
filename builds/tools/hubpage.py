@@ -63,7 +63,7 @@ def build():
     desc = "MapleStory Classic build guides: AP and SP for every level from 1 to 70, weapons and where to get them, and where to train."
     assert len(title) < 60 and len(desc) < 155
     text = W.page(title, desc, "/builds/", [("Build guides", "/builds/")], body)
-    text = text.replace('<a href="/training/">Training guides</a><a href="/maps/" aria-current="page">Maps</a>', '<a href="/training/" aria-current="page">Training guides</a><a href="/maps/">Maps</a>')
+    text = text.replace('<a href="/training/">Training Guides</a><a href="/maps/" aria-current="page">Maps</a>', '<a href="/training/" aria-current="page">Training Guides</a><a href="/maps/">Maps</a>')
     text = text.replace('<div class="card">', '<div class="card wide">', 1)   # use the full width on desktop
     W.write(ROOT, "/builds/", text)
 

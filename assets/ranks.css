@@ -1,0 +1,52 @@
+/* Scanner Ranks (/ranks/). Colours are the page's own set (between the look marks in ranks/index.html); the header is nav.css */
+*,*::before,*::after{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:.9375rem/1.4 var(--body)}
+main{--w:1120px;max-width:calc(var(--w) + 40px);margin:0 auto;padding:14px 20px 56px}
+h1,h2{font-family:var(--display);margin:0;letter-spacing:-.01em}h1{font-size:1.875rem;line-height:1.15}h2{font-size:1.125rem;line-height:1.3}
+p{margin:0}.m{color:var(--muted)}ol{list-style:none;margin:0;padding:0}
+button{font:inherit;color:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cd{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px}.hd>div:first-child{min-width:0}.hd p{margin-top:4px;min-height:21px}.wait #when{visibility:hidden}/* holds the room its words will need */
+.sg{display:inline-flex;flex:none;gap:2px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:3px}
+.sg button{border:0;background:none;min-height:44px;padding:0 16px;border-radius:9px;font-weight:600;color:var(--muted);cursor:pointer}.sg button[aria-pressed=true]{background:var(--fill);color:var(--on-fill)}.sg span{display:inline-block;min-width:3ch;text-align:left;font-weight:500;margin-left:6px;font-variant-numeric:tabular-nums}
+.bt,.go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);font-weight:600;color:var(--ink);cursor:pointer;text-decoration:none}.go{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
+.pc{position:relative;width:44px;height:44px;border-radius:10px;background:var(--soft);display:grid;place-items:center;overflow:hidden;flex:none}
+.pc svg{width:36px;height:36px}.pc .h{fill:var(--accent);opacity:.62}.pc .f{fill:#fbe3cf}.pc .b{fill:var(--accent-ink);opacity:.75}.pc img{position:absolute;width:96px;height:96px;left:50%;top:50%;margin:-50px 0 0 -48px;image-rendering:pixelated;max-width:none}
+.tg{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:.875rem;white-space:nowrap}.tg i{width:10px;height:10px;border-radius:3px;transform:rotate(45deg);flex:none}
+.up{color:var(--up);font-weight:600}.hrt{color:#d6336c;font-size:.875rem;line-height:1}
+/* your place */
+#you:focus{outline:3px solid var(--accent);outline-offset:2px}
+.yo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;min-height:102px;padding:14px 18px;margin-bottom:16px;border-color:var(--accent)}.yo.so{grid-template-columns:minmax(0,1fr) auto}
+.yo .pc{width:60px;height:60px}.yo .pc svg{width:48px;height:48px}.yo .pc img{margin-top:-52px}.yo h2{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}.nm{overflow-wrap:anywhere}
+.me-t{font:600 .75rem/1 var(--body);background:var(--fill);color:var(--on-fill);border-radius:99px;padding:5px 9px;letter-spacing:0}
+.no{text-align:right}.no b{font:700 1.5rem/1.1 var(--display);display:block}.yo p b{color:var(--ink)}
+.steps{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:10px 0 8px}.steps i{height:10px;border-radius:4px;background:var(--soft)}.steps .f{background:var(--fill)}.steps .t{box-shadow:inset 0 0 0 2px var(--gold)}.steps .t:not(.f){background:var(--gold-soft)}
+/* the list and the ranks */
+.two{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:16px;align-items:start}
+.two>.cd{overflow:hidden}
+.fd{padding:14px 16px;border-bottom:1px solid var(--line)}.bx{display:flex;align-items:center;border:1px solid var(--field);border-radius:12px}.fd label{display:flex;flex:1;min-width:0;align-items:center;gap:10px;min-height:44px;padding-left:14px;color:var(--muted)}#clear{border:0;background:none;min-height:44px;padding:0 14px;border-radius:12px;font-weight:600;color:var(--accent-ink);cursor:pointer}.bx:has(input:focus-visible){outline:3px solid var(--accent);outline-offset:1px}.fd svg{width:18px;height:18px;flex:none}
+.fd input{all:unset;flex:1;min-width:0;min-height:44px;font:1rem var(--body);color:var(--ink)}.fd input::-webkit-search-cancel-button{display:none}
+#k-players span{min-width:2ch}#list li+li,.ld li{border-top:1px solid var(--line)}
+.r{display:grid;grid-template-columns:32px 44px minmax(0,1fr);gap:14px;align-items:center;width:100%;min-height:62px;padding:6px 18px;border:0;background:none;text-align:left;cursor:pointer}
+.r .po{text-align:center;color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}.r .po img{display:block;margin:auto;image-rendering:pixelated}
+.l1{display:flex;gap:6px;align-items:center}.l1 b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.r .tg{color:var(--muted);font-size:.8438rem;font-weight:500}
+.tot{text-align:right;font-variant-numeric:tabular-nums}.tot b{font-weight:700;font-size:1.0625rem;display:block}.tot small{font-size:.8125rem}.top .tot b{font-size:1.25rem}.top .l1 b{font-size:1.0625rem}
+.r.me,.k.me{background:var(--soft)}.me .pc{background:var(--panel)}
+.det{padding:4px 18px 16px 122px;display:grid;gap:4px;justify-items:start}.bs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ft{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line)}
+.ld h2{padding:16px 18px 10px}.k{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:52px;padding:5px 18px;border:0;background:none;text-align:left}button.k{cursor:pointer}
+.k small{display:block;color:var(--muted);font-size:.8125rem;padding-left:16px}.k em{display:block;font-style:normal;font-weight:600;font-size:.8125rem;color:var(--accent-ink);padding-left:16px}.k.gd{background:var(--gold-soft)}.gd em{color:var(--gold-hi)}.gd small{color:var(--ink)}
+.fs{display:flex;align-items:center;gap:4px}.fs .pc{width:36px;height:36px}.fs .pc svg{width:30px;height:30px}.ct{min-width:26px;text-align:right;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.pn{display:none}.yo p .pn{color:var(--accent-ink)}/* a long name or large letters: the numbers go under the name */.mid{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 10px;min-width:0}.who{flex:1 1 auto;min-width:0;max-width:100%}@media (max-width:560px){.hd p{min-height:42px}.yo.yo{min-height:128px}}@media (max-width:360px){.yo.yo{min-height:148px}.r{grid-template-columns:22px 40px minmax(0,1fr);gap:8px}.tot small{font-size:.75rem}.r .pc{width:40px;height:40px}.wk{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.names{padding:2px 18px 12px 34px;font-size:.875rem;overflow-wrap:anywhere}
+@media (hover:hover){.r:hover,button.k:hover{background:var(--soft)}button.k.gd:hover{background:var(--gold-soft);text-decoration:underline}.bt:hover{background:var(--soft)}.go:hover{background:var(--fill-hover)}}
+.r:focus-visible,.k:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+/* before the ranks are in: the space they will take. Not in: one line and a button */
+.late-n{display:none;padding:18px}.late .late-n{display:grid;gap:10px;justify-items:start}.wait #list{min-height:744px}.late #list{min-height:0}.wait .ld ol{min-height:650px}.late .ld{display:none}
+/* beside the title only where the longest line fits, so that nothing moves when it comes in */
+@media (max-width:940px){.hd{display:block}.hd .sg{display:flex;margin-top:12px}.sg button{flex:1 1 0;min-width:0;padding:0 6px;overflow-wrap:anywhere}}
+@media (max-width:1000px){.two{grid-template-columns:minmax(0,1fr)}.wait #list{min-height:620px}}
+@media (max-width:700px){main{padding:4px 12px 40px}h1{font-size:1.625rem}.hd{margin-bottom:14px}
+  .yo{grid-template-columns:auto minmax(0,1fr);padding:12px 14px;gap:12px;min-height:104px}.yo .no{display:none}.pn{display:inline}.yo.so{grid-template-columns:minmax(0,1fr)}.steps{gap:3px}
+  .fd{padding:12px}.r{grid-template-columns:28px 44px minmax(0,1fr);gap:10px;padding:6px 12px}.det{padding:4px 12px 14px 104px}.k,.ld h2{padding-left:16px;padding-right:16px}}

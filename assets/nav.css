@@ -178,7 +178,7 @@ html.ss-open{overflow:hidden}
 @media (max-width:820px){.top .ssf{order:3;flex:1 1 100%;max-width:none;margin:2px 0 0}}
 /* laptops and up: the header never wraps; the search box gives way down to 110 px instead. Nov 29 2026: with a wider
    fallback font (before Outfit loads, or a PC without it) the 1536 wide header wrapped, then snapped to one line: CLS 0.34 */
-@media (min-width:1200px){.top{flex-wrap:nowrap}.top .ssf{min-width:110px}.top .brand{flex-wrap:nowrap;min-width:0}.top .brand p{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media (min-width:1200px){.top{flex-wrap:nowrap}.top .ssf{min-width:110px}.top .brand{flex-wrap:nowrap;min-width:0}.top .brand p{min-width:0;overflow:hidden;text-overflow:ellipsis}}
 .sitenav .sn-site.ssf{order:4;flex:0 1 300px;margin-left:auto;padding:0 4px 0 12px;height:42px;border:1.5px solid var(--line,#e3dcf1);background:var(--card,var(--panel,#fff));color:var(--ink,#22183d);font:inherit;border-radius:12px}
 .sitenav .sn-site.ssf:hover{background:var(--card,var(--panel,#fff))}
 :root[data-theme="dark"] .sitenav .sn-site.ssf{background:var(--card,#1d1430);border-color:var(--line,#3a3156);color:var(--ink,#eee)}
@@ -284,3 +284,90 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
 .fmclr{position:absolute;right:3px;top:0;bottom:0;padding:0 13px;border:0;border-radius:10px;background:none;color:var(--accent-ink,var(--accent,#4c22a6));font:600 .9375rem Inter,system-ui,sans-serif;cursor:pointer}
 .fmclr:hover{text-decoration:underline}.fmclr:focus-visible{outline:3px solid var(--accent,#6d3fd1);outline-offset:-5px}
 input:placeholder-shown+.fmclr{display:none}
+
+/* ---------- One header for the whole site: on every page but the price board, which has the same one in its own page
+   (assets/front.css). The same sizes and places as there, in its own colors, whatever the page under it looks like.
+   Pages built before it keep the rows above until their next build. */
+@font-face{font-family:"Club FM head";src:url(/assets/fonts/inter-1.woff2) format("woff2");font-weight:400 800;font-display:optional}/* the header's letters on every page. optional: never a jump, a slow first visit keeps the device's own */
+:is(.sn-one,.hd-2){--h-bg:#f6f3fc;--h-ink:#1d1430;--h-mut:#6a6184;--h-line:#d7cbec;--h-line2:#e8e1f4;--h-card:#fff;--h-soft:#f1eafe;--h-acc:#4c22a6;--h-fill:#6d3fd1;--h-late:#b86e00;--h-live:#17a05d;--h-w:min(100vw - 40px,var(--h-max,1400px))}
+:root[data-theme="dark"] :is(.sn-one,.hd-2){--h-bg:#0d0916;--h-ink:#ece8f7;--h-mut:#a49bc0;--h-line:#3a2f58;--h-line2:#2a2242;--h-card:#161025;--h-soft:#251a40;--h-acc:#cbb4ff;--h-fill:#7447d6;--h-late:#f0b440;--h-live:#35c983}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.sn-one,.hd-2){--h-bg:#0d0916;--h-ink:#ece8f7;--h-mut:#a49bc0;--h-line:#3a2f58;--h-line2:#2a2242;--h-card:#161025;--h-soft:#251a40;--h-acc:#cbb4ff;--h-fill:#7447d6;--h-late:#f0b440;--h-live:#35c983}}
+.sitenav.sn-one.sn-pin{flex-wrap:nowrap;gap:20px;height:62px;box-sizing:border-box;padding:0;margin:0 calc((100% - var(--h-w))/2) 8px;width:var(--h-w);max-width:none;clip-path:none;box-shadow:none;background:var(--h-bg);
+  border-image:conic-gradient(var(--h-bg) 0 0) fill 0/0/0 100vmax;color:var(--h-ink);font:500 14.5px/1.4 "Club FM head",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:normal;text-align:left}/* the color reaches both edges without making the page wider */
+.sn-one .sn-brand{gap:9px;flex:none;height:40px;color:var(--h-ink);font:800 21px/1.1 Outfit,"Segoe UI",system-ui,sans-serif;letter-spacing:-.63px}
+.sn-one .sn-brand i{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px;background:linear-gradient(135deg,#8b5cf6,#3b1a7a)}.sn-one .sn-brand i img{width:84%;height:auto;image-rendering:pixelated}
+.hd-word{width:80.5px;height:24px;flex:none}.hd-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sn-one .sn-brand small{margin-left:3px;color:var(--h-mut);font:500 12.5px/40px "Club FM head",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:normal}
+.sitenav.sn-one .sn-links{--hsbg:var(--h-bg);order:0;flex:0 1 auto;margin:0;padding:0;gap:2px;height:40px;border:0;border-radius:0;background:none;box-shadow:none}
+.sitenav.sn-one .sn-links a{height:40px;box-sizing:border-box;padding:0 12px;border-radius:10px;color:var(--h-mut);font:600 15px/1 "Club FM head",Inter,"Segoe UI",system-ui,sans-serif}.sitenav.sn-one .sn-links a:hover{color:var(--h-ink);background:var(--h-soft)}
+.sitenav.sn-one .sn-links a[aria-current="page"],:root[data-theme="dark"] .sitenav.sn-one .sn-links a[aria-current="page"]{background:var(--h-soft);color:var(--h-acc)}.sitenav.sn-one .sn-links svg{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sitenav.sn-one .sn-links a[aria-current="page"]{color:var(--h-acc)}}
+.sitenav.sn-one .sn-links .sn-rest{margin-left:17px}.sitenav.sn-one .sn-links .sn-rest::before{top:8px;bottom:8px;border-color:var(--h-line)}
+.hd-r{display:flex;align-items:center;gap:10px;margin-left:auto;flex:none}.hd-r button{font-family:inherit;cursor:pointer}
+.hd-lw{position:relative;display:inline-flex}.hd-live{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:92px;height:40px;padding:0 10px;box-sizing:border-box;border:0;border-radius:12px;background:none;color:var(--h-ink);font:600 14px "Club FM head",Inter,"Segoe UI",system-ui,sans-serif}
+.hd-live:hover{background:var(--h-soft)}.hd-live i{position:relative;width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:3px solid var(--h-late);flex:none}
+.hd-live[data-s="wait"] i{border-color:var(--h-mut)}.hd-live[data-s="live"] i{border:0;background:var(--h-live)}
+.hd-live[data-s="live"] i::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--h-live);animation:hdlive 1.8s ease-out infinite}@keyframes hdlive{from{transform:scale(1);opacity:.55}to{transform:scale(2.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.hd-live[data-s="live"] i::after{animation:none;opacity:0}}
+.hd-tip{position:absolute;z-index:5;top:calc(100% + 8px);right:0;width:max-content;max-width:250px;padding:9px 12px;border:1px solid var(--h-line);border-radius:12px;background:var(--h-card);color:var(--h-ink);font:500 13px/1.45 "Club FM head",Inter,system-ui,sans-serif;text-align:left;box-shadow:0 10px 30px rgba(20,10,50,.22)}.hd-tip[hidden]{display:none}
+.hd-w{display:flex;gap:3px;height:40px;box-sizing:border-box;padding:3px;border:1px solid var(--h-line);border-radius:12px;background:var(--h-card)}
+.hd-w button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px 0 7px;border:0;border-radius:9px;background:none;color:var(--h-ink);font:600 14px "Club FM head",Inter,"Segoe UI",system-ui,sans-serif}.hd-w button:hover{background:var(--h-soft)}
+.hd-w button[aria-pressed="true"]{background:var(--h-fill);color:#fff;box-shadow:0 1px 4px rgba(60,20,140,.3)}.hd-w img{width:24px;height:24px;flex:none;object-fit:contain}
+.hd-me,.hd-adm{display:inline-flex;align-items:center;gap:7px;height:40px;box-sizing:border-box;padding:0 14px;border:1px solid var(--h-line);border-radius:12px;color:var(--h-ink);font:600 14px "Club FM head",Inter,"Segoe UI",system-ui,sans-serif;text-decoration:none;white-space:nowrap}.hd-me:hover,.hd-adm:hover{background:var(--h-soft)}
+.hd-me>span{max-width:150px;overflow:hidden;text-overflow:ellipsis}.hd-me img{width:22px;height:22px;border-radius:50%}.hd-me em{margin-left:1px;padding:3px 6px;border-radius:6px;background:var(--h-soft);color:var(--h-acc);font:700 9.6px/1 "Club FM head",Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.hd-adm{height:30px;padding:0 12px;border-radius:999px;border-color:var(--h-fill);color:var(--h-acc);font-weight:700;font-size:13px}
+.hd-m{display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--h-line2);border-radius:12px;background:var(--h-card);color:var(--h-ink)}.hd-m svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.sn-one :is(a,button):focus-visible{outline:3px solid var(--h-fill);outline-offset:2px}
+/* at the very top on every page, whatever room the page leaves above its first line */
+body:has(.sn-one),body>:has(>.sn-one){margin-top:0!important;padding-top:0!important}
+@media (min-width:1760px){body:has(.sn-one){--h-max:1680px}}/* the board's own steps */
+@media (min-width:1280px){.sitenav.sn-one .sn-brand{flex-wrap:nowrap;flex:0 99999 auto;min-width:137px;overflow:hidden}.sn-one .sn-brand>*{margin:0;line-height:40px}.sn-one .sn-brand small{white-space:normal;flex:0 1 auto;min-width:0;overflow:hidden;margin:0 0 0 3px;height:40px}.sn-one .sn-brand small::before{content:"";display:inline-block}.sn-one .sn-brand i{margin:4px 0}.sn-one .sn-brand .hd-word{margin:8px 0}}/* the line beside the logo goes first when it gets tight */
+/* the row under it: the section's own places on the left, the search always at its right end */
+.hd-2{--h-w:min(100vw - 40px,var(--h-max,1400px));display:flex;align-items:flex-end;justify-content:flex-end;gap:16px;width:var(--h-w);max-width:none;box-sizing:border-box;margin:0 calc((100% - var(--h-w))/2) 12px}/* as wide as the header, so that the search never moves from page to page */.hd-2:has(.playbar){border-bottom:1.5px solid var(--line,#e6ddf6)}.hd-2 .playbar{flex:1 1 auto;min-width:0;margin:0;border:0}
+.hd-2 .sn-search{flex:0 1 360px;min-width:150px;margin:0 0 6px}.hd-2 .sn-search label{display:flex;align-items:center;gap:8px;height:40px;box-sizing:border-box;padding:0 12px;border:1.5px solid var(--h-line);border-radius:12px;background:var(--h-card);color:var(--h-mut)}
+.hd-2 .sn-search label:focus-within{border-color:var(--h-fill)}.hd-2 .sn-search svg{width:16px;height:16px;flex:none}.hd-2 .sn-search input{all:unset;flex:1;min-width:0;font:500 14px "Club FM head",Inter,system-ui,sans-serif;color:var(--h-ink)}.hd-2 .sn-search input::placeholder{color:var(--h-mut);opacity:1}
+.hd-2 .sn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* no places of its own: the trail or the back link stands there */
+.hd-2 :is(.crumbs,.backrow){flex:1 1 0;min-width:0;max-width:none!important;margin:0 0 6px!important;padding:0!important;min-height:40px;flex-wrap:nowrap}.hd-2 .playbar~.crumbs{display:none}
+.sitenav.sn-one .hd-s1{display:none}
+/* pages on a deep purple ground (Earn, the browser scanner): the row keeps the header's own ground, so its words can be read */
+body.deep .hd-2{--dp:#f6f3fc;--muted:#6a6184;--ink:#1d1430;--accent:#4c22a6;--line:#e8e1f4;--line2:#d7cbec;--card:#fff;margin-top:-8px;padding-top:8px;background:var(--dp);box-shadow:0 0 0 100vmax var(--dp);clip-path:inset(0 -100vmax)}
+:root[data-theme="dark"] body.deep .hd-2{--dp:#0d0916;--muted:#a49bc0;--ink:#ece8f7;--accent:#cbb4ff;--line:#2a2242;--line2:#3a2f58;--card:#161025}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.deep .hd-2{--dp:#0d0916;--muted:#a49bc0;--ink:#ece8f7;--accent:#cbb4ff;--line:#2a2242;--line2:#3a2f58;--card:#161025}}
+/* computers: while someone scrolls down the row waits under the header, scrolling up brings it back (assets/head.js) */
+@media (min-width:1101px),(min-width:1000px) and (min-height:641px){.hd-2.hd-f{position:sticky;top:62px;z-index:69;transition:transform .2s ease}.hd-2[data-s="down"]{transform:translateY(-130%)}
+  .hd-2:is([data-s="up"],[data-s="down"]){padding-top:4px;margin-top:-4px;background:var(--h-bg);box-shadow:0 0 0 100vmax var(--h-bg);clip-path:inset(0 -100vmax)}.hd-ph{display:none}}
+@media (max-width:999px),(orientation:landscape) and (max-height:640px) and (max-width:1100px){.hd-pc{display:none}}
+@media (prefers-reduced-motion:reduce){.hd-2.hd-f{transition:none}}
+html:is(.mini,.pdfdoc,.cardonly) .hd-2,body.follow .hd-2{display:none!important}@media print{.hd-2{display:none!important}}
+@media (max-width:1399px){.sitenav.sn-one .sn-links a{padding:0 7px;font-size:14px}.hd-r{gap:8px}.sitenav.sn-one.sn-pin{gap:12px}.hd-w button{padding:0 9px 0 6px}.hd-long{display:none}}
+@media (max-width:1279px){.sn-one .sn-brand small{display:none}.hd-w button[aria-pressed="false"] span{display:none}.hd-w button[aria-pressed="false"]{padding:0 5px}.hd-me>span{max-width:74px}
+  .hd-live{min-width:0;padding:0;gap:5px;font-size:13px}.hd-live[data-s="live"]{width:14px}.hd-live[data-s="live"] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media (max-width:1139px){.sitenav.sn-one .sn-links a{padding:0 5px}.hd-r{gap:6px}.hd-me em{display:none}.hd-me>span{max-width:56px}.hd-live{font-size:12.5px;gap:4px}}
+@media (max-width:1069px){.sitenav.sn-one.sn-pin{gap:6px}.sitenav.sn-one .sn-links a{padding:0 3px}.hd-me{padding:0 8px}.hd-me>span{max-width:56px}.hd-live i{width:8px;height:8px;border-width:2.5px}}
+/* the menu button on a computer: what the header itself doesn't have */
+@media (min-width:1000px){.nbm.hdm{display:grid;position:fixed;z-index:90;top:60px;right:max(20px,(100vw - var(--h-max,1400px))/2);width:280px;max-height:calc(100vh - 80px);overflow:auto;box-sizing:border-box;gap:2px;padding:8px;border:1px solid var(--line2,var(--line,#d7cbec));border-radius:14px;background:var(--card,var(--panel,#fff));box-shadow:0 14px 44px rgba(20,10,50,.28)}
+  .nbm.hdm p{margin:4px 10px 8px;font:600 13px/1.4 "Club FM head",Inter,system-ui,sans-serif;color:var(--muted,#6a6184)}.nbm.hdm a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:10px;color:var(--ink,#22183d);font:600 14px "Club FM head",Inter,system-ui,sans-serif;text-decoration:none}.nbm.hdm a:hover{background:var(--soft,rgba(109,63,209,.09))}
+  .nbm.hdm svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.8}.nbm.hdm a:focus-visible{outline:3px solid var(--accent,#6d3fd1);outline-offset:-3px}}
+/* phones: one row, as on the board's own pages: the logo, the search, the sign and the worlds. The rest is under More */
+@media (max-width:999px),(orientation:landscape) and (max-height:640px) and (max-width:1100px){
+  .sn-one{--h-w:calc(100vw - var(--nbw,0px) - 24px)}.sitenav.sn-one.sn-pin{height:56px;gap:8px;margin-bottom:6px;transition:top .2s ease}.sitenav.sn-one.sn-pin.sn-hide{transform:none;top:-70px}
+  .sn-one .sn-brand{font-size:0;gap:0}.hd-word,.sn-one .sn-brand small,.hd-me,.hd-adm,.hd-m,.hd-2 .hd-s2,.hd-2 .hd-wide,.hd-2:not(:has(.playbar:not(.hd-wide),.crumbs,.backrow)){display:none!important}.sn-one .sn-brand i{width:34px;height:34px}
+  /* the logo is a picture here, as on the board's own pages: Prices, always in the bar, goes to the same place */
+  html:has(.nb) .sn-one .sn-brand{visibility:hidden;pointer-events:none}html:has(.nb) .sn-one .sn-brand i{visibility:visible}
+  .sitenav.sn-one .hd-s1{display:block;order:0;flex:1 1 0;min-width:44px;max-width:none}.sn-one .sn-search label{height:44px;box-sizing:border-box;border-radius:12px;border-color:var(--h-line);background:var(--h-card);color:var(--h-mut);padding:0 8px 0 12px}.sn-one .sn-search input{font:500 16px "Club FM head",Inter,system-ui,sans-serif;color:var(--h-ink)}.sn-one .sn-search input::placeholder{color:var(--h-mut);opacity:1}
+  .hd-r{gap:6px;margin:0 0 0 auto}.hd-w{height:48px;padding:1px;gap:0}.hd-w button{justify-content:center;min-width:44px;height:44px;padding:0;border-radius:10px}.hd-w button[aria-pressed="true"]{padding:0 12px 0 8px}.hd-w button[aria-pressed="false"] span{display:none}
+  .hd-live{min-width:0;width:20px;height:44px;padding:0;gap:4px;font-size:12px}.hd-live i{width:8px;height:8px;border-width:2.5px}.hd-live::before{content:"";position:absolute;inset:0 -8px}
+  .hd-live[data-s="live"] span,.hd-live[data-s="wait"] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.hd-live[data-s="late"]{flex-direction:column;width:48px}
+  .sn-one:has(.hd-s1:focus-within) .hd-lw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}/* typing: the search takes the sign's place, as on the board */
+  .hd-tip{right:-60px;max-width:min(250px,calc(100vw - 40px))}.hd-2{--h-w:calc(100vw - var(--nbw,0px) - 24px);margin-bottom:10px}.hd-2 .hd-wide~.crumbs{display:flex}.hd-2:has(.hd-wide){border:0}.hd-2 :is(.crumbs,.backrow){min-height:0;margin:0!important}
+}
+@media (max-width:389px){.sn-one .sn-search label{padding:0 2px 0 8px;gap:5px}}/* "Search" whole beside "Delayed" */
+@media (max-width:379px){.hd-w button[aria-pressed="true"]{padding:0 8px}}
+@media (max-width:309px){.hd-w button[aria-pressed="true"] span{display:none}.hd-w button[aria-pressed="true"]{padding:0}}
+/* two kept page families beside the shared header: the weekly recap's table on the narrowest phones, and a guide's shop rows beside the side menu */
+@media (max-width:340px){.sn-one~.card td:first-child{overflow-wrap:anywhere}.sn-one~.card :is(th,td){padding-left:3px;padding-right:3px}}
+@media (orientation:landscape) and (max-height:640px) and (max-width:760px){body .way{grid-template-columns:auto 1fr}body .way .p{grid-column:2;text-align:left;white-space:normal}}
+/* a phone zoomed to 200% and further: the sign with its word and the worlds in one row, the search under them, as on the board. The logo gives way: Prices is in the bar below */
+@media (max-width:259px){.sitenav.sn-one.sn-pin{height:auto;flex-wrap:wrap;gap:4px 8px;padding-top:4px;padding-bottom:4px}.sitenav.sn-one.sn-pin.sn-hide{top:-140px}.sn-one .sn-brand{position:absolute;width:1px;height:1px;min-width:0;overflow:hidden;clip-path:inset(50%)}
+  .sn-one .hd-r{order:0;flex:1 1 100%;margin:0;justify-content:space-between;flex-wrap:wrap;gap:0 6px}.sn-one .hd-w{margin-left:auto}.sitenav.sn-one .hd-s1{order:1;flex:1 1 100%}.hd-live[data-s]{flex-direction:row;width:auto;font-size:12.5px;gap:6px}.hd-live[data-s] span{position:static;width:auto;height:auto;overflow:visible;clip-path:none}.hd-tip{right:auto;left:0}}
