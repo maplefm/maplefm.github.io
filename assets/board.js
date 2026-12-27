@@ -2369,7 +2369,9 @@
   // whose name is a character's is looked up (a stream's is a channel's name), in the world its scans come from
   // (ranks.json "world": none said = Windia, "both" = only when one character has that name). The letter stays otherwise.
   // NOPIC: names whose picture there is known to be wrong
-  var PHOTOS = loadLS("fm-photos2", {}), PHOTO_Q = [], PHOTO_T = null, PHOTO_WAIT = {}, NOPIC = { maya: 1 };
+  var PHOTOS = loadLS("fm-photos2", {}), PHOTO_Q = [], PHOTO_T = null, PHOTO_WAIT = {}, NOPIC = { maya: 1 }, PHOTO_DOWN = 0;
+  // PHOTO_DOWN: classicrank.com gave no answer (it says 429 when asked too often): ask nothing more for 10 minutes.
+  // Not saved, so the next visit asks again; without it every redraw of the ranks asked again and kept it at 429.
   try { localStorage.removeItem("fm-photos"); } catch (e) {}
   function photoWorld(k) {
     var w = (RANKS && RANKS.world) || {}, n = Object.keys(w).filter(function (x) { return x.toLowerCase() === k; })[0];
@@ -2389,7 +2391,7 @@
       if (!j || !Array.isArray(j.data)) throw new Error("no answer");      // asked again on the next visit, not remembered as "no picture"
       names.forEach(function (n) { var k = n.toLowerCase(); PHOTOS[k] = { u: photoPick(j.data, k), t: Date.now() }; (PHOTO_WAIT[k] || []).forEach(function (cb) { cb(PHOTOS[k].u); }); delete PHOTO_WAIT[k]; });
       saveLSRaw("fm-photos2", JSON.stringify(PHOTOS));
-    }).catch(function () { names.forEach(function (n) { delete PHOTO_WAIT[n.toLowerCase()]; }); });
+    }).catch(function () { PHOTO_DOWN = Date.now() + 6e5; PHOTO_Q.length = 0; if (PHOTO_T) { clearTimeout(PHOTO_T); PHOTO_T = null; } names.forEach(function (n) { delete PHOTO_WAIT[n.toLowerCase()]; }); });
     if (PHOTO_Q.length) PHOTO_T = setTimeout(photoFlush, 2500);
   }
   function charPhoto(name, cb) {
@@ -2397,6 +2399,7 @@
     var k = name.toLowerCase(), c = PHOTOS[k];
     if (!photoOk(k)) return;
     if (c && Date.now() - c.t < 864e5) { if (c.u) cb(c.u); return; }
+    if (Date.now() < PHOTO_DOWN) return;
     if (!PHOTO_WAIT[k]) { PHOTO_WAIT[k] = []; PHOTO_Q.push(name); }
     PHOTO_WAIT[k].push(cb);
     if (!PHOTO_T) PHOTO_T = setTimeout(photoFlush, 400);

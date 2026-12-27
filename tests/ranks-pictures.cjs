@@ -13,11 +13,13 @@ async function run(ranks, chars, names, o = {}) {
   const store = o.store || {}, asked = [], got = {};
   const box = { RANKS: ranks, scans: o.scans || [], Date, Object, String, Array, JSON, Error, Promise, encodeURIComponent,
     localStorage: { removeItem: (k) => delete store[k] }, loadLS: (k, d) => k in store ? JSON.parse(store[k]) : d, saveLSRaw: (k, v) => { store[k] = v; },
-    setTimeout: (f) => { Promise.resolve().then(f); return 1; }, console,
+    setTimeout: (f) => { Promise.resolve().then(f); return 1; }, clearTimeout: () => {}, console,
     fetch: (u) => { asked.push(decodeURIComponent(u)); return Promise.resolve(o.down ? { ok: false } : { ok: true, json: () => Promise.resolve({ data: chars }) }); } };
   vm.createContext(box); vm.runInContext(code + "\nthis.charPhoto = charPhoto;", box);
-  names.forEach((n) => box.charPhoto(n, (u) => { if (u) got[n] = u; }));
-  for (let k = 0; k < 40; k++) await Promise.resolve();
+  for (let round = 0; round < (o.rounds || 1); round++) {
+    names.forEach((n) => box.charPhoto(n, (u) => { if (u) got[n] = u; }));
+    for (let k = 0; k < 40; k++) await Promise.resolve();
+  }
   return { got, asked: asked.join(" "), store };
 }
 const c = (name, world) => ({ name, world, photo: world + "/" + name });
@@ -47,6 +49,8 @@ const c = (name, world) => ({ name, world, photo: world + "/" + name });
   ok("pictures remembered from before are not used", r.got.Brann === "windia/Brann" && !("fm-photos" in r.store), r);
   r = await run(base, [], ["Brann"], { down: true });
   ok("no answer is not remembered as no picture", !r.store["fm-photos2"] || !/brann/.test(r.store["fm-photos2"]), r.store);
+  r = await run(base, [], ["Brann", "Tove"], { down: true, rounds: 5 });
+  ok("no answer: the ranks drawn again ask nothing more", r.asked.split("api/v1").length - 1 === 1, r.asked);
   r = await run(null, [c("Brann", "windia")], ["Brann"]);
   ok("before the ranks are in, nobody is looked up", !r.asked, r.asked);
   process.exit(fails ? 1 : 0);
