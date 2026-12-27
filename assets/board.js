@@ -7298,7 +7298,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var meWait = 0, meTimer = 0, meAsked = false;
   function acctLoad(done) {
     var first = !meAsked, late = function () { if (!ME_ACCT && getLS("fm-sync-who") && !getLS("fm-signed-out")) syncState("can't reach your account"); if (typeof done === "function") { var f = done; done = null; f(); } }, slow = setTimeout(late, 10000);
-    meAsked = true; clearTimeout(meTimer); tokGone(); var outs = OUTS, told = getLS("fm-out-at");
+    meAsked = true; clearTimeout(meTimer); tokGone(); OUTS = OUTS || 0; var outs = OUTS, told = getLS("fm-out-at");   // the page asks before its script has come to OUTS
     ask("/me").then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (m) {
       meWait = 0;
       // signed out, here or in another tab, while this answer was on its way: it is asked again
@@ -9358,7 +9358,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var b = tr.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight;
     }).forEach(function (tr) { tr.classList.add("justin"); });
   }
-  var FRESH_T = 0, CLUBQ_T = 0, OUTS = 0;   // OUTS counts sign-outs
+  var FRESH_T = 0, CLUBQ_T = 0, OUTS = OUTS || 0;   // OUTS counts sign-outs
   function freshPoll() {
     if (!D || !D.snap || hasRaw() || document.hidden || Date.now() - FRESH_T < (DEALS_ON ? 12e3 : 18e3)) return;
     var asked = FRESH_T = Date.now(), w0 = WORLD, out = OUTS, club = DEALS_ON && !!ME_ACCT;
