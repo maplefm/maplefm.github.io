@@ -794,17 +794,19 @@ jobs:
             timeout -k 10 600 sudo -E env "PATH=$PATH" npx playwright install-deps chromium
           fi
       # every sort, filter, budget and status in the deals lists, and the phone
-      # layout with nothing over the listings. New, so report only
-      - name: "Report only: deals lists and phone layout do what they say (seven screen sizes)"
-        continue-on-error: true
+      # layout with nothing over the listings. A failure fails the job, and the steps below still run.
+      # How far a page moves while it loads is only printed: this machine's letters are wider than a phone's
+      - name: "Deals lists and phone layout do what they say (seven screen sizes)"
         env:
           FIXTURE: market-a
+          MOVES: report
         run: |
           node tests/deals-list.cjs phone,foldL,desk & P=$!
           node tests/phone-layout.cjs small,phone,phoneL,fold,foldL,tablet,desk; D=$?
           wait $P && exit $D
       # a redesign may not drop anything the page could do. New, so report only
       - name: "Report only: everything the front page could do before its redesign still works (phone and computer)"
+        if: ${{ !cancelled() }}
         continue-on-error: true
         env:
           FIXTURE: market-a
@@ -813,6 +815,7 @@ jobs:
           node tests/front-features.cjs desk; D=$?
           wait $P && exit $D
       - name: "Report only: an item's window (its buttons open what they say in front, Back returns, the shops can be read on any phone)"
+        if: ${{ !cancelled() }}
         continue-on-error: true
         env:
           FIXTURE: market-a
