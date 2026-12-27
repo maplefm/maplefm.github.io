@@ -14,6 +14,18 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // a shop window crop for every item of the game's list, filed the way the page looks them up
 const KEY = new Function(fs.readFileSync(path.join(ROOT, "assets/board.js"), "utf8").match(/^  function ocrKey\(s\) \{.*$/m)[0] + " return ocrKey;")(), CROPS = {};
 { const db = JSON.parse(fs.readFileSync(path.join(ROOT, "data/itemdb.json"), "utf8")); (db.items || db).forEach((r) => { const k = KEY(r[0]); if (k.length > 2) (CROPS[k.slice(0, 3)] = CROPS[k.slice(0, 3)] || {})[k] = "data:image/png;base64," + PNG.toString("base64"); }); }
+// the rule alone, with a pretend clock and pretend pictures: a browser that still holds a picture never asks for it again,
+// so on the page it can't be seen whether one that came back starts afresh
+{ const src = fs.readFileSync(path.join(ROOT, "assets/board.js"), "utf8"), from = src.indexOf("  var REFUSED = {}"), to = src.indexOf("  function loadIcon(im, name) {"); let now = 0, due = [], asked = [];
+  if (from < 0) ok("the page remembers refused pictures", false);
+  else {
+    const go = (ms) => { const end = now + ms; for (;;) { due.sort((a, b) => a[0] - b[0]); if (!due.length || due[0][0] > end) break; const d = due.shift(); now = d[0]; d[1](); } now = end; };
+    const iconTry = new Function("performance", "setTimeout", "navigator", "window", "fetch", src.slice(from, to) + " return iconTry;")({ now: () => now }, (f, ms) => due.push([now + ms, f]), { onLine: true }, { addEventListener() {} }, () => Promise.resolve());
+    const picture = (says) => { const im = { on: {}, classList: { add() {} }, addEventListener(k, f) { im.on[k] = f; }, gone: false }; Object.defineProperty(im, "src", { set(u) { asked.push(Math.round(now)); due.push([now + 5, () => says() ? im.on.load && im.on.load() : im.onerror()]); } }); iconTry(im, ["/i/1.png"], () => { im.gone = true; }); go(3000); return im; };
+    let k = 0; picture(() => k++ > 0); ok("one refusal, then an answer: asked twice", asked.length === 2, asked); go(6e5); asked = [];
+    k = 0; const im = picture(() => k++ > 0); ok("one that came back starts afresh: the next busy moment heals too", asked.length === 2 && !im.gone, [asked, im.gone]); go(6e5); asked = [];
+    picture(() => false); picture(() => false); picture(() => false); ok("refused twice: not asked again", asked.length === 2, asked); go(5 * 60e3); picture(() => true); ok("and again after five minutes", asked.length === 3, asked);
+  } }
 (async () => {
   const b = require("./fixture.cjs").attach(await ENGINE.launch());
   // say(source, address) answers 200 or a refusal; source is "own" (/i/) or "io" (maplestory.io)
