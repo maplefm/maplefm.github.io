@@ -55,7 +55,7 @@
   // the newest shop scan in the listings of the last minutes: what the board itself looks at. Asked only when the small file is old
   function fresh(w) {
     var o = had("fm-hf-" + w); if (o && Date.now() - o.at < 2 * MIN && Date.now() >= o.at) return Promise.resolve(o.t);
-    return json(API + "/data/fast" + (w === "Windia" ? "" : "?w=" + w.toLowerCase()), { cache: "no-cache" }).then(function (j) {
+    return json(API + "/data/fast" + (w === "Windia" ? "" : "?world=" + w.toLowerCase()), { cache: "no-cache" }).then(function (j) {
       var t = 0, top = (+j.at || clock()) + 2 * MIN;
       (j.docs || []).forEach(function (d) { if (d && d.src === "watcher-shop") (d.rows || []).forEach(function (r) { var x = (+r.t || 0) * 1e3; if (r.s && r.i && !r.so && r.k !== "b" && (w === "Windia" ? !r.w : r.w === w) && r.i !== "Club FM test item" && x > t && x <= top) t = x; }); });
       have("fm-hf-" + w, { at: Date.now(), t: t }); return t;
