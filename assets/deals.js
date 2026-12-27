@@ -299,7 +299,7 @@
       var L = old.filter(g[1]); if (!L.length) return; var d = E("tr", "dl-div"), c = E("th", null, g[0] + " (" + L.length + ")"); c.colSpan = COLS.length + 1; c.scope = "rowgroup"; d.appendChild(c); todo.push(d); todo = todo.concat(L); });
     var n = Math.max(PAGE, V.drawn || 0), hold = V.exp ? todo.findIndex(function (w) { return w.r && w.r.id === V.exp; }) + 1 : 0; V.todo = todo; place(V, Math.max(n, hold)); if (was && document.activeElement !== a) { var f = tb.querySelector('tr[data-id="' + was + '"]'); if (f) f.focus({ preventScroll: true }); }
     // one line: how many can be bought now, the way to the rest, and the filters that are on
-    var hid = V.rows.length - R.on.length - R.off.length, C = chips(V), inf = V.info; inf.textContent = "";
+    var hid = V.rows.length - R.on.length - R.off.length, C = chips(V), inf = V.info, held = a && inf.contains(a) ? a.getAttribute("aria-label") || "." + a.classList[0] : ""; inf.textContent = "";   // held: the button there that has the focus, which the rebuilt line gives back
     if (V.rows.length) {
       inf.appendChild(E("span", "dl-n", R.on.length + (R.on.length === 1 ? " deal" : " deals") + " available now")); if (!V.few) inf.appendChild(E("span", "dl-ord", order(S))); if (H.fee()) inf.appendChild(E("span", "dl-fw", "Est. profit " + feeWord()));   // your own fee is said here too; "before fees" already stands in every row
 
@@ -309,6 +309,7 @@
     V.oldb.hidden = V.past.hidden; V.oldb.textContent = "Show " + R.off.length + " older or sold";
     C.forEach(function (c) { var b = btn("dl-chip", c[0] + " \u2715", function () { c[1](); keep(V); redo(V); V.fb.focus({ preventScroll: true }); }); b.setAttribute("aria-label", "Remove filter: " + c[0]); inf.appendChild(b); });
     if (C.length) inf.appendChild(btn("dl-clr", "Clear all", function () { clear(V); V.fb.focus({ preventScroll: true }); }));
+    if (held && document.activeElement !== a) { var h = Array.prototype.find.call(inf.querySelectorAll("button"), function (e) { return held.charAt(0) === "." ? e.classList.contains(held.slice(1)) : e.getAttribute("aria-label") === held; }); if (h) h.focus({ preventScroll: true }); }
     inf.hidden = !V.rows.length && !C.length; V.so.hidden = !V.rows.length || V.few; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;
     var find = V.look && V.look[2], cut = C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
