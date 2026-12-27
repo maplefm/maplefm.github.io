@@ -97,6 +97,9 @@ jobs:
           for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 12 --retry-all-errors --retry-delay 10 "$L/$f.json" -o /tmp/$f.json; done
           mkdir -p /tmp/wp/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp
           test "$(ls /tmp/wp/quest | wc -l)" -gt 200 && test "$(ls /tmp/wp/map | wc -l)" -gt 200
+          # the same data gives the same pages: related monsters came in another order with every build (Dec 26 2026)
+          mkdir -p /tmp/wp-again/item && python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/wp-again > /dev/null
+          diff -rq /tmp/wp /tmp/wp-again
           # meso drops read the same on both ends (Mushmom said "1800 to 2,200" until Dec 1 2026)
           ! grep -rqE 'Drops [0-9]{4,} to' /tmp/wp/monster
           # a town board's quests start in its town (the 36 Kerning City board quests said Henesys until Dec 2026; which
@@ -111,6 +114,9 @@ jobs:
           mkdir -p /tmp/ip/item && cp item/*.css item/*.js /tmp/ip/item/
           python3 tools/itempages.py /tmp/summary-public.json /tmp/ip /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
           test "$(ls /tmp/ip/item | wc -l)" -gt 500
+      # Dec 26 2026: a long item name in the "Biggest sale" tile made /windia/ wider than a narrow phone
+      - name: World pages fit a narrow phone whatever the item is called
+        run: node tests/world-tile.cjs /tmp/ip
       # Dec 20 2026 (quest page incident): when the live data host fails, quest pages keep the built prices labelled
       # with their date (never "today's"), the quest log shows the copy saved in the browser with a dated warning, and a
       # watchdog page failure is retried and explained but stays red. Uses /tmp/wp and /tmp/*.json from the step above.
@@ -273,6 +279,8 @@ jobs:
           node tests/scan-engine-world.cjs
           node tests/scannow-world.cjs
           node tests/scan-bar-looks.cjs chromium
+      - name: The market report and its PDF say Windia, and its items open on Windia's prices
+        run: node tests/report-world.cjs chromium
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
@@ -422,9 +430,12 @@ jobs:
         run: |
           # side by side: they share nothing and use no port
           python3 tests/together.py -j 3 "node tests/world-prefetch.cjs" "ITEM_PAGES=/tmp/ip node tests/item-world-ux.cjs chromium" \
-            "node tests/worlds-switch.cjs chromium desktop" "node tests/worlds-switch.cjs chromium phone" "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium" \
+            "node tests/market-worlds-ux.cjs chromium" "node tests/market-private-ux.cjs chromium" \
             "node tests/market-listing-ux.cjs chromium" "node tests/market-stack-ux.cjs chromium" "node tests/market-list-ux.cjs chromium" "node tests/market-form-ux.cjs chromium" "node tests/market-sell-ux.cjs chromium"
           SMALL=1 node tests/item-world-ux.cjs chromium
+          # these two time each switch (one second at most), so nothing runs beside them: a busy machine once took 1.13 s
+          node tests/worlds-switch.cjs chromium desktop
+          node tests/worlds-switch.cjs chromium phone
       - name: "The Shops page and the player market compare a price only with one that is known and alike"
         run: |
           node tests/shop-copy-page.cjs chromium
@@ -566,6 +577,7 @@ jobs:
           node tests/link-landing-ux.cjs chromium phone
           node tests/world-note-ux.cjs chromium desktop
           node tests/world-note-ux.cjs chromium phone
+          node tests/first-prices.cjs chromium
           node tests/protected-links-page.cjs desktop
           node tests/protected-links-page.cjs phone
       - name: Front page shows what it opens, sure prices only
@@ -594,6 +606,8 @@ jobs:
         run: node --experimental-sqlite tests/my-items-data.mjs
       - name: Trades and price alerts keep to their own world, and older trades are left as they are
         run: node tests/positions-worlds.cjs
+      - name: What is typed into a price alert stays while the list is drawn again, and is saved whole
+        run: node tests/alert-typing.cjs
       - name: Saved things reach the account, or the page says they did not (failed saves, overlapping edits, two tabs, two people)
         env:
           FIXTURE: market-a
@@ -889,6 +903,18 @@ jobs:
           git fetch -q --depth 1 origin b84a835e3528eb9427d09ef83ca04143853d19d9
           git worktree add -q "$RUNNER_TEMP/old" b84a835e3528eb9427d09ef83ca04143853d19d9
           OLD_ROOT="$RUNNER_TEMP/old" node --experimental-sqlite tests/saved-tabs.mjs
+      # Dec 2026: the Safari of 2024 crashed on item pages once a phone was zoomed in to about 130%. Its engine is 1.48.2's, newer ones don't crash
+      - name: "Report only: a phone zoomed far in still opens item, map and monster pages (the Safari of 2024)"
+        if: matrix.engine == 'webkit'
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw18" /tmp/zp/item && cp item/*.css item/*.js /tmp/zp/item/
+          npm i --no-save --prefix "$RUNNER_TEMP/pw18" playwright@1.48.2 && (cd "$RUNNER_TEMP/pw18" && timeout -k 10 600 npx playwright install --with-deps webkit)
+          L=https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data
+          for f in world itemguide summary-public summary-zenith-public; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 "$L/$f.json" -o /tmp/$f.json; done
+          python3 tools/worldpages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json assets/training-notes.json /tmp/zp /tmp/summary-zenith-public.json
+          python3 tools/itempages.py /tmp/summary-public.json /tmp/zp /tmp/itemguide.json /tmp/world.json assets/training-notes.json /tmp/summary-zenith-public.json
+          NODE_PATH="$RUNNER_TEMP/pw18/node_modules" node tests/pages-open-zoomed.cjs /tmp/zp
   stability:
     if: github.event.schedule != '43 8 * * 0'
     runs-on: ubuntu-latest

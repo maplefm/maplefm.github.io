@@ -87,6 +87,12 @@
 /* meso amounts: the in-game gold coin right after the number, never wrapped onto its own line */
 .mz { white-space: nowrap; }
 .mz::after { content: ""; display: inline-block; width: .95em; height: 1em; margin-left: .22em; vertical-align: -.16em; background: url(/assets/meso@2x.png) center / contain no-repeat; }
+/* a phone zoomed in beyond any phone's own width. Something that can't break, in a table or column wider than the screen, made the Safari of 2024 crash while the page opened: columns stand under each other and long words may break, an amount only before its coin. Only item, map and monster pages carry the class (tools/itempages.py, tools/worldpages.py); :where keeps the weight of each rule as it would be without it */
+@media (max-width:319px){:where(main.zoomfit) .mz{white-space:normal}}
+@media (max-width:300px){main:where(.zoomfit){overflow-wrap:anywhere}main:where(.zoomfit) .mz{overflow-wrap:normal}main:where(.zoomfit) b,main:where(.zoomfit) strong,main:where(.zoomfit) a,main:where(.zoomfit) button{min-width:0}main:where(.zoomfit) button{white-space:normal!important}main:where(.zoomfit) .col{display:block!important;overflow:hidden!important}main:where(.zoomfit) .col>*+*{margin-top:14px}main:where(.zoomfit) .hd{display:block!important}main:where(.zoomfit) th{overflow-wrap:normal}main:where(.zoomfit) .mobs,main:where(.zoomfit) .tiles,main:where(.zoomfit) .lay-quest{grid-template-columns:minmax(0,1fr)}}
+/* a list with columns has no room left there: the name gets a line of its own, whole, and the rest stands under it (assets/hscroll.js keeps it a table for screen readers) */
+@media (max-width:300px){main:where(.zoomfit) table.rows,main:where(.zoomfit) table.rows tbody{display:block}main:where(.zoomfit) table.rows tr{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:0 10px;padding:6px 0;border-bottom:1px solid var(--line,#e6ddf6)}main:where(.zoomfit) table.rows tr>*{border:0!important;padding-top:2px;padding-bottom:2px;overflow-wrap:break-word;min-width:0}main:where(.zoomfit) table.rows tr>:first-child{flex:1 0 100%;box-sizing:border-box;white-space:normal}main:where(.zoomfit) table.rows tr>:empty{display:none}}
+@media (max-width:240px){main:where(.zoomfit) .grid{grid-template-columns:1fr!important}}
 
 /* the menu is one scrolling row from the first paint, not two rows until the script runs */
 .sitenav .sn-links::-webkit-scrollbar{display:none}

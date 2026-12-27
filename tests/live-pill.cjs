@@ -15,12 +15,12 @@ const HDR = { "access-control-allow-origin": "https://maplefm.gg", "access-contr
 // A shop price read from a stream is among them unless plant is "quiet"
 // scanAt = that same time as the price job works it out; a board from before it was in the file has none (o.oldSnap)
 // plant: "chat" = a trade chat row that isn't from a stream, seconds old; "ahead" = a shop row an hour in the future
-function board(w, age, clk, plant, old) {
+function board(w, age, clk, plant, old, built) {
   const j = get(API + "snap" + (w === "Zenith" ? "?w=zenith" : "")), now = Math.floor(clk() / 1000) * 1000, talk = new Set(), t = j.cols.t;
   for (const k of ["stream", "chat"]) { const c = j.cols[k]; if (!c) continue; if (c.g) { let at = -1; c.g.forEach((g, n) => { at += g; if (c.v[n]) talk.add(at); }); } else c.forEach((v, n) => v && talk.add(n)); }
   if (!Array.isArray(t)) throw new Error("the pack keeps scan times another way now");
   const own = Math.min(...t.filter((v, n) => !talk.has(n))), first = [...talk][0];
-  j.T = now; j.at = now - 6e4; j.cols.t = t.map((v, n) => talk.has(n) ? (n === first ? 5 : v) : v - own + age);
+  j.T = now; j.at = now - (built || 60) * 1e3; j.cols.t = t.map((v, n) => talk.has(n) ? (n === first ? 5 : v) : v - own + age);
   if (plant === "chat" && w === "Windia") {   // (Zenith's recorded board has no trade chat)
     const at = (c) => { let k = -1; return c.g.map((g) => (k += g)); }, row = at(j.cols.chat).find((x, n) => j.cols.chat.v[n]); j.cols.t[row] = 5; at(j.cols.stream).forEach((x, n) => { if (x === row) j.cols.stream.v[n] = 0; }); }
   if (plant === "test") { const n = t.findIndex((v, n) => !talk.has(n)); j.words.i.push("Club FM test item"); j.cols.i[n] = j.words.i.length; j.cols.t[n] = 5; }   // the hourly made-up scan, should it ever get this far
@@ -41,8 +41,9 @@ async function open(s, o) {
   await FX.use(c, {});
   const J = async (r, ms, make) => { if (ms) await wait(ms); if (net.dead) return r.abort().catch(() => {}); return r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: make() }).catch(() => {}); };
   await c.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: '{"data":[]}' }));
-  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap(\?|$)/, (r) => { const z = /w=zenith/.test(r.request().url()); return J(r, z ? net.zenMs : net.snapMs, () => { const b = board(z ? "Zenith" : "Windia", z ? net.z : net.w, clk, net.plant, net.oldSnap); if (!z) net.talk = b.talk; return b.body; }); });
+  await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap(\?|$)/, async (r) => { const z = /w=zenith/.test(r.request().url()); while (net.snapWait) await wait(50); return J(r, z ? net.zenMs : net.snapMs, () => { const b = board(z ? "Zenith" : "Windia", z ? net.z : net.w, clk, net.plant, net.oldSnap, net.built); if (!z) net.talk = b.talk; return b.body; }); });
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/snap-status/, (r) => net.status === null ? r.abort() : J(r, 0, () => JSON.stringify(net.status ? net.status(clk) : {})));
+  // net.snapWait: the whole board waits until the test lets it go
   // net.hold: an ask for new scans waits until the test answers it (net.asks: let(true) answers, let(false) breaks it off)
   await c.route(/^https:\/\/api\.maplefm\.gg\/data\/fast/, async (r) => { if (net.hold && !(await new Promise((answer) => (net.asks = net.asks || []).push(answer)))) return r.abort().catch(() => {}); return J(r, net.fastMs, () => JSON.stringify({ at: net.noTime ? undefined : clk(), docs: /zenith/.test(r.request().url()) ? [] : net.fast })); });
   await c.route(/live\/data\/summary-public\.json/, (r) => J(r, net.sumMs, () => JSON.stringify(early(net.w, clk, { old: net.oldSum }))));
@@ -85,7 +86,7 @@ async function tip(s, p) {
   for (const dark of [0, 1]) for (const live of [0, 1]) { const c = await p.evaluate(([d, l]) => { const h = document.documentElement, b = document.getElementById("livepill"), was = [h.dataset.theme, b.className]; h.dataset.theme = d ? "dark" : "light"; b.classList.toggle("stale", !l); const s = getComputedStyle(b), L = (x) => { const v = x.match(/[\d.]+/g).slice(0, 3).map((n) => { n /= 255; return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, a = [L(s.color), L(s.backgroundColor)].sort((x, y) => y - x); if (was[0]) h.dataset.theme = was[0]; else delete h.dataset.theme; b.className = was[1]; return +((a[0] + .05) / (a[1] + .05)).toFixed(2); }, [dark, live]); ok(s + (dark ? " dark" : " light") + (live ? " green" : " yellow") + ": the words stand out at least 4.5 to 1", c >= 4.5, c); }
 }
 // the cases that mostly wait (a minute left open, twenty seconds away, a new try after a minute) run beside the others
-async function run(s) { const beside = [away, leftOpen, nothing, clocks, outage].map((f) => f(s).then(() => 0, (e) => e)); await sights(s); for (const e of await Promise.all(beside)) if (e) throw e; }
+async function run(s) { const beside = [away, leftOpen, nothing, clocks, outage, line].map((f) => f(s).then(() => 0, (e) => e)); await sights(s); for (const e of await Promise.all(beside)) if (e) throw e; }
 async function sights(s) {
   let p, L;
   for (const world of ["Windia", "Zenith"]) {
@@ -113,6 +114,18 @@ async function sights(s) {
   ok(s + ": prices kept from an earlier visit say Loading until the server answers, then Delayed", only(L, ["Loading"]) && L2[L2.length - 1] === "Delayed" && only(L2, ["Loading", "Delayed"]), [L, L2]); ok(s + ": and how old those kept prices are can be read meanwhile", /Looking for newer scans\. Newest shop scan in Windia: 3 hours ago/.test(T1), T1); await p.context().close();
   p = await open(s, { w: 60 * MIN, z: 60 * MIN, oldSum: true, snapMs: 5000 }); await p.waitForFunction(() => window.fmD && fmD() && fmD().preview && fmD().list.length > 20, null, { timeout: 30000 }); await wait(700); L = await said(p); await full(p); await until(p, "Delayed", 5000); const L3 = await said(p);
   ok(s + ": a server file without the shop scan's time says Loading, not Live from trade chat", only(L, ["Loading"]) && L3[L3.length - 1] === "Delayed" && only(L3, ["Loading", "Delayed"]), [L, L3]); await p.context().close();
+  // the front page's line about old prices, once there, stays while the whole board (made a few minutes ago) comes and the server is asked
+  // again: gone and back each time, it moved everything under it up and down (seen live, Dec 26 2026). A fresh scan does take it away
+  for (const world of ["Windia", "Zenith"]) {
+    p = await open(s, { world, w: 60 * MIN, z: 60 * MIN, built: 300, snapMs: 1500, zenMs: 1500, hold: true }); if (!(await fr(p))) { await p.context().close(); break; }
+    await p.evaluate(() => { const o = document.getElementById("oldline"), S = window.__line = []; const f = () => { const v = !o.hidden && o.offsetHeight > 0; if (S[S.length - 1] !== v) S.push(v); requestAnimationFrame(f); }; f(); });
+    await full(p); await wait(1500); const mid = await p.evaluate(() => [document.getElementById("livepill").dataset.say, document.getElementById("oldline").textContent, window.__line.slice()]); p.net.hold = false; (p.net.asks || []).forEach((f) => f(true)); await until(p, "Delayed", 12000); await wait(500); const end = await p.evaluate(() => window.__line), up = (x) => x.join().replace(/^false,?/, "");
+    if (world === "Windia") ok(s + ": the line about old prices stays while the page asks again", mid[0] === "Loading" && /^Prices may be out of date\. Newest shop scan in Windia: 1 hour ago\./.test(mid[1]) && up(mid[2]) === "true" && up(end) === "true", [mid, end]);
+    else ok(s + " Zenith: the line about old prices comes once and stays", up(end) === "true", [mid, end]);
+    p.net.fast = await p.evaluate(() => { const i = fmD().list.find((x) => x.typ > 1000 && !x.equip && (x.asks || []).length); return [{ at: new Date().toISOString(), src: "watcher-shop", who: "Tester", inbox: "fast-line", rows: [{ s: "FreshShop", i: i.item, p: Math.round(i.typ * 2), q: 1, t: Math.floor(Date.now() / 1000) - 20 }] }]; });
+    if (world === "Windia") { const live = await until(p, "Live green", 40000); await wait(300); ok(s + ": and a new shop scan takes it away", live && !(await p.locator("#oldline").isVisible()), await said(p)); }
+    await p.context().close();
+  }
   // the other world, while its board is on the way
   p = await open(s, { w: 2 * MIN, z: 60 * MIN, zenMs: 15000 }); await full(p); await until(p, "Live green", 5000); await p.evaluate(() => { window.__said.length = 0; document.querySelector('#worldsw button[data-world="Zenith"]').click(); });
   await p.waitForFunction(() => document.body.classList.contains("altworld") && fmD().snap, null, { timeout: 60000 }); await until(p, "Delayed", 3000); await wait(500); L = await said(p);
@@ -180,6 +193,18 @@ async function away(s) {
   await hide(); await wait(18500); p.net.asks = []; await show(6e5); const first = await sent(1); await hide(); await wait(18500); await show(6e5); const second = await sent(2); p.net.asks[0](false); await wait(500); const Z = await said(p), zt = await title(p); p.net.hold = false; p.net.asks.slice(1).forEach((f) => f(true)); const end = await says(/^No new shop scans/);
   ok(s + ": away twice before an answer: the older question breaking off says nothing", first === 1 && second === 2 && Z[Z.length - 1] === "Loading" && end, [first, second, Z, zt, await title(p)]);
   await p.context().close();
+}
+// the front page's line never says more than is known: "haven't loaded" goes once they have, also when the server's time never comes, and
+// back after hours away it doesn't give the age from before, not even while the server is being asked
+async function line(s) {
+  const says = (p) => p.evaluate(() => { const o = document.getElementById("oldline"); return o.hidden ? "" : o.textContent; });
+  const p = await open(s, { w: 2 * MIN, z: 2 * MIN, built: 300, snapWait: true, noTime: true }); if (!(await fr(p))) return p.context().close();
+  await p.waitForFunction(() => /haven't loaded/.test(document.getElementById("oldline").textContent), null, { timeout: 60000 }).catch(() => {}); const before = await says(p); p.net.snapWait = false; await full(p); await wait(1000); const soon = await says(p); await wait(9500); const later = await says(p);
+  ok(s + ": the line that the newest prices haven't loaded goes as soon as they have", /haven't loaded/.test(before) && !/haven't loaded/.test(soon + later), [before, soon, later]); await p.context().close();
+  const q = await open(s, { w: 60 * MIN, z: 60 * MIN, built: 300 }); await full(q); await until(q, "Delayed", 30000); await wait(9000); q.net.hold = true; const was = await says(q);
+  await q.evaluate(() => { const D = fmD(); Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); D._heard = D.snapAt = Date.now() - 72e5; D._scanF = 0; D._scanT = Date.now() - 3.5 * 36e5; delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
+  await wait(700); const back = await says(q), sign = await q.evaluate(() => document.getElementById("livepill").dataset.say); ok(s + ": back after hours away the line gives today's age, not the one from before", /: 1 hour ago/.test(was) && sign === "Loading" && /: 3 hours ago/.test(back), [was, sign, back]);
+  q.net.hold = false; (q.net.asks || []).forEach((f) => f(true)); await q.context().close();
 }
 async function leftOpen(s) {
   // left open, the connection gone: on the minute half an hour after the last scan it says so by itself

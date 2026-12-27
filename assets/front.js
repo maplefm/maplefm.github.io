@@ -160,16 +160,21 @@
   function words() {
     document.body.classList.toggle("fq", !!q.value.trim());
     var s = F.sort(), n = $("fby"), k = s[0] + s[1], base = k === "vol-1"; var fn = $("fnow").firstElementChild; fn.textContent = ""; basis(fn, k); fn.parentNode.classList.toggle("ct", COUNTED.test(k)); period();
-    n.textContent = ""; if (base) { n.appendChild(document.createTextNode("\u00b7 ")); basis(n, k); } else { var b = btn("fback", "Back to mesos asked", function () { F.sort("vol", -1); }); n.appendChild(b); }
+    var back = n.querySelector(".fback"), held = back && back === document.activeElement;   // new prices write these words again: the button stays the same one, so the keyboard and a press under way keep it
+    if (base) { n.textContent = ""; n.appendChild(document.createTextNode("\u00b7 ")); basis(n, k); if (held) $("fbtn").focus({ preventScroll: true }); } else if (!back) { n.textContent = ""; n.appendChild(btn("fback", "Back to mesos asked", function () { F.sort("vol", -1); })); }
     [].forEach.call(document.querySelectorAll("#fsort .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.s === k); }); [].forEach.call(document.querySelectorAll("#fkinds .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.k === F.cat()); });
     var tags = document.body.dataset.tab === "prices" ? F.tags().filter(function (t) { return t[0].indexOf("Search: "); }) : [], h = $("ftags"), wo = $("wonly").getAttribute("aria-pressed") === "true"; if (wo) tags.push(["Watchlist only", function () { $("wonly").click(); }]);
     // a kind whose own button is lit in the row above needs no tag
     if (!PHONE.matches || ["Scrolls", "Equips", "Weapons"].indexOf(F.cat()) >= 0) tags = tags.filter(function (t) { return F.cat() === "All" || t !== tags[0]; });
-    h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
+    var L = [].slice.call(h.children), names = function (x) { return x.map(function (t) { return t.textContent || t[0]; }).join("\n"); }; if (names(L) !== names(tags)) {
+      var at = L.indexOf(document.activeElement); h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
+      if (at >= 0) (h.children[Math.min(at, tags.length - 1)] || $("fbtn")).focus({ preventScroll: true }); }   // one taken away: the keyboard goes on from the next
     var c = F.found(); $("fdone").textContent = c == null ? "Show prices" : "Show " + c.toLocaleString("en-US") + (c === 1 ? " price" : " prices");
     if (D() && $("fbtn")) $("fbtn").querySelector(".fbl").textContent = innerWidth < 350 ? "Filter" : "Sort & filter";
   }
-  new MutationObserver(words).observe($("count"), { childList: true, characterData: true, subtree: true });
+  // a new order redraws the rows, but often leaves the count as it was, and older Chrome (up to 133) reports nothing when the same
+  // text is written again: so the rows are watched too
+  var redrawn = new MutationObserver(words); redrawn.observe($("count"), { childList: true, characterData: true, subtree: true }); redrawn.observe(firstRows, { childList: true });
   $("fdone").addEventListener("click", done); $("fstats").addEventListener("click", function () { $("fbtn").click(); F.stats(); });
   // the sheet takes the keyboard with it and gives it back
   new MutationObserver(function () { var f = $("fbox"), o = !f.hidden; document.body.classList.toggle("fsheet", o && PHONE.matches); if (o) { words(); var a = f.querySelector("#fsort [aria-pressed='true']") || f.querySelector("select"); if (a) a.focus({ preventScroll: true }); f.scrollTop = 0; } else if (f.contains(document.activeElement) || document.activeElement === document.body) $("fbtn").focus({ preventScroll: true }); }).observe($("fbox"), { attributes: true, attributeFilter: ["hidden"] });
@@ -241,6 +246,9 @@
   // the server's clock: this device's own can be wrong
   function old() {
     var o = $("oldline"), b = $("livepill"), t = +b.dataset.last || 0, d = D(), now = F.now(), at = d && d.preview ? Math.min(d.at, d.kpi && +d.kpi.scan || d.at) : 0, stuck = !t && at && gaveUp && (!now || now - at >= 30 * 6e4), late = (t || stuck) && d && d.list.length;
+    // "Loading" with an age is an old scan being asked about again (the whole board just came, or the page is back). A line that already
+    // says so stays, its age moving on: gone and back a moment later, it pushed the whole page up and down
+    if (!late && d && d.list.length && !o.hidden && b.dataset.say === "Loading" && b.dataset.age && /[23]$/.test(oldWhy) && oldWhy.slice(0, -1) === F.world()) { o.textContent = "Prices may be out of date. " + b.dataset.age; return; }
     if (o.hidden !== !late) { o.hidden = !late; drawDeals(true); }
     if (late) o.textContent = stuck ? "Prices may be out of date. The newest ones haven't loaded." + (now ? " These are from " + F.longAgo(now - at) + "." : "") : (b.dataset.cut ? "This page can't reach the newest scans. " : "Prices may be out of date. ") + b.dataset.age;
     // beside the deals' own Try again there is no need for another; a phone has no deals here, so the line itself offers it
