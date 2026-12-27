@@ -118,6 +118,8 @@ KEPT = [("builds", "guides"), ("recap", "prices")]
 
 def restamp(s, active, sub_row):
     s = re.sub(r"<!--nav-->.*?<!--/nav-->", lambda m: nav_html(active, sub_row=sub_row), s, count=1, flags=re.S)
+    own = '<script src="/assets/sitesearch.js?v=2" defer></script>'; a, b = s.split("<!--/nav-->", 1)      # four recaps load the search's script beside the menu, which brings it now
+    if own in a: s = a + "<!--/nav-->" + b.replace(own, "")
     s = re.sub(r"<!--foot-->.*?<!--/foot-->", lambda m: foot_html(), s, flags=re.S)
     return re.sub(r"/assets/nav\.css\?v=\d+", "/assets/nav.css?v=14", s)
 
