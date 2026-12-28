@@ -1,5 +1,5 @@
 {
- "at": 1798478856245,
+ "at": 1798484349786,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -167,16 +167,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 75499,
-   "room24": 75499,
-   "ch24": 75499,
-   "rows7": 152231,
-   "room7": 152231,
+   "rows24": 74736,
+   "room24": 74736,
+   "ch24": 74736,
+   "rows7": 151991,
+   "room7": 151991,
    "late7": 0,
    "chat24": 0,
-   "last": 1798478822,
+   "last": 1798484318,
    "ver": "",
-   "eq24": 29364,
+   "eq24": 29166,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -324,28 +324,25 @@
    "unread_rate24": null
   },
   "Guest-d3e6": {
-   "rows24": 10,
-   "room24": 7,
-   "ch24": 10,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
    "rows7": 10,
    "room7": 7,
    "late7": 0,
    "chat24": 0,
    "last": 1798394302,
    "ver": "2026.12.24.5",
-   "eq24": 3,
-   "equnread24": 2,
-   "equnread_items": {
-    "Red Cross Earrings": 1,
-    "Fairy Wand": 1
-   },
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "equnread_elsewhere24": 0,
-   "lag_median_min": 2.2,
-   "room_rate24": 0.7,
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 0.7,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.667
+   "unread_rate24": null
   },
   "Guest-4576": {
    "rows24": 121,
@@ -369,7 +366,7 @@
     "Wooden Baseball Bat": 2,
     "Arc Staff": 2
    },
-   "equnread_elsewhere24": 4,
+   "equnread_elsewhere24": 6,
    "lag_median_min": 3.6,
    "room_rate24": 0.0,
    "room_rate7": 0.0,
@@ -379,26 +376,26 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 36,
-  "shops_last_hour": 690
+  "live_classic": 41,
+  "shops_last_hour": 643
  },
  "unread": {
-  "eq24": 29440,
-  "equnread24": 75,
-  "rate24": 0.003,
+  "eq24": 29239,
+  "equnread24": 73,
+  "rate24": 0.002,
   "tools": {
-   "FM Watcher 2026.12.24.5": {
-    "eq24": 76,
-    "equnread24": 75,
-    "unread_rate24": 0.987
-   },
    "partner tool": {
-    "eq24": 29364,
+    "eq24": 29166,
     "equnread24": 0,
     "unread_rate24": 0.0
+   },
+   "FM Watcher 2026.12.24.5": {
+    "eq24": 73,
+    "equnread24": 73,
+    "unread_rate24": 1.0
    }
   }
  },
@@ -422,11 +419,11 @@
    "bad row: 7dae (p range)": 6165
   },
   "2026-12-28": {
-   "bad row: 7dae (p range)": 3735
+   "bad row: 7dae (p range)": 4297
   }
  },
  "rejects": {},
  "flags": [
-  "Guest-4576: 100% of equipment rows came in with no stats read in the last 24 hours (73 of 73). Most: Blue Sauna Robe 7, Work Gloves 5, Pansy Earrings 5, Steel Slain 3. Another scanner read 4 of them in full"
+  "Guest-4576: 100% of equipment rows came in with no stats read in the last 24 hours (73 of 73). Most: Blue Sauna Robe 7, Work Gloves 5, Pansy Earrings 5, Steel Slain 3. Another scanner read 6 of them in full"
  ]
 }
