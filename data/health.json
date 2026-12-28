@@ -1,5 +1,5 @@
 {
- "at": 1798484349786,
+ "at": 1798488037624,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -167,16 +167,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 74736,
-   "room24": 74736,
-   "ch24": 74736,
-   "rows7": 151991,
-   "room7": 151991,
+   "rows24": 74488,
+   "room24": 74488,
+   "ch24": 74488,
+   "rows7": 151725,
+   "room7": 151725,
    "late7": 0,
    "chat24": 0,
-   "last": 1798484318,
+   "last": 1798487979,
    "ver": "",
-   "eq24": 29166,
+   "eq24": 29080,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -366,7 +366,7 @@
     "Wooden Baseball Bat": 2,
     "Arc Staff": 2
    },
-   "equnread_elsewhere24": 6,
+   "equnread_elsewhere24": 1,
    "lag_median_min": 3.6,
    "room_rate24": 0.0,
    "room_rate7": 0.0,
@@ -380,15 +380,15 @@
   "service": "active",
   "watching": 10,
   "live_classic": 41,
-  "shops_last_hour": 643
+  "shops_last_hour": 636
  },
  "unread": {
-  "eq24": 29239,
+  "eq24": 29153,
   "equnread24": 73,
-  "rate24": 0.002,
+  "rate24": 0.003,
   "tools": {
    "partner tool": {
-    "eq24": 29166,
+    "eq24": 29080,
     "equnread24": 0,
     "unread_rate24": 0.0
    },
@@ -419,11 +419,11 @@
    "bad row: 7dae (p range)": 6165
   },
   "2026-12-28": {
-   "bad row: 7dae (p range)": 4297
+   "bad row: 7dae (p range)": 4442
   }
  },
  "rejects": {},
  "flags": [
-  "Guest-4576: 100% of equipment rows came in with no stats read in the last 24 hours (73 of 73). Most: Blue Sauna Robe 7, Work Gloves 5, Pansy Earrings 5, Steel Slain 3. Another scanner read 6 of them in full"
+  "Guest-4576: 100% of equipment rows came in with no stats read in the last 24 hours (73 of 73). Most: Blue Sauna Robe 7, Work Gloves 5, Pansy Earrings 5, Steel Slain 3. Another scanner read 1 of them in full"
  ]
 }
