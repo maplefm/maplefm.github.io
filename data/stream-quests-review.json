@@ -1,6 +1,47 @@
 {
- "at": 1798377443,
+ "at": 1798481091,
  "review": [
+  {
+   "id": 10003,
+   "n": "Jane's First Challenge",
+   "guide": {
+    "need": [
+     [
+      "Drake Skull",
+      25
+     ],
+     [
+      "Medicine With Weird Vibes",
+      25
+     ],
+     [
+      "Pure Water",
+      1
+     ]
+    ],
+    "kill": [
+     [
+      "Copper Drake",
+      50
+     ],
+     [
+      "Wraith",
+      50
+     ]
+    ]
+   },
+   "stream": {
+    "need": [
+     [
+      "Pure Water",
+      4
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "names differ"
+  },
   {
    "id": 10103,
    "n": "Estelle's Special Sauce",
@@ -97,6 +138,38 @@
     "need": [
      [
       "Iron Hog's Metal Hoof",
+      30
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
+   "id": 10121,
+   "n": "What Pia Borrowed",
+   "guide": {
+    "need": [
+     [
+      "Ancient Scroll",
+      1
+     ],
+     [
+      "Black Crystal",
+      1
+     ],
+     [
+      "Medicine With Weird Vibes",
+      30
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Medicine With Weird Vibes",
       30
      ]
     ],
