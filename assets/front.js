@@ -161,7 +161,7 @@
   function basis(e, k) { var c = COUNTED.test(k), t = span(); e.appendChild(el("span", null, order() + (c ? " \u00b7" : ""))); if (!c) return; [[(t || "Last 7 days") + " \u00b7", t ? "" : "wait"], ["Partial data", ""]].slice(t || !gaveUp ? 0 : 1).forEach(function (x) { e.appendChild(document.createTextNode(" ")); e.appendChild(el("span", x[1], x[0])); }); }
   // the explanation and the rows say no period before it is known
   function period() { var t = span(), c = document.querySelector("#prices-view th.col-sales small"), w = t || (gaveUp ? "" : "Last 7 days"); if (c && c.dataset.w !== w + !t) { c.dataset.w = w + !t; c.textContent = ""; if (w) c.appendChild(el("span", t ? "" : "wait", w)); c.appendChild(document.createTextNode(w ? PART : "Partial data")); }
-    var x = !t || t === "No sales seen" ? "" : t === "Last 7 days" ? " in the last 7 days" : (t.indexOf(" to ") > 0 ? " from " : " on ") + t, days = x === " in the last 7 days"; [].forEach.call(document.querySelectorAll(".fsold > span"), function (e) { if (e.textContent !== x) e.textContent = x; });
+    var x = !t || t === "No sales seen" ? "" : t, days = x === "Last 7 days", said = (x ? x + ", from" : "From") + " our scans."; [].forEach.call(document.querySelectorAll(".fsold > span"), function (e) { if (e.textContent !== said) e.textContent = said; });
     $("prices-view").style.setProperty("--sold", '"' + (!x ? "" : days ? " in 7 days" : ", " + t) + '"'); $("prices-view").classList.toggle("dated", !!x && !days); }   // the same period in each row on a phone
   function words() {
     document.body.classList.toggle("fq", !!q.value.trim());
