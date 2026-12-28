@@ -108,6 +108,12 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); console.log((c ? "
       await p.keyboard.press("Escape"); await p.mouse.move(5, 5); await p.waitForTimeout(400); const n1 = cards.length;
       for (const n of [A, B, C, D]) { await p.getByRole("link", { name: n }).hover(); await p.waitForTimeout(30); } await p.mouse.move(5, 5); await p.waitForTimeout(500);
       ok(cards.length === n1, `${tag}: passing over links loads nothing (${cards.length - n1})`);
+      // "One-Handed Sword Attack Scroll" is one of several rates, and its card can ask for the fuller name while the mouse only rests on the link.
+      // That opened the card without a click, and the page under it stood still (Dec 27 2026)
+      await p.getByRole("link", { name: C }).hover(); await p.waitForTimeout(1500); await p.evaluate((n) => document.querySelector("dialog.qc iframe").contentWindow.eval("parent.postMessage({ fmcard: 1, open: " + JSON.stringify(n) + " }, location.origin)"), A); await p.waitForTimeout(500);
+      const by = await p.evaluate(() => [!!document.querySelector("dialog.qc[open]"), document.documentElement.classList.contains("qclock"), /open=/.test(location.search)]);
+      ok(!by.some(Boolean), `${tag}: a card that asks for a fuller name while the mouse only rests on the link opens nothing (${by})`);
+      await press(C); ok(await shows(C), `${tag}: and a click on that link opens its card`);
     }
     ok((await p.evaluate(() => window.WRONG)) === 0, `${tag}: never one item's card under another item's name`);
     ok(new Set(cards).size <= 2, `${tag}: at most two addresses for the card page (${[...new Set(cards)].join(" ")})`);

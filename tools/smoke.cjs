@@ -87,7 +87,7 @@ const ok = (c, name) => { checks++; if (!c) fails.push(name); };
         await p.mouse.move(w / 2, h / 2); await p.mouse.wheel(0, -300); await p.waitForTimeout(900);
         const menuAt = () => p.evaluate(() => { const n = document.querySelector(".sitenav"), r = n.getBoundingClientRect(), c = getComputedStyle(n); return r.top >= -5 && r.top < 80 && r.bottom > 30 ? "" : [Math.round(r.top), Math.round(r.bottom), Math.round(scrollY), n.className, c.position, "top " + c.top, "box " + Math.round(n.parentElement.getBoundingClientRect().height)].join(" "); });
         let back = await menuAt();
-        // it failed once on GitHub's machines (Dec 26 2026) and never in 336 repeats: the log says if it stays away, and if the next scroll brings it
+        // it failed three times on GitHub's machines (Dec 26 and 27 2026): the pointer rested on an item, and its popup opened without a click and held the page still (assets/quickcard.js)
         if (back) { await p.waitForTimeout(2000); back += " | 2 s later: " + ((await menuAt()) || "back"); await p.mouse.wheel(0, -40); await p.waitForTimeout(900); back += " | after one more scroll: " + ((await menuAt()) || "back"); }
         ok(!back, `${tag} ${pg}: menu comes back on scroll up ${back}`);
         await p.evaluate(() => window.scrollTo(0, 0));

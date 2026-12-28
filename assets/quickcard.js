@@ -159,7 +159,9 @@
     if (m.ready) { readyU = frame.getAttribute("data-u") || ""; if (dlg.open) { clearTimeout(failT); dlg.classList.add("on"); } }
     else if (m.failed) dlg.classList.add("fail");
     else if (m.close) close();
-    else if (m.open) open(m.open, "", null, true);
+    // a card that starts loading while the pointer only rests on a link can turn out to have a fuller name ("One-Handed Sword Attack Scroll"
+    // is one of several rates) and asks for that one. Nobody clicked, so nothing opens; a click starts it afresh
+    else if (m.open) { if (dlg.open) open(m.open, "", null, true); else unload(); }
     else if (m.openSlug) nameOf(m.openSlug).then(function (n) { if (n) open(n, m.openSlug, null, true); else location.href = "/item/" + m.openSlug + "/"; });
     else if (m.go) { hide(); location.href = m.go; }
   });
