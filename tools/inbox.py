@@ -9,6 +9,7 @@ sheet can be cleared once rows are in. OUT.json is the site's copy, one document
 import sys, os, time, io, csv, json, re, zlib, base64, datetime, urllib.request, hmac, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import statefile
+import scannertags
 import scanstages
 try: from salesledger import hook as sales_ledger   # inactive unless SALES_LEDGER_DIR and SALES_LEDGER_SALT are set
 except Exception as _e:                              # a broken ledger never stops the pump (counts-only log line)
@@ -144,14 +145,14 @@ def shown_as(sid):
     return SHOW_AS.get(hashlib.sha256(("clubfm-show-as:" + str(sid)).encode()).hexdigest())
 
 
-def clean_name(nm, sid, linked=False):
+def clean_name(nm, sid, linked=False, tag=None):
     if not linked and shown_as(sid):
         return shown_as(sid)
     nm = re.sub(r"[^A-Za-z0-9 _.\-]", "", str(nm or "")).strip()[:16]
     if not nm:
-        return "Guest-" + sid[:4]
+        return "Guest-" + (tag or sid[:4])
     if nm.lower() in FEED_NAMES or (nm.lower() in CREW and not linked):     # a linked name was checked by the accounts service
-        nm = nm + "-" + sid[:4]
+        nm = nm + "-" + (tag or sid[:4])
     return nm
 
 
@@ -673,14 +674,16 @@ def publish(state, world=None):
     names, taken = {}, {}
     # linked names are taken from the start, whatever order the scanners come in
     theirs = {clean_name(v, k, True).lower() for k, v in LINKS.items()}
+    tag = {sid: scannertags.of(sid, me) for sid, me in state.get("ids", {}).items()}
+    state = dict(state, ids={sid: me for sid, me in state.get("ids", {}).items() if tag[sid] != scannertags.WAIT})
     for sid in sorted(state.get("ids", {})):
-        linked = LINKS.get(sid[:4])
-        nm = clean_name(linked or state["ids"][sid].get("nm"), sid, bool(linked))
+        linked = LINKS.get(tag[sid])
+        nm = clean_name(linked or state["ids"][sid].get("nm"), sid, bool(linked), tag[sid])
         # two scanners can share a name only when both are linked to the same Discord account (FM Watcher and the
         # browser scanner, or two PCs); any other clash gets the scanner's tag, so nobody shows under someone else's name
         owner = "link:" + linked.lower() if linked else sid
         if (nm.lower() in taken and taken[nm.lower()] != owner) or (not linked and nm.lower() in theirs):
-            nm = nm[:11] + "-" + sid[:4]
+            nm = nm[:11] + "-" + tag[sid]
         taken.setdefault(nm.lower(), owner)
         names[sid] = nm
     # A shop with no room read gets one only when a scanner (itself included) placed the same seller on the same channel within
@@ -761,12 +764,12 @@ def publish(state, world=None):
             total += max(0, len(rows) - (doc.get("top") or {}).get(world or "", 0))
             if total > MAX_ROWS_ID:
                 break
-            o = {"at": doc["at"], "src": src, "rows": rows, "who": names[sid], "inbox": sid[:4], "day": day}
+            o = {"at": doc["at"], "src": src, "rows": rows, "who": names[sid], "inbox": tag[sid], "day": day}
             if doc.get("u"): o["u"] = doc["u"]
             if me.get("ver"): o["ver"] = me["ver"]
             if doc.get("hv"): o["hv"] = doc["hv"]
             out.append(o)
-            if sold: again.append({"at": doc["at"], "src": src, "rows": sold, "who": names[sid], "inbox": sid[:4], "day": day})
+            if sold: again.append({"at": doc["at"], "src": src, "rows": sold, "who": names[sid], "inbox": tag[sid], "day": day})
     if world is None: WRONGW[0] = wrongw
     AGAIN[world] = again
     out.sort(key=lambda d: (d["at"], d["who"], d["src"]))
@@ -805,7 +808,15 @@ def main():
     start = pull_after(state, now)
     rows = fetch_rows(start, state.get("late") or []) if start else fetch_rows()
     if PULL.get("full"): state.pop("need_full", None)
+    had = {h[:4] for h in state.get("ids", {})}             # its scanners before this pass
     state = merge(state, rows, block)
+    if statep:                                              # each scanner's tag (tools/scannertags.py)
+        book = scannertags.load(statep)
+        if book is None: book = dict.fromkeys(scannertags.used(os.path.join(os.path.dirname(statep), "credits.json")) - had, "")
+        new, wait = scannertags.give(book, state["ids"], scannertags.day_left(state, now), LINKS)
+        state["tags"]["new"] += new; state["tags"]["wait"] = wait
+        if new: scannertags.save(statep, book)
+        if wait: print("scanners waiting for a tag:", wait)
     if PULL:
         # posts and pages stay the last full read's: scanner health warns by them before the Worker's store outgrows the pull
         was = state.get("pull") or {}

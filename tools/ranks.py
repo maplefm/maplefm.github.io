@@ -179,7 +179,7 @@ def main():
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import statefile
         ids = statefile.load(os.path.join(data_dir, "inbox_state.json")).get("ids") or {}
     except Exception: ids = {}
-    owner = {h[:4]: (links.get(h[:4]) or v.get("nm") or "") for h, v in ids.items()}
+    owner = {t: (links.get(t) or v.get("nm") or "") for t, v in ((v.get("tag") or h[:4], v) for h, v in ids.items()) if t != "none"}      # "none": tools/scannertags.py, WAIT
     OWNER.update(owner)
     for k in list(led.get("who", {})):
         base, _, tag = k.rpartition("-")

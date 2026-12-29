@@ -240,7 +240,7 @@ def refiled(ids, tags):
                 for k in keys(r): other.setdefault(k, []).append(r["t"])
         for r in rows:
             if r.get("so"): continue
-            at = "%s|%s" % (tags.get(h[:4]), r.get("w") or "Windia"); x = out.setdefault(at, [0, 0])
+            at = "%s|%s" % (tags.get(me.get("tag") or h[:4]), r.get("w") or "Windia"); x = out.setdefault(at, [0, 0])
             put = not r.get("w") and any(abs(r["t"] - t) <= 86400 for k in keys(r) for t in other.get(k, ()))
             x[0 if put else 1] = max(x[0 if put else 1], r["t"])
     return out
@@ -248,7 +248,7 @@ def refiled(ids, tags):
 
 def read(d):
     meta = statefile.load(os.path.join(d, "inbox_state.json"), {})
-    f = {"stages": meta.get("stages"), "tags": {h[:4]: me.get("tool") or ("watcher" if me.get("ver") else "main") for h, me in (meta.get("ids") or {}).items()}}
+    f = {"stages": meta.get("stages"), "tags": {me.get("tag") or h[:4]: me.get("tool") or ("watcher" if me.get("ver") else "main") for h, me in (meta.get("ids") or {}).items()}}
     f["refiled"] = refiled(meta.get("ids") or {}, f["tags"])
     for k, n in (("sent", "scan-test"), ("Windia", "inbox"), ("Zenith", "inbox-zenith"), ("streams", "streams"), ("stream-worlds", "stream-worlds"), ("credits", "credits"),
                  ("summary-Windia", "summary"), ("summary-Zenith", "summary-zenith"), ("public-Windia", "summary-public"), ("public-Zenith", "summary-zenith-public")):
