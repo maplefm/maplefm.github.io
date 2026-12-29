@@ -1,7 +1,7 @@
 {
- "at": 1798505514,
+ "at": 1798526946,
  "checked": {
-  "quests": 429,
+  "quests": 430,
   "monsters": 108,
   "maps_game": 337,
   "maps": 0
@@ -172,17 +172,16 @@
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=monsters&fields=_pageName%3Dpage%2Cid%2Cname_en%2Clevel%2Chp%2Cexp%2Caccuracy%2Cavoidability%2Cphysical_defense%2Cmagic_defense%2Celement_weak%2Celement_resist%2Cvariant%2Creleased",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=maps&fields=_pageName%3Dpage%2Cid%2Cname_en",
   "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=monster_spawns&fields=monster_id%2Cmap_id%2Cspawn_count%2Cvariant",
-  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map",
-  "https://maplestory.io/api/MCW/3.1/quest/500000"
+  "https://mapleclassic.wiki/api.php?action=cargoquery&format=json&maxlag=5&limit=500&offset=0&tables=portals&fields=_pageName%3Dsrc%2Cto_map"
  ],
- "seconds": 660,
+ "seconds": 288,
  "parts": {
   "game": {
    "name": "Quests, monsters and maps against the game files",
-   "checked": false,
-   "why": "maplestory.io could not be reached (1 request failed)",
-   "since": 1798505514,
-   "last": 1798483312
+   "checked": true,
+   "why": "",
+   "since": null,
+   "last": 1798526946
   },
   "wiki": {
    "name": "Givers, repeatable quests, released maps, spawns and portals against the wiki",
@@ -196,7 +195,7 @@
    "checked": true,
    "why": "",
    "since": null,
-   "last": 1798505514
+   "last": 1798526946
   }
  },
  "sources": [
