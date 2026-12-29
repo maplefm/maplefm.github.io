@@ -1,5 +1,5 @@
 {
- "at": 1798548423166,
+ "at": 1798553789232,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -223,16 +223,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 77160,
-   "room24": 77160,
-   "ch24": 77160,
-   "rows7": 156464,
-   "room7": 156464,
+   "rows24": 76459,
+   "room24": 76459,
+   "ch24": 76459,
+   "rows7": 156041,
+   "room7": 156041,
    "late7": 0,
    "chat24": 0,
-   "last": 1798548383,
+   "last": 1798553764,
    "ver": "",
-   "eq24": 30194,
+   "eq24": 29850,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -345,55 +345,41 @@
    "unread_rate24": null
   },
   "Guest-4576": {
-   "rows24": 79,
+   "rows24": 0,
    "room24": 0,
-   "ch24": 79,
+   "ch24": 0,
    "rows7": 121,
    "room7": 0,
    "late7": 0,
-   "chat24": 3,
+   "chat24": 0,
    "last": 1798462775,
    "ver": "2026.12.24.5",
-   "eq24": 54,
-   "equnread24": 54,
-   "equnread_items": {
-    "Blue Sauna Robe": 5,
-    "Work Gloves": 5,
-    "Pansy Earrings": 3,
-    "Dark Avenger": 3,
-    "Black Napoleon": 2,
-    "Arc Staff": 2,
-    "Emerald Earrings": 2,
-    "Red Pierre Shoes": 2
-   },
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
    "equnread_elsewhere24": 0,
-   "lag_median_min": 3.4,
-   "room_rate24": 0.0,
+   "lag_median_min": null,
+   "room_rate24": null,
    "room_rate7": 0.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 1.0
+   "unread_rate24": null
   }
  },
  "stream": {
-  "age_h": 0.1,
+  "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 31,
-  "shops_last_hour": 351
+  "live_classic": 29,
+  "shops_last_hour": 318
  },
  "unread": {
-  "eq24": 30248,
-  "equnread24": 54,
-  "rate24": 0.002,
+  "eq24": 29850,
+  "equnread24": 0,
+  "rate24": 0.0,
   "tools": {
-   "FM Watcher 2026.12.24.5": {
-    "eq24": 54,
-    "equnread24": 54,
-    "unread_rate24": 1.0
-   },
    "partner tool": {
-    "eq24": 30194,
+    "eq24": 29850,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -419,11 +405,9 @@
    "bad row: 7dae (p range)": 5917
   },
   "2026-12-29": {
-   "bad row: 7dae (p range)": 2679
+   "bad row: 7dae (p range)": 2967
   }
  },
  "rejects": {},
- "flags": [
-  "Guest-4576: 100% of equipment rows came in with no stats read in the last 24 hours (54 of 54). Most: Blue Sauna Robe 5, Work Gloves 5, Pansy Earrings 3, Dark Avenger 3. Another scanner read 0 of them in full"
- ]
+ "flags": []
 }
