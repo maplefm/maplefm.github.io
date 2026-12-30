@@ -1,5 +1,5 @@
 {
- "at": 1798613730014,
+ "at": 1798619007610,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -162,16 +162,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 76277,
-   "room24": 76277,
-   "ch24": 76277,
-   "rows7": 158692,
-   "room7": 158692,
+   "rows24": 77601,
+   "room24": 77601,
+   "ch24": 77601,
+   "rows7": 160220,
+   "room7": 160220,
    "late7": 0,
    "chat24": 0,
-   "last": 1798613695,
+   "last": 1798618954,
    "ver": "",
-   "eq24": 30414,
+   "eq24": 30466,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -326,7 +326,7 @@
     "Meba": 2,
     "Silver Crow": 1
    },
-   "equnread_elsewhere24": 29,
+   "equnread_elsewhere24": 34,
    "hover": {
     "brief": 7,
     "cut": 10,
@@ -337,7 +337,37 @@
     "unread": 30,
     "day": "2026-12-29"
    },
-   "lag_median_min": 3.7,
+   "lag_median_min": 3.6,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 1.0
+  },
+  "Guest-dfa5": {
+   "rows24": 48,
+   "room24": 48,
+   "ch24": 48,
+   "rows7": 48,
+   "room7": 48,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1798614818,
+   "ver": "2026.12.24.5",
+   "eq24": 23,
+   "equnread24": 23,
+   "equnread_items": {
+    "Red Noel": 2,
+    "Bamboo Spear": 2,
+    "Brown Piettra": 2,
+    "Black Magic Shoes": 1,
+    "Blue Sauna Robe": 1,
+    "Jacker": 1,
+    "Lionheart": 1,
+    "Cromi": 1
+   },
+   "equnread_elsewhere24": 21,
+   "lag_median_min": 3.8,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
@@ -346,24 +376,24 @@
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 44,
-  "shops_last_hour": 547
+  "live_classic": 45,
+  "shops_last_hour": 523
  },
  "unread": {
-  "eq24": 30468,
-  "equnread24": 54,
-  "rate24": 0.002,
+  "eq24": 30543,
+  "equnread24": 77,
+  "rate24": 0.003,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 54,
-    "equnread24": 54,
+    "eq24": 77,
+    "equnread24": 77,
     "unread_rate24": 1.0
    },
    "partner tool": {
-    "eq24": 30414,
+    "eq24": 30466,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -389,11 +419,12 @@
    "bad row: 7dae (p range)": 5327
   },
   "2026-12-30": {
-   "bad row: 7dae (p range)": 1649
+   "bad row: 7dae (p range)": 1941
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (54 of 54). Most: Emerald Earrings 7, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 29 of them in full"
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (54 of 54). Most: Emerald Earrings 7, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 34 of them in full",
+  "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 21 of them in full"
  ]
 }
