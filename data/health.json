@@ -1,5 +1,5 @@
 {
- "at": 1798659043696,
+ "at": 1798664352856,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -162,16 +162,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 74382,
-   "room24": 74382,
-   "ch24": 74382,
-   "rows7": 159143,
-   "room7": 159143,
+   "rows24": 72752,
+   "room24": 72752,
+   "ch24": 72752,
+   "rows7": 157470,
+   "room7": 157470,
    "late7": 0,
    "chat24": 0,
-   "last": 1798659019,
+   "last": 1798664329,
    "ver": "",
-   "eq24": 29040,
+   "eq24": 28838,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -326,7 +326,7 @@
     "Dark Moon Shoes": 3,
     "Dark Pilfer": 2
    },
-   "equnread_elsewhere24": 61,
+   "equnread_elsewhere24": 37,
    "hover": {
     "brief": 14,
     "cut": 15,
@@ -421,14 +421,14 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.2,
   "service": "active",
   "watching": 10,
-  "live_classic": 36,
-  "shops_last_hour": 69
+  "live_classic": 42,
+  "shops_last_hour": 81
  },
  "unread": {
-  "eq24": 29361,
+  "eq24": 29159,
   "equnread24": 223,
   "rate24": 0.008,
   "tools": {
@@ -438,7 +438,7 @@
     "unread_rate24": 0.695
    },
    "partner tool": {
-    "eq24": 29040,
+    "eq24": 28838,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -464,12 +464,12 @@
    "bad row: 7dae (p range)": 5327
   },
   "2026-12-30": {
-   "bad row: 7dae (p range)": 4461
+   "bad row: 7dae (p range)": 4663
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (140 of 140). Most: Emerald Earrings 10, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 61 of them in full",
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (140 of 140). Most: Emerald Earrings 10, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 37 of them in full",
   "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 13 of them in full"
  ]
 }
