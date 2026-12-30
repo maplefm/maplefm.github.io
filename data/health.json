@@ -1,5 +1,5 @@
 {
- "at": 1798624561000,
+ "at": 1798628256363,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -162,16 +162,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 77075,
-   "room24": 77075,
-   "ch24": 77075,
-   "rows7": 159921,
-   "room7": 159921,
+   "rows24": 76939,
+   "room24": 76939,
+   "ch24": 76939,
+   "rows7": 160059,
+   "room7": 160059,
    "late7": 0,
    "chat24": 0,
-   "last": 1798624528,
+   "last": 1798628206,
    "ver": "",
-   "eq24": 30782,
+   "eq24": 30522,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -326,7 +326,7 @@
     "Meba": 2,
     "Silver Crow": 1
    },
-   "equnread_elsewhere24": 26,
+   "equnread_elsewhere24": 20,
    "hover": {
     "brief": 7,
     "cut": 10,
@@ -423,11 +423,11 @@
   "age_h": 0.2,
   "service": "active",
   "watching": 10,
-  "live_classic": 36,
-  "shops_last_hour": 397
+  "live_classic": 38,
+  "shops_last_hour": 406
  },
  "unread": {
-  "eq24": 31017,
+  "eq24": 30757,
   "equnread24": 137,
   "rate24": 0.004,
   "tools": {
@@ -437,7 +437,7 @@
     "unread_rate24": 0.583
    },
    "partner tool": {
-    "eq24": 30782,
+    "eq24": 30522,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -463,12 +463,12 @@
    "bad row: 7dae (p range)": 5327
   },
   "2026-12-30": {
-   "bad row: 7dae (p range)": 2415
+   "bad row: 7dae (p range)": 2487
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (54 of 54). Most: Emerald Earrings 7, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 26 of them in full",
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (54 of 54). Most: Emerald Earrings 7, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 20 of them in full",
   "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 13 of them in full"
  ]
 }
