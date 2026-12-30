@@ -1,5 +1,5 @@
 {
- "at": 1798644624173,
+ "at": 1798648349094,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -162,16 +162,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 76018,
-   "room24": 76018,
-   "ch24": 76018,
-   "rows7": 160533,
-   "room7": 160533,
+   "rows24": 75745,
+   "room24": 75745,
+   "ch24": 75745,
+   "rows7": 160269,
+   "room7": 160269,
    "late7": 0,
    "chat24": 0,
-   "last": 1798644506,
+   "last": 1798648309,
    "ver": "",
-   "eq24": 29810,
+   "eq24": 29846,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -326,7 +326,7 @@
     "Dark Moon Shoes": 3,
     "Dark Pilfer": 2
    },
-   "equnread_elsewhere24": 38,
+   "equnread_elsewhere24": 36,
    "hover": {
     "brief": 14,
     "cut": 15,
@@ -367,7 +367,7 @@
     "Lionheart": 1,
     "Cromi": 1
    },
-   "equnread_elsewhere24": 15,
+   "equnread_elsewhere24": 13,
    "lag_median_min": 3.8,
    "room_rate24": 1.0,
    "room_rate7": 1.0,
@@ -397,7 +397,7 @@
     "Blue Justice Cape": 2,
     "Black Napoleon": 2
    },
-   "equnread_elsewhere24": 44,
+   "equnread_elsewhere24": 14,
    "hover": {
     "brief": 29,
     "cut": 10,
@@ -424,11 +424,11 @@
   "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 31,
-  "shops_last_hour": 127
+  "live_classic": 29,
+  "shops_last_hour": 103
  },
  "unread": {
-  "eq24": 30131,
+  "eq24": 30167,
   "equnread24": 223,
   "rate24": 0.007,
   "tools": {
@@ -438,7 +438,7 @@
     "unread_rate24": 0.695
    },
    "partner tool": {
-    "eq24": 29810,
+    "eq24": 29846,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -464,12 +464,12 @@
    "bad row: 7dae (p range)": 5327
   },
   "2026-12-30": {
-   "bad row: 7dae (p range)": 3716
+   "bad row: 7dae (p range)": 3806
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (140 of 140). Most: Emerald Earrings 10, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 38 of them in full",
-  "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 15 of them in full"
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (140 of 140). Most: Emerald Earrings 10, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 36 of them in full",
+  "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 13 of them in full"
  ]
 }
