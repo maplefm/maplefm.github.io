@@ -1,5 +1,5 @@
 {
- "at": 1798668467534,
+ "at": 1798673800338,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -162,16 +162,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 69761,
-   "room24": 69761,
-   "ch24": 69761,
-   "rows7": 156904,
-   "room7": 156904,
+   "rows24": 46080,
+   "room24": 46080,
+   "ch24": 46080,
+   "rows7": 151658,
+   "room7": 151658,
    "late7": 0,
    "chat24": 0,
-   "last": 1798668418,
+   "last": 1798673762,
    "ver": "",
-   "eq24": 27762,
+   "eq24": 18134,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -305,42 +305,42 @@
    "unread_rate24": null
   },
   "smurp-1790": {
-   "rows24": 539,
-   "room24": 539,
-   "ch24": 539,
-   "rows7": 539,
-   "room7": 539,
+   "rows24": 1096,
+   "room24": 892,
+   "ch24": 1096,
+   "rows7": 1096,
+   "room7": 892,
    "late7": 0,
    "chat24": 0,
-   "last": 1798641251,
+   "last": 1798673748,
    "ver": "2026.12.24.5",
-   "eq24": 140,
-   "equnread24": 140,
+   "eq24": 386,
+   "equnread24": 386,
    "equnread_items": {
-    "Emerald Earrings": 10,
-    "Iron Knuckle": 6,
-    "Arc Staff": 4,
-    "Dark Shadow": 4,
-    "Dark Legolier": 4,
-    "Blue Sauna Robe": 4,
-    "Dark Moon Shoes": 3,
-    "Dark Pilfer": 2
+    "Emerald Earrings": 12,
+    "Blue Sauna Robe": 11,
+    "Dark Avenger": 9,
+    "Work Gloves": 8,
+    "Blue Avenger": 7,
+    "Sai": 7,
+    "Wizard Wand": 7,
+    "Iron Knuckle": 6
    },
-   "equnread_elsewhere24": 35,
+   "equnread_elsewhere24": 113,
    "hover": {
-    "brief": 14,
+    "brief": 34,
     "cut": 15,
-    "nopanel": 5,
-    "nostats": 30,
-    "panel": 36,
-    "rest": 41,
-    "shots": 76,
-    "unread": 26,
+    "nopanel": 14,
+    "nostats": 69,
+    "panel": 108,
+    "rest": 122,
+    "shots": 214,
+    "unread": 100,
     "day": "2026-12-30"
    },
-   "lag_median_min": 3.5,
-   "room_rate24": 1.0,
-   "room_rate7": 1.0,
+   "lag_median_min": 2.8,
+   "room_rate24": 0.814,
+   "room_rate7": 0.814,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 1.0
@@ -421,24 +421,24 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 44,
-  "shops_last_hour": 51
+  "live_classic": 42,
+  "shops_last_hour": 95
  },
  "unread": {
-  "eq24": 28083,
-  "equnread24": 223,
-  "rate24": 0.008,
+  "eq24": 18701,
+  "equnread24": 469,
+  "rate24": 0.025,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 321,
-    "equnread24": 223,
-    "unread_rate24": 0.695
+    "eq24": 567,
+    "equnread24": 469,
+    "unread_rate24": 0.827
    },
    "partner tool": {
-    "eq24": 27762,
+    "eq24": 18134,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -464,12 +464,12 @@
    "bad row: 7dae (p range)": 5327
   },
   "2026-12-30": {
-   "bad row: 7dae (p range)": 5155
+   "bad row: 7dae (p range)": 5233
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (140 of 140). Most: Emerald Earrings 10, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 35 of them in full",
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (386 of 386). Most: Emerald Earrings 12, Blue Sauna Robe 11, Dark Avenger 9, Work Gloves 8. Another scanner read 113 of them in full",
   "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 13 of them in full"
  ]
 }
