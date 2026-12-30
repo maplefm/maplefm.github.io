@@ -1,5 +1,5 @@
 {
- "at": 1798604627108,
+ "at": 1798608285962,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -162,16 +162,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 76128,
-   "room24": 76128,
-   "ch24": 76128,
-   "rows7": 158178,
-   "room7": 158178,
+   "rows24": 77497,
+   "room24": 77497,
+   "ch24": 77497,
+   "rows7": 159673,
+   "room7": 159673,
    "late7": 0,
    "chat24": 0,
-   "last": 1798604590,
+   "last": 1798608235,
    "ver": "",
-   "eq24": 30107,
+   "eq24": 30773,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -326,7 +326,7 @@
     "Meba": 2,
     "Silver Crow": 1
    },
-   "equnread_elsewhere24": 41,
+   "equnread_elsewhere24": 26,
    "hover": {
     "brief": 7,
     "cut": 10,
@@ -349,11 +349,11 @@
   "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 61,
-  "shops_last_hour": 745
+  "live_classic": 60,
+  "shops_last_hour": 757
  },
  "unread": {
-  "eq24": 30161,
+  "eq24": 30827,
   "equnread24": 54,
   "rate24": 0.002,
   "tools": {
@@ -363,7 +363,7 @@
     "unread_rate24": 1.0
    },
    "partner tool": {
-    "eq24": 30107,
+    "eq24": 30773,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -389,11 +389,11 @@
    "bad row: 7dae (p range)": 5327
   },
   "2026-12-30": {
-   "bad row: 7dae (p range)": 1105
+   "bad row: 7dae (p range)": 1242
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (54 of 54). Most: Emerald Earrings 7, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 41 of them in full"
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (54 of 54). Most: Emerald Earrings 7, Iron Knuckle 6, Arc Staff 4, Dark Shadow 4. Another scanner read 26 of them in full"
  ]
 }
