@@ -1,5 +1,5 @@
 {
- "at": 1798754583713,
+ "at": 1798759869546,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -136,16 +136,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 64861,
-   "room24": 64861,
-   "ch24": 64861,
-   "rows7": 152916,
-   "room7": 152916,
+   "rows24": 44558,
+   "room24": 44558,
+   "ch24": 44558,
+   "rows7": 148081,
+   "room7": 148081,
    "late7": 0,
    "chat24": 0,
-   "last": 1798754466,
+   "last": 1798759831,
    "ver": "",
-   "eq24": 24949,
+   "eq24": 17261,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -248,28 +248,28 @@
    "unread_rate24": null
   },
   "smurp-1790": {
-   "rows24": 652,
-   "room24": 398,
-   "ch24": 652,
+   "rows24": 178,
+   "room24": 104,
+   "ch24": 178,
    "rows7": 1191,
    "room7": 937,
    "late7": 0,
    "chat24": 0,
    "last": 1798673864,
    "ver": "2026.12.24.5",
-   "eq24": 286,
-   "equnread24": 286,
+   "eq24": 75,
+   "equnread24": 75,
    "equnread_items": {
-    "Blue Sauna Robe": 11,
-    "Work Gloves": 9,
-    "Pansy Earrings": 7,
-    "Blue Avenger": 7,
-    "Dark Avenger": 7,
-    "Red Jangoon Skirt": 6,
-    "Wizard Wand": 6,
-    "Sai": 5
+    "Blue Sauna Robe": 5,
+    "Red Jangoon Skirt": 5,
+    "Work Gloves": 3,
+    "Mithril Wand": 3,
+    "Blue Avenger": 2,
+    "Brown China Pants": 2,
+    "Dark Shadow": 2,
+    "Green Napoleon": 2
    },
-   "equnread_elsewhere24": 41,
+   "equnread_elsewhere24": 13,
    "hover": {
     "brief": 34,
     "cut": 15,
@@ -281,8 +281,8 @@
     "unread": 103,
     "day": "2026-12-30"
    },
-   "lag_median_min": 2.7,
-   "room_rate24": 0.61,
+   "lag_median_min": 4.5,
+   "room_rate24": 0.584,
    "room_rate7": 0.787,
    "late_share7": 0.0,
    "behind": null,
@@ -331,7 +331,7 @@
     "Blue Sauna Robe": 5,
     "Blue Crusader Chainmail": 3
    },
-   "equnread_elsewhere24": 84,
+   "equnread_elsewhere24": 15,
    "hover": {
     "brief": 25,
     "cut": 10,
@@ -355,24 +355,24 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 36,
-  "shops_last_hour": 102
+  "live_classic": 52,
+  "shops_last_hour": 43
  },
  "unread": {
-  "eq24": 25370,
-  "equnread24": 385,
-  "rate24": 0.015,
+  "eq24": 17471,
+  "equnread24": 174,
+  "rate24": 0.01,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 421,
-    "equnread24": 385,
-    "unread_rate24": 0.914
+    "eq24": 210,
+    "equnread24": 174,
+    "unread_rate24": 0.829
    },
    "partner tool": {
-    "eq24": 24949,
+    "eq24": 17261,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -398,13 +398,12 @@
    "bad row: 7dae (p range)": 5295
   },
   "2026-12-31": {
-   "bad row: 7dae (p range)": 4591
+   "bad row: 7dae (p range)": 4750
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (286 of 286). Most: Blue Sauna Robe 11, Work Gloves 9, Pansy Earrings 7, Blue Avenger 7. Another scanner read 41 of them in full",
-  "smurp-1790: 61% of shops placed in a room in the last 24 hours (652 shop rows)",
-  "physia: 73% of equipment rows came in with no stats read in the last 24 hours (99 of 135). Most: Dark Shadow 12, Dark Pilfer 8, Blood Fitted Mail 5, Blue Avenger 5. Another scanner read 84 of them in full"
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (75 of 75). Most: Blue Sauna Robe 5, Red Jangoon Skirt 5, Work Gloves 3, Mithril Wand 3. Another scanner read 13 of them in full",
+  "physia: 73% of equipment rows came in with no stats read in the last 24 hours (99 of 135). Most: Dark Shadow 12, Dark Pilfer 8, Blood Fitted Mail 5, Blue Avenger 5. Another scanner read 15 of them in full"
  ]
 }
