@@ -1,5 +1,5 @@
 {
- "at": 1798734347138,
+ "at": 1798739726861,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -136,16 +136,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 73783,
-   "room24": 73783,
-   "ch24": 73783,
-   "rows7": 158894,
-   "room7": 158894,
+   "rows24": 70034,
+   "room24": 70034,
+   "ch24": 70034,
+   "rows7": 155232,
+   "room7": 155232,
    "late7": 0,
    "chat24": 0,
-   "last": 1798734309,
+   "last": 1798739690,
    "ver": "",
-   "eq24": 28544,
+   "eq24": 26904,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -310,60 +310,69 @@
    "unread_rate24": null
   },
   "physia": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 368,
-   "room7": 368,
+   "rows24": 224,
+   "room24": 224,
+   "ch24": 224,
+   "rows7": 592,
+   "room7": 592,
    "late7": 0,
-   "chat24": 0,
-   "last": 1798621279,
+   "chat24": 1,
+   "last": 1798736734,
    "ver": "2026.12.24.5",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "equnread_elsewhere24": 0,
-   "hover": {
-    "brief": 29,
-    "cut": 10,
-    "got": 83,
-    "matched": 124,
-    "nomatch": 10,
-    "nostats": 18,
-    "panel": 116,
-    "read": 141,
-    "rest": 116,
-    "shots": 182,
-    "unread": 13,
-    "day": "2026-12-30"
+   "eq24": 135,
+   "equnread24": 99,
+   "equnread_items": {
+    "Dark Shadow": 12,
+    "Dark Pilfer": 8,
+    "Blood Fitted Mail": 5,
+    "Blue Avenger": 5,
+    "Pink-Flowered Earrings": 5,
+    "Sai": 5,
+    "Blue Sauna Robe": 5,
+    "Blue Crusader Chainmail": 3
    },
-   "lag_median_min": null,
-   "room_rate24": null,
+   "equnread_elsewhere24": 3,
+   "hover": {
+    "brief": 25,
+    "cut": 10,
+    "got": 17,
+    "matched": 25,
+    "nopanel": 2,
+    "nostats": 17,
+    "panel": 50,
+    "read": 25,
+    "rest": 52,
+    "shots": 77,
+    "unread": 16,
+    "day": "2026-12-31"
+   },
+   "lag_median_min": 2.9,
+   "room_rate24": 1.0,
    "room_rate7": 1.0,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": null
+   "unread_rate24": 0.733
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.9,
   "service": "active",
   "watching": 10,
-  "live_classic": 39,
-  "shops_last_hour": 169
+  "live_classic": 43,
+  "shops_last_hour": 159
  },
  "unread": {
-  "eq24": 28830,
-  "equnread24": 286,
-  "rate24": 0.01,
+  "eq24": 27325,
+  "equnread24": 385,
+  "rate24": 0.014,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 286,
-    "equnread24": 286,
-    "unread_rate24": 1.0
+    "eq24": 421,
+    "equnread24": 385,
+    "unread_rate24": 0.914
    },
    "partner tool": {
-    "eq24": 28544,
+    "eq24": 26904,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -389,12 +398,13 @@
    "bad row: 7dae (p range)": 5295
   },
   "2026-12-31": {
-   "bad row: 7dae (p range)": 3142
+   "bad row: 7dae (p range)": 3287
   }
  },
  "rejects": {},
  "flags": [
   "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (286 of 286). Most: Blue Sauna Robe 11, Work Gloves 9, Pansy Earrings 7, Blue Avenger 7. Another scanner read 41 of them in full",
-  "smurp-1790: 61% of shops placed in a room in the last 24 hours (652 shop rows)"
+  "smurp-1790: 61% of shops placed in a room in the last 24 hours (652 shop rows)",
+  "physia: 73% of equipment rows came in with no stats read in the last 24 hours (99 of 135). Most: Dark Shadow 12, Dark Pilfer 8, Blood Fitted Mail 5, Blue Avenger 5. Another scanner read 3 of them in full"
  ]
 }
