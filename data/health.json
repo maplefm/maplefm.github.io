@@ -1,5 +1,5 @@
 {
- "at": 1798673800338,
+ "at": 1798679226937,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -13,63 +13,6 @@
  },
  "current": "2026.12.24.5",
  "scanners": {
-  "Sotaking": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.12.3.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "equnread_elsewhere24": 0,
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 0,
-   "unread_rate24": null
-  },
-  "smurp": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.12.3.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "equnread_elsewhere24": 0,
-   "hover": {
-    "brief": 32,
-    "cut": 40,
-    "got": 38,
-    "matched": 59,
-    "nomatch": 5,
-    "nopanel": 6,
-    "nostats": 74,
-    "panel": 114,
-    "read": 65,
-    "rest": 120,
-    "shots": 197,
-    "unread": 18,
-    "day": "2026-12-16"
-   },
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 0,
-   "unread_rate24": null
-  },
   "meisvanni": {
    "rows24": 0,
    "room24": 0,
@@ -162,16 +105,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 46080,
-   "room24": 46080,
-   "ch24": 46080,
-   "rows7": 151658,
-   "room7": 151658,
+   "rows24": 62814,
+   "room24": 62814,
+   "ch24": 62814,
+   "rows7": 146895,
+   "room7": 146895,
    "late7": 0,
    "chat24": 0,
-   "last": 1798673762,
+   "last": 1798679192,
    "ver": "",
-   "eq24": 18134,
+   "eq24": 24880,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -305,42 +248,42 @@
    "unread_rate24": null
   },
   "smurp-1790": {
-   "rows24": 1096,
-   "room24": 892,
-   "ch24": 1096,
-   "rows7": 1096,
-   "room7": 892,
+   "rows24": 1191,
+   "room24": 890,
+   "ch24": 1191,
+   "rows7": 1191,
+   "room7": 890,
    "late7": 0,
    "chat24": 0,
-   "last": 1798673748,
+   "last": 1798673864,
    "ver": "2026.12.24.5",
-   "eq24": 386,
-   "equnread24": 386,
+   "eq24": 426,
+   "equnread24": 426,
    "equnread_items": {
+    "Blue Sauna Robe": 15,
     "Emerald Earrings": 12,
-    "Blue Sauna Robe": 11,
+    "Work Gloves": 10,
     "Dark Avenger": 9,
-    "Work Gloves": 8,
+    "Dark Shadow": 7,
+    "Pansy Earrings": 7,
     "Blue Avenger": 7,
-    "Sai": 7,
-    "Wizard Wand": 7,
-    "Iron Knuckle": 6
+    "Sai": 7
    },
-   "equnread_elsewhere24": 113,
+   "equnread_elsewhere24": 64,
    "hover": {
     "brief": 34,
     "cut": 15,
-    "nopanel": 14,
-    "nostats": 69,
-    "panel": 108,
-    "rest": 122,
-    "shots": 214,
-    "unread": 100,
+    "nopanel": 15,
+    "nostats": 75,
+    "panel": 109,
+    "rest": 124,
+    "shots": 218,
+    "unread": 103,
     "day": "2026-12-30"
    },
-   "lag_median_min": 2.8,
-   "room_rate24": 0.814,
-   "room_rate7": 0.814,
+   "lag_median_min": 3.0,
+   "room_rate24": 0.747,
+   "room_rate7": 0.747,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 1.0
@@ -421,33 +364,30 @@
   }
  },
  "stream": {
-  "age_h": 0.8,
+  "age_h": 0.3,
   "service": "active",
   "watching": 10,
-  "live_classic": 42,
-  "shops_last_hour": 95
+  "live_classic": 50,
+  "shops_last_hour": 1
  },
  "unread": {
-  "eq24": 18701,
-  "equnread24": 469,
-  "rate24": 0.025,
+  "eq24": 25487,
+  "equnread24": 509,
+  "rate24": 0.02,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 567,
-    "equnread24": 469,
-    "unread_rate24": 0.827
+    "eq24": 607,
+    "equnread24": 509,
+    "unread_rate24": 0.839
    },
    "partner tool": {
-    "eq24": 18134,
+    "eq24": 24880,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-24": {
-   "bad row: 7dae (p range)": 4678
-  },
   "2026-12-25": {
    "bad row: 7dae (p range)": 6141
   },
@@ -464,12 +404,16 @@
    "bad row: 7dae (p range)": 5327
   },
   "2026-12-30": {
-   "bad row: 7dae (p range)": 5233
+   "bad row: 7dae (p range)": 5295
+  },
+  "2026-12-31": {
+   "bad row: 7dae (p range)": 324
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (386 of 386). Most: Emerald Earrings 12, Blue Sauna Robe 11, Dark Avenger 9, Work Gloves 8. Another scanner read 113 of them in full",
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (426 of 426). Most: Blue Sauna Robe 15, Emerald Earrings 12, Work Gloves 10, Dark Avenger 9. Another scanner read 64 of them in full",
+  "smurp-1790: 75% of shops placed in a room in the last 24 hours (1191 shop rows)",
   "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 13 of them in full"
  ]
 }
