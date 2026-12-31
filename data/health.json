@@ -1,5 +1,5 @@
 {
- "at": 1798745306737,
+ "at": 1798748979362,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -136,16 +136,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 68975,
-   "room24": 68975,
-   "ch24": 68975,
-   "rows7": 154738,
-   "room7": 154738,
+   "rows24": 68040,
+   "room24": 68040,
+   "ch24": 68040,
+   "rows7": 154635,
+   "room7": 154635,
    "late7": 0,
    "chat24": 0,
-   "last": 1798745264,
+   "last": 1798748916,
    "ver": "",
-   "eq24": 26730,
+   "eq24": 26149,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -331,7 +331,7 @@
     "Blue Sauna Robe": 5,
     "Blue Crusader Chainmail": 3
    },
-   "equnread_elsewhere24": 16,
+   "equnread_elsewhere24": 15,
    "hover": {
     "brief": 25,
     "cut": 10,
@@ -358,11 +358,11 @@
   "age_h": 0.4,
   "service": "active",
   "watching": 10,
-  "live_classic": 36,
-  "shops_last_hour": 111
+  "live_classic": 33,
+  "shops_last_hour": 153
  },
  "unread": {
-  "eq24": 27151,
+  "eq24": 26570,
   "equnread24": 385,
   "rate24": 0.014,
   "tools": {
@@ -372,7 +372,7 @@
     "unread_rate24": 0.914
    },
    "partner tool": {
-    "eq24": 26730,
+    "eq24": 26149,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -398,13 +398,13 @@
    "bad row: 7dae (p range)": 5295
   },
   "2026-12-31": {
-   "bad row: 7dae (p range)": 3973
+   "bad row: 7dae (p range)": 4055
   }
  },
  "rejects": {},
  "flags": [
   "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (286 of 286). Most: Blue Sauna Robe 11, Work Gloves 9, Pansy Earrings 7, Blue Avenger 7. Another scanner read 41 of them in full",
   "smurp-1790: 61% of shops placed in a room in the last 24 hours (652 shop rows)",
-  "physia: 73% of equipment rows came in with no stats read in the last 24 hours (99 of 135). Most: Dark Shadow 12, Dark Pilfer 8, Blood Fitted Mail 5, Blue Avenger 5. Another scanner read 16 of them in full"
+  "physia: 73% of equipment rows came in with no stats read in the last 24 hours (99 of 135). Most: Dark Shadow 12, Dark Pilfer 8, Blood Fitted Mail 5, Blue Avenger 5. Another scanner read 15 of them in full"
  ]
 }
