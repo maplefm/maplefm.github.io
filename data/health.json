@@ -1,5 +1,5 @@
 {
- "at": 1798694090507,
+ "at": 1798699610195,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -136,16 +136,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 77862,
-   "room24": 77862,
-   "ch24": 77862,
-   "rows7": 162375,
-   "room7": 162375,
+   "rows24": 76733,
+   "room24": 76733,
+   "ch24": 76733,
+   "rows7": 161382,
+   "room7": 161382,
    "late7": 0,
    "chat24": 0,
-   "last": 1798694058,
+   "last": 1798699507,
    "ver": "",
-   "eq24": 30602,
+   "eq24": 29444,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -249,10 +249,10 @@
   },
   "smurp-1790": {
    "rows24": 1008,
-   "room24": 822,
+   "room24": 782,
    "ch24": 1008,
    "rows7": 1191,
-   "room7": 1005,
+   "room7": 965,
    "late7": 0,
    "chat24": 0,
    "last": 1798673864,
@@ -269,7 +269,7 @@
     "Wizard Wand": 7,
     "The Nine Dragons": 6
    },
-   "equnread_elsewhere24": 138,
+   "equnread_elsewhere24": 86,
    "hover": {
     "brief": 34,
     "cut": 15,
@@ -282,8 +282,8 @@
     "day": "2026-12-30"
    },
    "lag_median_min": 3.0,
-   "room_rate24": 0.815,
-   "room_rate7": 0.844,
+   "room_rate24": 0.776,
+   "room_rate7": 0.81,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 1.0
@@ -364,14 +364,14 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.9,
   "service": "active",
   "watching": 10,
-  "live_classic": 67,
-  "shops_last_hour": 741
+  "live_classic": 68,
+  "shops_last_hour": 629
  },
  "unread": {
-  "eq24": 31155,
+  "eq24": 29997,
   "equnread24": 455,
   "rate24": 0.015,
   "tools": {
@@ -381,7 +381,7 @@
     "unread_rate24": 0.823
    },
    "partner tool": {
-    "eq24": 30602,
+    "eq24": 29444,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -407,12 +407,13 @@
    "bad row: 7dae (p range)": 5295
   },
   "2026-12-31": {
-   "bad row: 7dae (p range)": 754
+   "bad row: 7dae (p range)": 1110
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (372 of 372). Most: Blue Sauna Robe 15, Work Gloves 10, Dark Avenger 9, Pansy Earrings 7. Another scanner read 138 of them in full",
+  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (372 of 372). Most: Blue Sauna Robe 15, Work Gloves 10, Dark Avenger 9, Pansy Earrings 7. Another scanner read 86 of them in full",
+  "smurp-1790: 78% of shops placed in a room in the last 24 hours (1008 shop rows)",
   "Guest-dfa5: 100% of equipment rows came in with no stats read in the last 24 hours (23 of 23). Most: Red Noel 2, Bamboo Spear 2, Brown Piettra 2, Black Magic Shoes 1. Another scanner read 13 of them in full"
  ]
 }
