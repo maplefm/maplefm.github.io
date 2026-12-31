@@ -1,5 +1,5 @@
 {
- "at": 1798638693,
+ "at": 1798726512,
  "review": [
   {
    "id": 10003,
@@ -392,6 +392,34 @@
    "why": "fewer lines than the guide"
   },
   {
+   "id": 10316,
+   "n": "I'm Bored 2",
+   "guide": {
+    "need": [
+     [
+      "Squishy Liquid",
+      12
+     ],
+     [
+      "Tree Branch",
+      12
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Tree Branch",
+      12
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
    "id": 10320,
    "n": "The Ingredients for the Flying Medicine",
    "guide": {
@@ -486,6 +514,42 @@
    "why": "fewer lines than the guide"
   },
   {
+   "id": 10703,
+   "n": "Special Taste of Florina Beach IV",
+   "guide": {
+    "need": [
+     [
+      "Clang Claw",
+      10
+     ],
+     [
+      "Coconut",
+      10
+     ],
+     [
+      "Lorang Claw",
+      10
+     ],
+     [
+      "Lupin's Banana",
+      10
+     ]
+    ],
+    "kill": []
+   },
+   "stream": {
+    "need": [
+     [
+      "Coconut",
+      10
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
    "id": 10707,
    "n": "One Teacher, Two Stalls",
    "guide": {
@@ -508,38 +572,6 @@
    },
    "channels": 1,
    "why": "looks like a misread slash"
-  },
-  {
-   "id": 80002,
-   "n": "Make a Slime & Mushroom Omok Set",
-   "guide": {
-    "need": [
-     [
-      "Omok Piece: Mushroom",
-      1
-     ],
-     [
-      "Omok Piece: Slime",
-      1
-     ],
-     [
-      "Omok Table",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "stream": {
-    "need": [
-     [
-      "Omok Table",
-      1
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
-   "why": "fewer lines than the guide"
   },
   {
    "id": 80004,
