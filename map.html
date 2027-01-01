@@ -275,7 +275,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
 </section>
 <p class="foot" id="credit"></p>
 </main>
-<script src="/assets/classic-dmg.js?v=7"></script>
+<script src="/assets/classic-dmg.js?v=8"></script>
 <script src="/assets/fmprice.js?v=4"></script>
 <script>
 (function () {
@@ -298,7 +298,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // the two switches on Where to train, and the map row that is open
   var TF = { one: false, crowd: false }; try { TF = Object.assign(TF, JSON.parse(localStorage.getItem("fm-train-f") || "{}")); } catch (e) {}
   var ISLAND = false; try { ISLAND = localStorage.getItem("fm-train-island") === "1"; } catch (e) {}
-  var OPEN = "", ONE_BAR = 0.7, CROWD = { Sleepywood: 1 };
+  var OPEN = "", ONE_BAR = 0.99, CROWD = { Sleepywood: 1 };
   var ME = { lv: 0, cls: "" }; try { var s0 = JSON.parse(localStorage.getItem("fm-map-me") || "{}"); ME.lv = s0.lv || 0; ME.cls = s0.cls || ""; var q0 = JSON.parse(localStorage.getItem("fm-qlog") || "{}"); if (!ME.lv && q0.level) ME.lv = q0.level; } catch (e) {}
   var FAM = { Warrior: 1, Magician: 2, Bowman: 3, Thief: 4, Pirate: 5, Beginner: 0 }, FAMCLS = ["", "Warrior", "Magician", "Bowman", "Thief", "Warrior"];
   try { var p0 = JSON.parse(localStorage.getItem("fm-play") || "null"); if (p0) { if (p0.lv) ME.lv = p0.lv; if (p0.fam && !ME.cls) ME.cls = FAMCLS[p0.fam] || ""; } } catch (e) {}
@@ -347,8 +347,10 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // Damage taken: Raw = attack x 1.2-1.4; Taken = Raw x (1 - DEF/(DEF+300+2Raw)) - (DEF/25 + level/10).
   // Typical gear by class for the defense and avoid; the hit chance compares the monster's accuracy with your avoid.
   var GEAR = { Warrior: [3.5, function (L) { return 8 + 0.2 * L; }], Magician: [1.2, function (L) { return 10 + 0.4 * L; }], Bowman: [2.2, function (L) { return 15 + 0.6 * L; }], Thief: [2.2, function (L) { return 25 + 1.3 * L; }], Beginner: [1.0, function (L) { return 6 + 0.2 * L; }] };
+  // the player's own defense, typed in My build; it is kept and set aside together with that build
+  var MYDEF = 0;
   function touch(mob, L, cls) {
-    var g = GEAR[cls] || GEAR.Bowman, DEF = g[0] * L, raw = mob.atk * 1.3;
+    var g = GEAR[cls] || GEAR.Bowman, DEF = MYDEF || g[0] * L, raw = mob.atk * 1.3;
     var dmg = Math.max(1, raw * (1 - DEF / (DEF + 300 + 2 * raw)) - (DEF / 25 + L / 10));
     var G = Math.max(0, L - mob.lv), A = mob.acc * 100 / (5 * (G + 51)), eva = g[1](L), E = eva / (1 + eva / 80) / (1 + G / 40), D = A - E, f = 0.15 + 0.2 / (1 + Math.exp(D / 12)), c;
     if (E > A * (1 + f)) c = Math.min(0.03, Math.max(0.02, Math.exp((A - E) / 18) * 0.03)); else { var q = E / A; c = q <= 1 - f ? 1 : q >= 1 + f ? 0 : (1 + f - q) / (2 * f); }
@@ -371,7 +373,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   var CD = window.ClassicDmg, ENG = null, BUILD = null, MODE = "typical", BOLD = false, NEWB = false, LEFT = null;   // BOLD: the build was here before this page opened. NEWB: changed on this very page before its account answered
   try { BUILD = JSON.parse(localStorage.getItem("fm-build") || "null"); MODE = localStorage.getItem("fm-build-mode") || (BUILD ? "mine" : "typical"); BOLD = !!BUILD; } catch (e) {}
   // a build type the site no longer offers (STR Bandit) falls back to its plain job build
-  if (BUILD && BUILD.type && window.CD && CD.BUILDS && !CD.BUILDS[BUILD.type]) BUILD.type = /bandit/i.test(BUILD.type) ? "bandit" : "pure";
+  if (BUILD && BUILD.type && CD && CD.BUILDS && !CD.BUILDS[BUILD.type]) BUILD.type = /bandit/i.test(BUILD.type) ? "bandit" : "pure";
   var BTYPE = "", SWAP = 0; try { var bt0 = JSON.parse(localStorage.getItem("fm-build-type") || "{}"); BTYPE = bt0.type || ""; SWAP = bt0.swap || 0; } catch (e) {}
   var ACCT = { signedIn: false, synced: false };
   function famOf(job) { var j = CD && CD.JOBS[CD.jobName(job)]; return j ? j.fam : ""; }
@@ -380,7 +382,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function buildType(job) { var t = jobTypes(job); return t.indexOf(BTYPE) >= 0 ? BTYPE : t[0] || "pure"; }
   // the build the ranking uses right now
   function current() {
-    var L = ME.lv, job = CD.jobName(ME.cls) || (L < 10 ? "Beginner" : "Bowman");
+    var L = ME.lv, job = L < 10 ? "Beginner" : CD.jobName(ME.cls) || "Bowman";   // no job's weapon can be held below level 10
     if (MODE === "mine" && BUILD && BUILD.job === job) {
       var b = JSON.parse(JSON.stringify(BUILD)); b.lv = L; b.generic = false; b.notes = [];
       if (!CD.isSwap(b.type)) delete b.w2;
@@ -582,7 +584,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   // Someone else signed in on this browser (a shared computer): the last person's build never goes to this account. One that
   // hasn't reached its own account yet is set aside here until they sign in again, and this person's comes back the same way.
   // false: there is no room to set it aside, so everything stays as it was and nothing is sent.
-  var BK = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at", "fm-build-out", "fm-build-dbt", "fm-build-sent", "fm-build-yes", "fm-build-last"];
+  var BK = ["fm-build", "fm-build-wait", "fm-build-at", "fm-build-mode", "fm-bwait-at", "fm-build-out", "fm-build-dbt", "fm-build-sent", "fm-build-yes", "fm-build-last", "fm-build-def"];
   // fm-build-sent: what this browser sent and got no answer for. Such a save can still have reached the account, or reach it
   // later than one sent after it: the build found there is then no other device's. fm-build-yes: the one sent after it, once the
   // account has said yes to that one. A build here that only came from the account is neither
@@ -689,7 +691,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var c = el("div", "card bld"), job = b.job, fam = famOf(job);
     var top = el("div", "row"); top.style.justifyContent = "space-between";
     var md = el("div", "mode"); md.setAttribute("role", "group"); md.setAttribute("aria-label", "Numbers from");
-    [["typical", "Typical gear"], ["mine", "My build"]].forEach(function (x) {
+    var kept = ME.lv < 10 && BUILD && BUILD.job !== job, mine = MODE === "mine" && !kept;   // below level 10 a saved build of a later job is left alone
+    [["typical", "Typical gear"], ["mine", "My build"]].slice(0, kept ? 0 : 2).forEach(function (x) {
       var bt = el("button", null, x[1]); bt.type = "button"; bt.setAttribute("aria-pressed", MODE === x[0]);
       bt.addEventListener("click", function () {
         MODE = x[0]; try { localStorage.setItem("fm-build-mode", MODE); } catch (e) {}
@@ -698,7 +701,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       });
       md.appendChild(bt);
     });
-    top.appendChild(md);
+    if (!kept) top.appendChild(md);
     top.appendChild(el("span", "est" + (b.generic ? "" : " me2"), b.generic ? "Typical gear estimate" : "Your build"));
     c.appendChild(top);
     if (!b.generic) setTimeout(buildSaid, 0);
@@ -728,14 +731,16 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     c.appendChild(line);
     if (ME.lv >= 30 && CD.JOBS[job] && !CD.JOBS[job].job && fam !== "Beginner") c.appendChild(el("p", "warn", "Level 30 and up: pick your 2nd job at the top for its skills."));
     if (b.generic) c.appendChild(el("p", "note", "Typical: " + typicalNote(fam, b.type)));
-    if (MODE === "mine") c.appendChild(buildForm(b));
+    if (ME.lv < 10 && ME.cls && CD.jobName(ME.cls) !== "Beginner") c.appendChild(el("p", "note", "Below level 10 this shows a Beginner's maps. " + ME.cls + " maps start at level 10." + (kept ? " Your saved " + BUILD.job + " build is kept." : "")));
+    else if (kept) c.appendChild(el("p", "note", "Your saved " + BUILD.job + " build is kept. It counts again from level 10."));
+    if (mine) c.appendChild(buildForm(b));
     return c;
   }
   function statLine(b, w) { return w === "Claw" || w === "Dagger" ? "LUK " + b.luk + ", DEX " + b.dex + (b.str > b.luk ? ", STR " + b.str : "") : w === "Bow" || w === "Crossbow" ? "DEX " + b.dex + ", STR " + b.str : "STR " + b.str + ", DEX " + b.dex; }
   function typicalNote(fam, type) {
     var bt = CD.BUILDS[type] || {};
-    return (bt.stat || { Warrior: "STR, DEX = level", Magician: "all INT", Bowman: "all DEX", Thief: "LUK, 25 DEX", Beginner: "all STR" }[fam || "Beginner"]) +
-      " · best clean shop weapon, no scrolls" + (fam === "Thief" ? " · stars by level" : "") + (bt.reset ? " · Lucky Seven points moved to the Bandit book at " + bt.swap : " · usual skill order");
+    return (bt.stat || { Warrior: "STR, and the DEX its weapon needs", Magician: "INT, and the LUK its weapon needs", Bowman: "DEX, and the STR its weapon needs", Thief: "LUK, and what its weapon needs", Beginner: "all STR" }[fam || "Beginner"]) +
+      " · the strongest clean weapon this build can wear and players can get, no scrolls" + (fam === "Thief" ? " · stars by level" : "") + (bt.reset ? " · Lucky Seven points moved to the Bandit book at " + bt.swap : " · usual skill order");
   }
   function bestAtk(b) { var a = ENG.attacks(b).filter(function (o) { return !o.undeadOnly; }); a.sort(function (x, y) { return y.avgHit * y.lines / y.ms - x.avgHit * x.lines / x.ms; }); return a[0]; }
   function fillGear(b) { [b.w, b.w2].forEach(function (cl) { if (cl && !(b.gear || {})[cl]) { var t = ENG.typical(b.job, b.lv, b.type, b.swap); b.gear = b.gear || {}; b.gear[cl] = (t.gear || {})[cl] || { watk: 0, spd: 6 }; } }); }
@@ -749,6 +754,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     [["STR", "str"], ["DEX", "dex"], ["INT", "int"], ["LUK", "luk"]].forEach(function (x) { g1.appendChild(numIn(x[0], b[x[1]], set(x[1]), { min: 4, max: 999, key: x[1] })); });
     g1.appendChild(numIn("Accuracy (stat window)", b.accTotal, set("accTotal"), { max: 999, ph: "auto " + ENG.acc(Object.assign({}, b, { accTotal: 0 })), key: "accTotal" }));
     if (fam === "Magician") g1.appendChild(numIn("Magic attack (gear)", b.matk != null ? b.matk : ((b.gear || {})[b.w] || {}).matk, set("matk"), { max: 999, key: "matk" }));
+    g1.appendChild(numIn("Weapon defense (stat window)", MYDEF || null, function (v) { mark("fm-build-def", v || ""); if (!BUILD || BUILD.job !== b.job) saveBuild(b); renderTrain(); }, { max: 999, ph: "typical " + Math.round((GEAR[fam] || GEAR.Bowman)[0] * ME.lv), key: "wdef" }));
     f.appendChild(g1);
     // one row per weapon the build holds (two for a sindit)
     [b.w, CD.isSwap(b.type) ? b.w2 : null].forEach(function (cl, k) {
@@ -780,7 +786,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     f.appendChild(g4);
     var bar = el("div", "row"); bar.style.marginTop = "8px";
     var rs = el("button", "btn", "Start over from typical"); rs.type = "button";
-    rs.addEventListener("click", function () { var t = ENG.typical(b.job, ME.lv, buildType(b.job), SWAP || null); t.generic = false; delete t.notes; t.updated = Date.now(); saveBuild(t); renderTrain(); });
+    rs.addEventListener("click", function () { mark("fm-build-def", ""); var t = ENG.typical(b.job, ME.lv, buildType(b.job), SWAP || null); t.generic = false; delete t.notes; t.updated = Date.now(); saveBuild(t); renderTrain(); });
     bar.appendChild(rs); var bs = el("small", "note", ""); bs.id = "bsave"; bar.appendChild(bs);
     f.appendChild(bar);
     return f;
@@ -794,17 +800,18 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (!L) { var c0 = el("div", "card"); c0.appendChild(el("h2", null, "Set your level")); c0.appendChild(el("p", "note", "Type your level and job at the top, or your character name and it fills in from classicrank.com.")); v.appendChild(c0); return; }
     if (!ENG) { v.appendChild(el("div", "card note", "Loading the damage numbers…")); return; }
     var b = current(), fam = famOf(b.job) || "Bowman", cls = fam === "Beginner" ? "Beginner" : fam;
+    MYDEF = b.generic ? 0 : +marked("fm-build-def") || 0;
     var hpPot = bestPot("hp"), mpPot = bestPot("mp"), br = bracket(L);
     if (!QIDX) setTimeout(loadQuests, 400);
     // one compact bar: whose numbers, the build in one line, and what to rank by
     var tw = el("div", "card tw-top");
     var t1 = el("div", "tw-row");
-    t1.appendChild(el("h2", null, "Where to train · level " + L + " " + b.job + (b.type && b.type !== "pure" ? " (" + CD.BUILDS[b.type].name.split(" (")[0].toLowerCase().replace(/\b(str|luk)\b/g, function (s) { return s.toUpperCase(); }) + ")" : "")));
+    t1.appendChild(el("h2", null, "Where to train · level " + L + " " + b.job + (b.type && b.type !== "pure" && CD.BUILDS[b.type].name.split(" (")[0] !== b.job ? " (" + CD.BUILDS[b.type].name.split(" (")[0].toLowerCase().replace(/\b(str|luk)\b/g, function (s) { return s.toUpperCase(); }) + ")" : "")));
     var sb = el("div", "seg tw-sort"); sb.setAttribute("role", "group"); sb.setAttribute("aria-label", "Rank maps by");
     [["exp", "Most EXP"], ["meso", "Most mesos"], ["safe", "Fewest potions"]].forEach(function (x) {
       var bt = el("button", SORT === x[0] ? "on" : "", x[1]); bt.type = "button"; bt.setAttribute("aria-pressed", SORT === x[0] ? "true" : "false");
       if (x[0] === "safe") bt.title = "Fewest " + hpPot.name + "s an hour: the maps where monsters touch you least";
-      bt.addEventListener("click", function () { SORT = x[0]; try { localStorage.setItem("fm-train-sort", SORT); } catch (e) {} renderTrain(); });
+      bt.addEventListener("click", function () { SORT = x[0]; try { localStorage.setItem("fm-train-sort", SORT); } catch (e) {} renderTrain(); var on = document.querySelector(".tw-sort button.on"); if (on) on.focus({ preventScroll: true }); });   // the list is drawn again: the keyboard stays on the button
       sb.appendChild(bt);
     });
     t1.appendChild(sb); tw.appendChild(t1);
@@ -819,17 +826,21 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     rk.fit.forEach(function (h) {
       var st = mapStats(h.m); if (!st) return;
       var t = touch(st.worst, L, cls), cost = t.dmg * t.hit * hpPot.per;
-      var c = hourly({ pg: h.pg, m: h.m, st: st, t: t, cost: cost, pick: picks[h.pg], h: h }, L, cls, hpPot); if (c.kph > 0) cand.push(c);
+      var c = hourly({ pg: h.pg, m: h.m, st: st, t: t, cost: cost, pick: picks[h.pg], h: h }, L, cls, hpPot, mpPot); if (c.kph > 0) cand.push(c);
     });
-    // one hit: spawns whose monster dies to one cast, out of all spawns on the map
-    cand.forEach(function (c) { var one = 0, all = 0; c.h.rows.forEach(function (r) { all += r.n; if (r.r && r.r.casts === 1) one += r.n; }); c.one = one; c.all = all; c.oneOk = all > 0 && one / all >= ONE_BAR; c.busy = CROWD[c.m.near] || CROWD[c.m.region] ? 1 : 0; });
+    // one hit: every monster on the map dies to one cast at least 99 times in 100, low rolls and misses counted
+    cand.forEach(function (c) { var one = 0, all = 0, low = 1; c.h.rows.forEach(function (r) { var p = r.r ? r.r.one : 0; all += r.n; if (p >= ONE_BAR) one += r.n; low = Math.min(low, p); }); c.one = one; c.all = all; c.oneP = low; c.oneOk = all > 0 && low >= ONE_BAR; c.busy = CROWD[c.m.near] || CROWD[c.m.region] ? 1 : 0; });
     var KEY = { exp: "eph", meso: "mph", safe: "safe" };
-    function order(list, k) { return list.slice().sort(function (a, c) { return k === "safe" ? (a.potHr - c.potHr) || (c.eph - a.eph) : c[KEY[k]] - a[KEY[k]]; }); }
+    // a map our data knows no way to is listed in its place, but never first: the first map is the one people walk to
+    function order(list, k) {
+      var o = list.slice().sort(function (a, c) { return k === "safe" ? (a.potHr - c.potHr) || (c.eph - a.eph) : c[KEY[k]] - a[KEY[k]]; }), i = o.findIndex(function (c) { return !c.h.noExit; });
+      return i > 0 ? o.splice(i, 1).concat(o) : o;
+    }
     var shownC = cand.filter(function (c) { return (!TF.one || c.oneOk) && (!TF.crowd || !c.busy); });
     var hidB = TF.crowd ? cand.filter(function (c) { return c.busy; }).length : 0, hidO = TF.one ? cand.filter(function (c) { return !c.oneOk && !(TF.crowd && c.busy); }).length : 0;
     var box = el("div", "card tw-box");
     var fr = el("div", "tw-row");
-    [["one", "One hit only", "Maps where " + Math.round(ONE_BAR * 100) + "% or more of the monsters die in one hit"], ["crowd", "Skip the crowds", "Leaves out Sleepywood and its dungeons, where most players train at these levels"]].forEach(function (x) {
+    [["one", "One hit only", "Maps where every monster dies in one hit, 99 times in 100, low hits and misses counted"], ["crowd", "Hide Sleepywood", "Leaves out Sleepywood and its dungeons, where most players train at these levels"]].forEach(function (x) {
       var bt = el("button", "tog" + (TF[x[0]] ? " on" : "")); bt.type = "button"; bt.setAttribute("aria-pressed", TF[x[0]] ? "true" : "false"); bt.title = x[2];
       bt.appendChild(el("i")); bt.appendChild(document.createTextNode(x[1]));
       bt.addEventListener("click", function () { TF[x[0]] = !TF[x[0]]; try { localStorage.setItem("fm-train-f", JSON.stringify(TF)); } catch (e) {} renderTrain(); });
@@ -844,9 +855,10 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     }
     fr.appendChild(el("span", "note tw-world", Object.keys(PRICE).length ? "Mesos at " + window.fmWorld + " prices" : window.fmWorld + "'s prices didn't load"));
     var hn = el("span", "note tw-hid");
-    if (hidB + hidO) { hn.appendChild(el("b", null, (hidB + hidO) + " " + (hidB + hidO === 1 ? "map" : "maps") + " hidden: ")); hn.appendChild(document.createTextNode([hidB ? hidB + " around Sleepywood" : "", hidO ? hidO + " where most monsters take 2 hits or more" : ""].filter(Boolean).join(", "))); }
+    if (hidB + hidO) { hn.appendChild(el("b", null, (hidB + hidO) + " " + (hidB + hidO === 1 ? "map" : "maps") + " hidden: ")); hn.appendChild(document.createTextNode([hidB ? hidB + " around Sleepywood" : "", hidO ? hidO + " where some monsters need a second hit" : ""].filter(Boolean).join(", "))); }
     fr.appendChild(hn); box.appendChild(fr);
     if (shownC.length) {
+      var en = el("p", "note tw-est", "All numbers an hour are estimates for steady hunting, without trips to town. Mesos are what you keep after potions, arrows and stars. Try a few of the top maps, not only the first."); en.style.margin = "0 0 10px"; box.appendChild(en);
       var pk = el("div", "tw-picks");
       [["meso", "Most mesos", function (c) { return M(c.mph) + " an hour"; }], ["exp", "Most EXP", function (c) { return short(c.eph) + " an hour"; }], ["safe", "Fewest potions", function (c) { return (c.potHr < 0.5 ? "under 1" : fmt(c.potHr)) + " " + hpPot.name + "s an hour"; }]].forEach(function (x) {
         var c = order(shownC, x[0])[0], d = el("button", "tw-pk" + (SORT === x[0] ? " on" : "")); d.type = "button"; d.dataset.map = c.pg;
@@ -860,7 +872,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     list.forEach(function (c) { mx.e = Math.max(mx.e, c.eph); mx.m = Math.max(mx.m, c.mph); });
     if (!OPEN || !list.some(function (c) { return c.pg === OPEN; })) OPEN = list.length ? list[0].pg : "";
     var wrap = el("div", "tw-wrap"), tb = el("table", "tw"), th = el("thead"), hr = el("tr");
-    [["", ""], ["Map", ""], ["Monsters · hits to kill", ""], ["Mesos an hour", "meso"], ["EXP an hour", "exp"], [hpPot.name + "s an hour", "safe"], ["", ""]].forEach(function (x) { var c = el("th", SORT === x[1] && x[1] ? "on" : "", x[0]); hr.appendChild(c); });
+    [["", ""], ["Map", ""], ["Monsters · hits to kill", ""], ["Mesos kept an hour", "meso"], ["EXP an hour", "exp"], [hpPot.name + "s an hour", "safe"], ["", ""]].forEach(function (x) { var c = el("th", SORT === x[1] && x[1] ? "on" : "", x[0]); hr.appendChild(c); });
     th.appendChild(hr); tb.appendChild(th);
     var body = el("tbody"); tb.appendChild(body);
     var shown = 12;
@@ -872,7 +884,8 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
         tr.appendChild(el("td", "tw-rk", String(i + 1)));
         var nm = el("td", "tw-nm"), a = el("b", null, c.m.name); nm.appendChild(a);
         var sub = el("div", "tw-sub"); if (c.m.near) sub.appendChild(el("span", "tw-town", c.m.near));
-        sub.appendChild(el("span", "tw-one" + (c.one === c.all ? "" : c.oneOk ? "" : " no"), c.one === c.all ? "Every spawn in 1 hit" : c.one + " of " + c.all + " spawns in 1 hit"));
+        sub.appendChild(el("span", "tw-one" + (c.one === c.all ? "" : c.oneOk ? "" : " no"), c.oneOk ? "1 hit, 99 in 100" : c.one + " of " + c.all + " spawns in 1 hit"));
+        if (c.h.noExit) sub.appendChild(el("span", "chip", "No way out on our map data"));
         if (c.pick) sub.appendChild(el("span", "chip ok", "Players recommend"));
         nm.appendChild(sub); tr.appendChild(nm);
         var mt = el("td", "tw-mobs"), mb = el("div", "tw-ms");
@@ -904,17 +917,18 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     }
     rows();
     if (list.length) { wrap.appendChild(tb); box.appendChild(wrap); }
-    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. Mesos are after potions, at today's cheapest HP potion: " + hpPot.name + ", " + "\uE000" + hpPot.per.toFixed(2) + "\uE001 per HP" + (hpPot.fm ? " on the " + FREEM : " at the NPC") + (Object.keys(PRICE).length ? ". Monster drops count at " + FREEM + " prices" : ". Today's " + FREEM + " prices didn't load, so monster drops aren't counted") + ". Tap a map for why, quests and the math."));
+    box.appendChild(el("p", "note", (b.generic ? "Typical gear estimate" : "Your build") + ", solo, nonstop. Numbers on monsters are hits to kill. HP potions count at today's cheapest: " + hpPot.name + ", " + "\uE000" + hpPot.per.toFixed(2) + "\uE001 per HP" + (hpPot.fm ? " on the " + FREEM : " at the NPC") + (Object.keys(PRICE).length ? ". Monster drops count at " + FREEM + " prices" : ". Today's " + FREEM + " prices didn't load, so monster drops aren't counted") + ". Tap a map for why, quests and the math."));
     v.appendChild(box);
     if (onIsl) v.appendChild(el("div", "card note", "Maple Island maps only. When you sail from Southperry to Lith Harbor you can't come back: turn off Still on Maple Island to see Victoria Island."));
     if (!cand.length) v.appendChild(el("div", "card note", "No map near level " + L + " passes the bar for this build yet: every one has a common monster you'd hit under " + Math.round(ENG.HIT_BAR * 100) + "% of the time or take over " + ENG.KILL_BAR + " s to kill. More attack, accuracy or a higher skill level opens them up."));
+    else if (!list.length && TF.one && !cand.some(function (c) { return c.oneOk; })) v.appendChild(el("div", "card note", "No map is a one hit kill for this build yet. Closest: " + cand.slice().sort(function (a, c) { return c.oneP - a.oneP || c.eph - a.eph; }).slice(0, 3).map(function (c) { return c.m.name + " (" + Math.floor(c.oneP * 100) + " in 100 for its toughest monster)"; }).join(", ") + "."));
     else if (!list.length) v.appendChild(el("div", "card note", "Every map that fits your level is hidden by the switches above. Turn one off to see them."));
     // near your level but not ranked, and why: the monster you can't hit or kill
-    var near = rk.skip.filter(function (h) { return Math.abs(h.lv - L) <= 6; }).sort(function (a, c) { return Math.abs(a.lv - L) - Math.abs(c.lv - L); }).slice(0, 6);
+    var near = rk.skip.filter(function (h) { return Math.abs(h.lv - L) <= 10 && h.fail.length; }).sort(function (a, c) { return (c.eph || 0) - (a.eph || 0); }).slice(0, 6);   // the ones worth the accuracy first
     if (near.length) {
       var sk = el("details", "card tmore"), ss = el("summary"); ss.appendChild(el("h2", null, "Not ranked near your level")); ss.firstChild.style.display = "inline"; sk.appendChild(ss);
       var su = el("ul", "list");
-      near.forEach(function (h) { var f = h.fail[0], r = f && f.r, li = el("li"); li.appendChild(el("b", null, h.pg)); li.appendChild(el("span", "note", f ? f.name + ": " + (!r || r.hc < 0.05 ? "can't hit it yet, needs " + ENG.accNeeded(L, f.mob) + " ACC" : r.hc < ENG.HIT_BAR ? Math.round(r.hc * 100) + "% hit, needs " + ENG.accNeeded(L, f.mob) + " ACC" : r.el === 0 ? "immune to " + r.atk.el.toLowerCase() : r.kill.toFixed(0) + " s a kill") : "")); if (f && f.n / h.all < 0.1) li.lastChild.textContent += " · only " + f.n + " spawn points, but it stands in the way of your attacks"; su.appendChild(li); });
+      near.forEach(function (h) { var f = h.fail[0], r = f && f.r, li = el("li"); li.appendChild(el("b", null, h.pg)); li.appendChild(el("span", "note", f ? f.name + ": " + (!r || r.hc < 0.05 ? "can't hit it yet, needs " + ENG.accNeeded(L, f.mob) + " ACC" : r.hc < ENG.HIT_BAR ? Math.round(r.hc * 100) + "% hit, needs " + ENG.accNeeded(L, f.mob) + " ACC" : r.el === 0 ? "immune to " + r.atk.el.toLowerCase() : r.kill.toFixed(0) + " s a kill") : "")); if (f && f.n / h.all < 0.1) li.lastChild.textContent += " · only " + f.n + " spawn points, but it stands in the way of your attacks"; if (h.eph && h.reach / h.all >= 1 / 3) li.lastChild.textContent += " · the other monsters here give about " + short(h.eph) + " EXP an hour (est.)"; su.appendChild(li); });
       sk.appendChild(su); v.appendChild(sk);
     }
     var side = el("details", "card tmore"); var sh2 = el("summary"); sh2.appendChild(el("h2", null, "Potions, prices and party play")); sh2.firstChild.style.display = "inline"; side.appendChild(sh2);
@@ -950,15 +964,11 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     // only drops you can count on and sell in bulk: no equipment, nothing rarer than 1 in 100
     d.forEach(function (it) { if (PRICE[it[0]] && !EQUIP[it[0]] && it[1] >= 1) v += it[1] / 100 * PRICE[it[0]]; }); return v;
   }
-  function hourly(c, L, cls, hpPot) {
-    var h = c.h, mz = 0, dv = 0, rep = 0, tot = 0;
-    h.rows.forEach(function (row) { if (!row.count) return; var mm = mobMesos(row.name, row.mob); tot += row.n; mz += mm.v * row.n; if (mm.rep) rep += row.n; dv += mobDrops(row.name) * row.n; });
-    mz /= tot; dv /= tot;
-    var kph = h.kph, hpHr = kph * (TOUCH[cls] || 0.2) * c.t.hit * c.t.dmg;
-    var potHr = hpHr / (W.pots[hpPot.name] && W.pots[hpPot.name].hp || 100), potCost = hpHr * hpPot.per;
-    c.kph = kph; c.eph = h.eph; c.mpk = mz + dv; c.mesoKill = mz; c.dropKill = dv; c.mesoRep = rep / tot; c.ks = h.ks;
-    c.potHr = potHr; c.potCost = potCost; c.mph = kph * (mz + dv) - potCost; c.safe = -potHr;
-    c.killsPerPot = potHr > 0 ? kph / potHr : 0;
+  function hourly(c, L, cls, hpPot, mpPot) {
+    var h = c.h, pots = W.pots[hpPot.name] && W.pots[hpPot.name].hp || 100;
+    var o = ENG.mapMoney(h, { mesos: mobMesos, drops: mobDrops, touch: function (mb) { return touch(mb, L, cls); }, touches: TOUCH[cls] || 0.2, hp: hpPot.per, mp: mpPot.per });
+    c.kph = h.kph; c.eph = h.eph; c.o = o; c.mph = o.kept; c.potHr = o.hpUsed / pots; c.safe = -c.potHr; c.mesoRep = o.rep;
+    c.killsPerPot = c.potHr > 0 ? h.kph / c.potHr : 0;
     return c;
   }
   // quests that send you to this map's monsters, straight or through their drops (from the quest guide, loaded after the page)
@@ -993,7 +1003,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     });
     left.appendChild(ms);
     var sts = el("div", "stats"), pn = hpPot.name;
-    [[short(c.eph), "EXP an hour (est.)", SORT === "exp"], [(c.mph < 0 ? "−" : "") + M(Math.abs(c.mph)), "Mesos an hour after potions (est.)", SORT === "meso"], [c.potHr < 0.5 ? "under 1" : fmt(c.potHr), pn + "s an hour (est.)", SORT === "safe"], [fmt(c.kph), "Kills an hour (est.)"]].forEach(function (x) {
+    [[short(c.eph), "EXP an hour (est.)", SORT === "exp"], [(c.mph < 0 ? "−" : "") + M(Math.abs(c.mph)), "Mesos you keep an hour (est.)", SORT === "meso"], [c.potHr < 0.5 ? "under 1" : fmt(c.potHr), pn + "s an hour (est.)", SORT === "safe"], [fmt(c.kph), "Kills an hour (est.)"]].forEach(function (x) {
       var s2 = el("div", "stat" + (x[2] ? " hi" : "")); s2.appendChild(el("b", null, String(x[0]))); s2.appendChild(el("small", null, x[1])); sts.appendChild(s2); });
     left.appendChild(sts);
     var qh = questsHere(m, L), qb = el("div", "qhere"); qb.appendChild(el("b", null, "Quests here: "));
@@ -1013,21 +1023,26 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       li.appendChild(el("b", null, row.name + " ×" + row.n + ": "));
       li.appendChild(document.createTextNode(r.atk.name + " " + fmt(r.line) + " a " + (r.atk.lines > 1 ? (r.atk.id === "4001003" ? "star" : "hit") + " ×" + r.atk.lines : "hit") +
         " (" + Math.round(r.defMult * r.gap * r.el * 100) + "% gets through: " + fmt(row.mob[r.atk.def] || 0) + " " + (r.atk.def === "wdef" ? "weapon" : "magic") + " defense" + (row.mob.defnew ? " from before the " + defDay(row.mob.defnew) + " update" : "") + (r.gap < 1 ? ", level gap" : "") + (r.el !== 1 ? ", " + (r.el > 1 ? "weak" : r.el === 0 ? "immune" : "resists") : "") + ")" +
-        " · " + r.casts + (r.casts === 1 ? " cast" : " casts") + " · " + Math.round(r.hc * 100) + "% hit · " + r.kill.toFixed(1) + " s" + (row.ok ? "" : row.count ? " · slow, but it's in the way, so it counts in the hour" : " · under the bar")));
+        " · " + r.casts + (r.casts === 1 ? " cast" : " casts") + " · " + Math.round(r.hc * 100) + "% hit · " + r.kill.toFixed(1) + " s" + (row.ok ? "" : row.count ? "" : " · under the bar") + (row.ok && !row.count ? " · left alone: others pay more EXP for the time" : "")));
       nl.appendChild(li);
     });
     var rt = m.respawn && typeof m.respawn === "object" ? Object.keys(m.respawn) : [];
-    nl.appendChild(el("li", null, "Walking between kills: about " + h.walk.toFixed(1) + " s " + (h.walkSim ? "(simulated on this map's platforms, ropes and spawn points, " + (h.far ? "ranged" : "melee") + "; " + h.all + " spawn points)" : "(estimate, shorter on busy maps; " + h.all + " spawn points)")));
+    nl.appendChild(el("li", null, "Between kills: about " + h.walk.toFixed(1) + " s " + (h.walkSim ? "to reach the next monster (from this map's platforms, ropes and spawn points, " + (h.far ? "ranged" : "melee") + "; " + h.all + " spawn points)" : "to reach the next monster (estimate, shorter on busy maps; " + h.all + " spawn points)")));
     var rday = m.rate_day ? new Date(m.rate_day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "Nov 18";
     if (m.spawnf && m.rate_was && m.mobs_was) nl.appendChild(el("li", null, "Monster rate " + m.rate_was + " to " + m.rate + " since the " + rday + " update. Counted in these numbers."));
     else if (m.spawnf && m.rate_was) nl.appendChild(el("li", null, (m.spawnf > 1 ? "More" : "Fewer") + " monsters since the " + rday + " update: monster rate " + m.rate_was + " to " + m.rate + ", so about " + Math.abs(Math.round((1 - m.spawnf) * 100)) + "% " + (m.spawnf > 1 ? "more" : "fewer") + " up at once solo. Counted in these numbers."));
     if (m.mobs_was) nl.appendChild(el("li", null, "The Dec 9 update changed which monsters are here: " + m.mobs.map(function (x) { var w = (m.mobs_was.filter(function (y) { return y[0] === x[0]; })[0] || [])[1]; return x[0] + " " + (w == null || w === x[1] ? "" : w + " to ") + x[1]; }).join(", ") + ". " + (m.mobs_partial ? "Only " + m.mobs_partial.join(" and ") + (m.mobs_partial.length > 1 ? " have" : " has") + " a known new count so far. The others may have changed too and still show their old counts" + (m.points ? ": the map has " + m.points[1] + " spawn points now (was " + m.points[0] + "), fewer than the list adds up to" : "") + ", so the numbers here can run high." : "Counted in these numbers.")));
     if (m.rate_fixed) nl.appendChild(el("li", null, "Nexon fixed low spawns here on Nov 24 without giving the new rate. Counted at the rate from before Nov 18 until the game files show it."));
     nl.appendChild(el("li", null, "Respawn: the map refills about every 7.5 s and you reach about 3 of 4 points solo" + (rt.length ? "; " + rt.map(function (n) { return n + " every " + m.respawn[n] + " s"; }).join(", ") : "") + " · at most " + fmt(h.cap) + " kills an hour"));
-    nl.appendChild(el("li", null, "Kills an hour: " + (h.capped ? "respawn-limited at " + fmt(h.kph) : "3,600 ÷ (" + h.ks.toFixed(1) + " s a kill + " + h.walk.toFixed(1) + " s walking) = " + fmt(h.kph))));
-    nl.appendChild(el("li", null, "EXP an hour: " + fmt(h.kph) + " × " + fmt(h.exp) + " EXP a kill = " + fmt(h.eph)));
-    nl.appendChild(el("li", null, "Touch from " + st.worst.name + ": ~" + fmt(c.t.dmg) + " HP, lands " + Math.round(c.t.hit * 100) + "%" + (c.killsPerPot >= 1.5 ? " · 1 " + pn + " per " + fmt(c.killsPerPot) + " kills" : c.killsPerPot > 0 ? " · about 1 " + pn + " a kill" : "") + " · typical gear for your class"));
-    nl.appendChild(el("li", null, "Mesos a kill: " + MF(c.mesoKill) + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (c.dropKill >= 1 ? " + " + MF(c.dropKill) + " etc and potions at " + FREEM + " prices" : "") + " · equips not counted"));
+    nl.appendChild(el("li", null, "Kills an hour: " + (h.capped ? "respawn-limited at " + fmt(h.kph) : "3,600 ÷ (" + h.ks.toFixed(1) + " s a kill + " + h.walk.toFixed(1) + " s to the next) = " + fmt(h.kph))));
+    nl.appendChild(el("li", null, "EXP an hour: " + fmt(h.kph) + " × " + fmt(h.exp) + " EXP a kill = " + fmt(h.eph) + " (estimate)"));
+    nl.appendChild(el("li", null, "Touch from " + st.worst.name + ": ~" + fmt(c.t.dmg) + " HP, lands " + Math.round(c.t.hit * 100) + "%" + (c.killsPerPot >= 1.5 ? " · 1 " + pn + " per " + fmt(c.killsPerPot) + " kills" : c.killsPerPot > 0 ? " · about 1 " + pn + " a kill" : "") + " · " + (MYDEF ? "your " + fmt(MYDEF) + " defense" : "typical gear for your class")));
+var o = c.o, neg = function (v) { return (v < 0 ? "−" : "") + MF(Math.abs(v)); }, ar = (h.rows.filter(function (x) { return x.kph && x.r.atk.shotCost; })[0] || { r: { atk: {} } }).r.atk.ammo;
+    nl.appendChild(el("li", null, "Mesos an hour: " + MF(o.picked) + " picked up" + (c.mesoRep < 0.5 ? " (level estimate)" : "") + (o.drops ? ", " + MF(o.drops) + " of it etc and potions at " + FREEM + " prices" : "") + " · equips not counted"));
+    nl.appendChild(el("li", null, "HP potions: −" + MF(o.hp)));
+    nl.appendChild(el("li", null, "MP potions: −" + MF(o.mp) + " · " + fmt(o.mpUsed) + " MP an hour, before what comes back by itself"));
+    if (ar) nl.appendChild(el("li", null, ar + ": −" + MF(o.ammo)));
+    nl.appendChild(el("li", null, "You keep: " + neg(o.kept) + " (estimate)"));
     nl.appendChild(el("li", null, "Formulas: Classic models from the game files and the MapleStory Classic Wiki, not yet checked against in-game numbers. Area attacks counted on one monster."));
     det.appendChild(nl);
     var bb = el("div", "row"); bb.style.marginTop = "6px";
@@ -1310,7 +1325,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     fetch("/assets/training-notes.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
     (window.fmPrices ? window.fmPrices() : Promise.reject()).catch(function () { return {}; }),
     fetch("/data/mobs.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
-    fetch("/assets/classic-skills.json?v=4").then(function (r) { return r.json(); }),
+    fetch("/assets/classic-skills.json?v=5").then(function (r) { return r.json(); }),
     fetch("/data/trainruns.json?d=" + new Date().toISOString().slice(0, 10)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
   ]).then(function (res) {
     MOBX = res[3] || {};

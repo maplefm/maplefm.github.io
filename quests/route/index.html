@@ -148,7 +148,7 @@ body.follow .sitenav,body.follow .playbar,body.follow .hero,body.follow .sum,bod
     var b = el("div"); b.style.minWidth = "0";
     if (s.k === "train") {
       var h = el("h3"); h.appendChild(document.createTextNode("Train to level " + s.to + " at ")); h.appendChild(mapLink(s.map)); if (s.walk) h.appendChild(el("span", "away", s.walk + " map" + (s.walk === 1 ? "" : "s") + " away")); b.appendChild(h);
-      b.appendChild(el("p", null, s.share >= 0.995 ? "Every class trains here as fast as on its own best map." : "Every class gets at least " + Math.round(s.share * 100) + "% of the EXP an hour of its own best map here."));
+      b.appendChild(el("p", null, s.share >= 0.995 ? "By our estimates every class trains here as fast as on its own best map." : "By our estimates every class gets at least " + Math.round(s.share * 100) + "% of the EXP an hour of its own best map here."));
       if (s.alts && s.alts.length) { var al = el("div", "alts"); al.appendChild(el("span", "away", "If it's full")); s.alts.forEach(function (a) { var x = mapLink(a[0]); if (x.tagName === "A") { x.textContent = a[0] + " · " + Math.round(a[1] * 100) + "%"; al.appendChild(x); } }); b.appendChild(al); }
     } else if (s.k === "job1") {
       b.appendChild(el("h3", null, "Job stop: pick your class"));

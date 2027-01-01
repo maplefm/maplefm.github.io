@@ -158,6 +158,9 @@ jobs:
         run: |
           node tests/maple-island.cjs /tmp/world.json
           node tests/maple-island-faults.cjs /tmp/world.json
+          node tests/training-sum.cjs /tmp/world.json
+          node tests/training-sum.cjs /tmp/world.json --faults
+          node tests/training-page.cjs /tmp/world.json
           node tests/maple-island-ux.cjs desktop
           node tests/maple-island-ux.cjs phone
       # Dec 25 2026: one Hamburger listed for 1 meso made healing free on Zenith, and mesos an hour too high
