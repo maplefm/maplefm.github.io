@@ -1,5 +1,5 @@
 {
- "at": 1798829505277,
+ "at": 1798834971181,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 58603,
-   "room24": 58603,
-   "ch24": 58603,
-   "rows7": 148672,
-   "room7": 148672,
+   "rows24": 57446,
+   "room24": 57446,
+   "ch24": 57446,
+   "rows7": 147864,
+   "room7": 147864,
    "late7": 0,
    "chat24": 0,
-   "last": 1798829458,
+   "last": 1798834935,
    "ver": "",
-   "eq24": 22141,
+   "eq24": 21609,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -266,14 +266,14 @@
    "unread_rate24": null
   },
   "physia": {
-   "rows24": 950,
-   "room24": 102,
-   "ch24": 102,
-   "rows7": 1542,
-   "room7": 694,
+   "rows24": 956,
+   "room24": 108,
+   "ch24": 108,
+   "rows7": 1548,
+   "room7": 700,
    "late7": 0,
    "chat24": 6,
-   "last": 1798790541,
+   "last": 1798830599,
    "ver": "2026.12.24.5",
    "eq24": 380,
    "equnread24": 309,
@@ -299,22 +299,22 @@
     "day": "2027-01-01"
    },
    "lag_median_min": 2.1,
-   "room_rate24": 0.107,
-   "room_rate7": 0.45,
+   "room_rate24": 0.113,
+   "room_rate7": 0.452,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 0.813
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 46,
-  "shops_last_hour": 192
+  "live_classic": 48,
+  "shops_last_hour": 137
  },
  "unread": {
-  "eq24": 22521,
+  "eq24": 21989,
   "equnread24": 309,
   "rate24": 0.014,
   "tools": {
@@ -324,7 +324,7 @@
     "unread_rate24": 0.813
    },
    "partner tool": {
-    "eq24": 22141,
+    "eq24": 21609,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -350,12 +350,12 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 4004
+   "bad row: 7dae (p range)": 4527
   }
  },
  "rejects": {},
  "flags": [
   "physia: 81% of equipment rows came in with no stats read in the last 24 hours (309 of 380). Most: Korean Fan 8, Olympus 7, Pansy Earrings 6, Steel Avarice 6. Another scanner read 34 of them in full",
-  "physia: 11% of shops placed in a room in the last 24 hours (950 shop rows)"
+  "physia: 11% of shops placed in a room in the last 24 hours (956 shop rows)"
  ]
 }
