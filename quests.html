@@ -664,16 +664,26 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     else if (q.src !== "game" && !q.need.length && !q.kill.length) b.appendChild(el("p", "talk", "Talk and deliver: nothing to bring and nothing to hunt."));
     return b;
   }
+  var MARKED = "open";
+  // how far the row of lists must move until the marked button is in sight; 0 when it is, null without one
+  function markedOut() {
+    var T = $("tabs"), e = T.querySelector('[aria-pressed="true"]'); if (!e) return null;
+    var b = e.getBoundingClientRect(), row = T.getBoundingClientRect();
+    return b.left >= row.left - 1 && b.right <= row.right + 1 ? 0 : b.left + b.width / 2 - row.left - row.width / 2;
+  }
   function render() {
     var s = $("s").value.trim().toLowerCase(), rg = $("rg").value, rw = $("rw").value, sort = $("sort").value, lv = LOG.level || 0;
     var counts = { open: 0, doing: 0, next: 0, done: 0, all: Q.length }, buckets = {};
     Q.forEach(function (q) { var b = bucket(q); buckets[q.id] = b; if (b === "locked") b = "open"; counts[b] = (counts[b] || 0) + 1; });
-    var T = $("tabs"); T.textContent = "";
+    var T = $("tabs"), at = s ? "all" : TAB, left = T.scrollLeft, kept = markedOut() === 0; T.textContent = "";   // a search looks through every quest, so that is what is marked while there is one
     [["open", lv ? "Open at Lv " + lv : "Open"], ["doing", "Started"], ["next", "Coming Up"], ["done", "Done"], ["all", "All Quests"]].forEach(function (t) {
-      var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", TAB === t[0]); b.appendChild(document.createTextNode(t[1])); b.appendChild(el("em", null, counts[t[0]] || 0));
-      b.addEventListener("click", function () { TAB = t[0]; SHOWN = 40; try { localStorage.setItem("fm-qtab", TAB); } catch (e) {} render(); }); T.appendChild(b);
+      var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", at === t[0]); b.appendChild(document.createTextNode(t[1])); b.appendChild(el("em", null, counts[t[0]] || 0));
+      b.addEventListener("click", function () { if (t[0] !== "all") { clearTimeout(tmr); $("s").value = ""; } TAB = t[0]; SHOWN = 40; try { localStorage.setItem("fm-qtab", TAB); } catch (e) {} render(); }); T.appendChild(b);
     });
-    fillBar(false); $("addq").hidden = TAB !== "doing";
+    if (left) T.scrollLeft = left;   // drawn anew, the row would start at its left end again
+    // on a phone the row is wider than the screen: a newly marked button comes into sight, and one that was in sight stays there, once the arrows of assets/hscroll.js stand
+    if (at !== MARKED || kept) { MARKED = at; setTimeout(function () { T.scrollLeft += markedOut(); }, 180); }
+    fillBar(false); $("addq").hidden = at !== "doing";
     var inRange = Q.filter(function (q) { return (!lv || q.lv <= lv) && buckets[q.id] !== "other"; }), doneIn = inRange.filter(function (q) { return LOG.done[q.n]; }).length;
     $("pbar").style.width = inRange.length ? Math.round(doneIn / inRange.length * 100) + "%" : "0";
     $("ptxt").textContent = lv ? doneIn + " of " + inRange.length + " quests up to level " + lv + " done." : "Set your level to see what's open.";
@@ -702,7 +712,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       wins = list.filter(function (q) { return buckets[q.id] === "open" && q.exp > 0 && !q.custom; }).sort(function (a, b) { return value(b) - value(a); }).slice(0, 3);
       if (wins.length) { box.appendChild(el("p", "lbl", "Quick wins for you")); wins.forEach(function (q) { box.appendChild(card(q, true)); }); box.appendChild(el("p", "lbl", "Everything open")); list = list.filter(function (q) { return wins.indexOf(q) < 0; }); }
     }
-    if (!list.length) box.appendChild(el("p", "empty", TAB === "doing" ? "Nothing started yet. Tap a quest, then Start, to track it here." : TAB === "done" ? "No quests marked done yet." : "No quests match."));
+    if (!list.length) box.appendChild(el("p", "empty", at === "doing" ? "Nothing started yet. Tap a quest, then Start, to track it here." : at === "done" ? "No quests marked done yet." : "No quests match."));
     list.slice(0, SHOWN).forEach(function (q) { box.appendChild(card(q)); });
     if (list.length > SHOWN) { var mb = el("button", "more", "Show " + Math.min(40, list.length - SHOWN) + " more of " + list.length); mb.type = "button"; mb.addEventListener("click", function () { SHOWN += 40; render(); }); box.appendChild(mb); }
     // shopping list for started quests
@@ -720,7 +730,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var h = location.hash, m = /^#q-(\d+)$/.exec(h), m2 = /[?&#]q=([^&]+)/.exec(location.href);
     FOCUS = 0;
     if (m && BYID[+m[1]]) { FOCUS = +m[1]; TAB = "all"; $("s").value = ""; $("rg").value = ""; }
-    else if (m2) { $("s").value = decodeURIComponent(m2[1]); TAB = "all"; }
+    else if (m2) $("s").value = decodeURIComponent(m2[1]);
     render();
     if (FOCUS) { var c = document.getElementById("q-" + FOCUS); if (c) setTimeout(function () { c.scrollIntoView({ behavior: first ? "auto" : "smooth", block: "start" }); }, 30); }
   }
