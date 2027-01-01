@@ -589,6 +589,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: python3 tests/together.py -j 2 "node tests/search-box.cjs phone" "node tests/search-box.cjs desk"
+      - name: What the daily speed watch waits for is still on the front page
+        env:
+          FIXTURE: market-a
+        run: node tests/speedwatch-visit.cjs
       - name: The tabs on a phone page don't push the cards down when they arrive
         run: |
           node tests/phone-tabs-still.cjs

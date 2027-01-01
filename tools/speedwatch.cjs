@@ -25,7 +25,7 @@ const BUDGET = { load: [1.5, 800], ltMax: [1.5, 120], ltSum: [1.5, 300], cls: [1
 const WAITS = { desktop: ["price", "full", "search", "hover", "open"], phone: ["price", "full", "search", "open"] };
 const pair = (x) => Array.isArray(x) && x.length === 2 && x.every((n) => n > 0) && x[0] <= x[1];
 const goodTargets = (T) => !!T && pair(T.listed) && Object.keys(WAITS).every((p) => T[p] && WAITS[p].every((m) => pair(T[p][m])));
-const WORDS = { price: "first prices", full: "the full list", search: "search", hover: "the hover card", open: "opening an item", listed: "a scanned shop reaching the quick list",
+const WORDS = { price: "first prices", full: "the full list", search: "search", hover: "the preview beside the mouse", open: "opening an item", listed: "a scanned shop reaching the quick list",
   load: "loading", ltMax: "the longest freeze", ltSum: "freezes", cls: "jumping", heapMB: "memory", kb: "download size" };
 const TIMES = +process.env.SW_TIMES || 5, WATCH_MS = process.env.SW_WATCH ? +process.env.SW_WATCH : 8 * 60e3;
 const mid = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1], share = (a, p) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
@@ -65,12 +65,13 @@ async function measure(bn, prof, opts, cpu, pg) {
 }
 
 // one visit to a world's front page, the way a visitor goes: wait for prices, search, rest the mouse on an item, open it
-async function visit(prof, opts, cpu, world) {
+async function visit(prof, opts, cpu, world, ready) {   // ready: a test puts its own copy of the site under the visit (tests/speedwatch-visit.cjs)
   const b = await pw.chromium.launch(process.env.SW_PROXY ? { proxy: { server: process.env.SW_PROXY } } : {});
   try {
     const ctx = await b.newContext(Object.assign({ ignoreHTTPSErrors: !!process.env.SW_PROXY }, opts));
     await ctx.route(/classicrank\.com/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }));
     await ctx.route("https://api.maplefm.gg/hit**", (r) => r.fulfill({ status: 204, body: "" }));
+    if (ready) await ready(ctx);
     await ctx.addInitScript((w) => {
       try { localStorage.setItem("fm-world", w); } catch (e) {}
       const T = window.__t = {}, rows = () => document.querySelectorAll("#rows tr[data-item]");
@@ -92,7 +93,7 @@ async function visit(prof, opts, cpu, world) {
     await p.fill("#q", name); await last("search");
     await p.fill("#q", ""); await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.waitForTimeout(1500);
     const row = p.locator("#rows tr[data-item]").nth(3); await row.scrollIntoViewIfNeeded(); await p.waitForTimeout(600); const at = await row.boundingBox();
-    if (prof === "desktop") { await p.mouse.move(5, 5); await p.waitForTimeout(400); await p.evaluate(() => window.__time("mouseover", (seen) => seen(document.getElementById("hov")))); await p.mouse.move(at.x + 150, at.y + at.height / 2); await last("hover"); }
+    if (prof === "desktop") { await p.mouse.move(5, 5); await p.waitForTimeout(400); await p.evaluate(() => window.__time("mouseover", (seen) => seen(document.getElementById("fpeek")))); await p.mouse.move(at.x + 150, at.y + at.height / 2); await last("hover"); }
     await p.evaluate(() => window.__time("click", (seen) => { const s = document.getElementById("side"); return seen(s) && s.innerText.length > 120; }));
     if (prof === "desktop") await p.mouse.click(at.x + 150, at.y + at.height / 2); else await p.touchscreen.tap(at.x + 90, at.y + at.height / 2);
     await last("open"); return out;
