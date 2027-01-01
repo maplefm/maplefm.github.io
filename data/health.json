@@ -1,5 +1,5 @@
 {
- "at": 1798809532843,
+ "at": 1798814970078,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 61921,
-   "room24": 61921,
-   "ch24": 61921,
-   "rows7": 150476,
-   "room7": 150476,
+   "rows24": 61039,
+   "room24": 61039,
+   "ch24": 61039,
+   "rows7": 149601,
+   "room7": 149601,
    "late7": 0,
    "chat24": 0,
-   "last": 1798809397,
+   "last": 1798814567,
    "ver": "",
-   "eq24": 23108,
+   "eq24": 22898,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -287,7 +287,7 @@
     "Dark Cleave": 7,
     "Sai": 7
    },
-   "equnread_elsewhere24": 50,
+   "equnread_elsewhere24": 53,
    "hover": {
     "brief": 2,
     "nopanel": 1,
@@ -307,14 +307,14 @@
   }
  },
  "stream": {
-  "age_h": 0.7,
+  "age_h": 0.2,
   "service": "active",
   "watching": 10,
-  "live_classic": 39,
-  "shops_last_hour": 377
+  "live_classic": 35,
+  "shops_last_hour": 515
  },
  "unread": {
-  "eq24": 23623,
+  "eq24": 23413,
   "equnread24": 408,
   "rate24": 0.017,
   "tools": {
@@ -324,7 +324,7 @@
     "unread_rate24": 0.792
    },
    "partner tool": {
-    "eq24": 23108,
+    "eq24": 22898,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -350,12 +350,12 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 3101
+   "bad row: 7dae (p range)": 3270
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 79% of equipment rows came in with no stats read in the last 24 hours (408 of 515). Most: Dark Shadow 16, Blue Sauna Robe 10, Blood Fitted Mail 9, Yellow Square 9. Another scanner read 50 of them in full",
+  "physia: 79% of equipment rows came in with no stats read in the last 24 hours (408 of 515). Most: Dark Shadow 16, Blue Sauna Robe 10, Blood Fitted Mail 9, Yellow Square 9. Another scanner read 53 of them in full",
   "physia: 28% of shops placed in a room in the last 24 hours (1174 shop rows)"
  ]
 }
