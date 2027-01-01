@@ -833,7 +833,7 @@ jobs:
           FIXTURE: market-a
           MOVES: report
         run: |
-          node tests/deals-list.cjs phone,foldL,desk & P=$!
+          { node tests/deals-list.cjs phone,foldL,desk; A=$?; node tests/deals-list.cjs windows && exit $A; } & P=$!
           node tests/phone-layout.cjs small,phone,phoneL,fold,foldL,tablet,desk; D=$?
           wait $P && exit $D
       # a redesign may not drop anything the page could do. New, so report only
