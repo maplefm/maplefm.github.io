@@ -1,5 +1,5 @@
 {
- "at": 1798759869546,
+ "at": 1798765476735,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -13,41 +13,6 @@
  },
  "current": "2026.12.24.5",
  "scanners": {
-  "meisvanni": {
-   "rows24": 0,
-   "room24": 0,
-   "ch24": 0,
-   "rows7": 0,
-   "room7": 0,
-   "late7": 0,
-   "chat24": 0,
-   "last": 0,
-   "ver": "2026.12.3.1",
-   "eq24": 0,
-   "equnread24": 0,
-   "equnread_items": {},
-   "equnread_elsewhere24": 0,
-   "hover": {
-    "brief": 13,
-    "cut": 51,
-    "got": 42,
-    "matched": 45,
-    "nomatch": 5,
-    "nostats": 52,
-    "panel": 147,
-    "read": 50,
-    "rest": 147,
-    "shots": 168,
-    "unread": 15,
-    "day": "2026-12-17"
-   },
-   "lag_median_min": null,
-   "room_rate24": null,
-   "room_rate7": null,
-   "late_share7": null,
-   "behind": 0,
-   "unread_rate24": null
-  },
   "Guest-90bf": {
    "rows24": 0,
    "room24": 0,
@@ -104,6 +69,27 @@
    "behind": 0,
    "unread_rate24": null
   },
+  "Partner": {
+   "rows24": 50011,
+   "room24": 50011,
+   "ch24": 50011,
+   "rows7": 137068,
+   "room7": 137068,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1798765362,
+   "ver": "",
+   "eq24": 18954,
+   "equnread24": 0,
+   "equnread_items": {},
+   "equnread_elsewhere24": 0,
+   "lag_median_min": 0.0,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.0
+  },
   "BWNBUTIHOAL": {
    "rows24": 0,
    "room24": 0,
@@ -134,27 +120,6 @@
    "late_share7": null,
    "behind": 0,
    "unread_rate24": null
-  },
-  "Partner": {
-   "rows24": 44558,
-   "room24": 44558,
-   "ch24": 44558,
-   "rows7": 148081,
-   "room7": 148081,
-   "late7": 0,
-   "chat24": 0,
-   "last": 1798759831,
-   "ver": "",
-   "eq24": 17261,
-   "equnread24": 0,
-   "equnread_items": {},
-   "equnread_elsewhere24": 0,
-   "lag_median_min": 0.0,
-   "room_rate24": 1.0,
-   "room_rate7": 1.0,
-   "late_share7": 0.0,
-   "behind": null,
-   "unread_rate24": 0.0
   },
   "anniexbao": {
    "rows24": 0,
@@ -248,28 +213,19 @@
    "unread_rate24": null
   },
   "smurp-1790": {
-   "rows24": 178,
-   "room24": 104,
-   "ch24": 178,
+   "rows24": 0,
+   "room24": 0,
+   "ch24": 0,
    "rows7": 1191,
-   "room7": 937,
+   "room7": 924,
    "late7": 0,
    "chat24": 0,
    "last": 1798673864,
    "ver": "2026.12.24.5",
-   "eq24": 75,
-   "equnread24": 75,
-   "equnread_items": {
-    "Blue Sauna Robe": 5,
-    "Red Jangoon Skirt": 5,
-    "Work Gloves": 3,
-    "Mithril Wand": 3,
-    "Blue Avenger": 2,
-    "Brown China Pants": 2,
-    "Dark Shadow": 2,
-    "Green Napoleon": 2
-   },
-   "equnread_elsewhere24": 13,
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "equnread_elsewhere24": 0,
    "hover": {
     "brief": 34,
     "cut": 15,
@@ -281,12 +237,12 @@
     "unread": 103,
     "day": "2026-12-30"
    },
-   "lag_median_min": 4.5,
-   "room_rate24": 0.584,
-   "room_rate7": 0.787,
+   "lag_median_min": null,
+   "room_rate24": null,
+   "room_rate7": 0.776,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 1.0
+   "unread_rate24": null
   },
   "Guest-dfa5": {
    "rows24": 0,
@@ -355,33 +311,30 @@
   }
  },
  "stream": {
-  "age_h": 0.4,
+  "age_h": 0.9,
   "service": "active",
   "watching": 10,
-  "live_classic": 52,
-  "shops_last_hour": 43
+  "live_classic": 59,
+  "shops_last_hour": 80
  },
  "unread": {
-  "eq24": 17471,
-  "equnread24": 174,
-  "rate24": 0.01,
+  "eq24": 19089,
+  "equnread24": 99,
+  "rate24": 0.005,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 210,
-    "equnread24": 174,
-    "unread_rate24": 0.829
+    "eq24": 135,
+    "equnread24": 99,
+    "unread_rate24": 0.733
    },
    "partner tool": {
-    "eq24": 17261,
+    "eq24": 18954,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-25": {
-   "bad row: 7dae (p range)": 6141
-  },
   "2026-12-26": {
    "bad row: 7dae (p range)": 5948
   },
@@ -398,12 +351,14 @@
    "bad row: 7dae (p range)": 5295
   },
   "2026-12-31": {
-   "bad row: 7dae (p range)": 4750
+   "bad row: 7dae (p range)": 4786
+  },
+  "2027-01-01": {
+   "bad row: 7dae (p range)": 298
   }
  },
  "rejects": {},
  "flags": [
-  "smurp-1790: 100% of equipment rows came in with no stats read in the last 24 hours (75 of 75). Most: Blue Sauna Robe 5, Red Jangoon Skirt 5, Work Gloves 3, Mithril Wand 3. Another scanner read 13 of them in full",
   "physia: 73% of equipment rows came in with no stats read in the last 24 hours (99 of 135). Most: Dark Shadow 12, Dark Pilfer 8, Blood Fitted Mail 5, Blue Avenger 5. Another scanner read 15 of them in full"
  ]
 }
