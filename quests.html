@@ -341,7 +341,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   }
   // one save at a time, and a mark leaves the waiting list only when the account has said yes to it
   function send() {
-    clearTimeout(AGAIN); if (!SIGNED && NOACC) accountLine(); if (!SIGNED || SENDING) return;
+    if (SIGNED) clearTimeout(AGAIN); if (!SIGNED && NOACC) accountLine(); if (!SIGNED || SENDING) return;
     // what another tab marked while signed out waits for the question, whoever this tab belongs to
     var todo = function (d) { var out = LOG.out || {}; return Object.keys(LOG.wait.set || {}).filter(function (n) { return out[n] === undefined && !(d && d[n]); }).slice(0, 300); }, lvl = function (d) { return LOG.wait.level != null && LOG.outlv === undefined && !d; };
     if (!todo().length && !lvl()) { if (FAILED) { FAILED = 0; accountLine(); } return; }
@@ -883,12 +883,15 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   function takeAcct(a) {
     if (a && !a.signedIn) { NOACC = "out"; EARLY = {}; LVEARLY = false; saveLocal(); }
     if (a && a.signedIn) {
-      latest(); SIGNED = true; ASKED = 0; try { localStorage.removeItem("fm-signed-out"); } catch (e) {}
+      latest(); var late = ASKED; SIGNED = true; ASKED = 0; try { localStorage.removeItem("fm-signed-out"); } catch (e) {}
       var moved = carry(a); carry(LOG);
       // Whose log is it? One last matched with someone else's account (a shared computer) is set aside for them, never sent to
       // this one. One that names no account is set aside without a name and the player is asked, however well it seems to
       // fit: two accounts can have the same quest marked at the same second.
       var me = a.id || a.who, last = LOG.acct || LOG.who, lost = !last && !FRESH, away = lost || !!last && last !== me, l0 = LOG, w0 = LOG.wait.set || {}, out;
+      // the server was away since they were made, it isn't the account this log names, and without a token this page can't
+      // say who opened it: they aren't from moments ago
+      if (late && away && !lost && !TOK) { EARLY = {}; LVEARLY = false; }
       if (away) unsure(); delete LOG.dbt; delete LOG.dbtlv; out = LOG.out || {};
       if (!last && !lost && LOG.level === LV0 && LOG.wait.level == null) LOG.level = a.level || 0;
       // Marks made while nobody could say who was signed in: those made on this very page, moments ago, are this player's.

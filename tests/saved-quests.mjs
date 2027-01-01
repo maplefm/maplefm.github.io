@@ -104,6 +104,26 @@ const CASES = {
     await done(p, Q[0]); await done(p, Q[1]); await wait(1200); await q.reload(); await wait(2000);
     later("cleared", "every mark taken off on one device: they don't come back from another", had.length === 2 && !(await there(rig)).length && !(await here(q)).length, { before: had, account: await there(rig), other: await here(q) });
   },
+  // the server was away for a while and answers for another account than the log names: what was marked meanwhile is asked about
+  async againother() {
+    for (const mark2 of [false, true]) {
+      const [x, rig] = await sameClock(), st = { sign: "cookie", who: "member" }, n = mark2 ? ", who marks one too" : ""; await link(x, rig, st); let p = await quests(x); await done(p, Q[1]); await wait(1200); await p.close(); st.mode = "off"; p = await quests(x); await done(p, Q[0]); await wait(300);
+      st.who = "club"; await st.landed; await wait(500); if (mark2) await done(p, Q[2]); st.mode = ""; await wait(18000); const club = await there(rig, "club"), q = await asks(p);
+      ok("againother", "another account answers" + n + ": nothing of the first player's goes to it", !club.includes(Q[0]) && !club.includes(Q[1]), club); ok("againother", "the player is asked about it" + n, new RegExp(Q[0]).test(q) && (!mark2 || new RegExp(Q[2]).test(q)), q);
+      await p.close(); st.who = "member"; await st.landed; p = await quests(x); await wait(2500); const m = await there(rig); ok("againother", "the first player has theirs, or is asked" + n, m.includes(Q[1]) && (m.includes(Q[0]) || new RegExp(Q[0]).test(await asks(p))) && !m.includes(Q[2]), [m, await asks(p)]); await x.close();
+    }
+    // a browser that keeps the token knows who opened the page: theirs, and nothing to ask
+    const [x, rig] = await sameClock(), st = { who: "member" }; await link(x, rig, st); let p = await quests(x); await wait(1000); await done(p, Q[1]); for (let k = 0; k < 40 && !(await there(rig)).length; k++) await wait(250); await p.close(); st.who = "club"; await st.landed; st.mode = "off"; p = await quests(x); await done(p, Q[0]); await wait(300); st.mode = ""; await wait(18000);
+    ok("againother", "opened by the second player, with a token: theirs, nothing asked", same(await there(rig, "club"), [Q[0]]) && same(await there(rig), [Q[1]]) && !(await asks(p)), [await there(rig, "club"), await there(rig), await asks(p)]); await x.close();
+  },
+  // opened while the server doesn't answer, and marked then: it is asked again and sent without anyone touching the page
+  async again(c) {
+    const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await c[0].newPage(); await p.clock.install(); let asked = 0; p.on("request", (r) => { if (/\/me\/quests/.test(r.url()) && r.method() === "GET") asked++; });
+    const pass = async (s) => { for (let k = 0; k < s; k += 5) { await p.clock.fastForward(5000); await wait(40); } await wait(400); }, open = async () => { await p.goto("https://maplefm.gg/quests.html", { waitUntil: "load" }); await p.waitForFunction(() => document.querySelector('[id^="q-100"]'), null, { timeout: 30000 }); await wait(500); };
+    await open(); await done(p, Q[1]); await wait(1000); st.mode = "off"; await open(); await p.evaluate(() => { window.__same = 1; }); await done(p, Q[0]); await wait(300); asked = 0; await pass(180); const n = asked;
+    ok("again", "marked in an outage: the page goes on asking, a few times and not in a rush", n >= 2 && n <= 8, n); await done(p, Q[2]); await done(p, Q[2]); st.mode = ""; await pass(330); await wait(800);
+    ok("again", "the server is back: the mark is sent by itself, no reload", same(await there(rig), [Q[1], Q[0]]) && (await p.evaluate(() => window.__same)) === 1 && /^Synced/.test(await p.innerText("#acct")), [await there(rig), await p.innerText("#acct")]);
+  },
   async failed(c) {
     const rig = await makeRig({}), st = { who: "member" }; await link(c[0], rig, st); const p = await quests(c[0]); st.mode = "500"; await done(p, Q[0]); await wait(1200);
     const says = await p.innerText("#acct"); ok("failed", "the server failed the save: the page doesn't say it is on the account", !/^Synced/.test(says), says);
@@ -271,7 +291,8 @@ const CASES = {
     st.mode = "off"; p = await quests(x); await done(p, Q[3]); await wait(300); st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2500); ok("outage", "still open when the account answers: sent, and nothing asked", same(await there(rig), [Q[0], Q[1], Q[3]]) && !(await asks(p)), [await there(rig), await asks(p)]);
     // the same, by somebody else, under a quest the first player had a change waiting for
     st.mode = "off"; await done(p, Q[0]); await wait(300); await p.close(); st.who = "club"; await st.landed; p = await quests(x); await done(p, Q[0]); await done(p, Q[2]); await wait(300); st.mode = ""; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await wait(2500);
-    ok("outage", "someone else marks quests before the account answers: theirs", same(await there(rig, "club"), [Q[0], Q[2]]) && same(await here(p), [Q[0], Q[2]]), [await there(rig, "club"), await here(p)]); await p.close(); st.who = "member"; await st.landed; p = await quests(x); await wait(2000);
+    const q1 = await asks(p); ok("outage", "someone else marks quests before the account answers: asked, this browser can't tell who opened the page", /Quest A/.test(q1) && /Quest C/.test(q1) && !(await there(rig, "club")).length, [q1, await there(rig, "club")]); await p.click("#whose .yes"); await wait(1500);
+    ok("outage", "theirs once they say so", same(await there(rig, "club"), [Q[0], Q[2]]) && same(await here(p), [Q[0], Q[2]]), [await there(rig, "club"), await here(p)]); await p.close(); st.who = "member"; await st.landed; p = await quests(x); await wait(2000);
     ok("outage", "and the first player's own change to the same quest still reaches their account", same(await there(rig), [Q[1], Q[3]]) && same(await here(p), [Q[1], Q[3]]), [await there(rig), await here(p)]); await x.close();
   },
   // two tabs, one of them opened signed out: what is marked there isn't sent by the other one, which still counts as signed in
