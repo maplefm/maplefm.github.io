@@ -443,6 +443,8 @@ jobs:
         run: node tests/earn-pay-world.cjs
       - name: "Zenith's prices count the stream reads placed in Zenith, never Windia's or unplaced ones"
         run: python3 tests/zenith-streams.py
+      - name: "Zenith's prices are rebuilt when its scans or stream reads change; a missing file or a failed build keeps the last good ones"
+        run: python3 tests/zenith-rebuild.py
       - name: "Stream reader picks channels by shops per hour, a live Zenith channel first (switches in settings.json)"
         run: python3 tests/stream-pick.py
       - name: "No real scanner in a test or new in public code (made-up scanners only; this log is public)"
