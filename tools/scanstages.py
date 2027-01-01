@@ -10,7 +10,7 @@ tools/inbox.py reads the uploads the server stored. Every upload ends in one of 
   test    the made-up scans of tools/scantest.py, as they came out: which world, when. Never a price, count or name. Only the
           numbers really sent (scan-test.json, private) are kept
 No scanner id, name or seller is written here. tools/scanwatch.py turns this into alarms."""
-import hashlib
+import datetime, hashlib, os
 
 TEST_ID = "0" * 16                 # the made-up scanner; on the block list too, so the server and older readers skip it
 SEQ_MAX = 4102444800000            # an upload number is the PC's clock in ms; past the year 2100 it is junk
@@ -33,6 +33,15 @@ def world(docs):
     """The one world an upload's rows name, "" when they name two or none can be read."""
     ws = {str(r.get("w") or "Windia") for d in docs if isinstance(d, dict) for r in d.get("rows") or [] if isinstance(r, dict)}
     return ws.pop() if len(ws) == 1 and ws <= {"Windia", "Zenith"} else ""
+
+
+def running(now, path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "scanwatch.on")):
+    """Is the scan check switched on at this moment? tools/scanwatch.on holds "<start> <end>" (UTC, 2027-01-02T17:00Z): it runs
+    between the two and ends by itself. Anything else in it, or no file: off."""
+    try:
+        a, b = (datetime.datetime.strptime(x, "%Y-%m-%dT%H:%MZ").replace(tzinfo=datetime.timezone.utc).timestamp() for x in open(path, encoding="utf-8").read().split())
+        return a <= now < b
+    except Exception: return False
 
 
 def upload_id(sid, seq):

@@ -8,12 +8,13 @@ tools/scanwatch.py, whoever is or isn't scanning.
 It can never become a price: its scanner is scanstages.TEST_ID, which inbox.py stops before anything is kept and the server's
 block list names too; it is sent in two parts, which the server's fast lane never takes; and the item is not one the game has.
 
-  python3 tools/scantest.py RECORD.json [VERSION.json]     sends when SCAN_TEST=1 and the last one is EVERY old
+  python3 tools/scantest.py RECORD.json [VERSION.json]     sends when SCAN_TEST=1, between the two times in
+                                                         tools/scanwatch.on, and when the last one is EVERY old
 
 RECORD.json (private archive): the last tests sent: number, tool, world, when, and the server's answer. Always exits 0."""
 import base64, hashlib, hmac, json, os, secrets, sys, time, urllib.error, urllib.parse, urllib.request, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from scanstages import TEST_ID
+from scanstages import TEST_ID, running
 
 URL, FIELD, EVERY, AGAIN, KEEP = "https://api.maplefm.gg/inbox", "m", 3300, 240, 86400
 WORLDS, TOOLS = ("Windia", "Zenith"), ("watcher", "browser")
@@ -79,5 +80,5 @@ def main(a):
 
 
 if __name__ == "__main__":
-    try: main(sys.argv[1:])
+    try: main(sys.argv[1:]) if running(time.time()) else print("scan test: off")
     except Exception as e: print("scan test: could not run (%s)" % type(e).__name__)
