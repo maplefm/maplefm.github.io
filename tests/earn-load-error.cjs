@@ -106,11 +106,12 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
     await c.close(); }
   // 8b: the server never answers: after 12 seconds that counts as unreadable, and Try again loads the page
   { const { c, p, errs, calls } = await open(b, PHONE, ["never", READY]);
-    await p.clock.install(); await p.goto("https://maplefm.gg/contribute.html"); await p.clock.runFor(9000); await p.waitForTimeout(300);
-    const early = await state(p); await p.clock.runFor(4000); await p.waitForTimeout(500); const s = await state(p);
+    await p.clock.install(); await p.goto("https://maplefm.gg/contribute.html"); for (let k = 0; k < 100 && !calls(); k++) await p.waitForTimeout(50);   // the 12 seconds count from the question, which a slow machine asks late
+    await p.clock.runFor(9000); await p.waitForTimeout(300);
+    const early = await state(p); await p.clock.runFor(4000); await p.waitForFunction(() => !document.getElementById("loaderr").hidden, null, { timeout: 4000 }).catch(() => {}); const s = await state(p);
     ok("a silent server: still checking at 9 seconds", !early.err && /Checking whether/.test(early.setupnote), JSON.stringify(early));
     ok("a silent server: the message and Try again after 12 seconds", s.err && /Couldn't load your Earn status/.test(s.text) && await p.locator("#loadretry").isVisible(), JSON.stringify(s));
-    if (s.err) await p.locator("#loadretry").click(); await p.waitForTimeout(600); const t = await state(p); await p.clock.runFor(13000); await p.waitForTimeout(300); const u = await state(p);
+    if (s.err) await p.locator("#loadretry").click(); await p.waitForFunction(() => document.getElementById("hstart").textContent === "Your earnings", null, { timeout: 5000 }).catch(() => {}); const t = await state(p); await p.clock.runFor(13000); await p.waitForTimeout(300); const u = await state(p);
     ok("a silent server: Try again loads the account, and it stays", !t.err && t.hstart === "Your earnings" && !u.err && u.hstart === "Your earnings" && calls() >= 2, JSON.stringify([t, u, calls()]));
     ok("a silent server: no script error", !errs.length, errs.join("; ")); await c.close(); }
   // 9: earnings were on screen, then a refresh fails: the earnings stay
