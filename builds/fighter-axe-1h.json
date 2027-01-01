@@ -6,7 +6,7 @@
   "build": "Fighter, axe (one-handed)",
   "pitch": "STR with DEX only to each one-handed axe's need. Power Strike and Slash Blast 20 by 23, then Axe Mastery, Rage and Final Attack.",
   "best_at": [
-   "Rage is +40 attack for you and your party",
+   "Rage is +40 attack power for you and your party",
    "Axe Mastery makes mobs bleed",
    "Final Attack: Axe hits 3 mobs"
   ],
@@ -790,8 +790,8 @@
   "Power Strike 20 hits one mob for 260% and Slash Blast 20 hits up to 6 for 130%. Max both first and by 23 you have a hit for one mob and a hit for groups.",
   "Precise Strikes 15 is +20 accuracy and +5% critical rate. The last 6 points of 1st job go into HP: Improved HP Recovery 5, then Max HP Increase 1, which needs it at 3 and is +10% max HP from its first point.",
   "Axe Mastery 5 opens Axe Booster, and Booster 1 already gives the full attack speed boost. Points 2 to 20 only make it last 300 seconds instead of 100 and cut its HP and MP cost from 30 to 10, so they wait.",
-  "Rage 1 goes in at 32: it's already +10 attack for 1 SP, about +21% damage on a 47 attack Fireman's Axe.",
-  "Axe Mastery 20 comes before the rest of Rage. At 40 those 15 points raise your average hit about 29%, because mastery lifts your lowest hits; the other 29 points of Rage add 30 attack, about 45% on a 57 attack Blue Counter. Per point Mastery is worth more, and at 20 your hits have a 25% chance to make the mob bleed.",
+  "Rage 1 goes in at 32: it's already +10 attack power for 1 SP, for you and your party.",
+  "Axe Mastery 20 comes before the rest of Rage. At 40 those 15 points raise your average hit about 29%, because mastery lifts your lowest hits; the other 29 points of Rage add 30 attack power. Per point Mastery is worth more, and at 20 your hits have a 25% chance to make the mob bleed.",
   "Final Attack: Axe 1 goes in early: when you use an attack skill there's a 25% chance it unlocks Final Attack for 60 seconds, and while it's lit you can use it on up to 3 mobs for 140%. Points 2 to 30 raise that to 200%.",
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come last.",
   "DEX only goes in when your gear needs it: 10 for level 20 warrior armor, 20 for Mithril Axe at 25, 25 for Fireman's Axe at 30, 30 for Dankke at 35, 35 for Blue Counter at 40, 40 for Green Paint Brush at 45 and 45 for Buck at 50. Everything else goes into STR.",
