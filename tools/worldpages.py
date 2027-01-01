@@ -140,6 +140,14 @@ FALL_ITEMS_END = datetime.datetime(2027, 1, 6, tzinfo=datetime.timezone.utc)
 def fall_items(now=None):
     over = (now or datetime.datetime.now(datetime.timezone.utc)) >= FALL_ITEMS_END
     return "expired on January 6, 2027" if over else "expire on January 6, 2027, at 12:00 AM UTC"
+def quest_when(q, now=None):
+    """The line about a quest's dates. They are UTC moments from the game files; the pages are built every day."""
+    now = (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y-%m-%dT%H:%M")
+    fr, to, event = E(str(q.get("from") or "")), E(str(q.get("to") or "")), q.get("a") == "Event" or bool(q.get("to"))
+    if q.get("ended") or (to and to < now): return "This event has ended" + (f" ({to[:10]})" if to else "") + ". The quest can't be started now."
+    if not event: return f"Opens {fr[:10]}." if fr > now else ""      # a normal quest that is open needs no date
+    bits = ([("opens " if fr > now else "opened ") + fr[:10]] if fr else []) + (["ends " + to[:10]] if to else [])
+    return "Event quest, " + ", ".join(bits) + "." if bits else ""
 ONLY_WHERE = {
     # dates from Nexon's November update notes: to December 8 and December 9, 11:59 PM UTC
     "Turkey": "The Escaped Thanksgiving Turkey event, which ran from November 18 to December 8, 2026 and is over. Turkeys dropped Pumpkin Pie, "
@@ -782,8 +790,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         if q.get("lv2"): extra.append(f"Turn it in at level {q['lv2']}.")
         if q.get("cost"): extra.append(f"Costs {mzf(q['cost'])} to accept.")
         for pr in q.get("prof") or []: extra.append(f"Needs {E(pr[0])} level {pr[1]}.")
-        if q.get("ended"): extra.append("This event has ended" + (f" ({E(q['to'][:10])})" if q.get("to") else "") + ". The quest can't be started now.")
-        elif q.get("from") or q.get("to"): extra.append("Event quest" + (f", opens {E(q['from'][:10])}" if q.get("from") else "") + (f", ends {E(q['to'][:10])}" if q.get("to") else "") + ".")
+        if quest_when(q): extra.append(quest_when(q))
         if q.get("start"): extra.append("You're given " + ", ".join(ilink(i, c) for i, c in q["start"]) + " when you start.")
         if q.get("src") == "client": extra.append("New quest: the wiki doesn't list it yet. From the game client's quest list, with the details matched on two community quest lists.")
         if q.get("src") == "game": extra.append("New quest: the wiki doesn't list it yet. These details come from the game files only and aren't confirmed yet.")
