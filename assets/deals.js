@@ -134,7 +134,7 @@
     V.say = E("div", "dl-sr"); V.say.setAttribute("role", "status"); h.appendChild(V.say);
   }
   function layout(V) {
-    var w = V.host.clientWidth; if (!w) { V.at = null; return; } var k = Math.max(1, (parseFloat(getComputedStyle(V.probe).fontSize) || 16) / 16), n = w / k, c = n >= 1010 ? "dl-w3" : n >= 720 ? "dl-w2" : n >= 600 ? "dl-w1 dl-mid" : "dl-w1" + (n < 262 ? " dl-w0" : n < 330 ? " dl-nr" : "") + (n < 372 ? " dl-sm" : "");
+    var w = V.host.clientWidth; if (!w) { V.at = null; return; } var k = Math.max(1, (parseFloat(getComputedStyle(V.probe).fontSize) || 16) / 16), n = w / k, c = n >= 1186 ? "dl-w3" : n >= 720 ? "dl-w2" : n >= 600 ? "dl-w1 dl-mid" : "dl-w1" + (n < 262 ? " dl-w0" : n < 330 ? " dl-nr" : "") + (n < 372 ? " dl-sm" : "");
     if (V.k !== k) { V.k = k; V.late = true; V.host.style.setProperty("--k", k.toFixed(2)); }   // the place and seller column grows with the text
     if (V.lay !== c) ["dl-w0", "dl-nr", "dl-sm", "dl-mid", "dl-w1", "dl-w2", "dl-w3"].forEach(function (x) { V.host.classList.toggle(x, (" " + c + " ").indexOf(" " + x + " ") >= 0); });
     if (V.lay !== c || V.wide !== w || V.late) { V.lay = c; names(V); }
