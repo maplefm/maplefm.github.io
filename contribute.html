@@ -441,7 +441,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       <li><b>Nothing hidden.</b> No .exe. Plain Python files you can read in Notepad, full source on <a class="lk" href="https://github.com/maplefm/maplefm.github.io/tree/main/download/source" target="_blank" rel="noopener">GitHub</a>.</li>
       <li><b>Official installers only.</b> Python and Tesseract through Windows' own installer, or from python.org and Tesseract's official releases, and four Python packages: pillow, mss, numpy and rapidocr-onnxruntime. Nothing else.</li>
       <li><b>Stays in its folder.</b> Never opens your other files, browsers, passwords or game files.</li>
-      <li><b>No login needed to scan.</b> Prices go up under a random ID and the name you choose. Choose none and it is your character's name, or Guest if that couldn't be read. Discord sign in is only for pay.</li>
+      <li><b>No login needed to scan.</b> Prices go up under a random ID and the name you choose. Choose none and it is your character's name, or Guest if that couldn't be read. Discord sign in is only needed for credits.</li>
       <li><b>Updates are locked down.</b> Only from this site, each checked against its fingerprint before it installs. Only the Club FM admin can publish one.</li>
       <li><b>Easy to remove.</b> Close the black window and delete the folder.</li>
     </ol>
@@ -626,7 +626,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       s.pending.slice(0, 3).forEach(function (c, i) {
         var d = el("div", "ask"); d.appendChild(document.createTextNode("Is ")); d.appendChild(el("b", "nm", c.ign)); d.appendChild(document.createTextNode(" yours? "));
         // the world is always the player's own answer: pay goes there, so nothing is chosen for them and "Yes" waits for it
-        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), k = "char:" + c.ign, q = el("div", "askw"), qt = el("span", null, "Which world is " + c.ign + " in? Your pay is sent there."), ws = [];
+        var yes = el("button", "btnx ok", "Yes, that's me"), no = el("button", "btnx ghost", "No"), k = "char:" + c.ign, q = el("div", "askw"), qt = el("span", null, "Which world is " + c.ign + " in?" + (over ? "" : " Your pay is sent there.")), ws = [];
         function pick(w) { CHOSE[c.ign] = w; ws.forEach(function (b) { var on = b.textContent === w; b.setAttribute("aria-checked", on ? "true" : "false"); b.tabIndex = on || (!w && b === ws[0]) ? 0 : -1; }); yes.disabled = !w; }
         qt.id = "askw" + i; q.setAttribute("role", "radiogroup"); q.setAttribute("aria-labelledby", qt.id); q.appendChild(qt);
         ["Windia", "Zenith"].forEach(function (w) { var b = el("button"), m = el("img"); m.src = "/assets/world-" + w.toLowerCase() + ".png"; m.alt = ""; m.width = m.height = 24; b.appendChild(m); b.appendChild(document.createTextNode(w)); b.type = "button"; b.setAttribute("role", "radio"); b.onclick = function () { pick(w); keep(); }; ws.push(b); q.appendChild(b); });
@@ -640,7 +640,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       });
     } else if (!k.character && k.scanner) a3.appendChild(el("p", "note", s.scanned ? "Your scanner is reading. Your name shows here after about 10 minutes of play with it running." : "Waiting for your first scan. Open a few shops with your scanner running."));
     step(3, k.character ? "done" : k.scanner ? "now" : "");
-    $("party").hidden = !s.ready; $("setupnote").textContent = s.ready ? "All set. Paid to " + s.payTo.ign + " on " + s.payTo.world + "." : "Three steps. Nothing to type or copy.";
+    $("party").hidden = !s.ready; $("setupnote").textContent = s.ready ? "All set. " + (over ? "Any pay you're still owed goes" : "Paid") + " to " + s.payTo.ign + " on " + s.payTo.world + "." : "Three steps. Nothing to type or copy.";
     $("hstart").textContent = s.ready ? (over ? "Your scanning" : "Your earnings") : "Finish setup"; $("hstart").href = s.ready ? "#mine" : "#setup";
     // earnings and the ranking: only for people whose linked scanner has logged scans
     $("mine").hidden = !s.scanned; $("rank").hidden = !(s.scanned && (s.board || []).length);
