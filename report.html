@@ -191,6 +191,7 @@ html.pdfdoc body > .wrap{min-height:0}
   var OVER = { daily: "today", "3d": "over 72 hours", week: "this week", month: "this month", quarter: "this quarter", year: "this year", all: "all time" };
   // a period's sales, volume and listings count from the day after its first price, unless it starts with our first day (make_range in tools/report.py)
   function from(g) { if (g.start === R.first) return g.start; var x = new Date(g.start + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); }
+  function dayAfter(d, n) { var x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
   function shortDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   TABS.forEach(function (t) {
     var b = el("button", null, t[1]); b.type = "button"; b.setAttribute("role", "tab"); b.dataset.k = t[0];
@@ -265,7 +266,7 @@ html.pdfdoc body > .wrap{min-height:0}
       $("sub").textContent = "Windia · " + dayName(day) + (at === DAYS.length - 1 ? " · latest report" : "");
       $("prev").disabled = at <= 0; $("next").disabled = at >= DAYS.length - 1;
     }
-    $("footlead").textContent = range ? "Gainers and losers compare each item's middle price at the start of the period with the end, from watcher and stream scans, for items with enough prices at both ends." + (from(range) !== range.start ? " Prices start " + shortDate(range.start) + ", the day before the sales are counted." : "") : LEAD;
+    $("footlead").textContent = range ? (range.lists === "sales" ? "Gainers and losers compare an item's middle sold price on " + shortDate(range.start) + " and " + shortDate(dayAfter(range.start, 1)) + " with " + shortDate(dayAfter(range.end, -1)) + " and " + shortDate(range.end) + ", from the sales our scanners saw, for items with at least 20 in both." : "Gainers and losers compare each item's middle price at the start of the period with the end, from watcher and stream scans, for items with enough prices at both ends.") + (range.lists !== "sales" && from(range) !== range.start ? " Prices start " + shortDate(range.start) + ", the day before the sales are counted." : "") : LEAD;
     var b = $("body"); b.textContent = "";
     var wrap = el("div"); wrap.style.display = "grid"; wrap.style.gap = "14px";
     var want = { "3d": 3, week: 7, month: 30, quarter: 91, year: 365 }[TAB];
@@ -298,9 +299,9 @@ html.pdfdoc body > .wrap{min-height:0}
     wrap.appendChild(el("p", "note recnote", "This report counts only part of the sales our scanners saw. A scan sees a listing marked sold but can't confirm the trade went through. These are not market totals or market trends."));
     var ls = el("div", "lists");
     // a day's own gainers and losers show only on a day that carries the mark "lists" (tools/report.py): made from its sales
-    var movers = !!range || r.lists === "sales";
+    var movers = range ? range.lists !== "none" : r.lists === "sales";
     // a day's rows say no count: they rest on every recorded sale, and "Most traded" beside them counts the report's own part
-    var much = function (x) { return range ? x.seen + " seen" : ""; };
+    var much = function (x) { return range && range.lists !== "sales" ? x.seen + " seen" : ""; };
     $("footlead").hidden = $("footskip").hidden = !movers;
     if (!movers) ls.className += " one";   // the most traded list alone takes the whole width
     if (movers) ls.appendChild(list("Top gainers", r.gainers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), much(x), "up"); }));

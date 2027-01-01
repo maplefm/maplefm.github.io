@@ -176,14 +176,22 @@ def day_before(name, p):
 # ---- the day's own gainers and losers come from sales alone: the middle price of an item's recorded sales that day against
 # the day before. The prices above mix asking and sold ones and rest on a part of the sales; the sales record (data/ledger,
 # tools/salesledger) keeps every sale the scanners saw. Nothing that reached it in the last 30 minutes is used, as in
-# tools/hourly.py. No record, or too few sales on one of the two days: the item isn't named.
+# tools/hourly.py. No record, or too few sales on one of the two days: the item isn't named. The lists of the 72 hours and the
+# week are made the same way, from the first two days of the range against the last two. The month and longer keep the prices
+# above: both their ends cover a week or more, and the record doesn't reach back far enough yet.
 SALES_MIN = 20     # sales on each of the two days
 SALES_MOVE = 0.02  # a smaller change counts as none
 QUIET = 30 * 60
+SALES_RANGES = {"3d", "week"}
+pieces = {}        # item -> [(Eastern day, price a piece)] of the newest 9 days
 sold = {}          # Eastern day -> item -> [middle price a piece, sales, a price a little below the middle, one a little above]
+def middle(u):
+    u = sorted(u); return [round(statistics.median(u), 2), len(u), u[int(.35 * (len(u) - 1))], u[int(.65 * (len(u) - 1))]]
 def read_sales():
-    """the newest days and the day before them: an older day is kept as saved, or has no lists"""
-    first = (datetime.date.fromisoformat(days[-1]) - datetime.timedelta(days=4)).isoformat() if days else None
+    """the days of the week's range. The day lists need only the newest and the day before them: an older day is kept as
+    saved, or has no lists"""
+    back = lambda n: (datetime.date.fromisoformat(days[-1]) - datetime.timedelta(days=n)).isoformat()
+    first, near = (back(9), back(4)) if days else (None, None)
     root = os.path.join(DATA, "ledger")
     if not first or not os.path.isdir(os.path.join(root, "Windia")): return
     sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "salesledger"))
@@ -196,17 +204,36 @@ def read_sales():
         if not cat or not r["p"]: continue
         d = datetime.datetime.fromtimestamp(r["fs"], ET).date().isoformat()
         if d >= first: by.setdefault(name, []).append((d, r["p"] / (1 if cat == "Stars" else max(1, r["q"] or 1))))
+    pieces.update(by)
     for name, v in by.items():
+        v = [x for x in v if x[0] >= near]
+        if not v: continue
         med = statistics.median(u for _, u in v); at = {}
         for d, u in v:
             if med / 5 <= u <= med * 5: at.setdefault(d, []).append(u)
         for d, u in at.items():
-            u.sort(); sold.setdefault(d, {})[name] = [round(statistics.median(u), 2), len(u), u[int(.35 * (len(u) - 1))], u[int(.65 * (len(u) - 1))]]
+            sold.setdefault(d, {})[name] = middle(u)
 
 def by_sales(d):
     """(item, change, price, price the day before, sales) of every item the lists may name, lowest first; None when one of
     the two days has no sales on record"""
-    a, b = sold.get((datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat()), sold.get(d)
+    return compare(sold.get((datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat()), sold.get(d))
+
+def range_by_sales(start, end):
+    """the same over a range: its first two days against its last two; None when one end has no sales on record"""
+    nxt = (datetime.date.fromisoformat(start) + datetime.timedelta(days=1)).isoformat()
+    bef = (datetime.date.fromisoformat(end) - datetime.timedelta(days=1)).isoformat()
+    a, b = {}, {}
+    for name, v in pieces.items():
+        v = [x for x in v if start <= x[0] <= end]
+        if not v: continue
+        med = statistics.median(u for _, u in v); v = [x for x in v if med / 5 <= x[1] <= med * 5]
+        for at, lo, hi in ((a, start, nxt), (b, bef, end)):
+            u = [p for d, p in v if lo <= d <= hi]
+            if u: at[name] = middle(u)
+    return compare(a, b) if bef > nxt else None
+
+def compare(a, b):
     if not a or not b: return None
     out = []
     for name, (u, n, low, high) in b.items():
@@ -220,11 +247,11 @@ def by_sales(d):
 
 # Each day made this way carries a mark of its own ("lists"), and the page shows only marked days' lists: the lists saved
 # for earlier days were worked out from cut rows. REPORT_DAILY_LISTS=0 leaves a day's lists out of the page and the nightly
-# post; the week and longer ranges keep theirs either way, and the day still counts how many items rose and fell.
+# post; the 72 hours, the week and longer ranges keep theirs either way, and the day still counts how many items rose and fell.
 DAILY_LISTS = os.environ.get("REPORT_DAILY_LISTS", "1") == "1"
-if DAILY_LISTS:
-    try: read_sales()
-    except Exception as e: sold = {}; print("market report: the sales record could not be read, no gainers and losers:", type(e).__name__)
+try: read_sales()
+except Exception as e:
+    sold, pieces = {}, {}; print("market report: the sales record could not be read, no gainers and losers:", type(e).__name__)
 MOVER_MIN = 10   # prices seen at each end of a range before an item can be one of its top gainers or losers
 # Weapons and armor are left out of the gainers and losers (Dec 22 2026): an item's day price here mixes clean and scrolled
 # copies, asking and sold, so a day with more scrolled copies on sale read as a rise (Red Shouldermail +196% in a week
@@ -434,6 +461,10 @@ def make_range(key, label, n):
         na = sum(v[d][1] for d in a); nb = sum(v[d][1] for d in b)
         if min(na, nb) < MOVER_MIN or not pa or not (0.25 <= pb / pa <= 4) or not firm(name) or category(name) in MOVER_SKIP: continue
         movers.append((name, pb / pa - 1, pb, pa, na + nb))
+    # "lists": "sales" = made from recorded sales; "none" = the record couldn't be read, so none are shown
+    lists = None
+    if key in SALES_RANGES:
+        named = range_by_sales(start, end); movers = named or []; lists = "none" if named is None else "sales"
     movers.sort(key=lambda x: x[1])
     fmt = lambda x: {"item": x[0], "chg": round(x[1], 4), "price": round(x[2]), "was": round(x[3]), "seen": x[4], "cat": category(x[0])}
     vol = {}
@@ -446,7 +477,7 @@ def make_range(key, label, n):
                 elif UNREAD_COUNTS and stacks(name): x[3] += 1
     tdays = [d for d in tot if start < d <= end or (start == first and d == start)]
     bigs = [big[d] for d in tdays if big.get(d)]
-    return {"key": key, "label": label, "start": start, "end": end,
+    return {"key": key, "label": label, "start": start, "end": end, **({"lists": lists} if lists else {}),
             "market": card("Market"), "categories": [card(c) for c in CATS],
             "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0], "losers": [fmt(x) for x in movers[:8] if x[1] < 0],
             "most_traded": [traded(k, v) for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],

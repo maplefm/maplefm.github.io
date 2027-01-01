@@ -6,8 +6,8 @@ const ROOT = path.join(__dirname, ".."), KIND = process.argv[2] || "chromium";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const day = (d) => ({ day: d, lists: "sales", gainers: [{ item: "Pine Test Scroll", chg: 0.12, price: 1120000, was: 1000000, seen: 14 }], losers: [{ item: "Oak Test Potion", chg: -0.08, price: 920, was: 1000, seen: 31 }],
   most_traded: [{ item: "Elm Test Stars", sales: 9, volume: 63000000 }], biggest_sale: { item: "Elm Test Stars", price: 9000000 }, stats: { sales: 41, volume: 210000000, listings: 5200, items: 640 }, categories: [], market: {} });
-const D = ["2026-12-22", "2026-12-23", "2026-12-24"], range = (label, start) => ({ ...day("2026-12-24"), label, start, end: "2026-12-24" });
-const REPORT = { ...day(D[2]), days: Object.fromEntries(D.map((d) => [d, day(d)])), first: "2026-11-01", ranges: { "3d": range("72 hours", D[0]), week: range("Week", "2026-12-18"), month: range("Month", "2026-11-25"), all: range("All time", "2026-11-01") } };
+const D = ["2026-12-22", "2026-12-23", "2026-12-24"], range = (label, start, lists) => ({ ...day("2026-12-24"), lists, label, start, end: "2026-12-24" });
+const REPORT = { ...day(D[2]), days: Object.fromEntries(D.map((d) => [d, day(d)])), first: "2026-11-01", ranges: { "3d": range("72 hours", D[0], "sales"), week: range("Week", "2026-12-18", "sales"), month: range("Month", "2026-11-25"), all: range("All time", "2026-11-01") } };
 
 (async () => {
   const srv = http.createServer((q, r) => {
@@ -96,7 +96,13 @@ const REPORT = { ...day(D[2]), days: Object.fromEntries(D.map((d) => [d, day(d)]
     const heads = () => p.$$eval(".lists h3", (a) => a.length), says = () => p.$eval(".row .r", (a) => a.textContent), now = await heads(), day1 = await says();
     await p.click("#prev"); const before = await heads(), text = await p.textContent("#body");
     ok("only the marked day shows its gainers and losers", now === 3 && before === 1 && !/Pine Test Scroll|Oak Test Potion/.test(text), now + " " + before);
-    ok("a day's row says no count of its own, a week's row counts prices seen", day1 === "+12.0%" && (await p.click('#tabs button[data-k="week"]'), /^\+12\.0%14 seen$/.test(await says())), day1 + " | " + await says());
+    const at = async (k) => { await p.click('#tabs button[data-k="' + k + '"]'); return await says(); }, wk = await at("week"), foot1 = await p.textContent("#footlead"), mo = await at("month"), foot2 = await p.textContent("#footlead");
+    ok("a day's and a week's row say no count of their own, a month's row counts prices seen", day1 === "+12.0%" && wk === "+12.0%" && /^\+12\.0%14 seen$/.test(mo), [day1, wk, mo].join(" | "));
+    ok("the week names the days whose sales it compares and nothing else, the month its prices and where they start", /middle sold price on Dec 18 and Dec 19 with Dec 23 and Dec 24, .*at least 20 in both\.$/.test(foot1) && /watcher and stream scans.*Prices start Nov 25/.test(foot2), foot1 + " | " + foot2);
+    R.ranges["3d"].start = "2026-12-21"; await p.goto("about:blank"); await p.goto(B + "/report.html#3d"); await p.waitForSelector(".row"); const foot3 = await p.textContent("#footlead");
+    ok("72 hours: the two days before the last two", /on Dec 21 and Dec 22 with Dec 23 and Dec 24,/.test(foot3) && !/Prices start/.test(foot3), foot3);
+    R.ranges.week.lists = "none"; R.ranges.week.gainers = []; R.ranges.week.losers = []; await p.goto("about:blank"); await p.goto(B + "/report.html#week"); await p.waitForSelector(".row");
+    ok("a week made without the sales record shows the most traded list alone", await heads() === 1 && await p.$eval("#footlead", (e) => e.hidden), await heads());
     await cx.close();
   }
   await br.close(); srv.close();

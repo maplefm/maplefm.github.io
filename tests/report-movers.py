@@ -19,7 +19,9 @@ Checks, on synthetic shops (no real sellers):
    night; asking prices, too few sales, a middle that tips between two usual prices and sales of the last 30 minutes name
    nothing. A day made this way carries its own mark; a day without the record has no lists and no mark.
 10. Planted faults: without each of these rules the checks above fail.
-11. Switched off: no lists, no mark, the record is not opened, the ranges keep theirs.
+11. Switched off: no lists, no mark, the ranges keep theirs.
+12. The 72 hours and the week come from the sales record too: their first two days against their last two. The month and
+   longer are as they were. Without the record the two name nothing and say so.
 Run: python3 tests/report-movers.py   (exit 1 on any failure)"""
 import sys, os, json, time, tempfile, shutil, subprocess, datetime
 from zoneinfo import ZoneInfo
@@ -97,8 +99,9 @@ def night(tools_dir, tmp, rows_of, ago, items=(ARMOR, WEAPON, ORE, SCROLL), hour
 def run(tools_dir):
     """The night before, then the night that closes yesterday."""
     tmp = tempfile.mkdtemp()
-    record(tmp, {2: {ARMOR: [16000] * 24, WEAPON: [300000] * 24, ORE: [120] * 24, SCROLL: [6000] * 24},
-                 1: {ARMOR: [14000] * 6 + [52000] * 18, WEAPON: [220000] * 24, ORE: [180] * 24, SCROLL: [4000] * 24}})
+    record(tmp, {8: {ARMOR: [16000] * 24, WEAPON: [300000] * 24, ORE: [120] * 24, SCROLL: [6000] * 24},
+                 2: {ARMOR: [16000] * 24, WEAPON: [300000] * 24, ORE: [120] * 20, SCROLL: [6000] * 20},
+                 1: {ARMOR: [14000] * 6 + [52000] * 18, WEAPON: [220000] * 24, ORE: [180] * 60, SCROLL: [4000] * 60}})   # most of the last two days at the new price, so the week shows it too
     night(tools_dir, tmp, docs[:-1], 1); r = night(tools_dir, tmp, docs, 0)
     shutil.rmtree(tmp, ignore_errors=True)
     return r
@@ -183,13 +186,13 @@ ok("9e. the lists are right after a missed night too", true(rep), both(rep))
 p, rep, *_ = nights(TOOLS, kept=False)
 ok("9f. without the record: no lists, no mark", p.returncode == 0 and not both(rep) and not rep.get("lists") and not marks(rep), (both(rep), marks(rep)))
 
-def planted(name, a, b, **kw):
+def planted(name, a, b, how=None, **kw):
     ft = tempfile.mkdtemp(); os.makedirs(os.path.join(ft, "tools")); os.makedirs(os.path.join(ft, "worker", "src"))
     ok("10. %s: the line is there to change" % name, src.count(a) == 1, src.count(a))
     open(os.path.join(ft, "tools", "report.py"), "w").write(src.replace(a, b))
     for f in ("hold.py", "streamworld.py"): shutil.copy(os.path.join(ROOT, "tools", f), os.path.join(ft, "tools"))
     shutil.copytree(os.path.join(ROOT, "tools", "salesledger"), os.path.join(ft, "tools", "salesledger")); shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(ft, "worker", "src"))
-    r = nights(os.path.join(ft, "tools"), **kw); shutil.rmtree(ft, ignore_errors=True); return r
+    r = (how or nights)(os.path.join(ft, "tools"), **kw); shutil.rmtree(ft, ignore_errors=True); return r
 p, rep, *_ = planted("cut rows", "if now.timestamp() < cut_from(p):\n        v = daily", "if True:\n        v = daily")
 ok("10a. counted from the cut rows, everything rose", p.returncode == 0 and moved(rep) != (2, 1), moved(rep))
 p, rep, was, now, rep2 = planted("saved price guard", '< ((tot.get(d) or {}).get("listings") or 0)', "< 0")
@@ -207,4 +210,29 @@ ok("11a. a day names nothing and carries no mark", p.returncode == 0 and not bot
 ok("11b. it still counts risers and fallers", moved(rep) == (2, 1), moved(rep))
 w = run(TOOLS)[1]["ranges"]["week"]
 ok("11c. the week keeps its lists", ORE in named(w.get("gainers")) and SCROLL in named(w.get("losers")), both(w))
+LISTS = True
+# 12. the prices in the shops say the opposite of the sales: only the record may speak for the 72 hours and the week
+NEAR = {n: [p] * 12 for n, p in ((STEADY, 120), (UP, 180), (DOWN, 2700), (ASKS, 800))}
+OLD = {STEADY: [120] * 12, UP: [120] * 12, DOWN: [3600] * 12, ASKS: [800] * 12, FEW: [100] * 12, TIP: [900] * 7 + [1000] * 5}
+WEEK = {8: OLD, 7: OLD, 4: {**OLD, UP: [150] * 12}, 3: {**OLD, UP: [150] * 12}, 5: {FEW: [500] * 40},
+        2: {**NEAR, FEW: [150] * 10, TIP: [900] * 5 + [1000] * 7}, 1: {**NEAR, FEW: [150] * 9, TIP: [900] * 5 + [1000] * 7}}
+SHOPS = lambda k: {n: (p * k, p * k) for n, p in ((STEADY, 200), (UP, 200), (DOWN, 200), (ASKS, 200))}
+def ranges(tools_dir, kept=True):
+    tmp = tempfile.mkdtemp()
+    if kept: record(tmp, WEEK)
+    p, rep = night(tools_dir, tmp, [day(a, {**SHOPS(1 if a > 2 else 2), UP: (400, 400) if a > 2 else (100, 100)}) for a in (8, 7, 4, 3, 2, 1)], 0, ALL)
+    shutil.rmtree(tmp, ignore_errors=True); return p, rep.get("ranges") or {}
+p, rg = ranges(TOOLS); w, t, m = (rg.get(k) or {} for k in ("week", "3d", "month"))
+ok("12a. the week: a true rise and a true fall, nothing else", p.returncode == 0 and chg(w.get("gainers")) == {UP: .5} and chg(w.get("losers")) == {DOWN: -.25}, (p.stderr or "")[-200:] or (chg(w.get("gainers")), chg(w.get("losers"))))
+ok("12b. the 72 hours start later, so the same rise is smaller", chg(t.get("gainers")) == {UP: .2} and chg(t.get("losers")) == {DOWN: -.25}, (chg(t.get("gainers")), chg(t.get("losers"))))
+ok("12c. a row gives both prices and the sales of the last two days", [(x["price"], x["was"], x["seen"]) for x in w.get("gainers") or []] == [(180, 120, 24)], w.get("gainers"))
+ok("12d. both carry their mark, the month doesn't", w.get("lists") == t.get("lists") == "sales" and m and "lists" not in m, (w.get("lists"), t.get("lists"), m.get("lists")))
+p, no = ranges(TOOLS, kept=False)
+ok("12e. without the record the two name nothing and say so", p.returncode == 0 and not both(no["week"]) and not both(no["3d"]) and no["week"]["lists"] == no["3d"]["lists"] == "none", (p.stderr or "")[-200:] or both(no["week"]))
+ok("12f. the month and longer don't use the record", both(m) and all(no[k] == rg[k] for k in ("month", "quarter", "year", "all")), both(m))
+for k, (name, a, b, who) in enumerate((("enough sales", "SALES_MIN = 20", "SALES_MIN = 19", FEW), ("prices beside the middle", "if (low - was[2]) * c <= 0 or (high - was[3]) * c <= 0: continue", "pass", TIP))):
+    _, r, *_ = planted(name, a, b, how=ranges)
+    ok("12%s. without the rule on %s the week names one more" % ("gh"[k], name), set(both(r["week"])) == {UP, DOWN, who}, both(r["week"]))
+_, r, *_ = planted("sales ranges", 'SALES_RANGES = {"3d", "week"}', "SALES_RANGES = set()", how=ranges)
+ok("12i. made from the shops' prices again, the week says the opposite", UP in named(r["week"]["losers"]), both(r["week"]))
 sys.exit(1 if fails else 0)
