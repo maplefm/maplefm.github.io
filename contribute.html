@@ -792,10 +792,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function unknown(st, note) { $("setup").setAttribute("data-st", st); $("setupnote").textContent = note; [1, 2, 3].forEach(function (i) { step(i, ""); }); }
   $("herobtn").classList.add("hold"); unknown("wait", "Checking whether you're signed in…");
   function load() {
-    return fetch(API + "/earn/status", { credentials: "include" })
+    // a server that never answers counts as one that can't be read: without a limit the page would stay without a button and without a word
+    var stop = window.AbortController ? new AbortController() : null, late = stop && setTimeout(function () { stop.abort(); }, 12000);
+    return fetch(API + "/earn/status", { credentials: "include", signal: stop ? stop.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
-      .then(function (j) { if (!j || typeof j !== "object" || j.error) throw new Error("bad answer"); ST = j; LOADED = Date.now(); $("setup").removeAttribute("data-st"); loadErr(false); draw(); mzify(document.body); })
-      .catch(function () { loadErr(true); });
+      .then(function (j) { clearTimeout(late); if (!j || typeof j !== "object" || j.error) throw new Error("bad answer"); ST = j; LOADED = Date.now(); $("setup").removeAttribute("data-st"); loadErr(false); draw(); mzify(document.body); })
+      .catch(function () { clearTimeout(late); loadErr(true); });
   }
   function loadErr(on) {
     var e = $("loaderr"); e.hidden = !on;

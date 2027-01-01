@@ -26,6 +26,7 @@ async function open(b, opt, answers, scheme) {
     if (u.pathname === "/earn/status") {
       let a = answers[Math.min(n++, answers.length - 1)];
       if (a && a.wait) { await new Promise((ok) => setTimeout(ok, a.wait)); a = a.then; }
+      if (a === "never") return;
       if (a === "down") return r.abort("connectionrefused");
       if (typeof a === "number") return r.fulfill({ status: a, headers: hdr, contentType: "application/json", body: '{"error":"server error"}' });
       return r.fulfill({ status: 200, headers: hdr, contentType: "application/json", body: JSON.stringify(a) });
@@ -103,6 +104,15 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
     ok("failed first load: the steps say they show once the status loads", /shows here once your Earn status loads/.test(s.setupnote), s.setupnote);
     if (OUT) { await p.locator("#setup").scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(OUT, "earn-failed-steps-phone-light.png") }); }
     await c.close(); }
+  // 8b: the server never answers: after 12 seconds that counts as unreadable, and Try again loads the page
+  { const { c, p, errs, calls } = await open(b, PHONE, ["never", READY]);
+    await p.clock.install(); await p.goto("https://maplefm.gg/contribute.html"); await p.clock.runFor(9000); await p.waitForTimeout(300);
+    const early = await state(p); await p.clock.runFor(4000); await p.waitForTimeout(500); const s = await state(p);
+    ok("a silent server: still checking at 9 seconds", !early.err && /Checking whether/.test(early.setupnote), JSON.stringify(early));
+    ok("a silent server: the message and Try again after 12 seconds", s.err && /Couldn't load your Earn status/.test(s.text) && await p.locator("#loadretry").isVisible(), JSON.stringify(s));
+    if (s.err) await p.locator("#loadretry").click(); await p.waitForTimeout(600); const t = await state(p); await p.clock.runFor(13000); await p.waitForTimeout(300); const u = await state(p);
+    ok("a silent server: Try again loads the account, and it stays", !t.err && t.hstart === "Your earnings" && !u.err && u.hstart === "Your earnings" && calls() >= 2, JSON.stringify([t, u, calls()]));
+    ok("a silent server: no script error", !errs.length, errs.join("; ")); await c.close(); }
   // 9: earnings were on screen, then a refresh fails: the earnings stay
   { const { c, p } = await open(b, DESK, [SCANNED, 503]);
     await p.clock.install(); await p.goto("https://maplefm.gg/contribute.html"); await p.waitForTimeout(800);
