@@ -42,6 +42,12 @@ ok("A10 the owner's own income figures are never recorded", m === '{"days":28,"t
 m = text(run([{ url: "https://maplefm.gg/download/version.json", status: 200, type: "application/json", buf: J({ version: "1.2.3", date: "2026-12-01", notes: "thanks Ada Example", sha256: "a".repeat(64), size: 5, pip: ["x"], sig: "A".repeat(60), history: [{ version: "1.2.2", date: "2026-11-01", notes: "fix for Ada" }] }) }]), "version");
 ok("A11 release notes are free text, so they are emptied", !/ada/i.test(m) && /"version":"1\.2\.3"/.test(m) && /"notes":""/.test(m), m);
 
+// the finished board says which world it is (Jan 1 2027)
+const snap = (world) => ({ url: "https://api.maplefm.gg/data/snap?w=windia", status: 200, type: "application/json", buf: J({ ...(world === undefined ? {} : { world }), v: 3, at: 5, T: 5, n: 0, cols: {}, words: {}, kinds: {}, D: {} }) });
+m = run([snap("Windia")]).entries.map((e) => e.buf.toString()).find((x) => x.includes('"cols"')); ok("A12 the finished board keeps the name of its world", JSON.parse(m).world === "Windia", m);
+m = run([snap()]).entries.map((e) => e.buf.toString()).find((x) => x.includes('"cols"')); ok("A13 and a board that names none gets none", !("world" in JSON.parse(m)), m);
+ok("A14 anything else in its place is refused", fails([snap("Ada Example")], "unknown_text") && fails([snap({ who: "ada" })], "unknown_text") && fails([snap(null)], "unknown_text"));
+
 // ---- B. what fails the recording outright
 ok("B1 an address the standard does not know", fails([{ url: "https://api.maplefm.gg/admin/accounts", status: 200, type: "application/json", buf: J({}) }], "address_unknown"));
 ok("B2 an unknown host", fails([{ url: "https://chat.example.test/market", status: 200, type: "application/json", buf: J({}) }], "address_unknown_host"));

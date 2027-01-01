@@ -9,7 +9,7 @@
 const S = require("./qa/site.cjs");
 const log = []; const ok = (n, c, note) => { log.push((c ? "ok   " : "FAIL ") + n + (note ? " | " + note : "")); };
 const COMPARE = async (plant) => {
-  const a = window.fmD(), j = await (await fetch("https://api.maplefm.gg/data/snap")).json(), b = window.fmSnapDec(j);
+  const a = window.fmD(), j = await (await fetch("https://api.maplefm.gg/data/snap?w=windia")).json(), b = window.fmSnapDec(j);
   const packed = a.list.filter((i) => i._z && i._z._lad).length, equips = b.list.filter((i) => i._lad).length;
   if (plant === "row") { const i = a.list.find((x) => x.rolls && x.rolls.length > 1); [i.rolls[0].l, i.rolls[1].l] = [i.rolls[1].l, i.rolls[0].l]; }
   if (plant === "grade") { const i = a.list.find((x) => x._lad); i._lad.zz = 1; }

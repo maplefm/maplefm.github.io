@@ -214,7 +214,8 @@ const keyOk = (k, ctx) => k.length <= 120 && !denied(k, ISO.test(k) || /^\d+$/.t
 const KIND_BOARD = {
   snap(j, ctx) {
     if (!j || typeof j !== "object") return j;                     // "null" when the server has no snapshot
-    for (const k of Object.keys(j)) if (!["v", "at", "T", "n", "cols", "words", "kinds", "D"].includes(k)) throw new PrivacyError("unknown_key", "snap");
+    for (const k of Object.keys(j)) if (!["v", "at", "T", "n", "cols", "words", "kinds", "D", "world"].includes(k)) throw new PrivacyError("unknown_key", "snap");
+    if ("world" in j && !/^(Windia|Zenith)$/.test(j.world)) throw new PrivacyError("unknown_text", "snap.world");   // the board says which world it is
     const W = j.words || {}, words = {};
     for (const k of Object.keys(W)) {
       if (k === "s") words.s = W.s.map((x) => ctx.names.of(x, "seller")); else if (k === "sh") words.sh = W.sh.map((x) => ctx.names.of(x, "shop"));
@@ -230,7 +231,7 @@ const KIND_BOARD = {
       if (Array.isArray(c)) cols[k] = nums(c); else if (c && Array.isArray(c.g) && Array.isArray(c.v) && Object.keys(c).length === 2) cols[k] = { g: nums(c.g), v: nums(c.v) }; else throw new PrivacyError("column_shape", "snap.cols");
     }
     const kinds = {}; for (const [k, x] of Object.entries(j.kinds || {})) { if (!/^[wtv]$/.test(x)) throw new PrivacyError("unknown_text", "snap.kinds"); kinds[k] = x; }
-    return { v: int(j.v, 0), at: int(j.at, 0), T: int(j.T, 0), n: int(j.n, 0), cols, words, kinds, D: board(j.D || {}, ctx, "snap.D", "D", null) };
+    return { ...("world" in j ? { world: j.world } : {}), v: int(j.v, 0), at: int(j.at, 0), T: int(j.T, 0), n: int(j.n, 0), cols, words, kinds, D: board(j.D || {}, ctx, "snap.D", "D", null) };
   },
   fast(j, ctx) { return board(j, ctx, "fast", "", null); },
   summary(j, ctx) { return board(j, ctx, "summary", "", null); },
@@ -324,7 +325,8 @@ function verify(dir) {
 }
 function checkSnap(j, wordsOk, add) {
   if (j === null) return;
-  if (typeof j !== "object" || Object.keys(j).some((k) => !["v", "at", "T", "n", "cols", "words", "kinds", "D"].includes(k))) return add("unknown_key", "snap");
+  if (typeof j !== "object" || Object.keys(j).some((k) => !["v", "at", "T", "n", "cols", "words", "kinds", "D", "world"].includes(k))) return add("unknown_key", "snap");
+  if ("world" in j && !/^(Windia|Zenith)$/.test(j.world)) add("unknown_text", "snap.world");
   const shape = { s: /^seller\d{5}$/i, sh: /^shop \d{5}$/i, who: /^(scanner\d{3}|partner|seller\d{5}|streamer\d{3})$/i };
   for (const [k, list] of Object.entries(j.words || {})) {
     if (shape[k]) { if (!Array.isArray(list) || list.some((x) => x !== "" && !PSEUDO.test(x))) add("real_name_in_name_position", "snap.words." + k); }
