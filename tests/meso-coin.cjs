@@ -58,10 +58,11 @@ const HAT = "Dark Guiltian", SIZES = [["narrow", 320, 640], ["phone", 382, 618],
   await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 60000 });
   await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelector("#rows tr[data-item]"); }, null, { timeout: 90000 }); await p.waitForTimeout(800);
   const row = await p.evaluate(() => { const D = window.fmD(), tr = [...document.querySelectorAll("#rows tr[data-item]")].find((r) => { const c = D.byName[r.dataset.item]; return c && c.all.length && !/Weapons|Equips|Cash/.test(c.cat); }); return tr && tr.dataset.item; });
-  const hover = async (x) => { await p.mouse.move(5, 5); await p.waitForTimeout(100);
+  // the list may be drawn again just as the mouse arrives, which shuts the box: a person moves the mouse again, so does this
+  const hover = async (x) => { let t = ""; for (let k = 0; k < 4 && !t; k++) { await p.mouse.move(5, 5); await p.waitForTimeout(100);
     await p.evaluate(([n, x]) => { const a = window.fmD().byName[n].all; a.forEach((l, k) => { l.x = k ? null : x; }); }, [row, x]);
     await p.locator('#rows tr[data-item="' + row + '"]').first().hover(); await p.waitForFunction(() => !document.getElementById("hov").hidden, null, { timeout: 4000 }).catch(() => {});
-    return p.$eval("#hov", (h) => h.hidden ? "" : [...h.querySelectorAll(".tl")].map((e) => e.textContent).join(", ")); };
+    t = await p.$eval("#hov", (h) => h.hidden ? "" : [...h.querySelectorAll(".tl")].map((e) => e.textContent).join(", ")); } return t; };
   const h1 = await hover({ REQLV: 10, HP: 12, WDEF: 31, MDEF: 17 }), h2 = await hover({ REQLV: 10, WDEF: 31, MDEF: 17 });
   ok("the box over a row: HP stands there, defense does not", /\+12/.test(h1) && !/31|17/.test(h1), row + ": " + h1);
   ok("the box over a row: weapon defense when nothing else was read, never magic defense", /\+31/.test(h2) && !/17/.test(h2), h2);
