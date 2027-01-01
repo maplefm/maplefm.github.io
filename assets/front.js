@@ -30,7 +30,7 @@
   function text() {
     var R = document.documentElement, C = R.classList, k = Math.max(parseFloat(getComputedStyle(probe).fontSize) || 16, probe.offsetHeight) / 16, w = R.clientWidth, on = k > 1.05 && PHONE.matches;
     ["tx", "tx-n", "tx-w", "tx-i"].forEach(function (c) { C.toggle(c, on && c === "tx"); }); [["tx-2", 300], ["tx-1", 215], ["tx-s", 150]].forEach(function (c) { C.toggle(c[0], on && w / k < c[1]); }); C.toggle("tx-3", w > 640 && k > 1.2); var wide = !PHONE.matches; C.toggle("tx-d", wide && k > 1.05); C.toggle("tx-4", wide && w / k < 640); if (k > 1.05) R.style.setProperty("--tk", k.toFixed(3)); else R.style.removeProperty("--tk"); if (!on) return;
-    R.style.setProperty("--tk", k.toFixed(3)); R.style.setProperty("--tb", Math.min(k, Math.max(1, w / 275)).toFixed(3));
+    R.style.setProperty("--tk", k.toFixed(3)); R.style.setProperty("--tb", Math.min(k, 2, Math.max(1, w / 275)).toFixed(3));   // twice at most: the bar is no taller
     var W = $("worldsw"), room = w - 24, h = document.querySelector(".top .brand h1"), g = document.createRange(); g.selectNodeContents(h);
     var live = document.querySelector(".top .livew"), sign = live && live.getClientRects().length ? Math.ceil(live.getBoundingClientRect().width) + 8 : 0;   // Live or Delayed, left of the worlds
     var full = W.offsetWidth + sign, one = W.querySelector('button[aria-pressed="true"]'), small = full - (one ? one.offsetWidth - 44 : 0), tight = full > room - 150;
@@ -45,7 +45,8 @@
   }
   // the header gets its room while the page is still loading: the browser must not take that for a reason to scroll it out of sight
   if (!window.scrollY && PHONE.matches) { document.documentElement.style.overflowAnchor = "none"; window.addEventListener("load", function () { setTimeout(function () { document.documentElement.style.overflowAnchor = ""; }, 1000); }); }
-  text(); window.addEventListener("resize", text); PHONE.addEventListener("change", text); if (window.ResizeObserver) { var RO = new ResizeObserver(text); RO.observe(probe); if (document.querySelector(".top .livew")) RO.observe(document.querySelector(".top .livew")); } if (document.fonts && document.fonts.ready) document.fonts.ready.then(text);
+  text(); window.addEventListener("resize", text); PHONE.addEventListener("change", text); if (window.ResizeObserver) { var tq = 0, RO = new ResizeObserver(function () { if (probe.offsetHeight < 17 && !document.documentElement.classList.contains("tx")) text(); else if (!tq) tq = requestAnimationFrame(function () { tq = 0; text(); }); });   // larger letters: next frame, because the bar below watches its own names too
+    RO.observe(probe); if (document.querySelector(".top .livew")) RO.observe(document.querySelector(".top .livew")); } if (document.fonts && document.fonts.ready) document.fonts.ready.then(text);
 
   // ---------- best deals: the site's own Best deals, the ones a player can still reach. Seen in the last 2 hours, with the
   // channel and room read, worth the most first, as on the Deals page. A seller's name that wasn't read is said in
