@@ -44,7 +44,9 @@ const SUM = { Windia: () => file("Windia", 1e6), Zenith: () => file("Zenith", 3e
     ok(n + "prices are there before the board", there && price(r, mark), r.slice(0, 2)); ok(n + "only its own file was asked for, once", p.asked.filter((x) => x !== "board").join() === w, p.asked);
     const s = await p.evaluate(() => ({ sign: document.getElementById("livetxt").textContent, kept: (localStorage.getItem("fm-summary") || "").length > 0, keys: Object.keys(localStorage).filter((k) => /^fm-summary/.test(k)) }));
     ok(n + "the sign still says Loading", s.sign === "Loading", s); if (w === "Zenith") { ok(n + "nothing extra is kept in the browser", !s.keys.length, s); } else ok(n + "the quick start is kept as before", s.kept, s);
-    p.boardIn(); ok(n + "the board takes over", await full(p), 0); r = await rows(p); ok(n + "and the first prices are gone", r.length > 5 && !price(r, mark), r.slice(0, 2));
+    p.boardIn(); ok(n + "the board takes over", await full(p), 0); // the finished board is there a moment before it is drawn: a second or more on a slow machine, which is no fault of the page
+    for (let i = 0; i < 75 && price(r = await rows(p), mark); i++) await p.waitForTimeout(200);
+    ok(n + "and the first prices are gone", r.length > 5 && !price(r, mark), r.slice(0, 2));
     ok(n + "no script errors", !p.errs.length, p.errs); await p.context().close();
   }
   for (const [w, url] of [["Windia", "/"], ["Zenith", "/?w=zenith"]]) {

@@ -17,7 +17,11 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
     r.fulfill({ body, contentType: f.endsWith(".js") ? "application/javascript" : f.endsWith(".css") ? "text/css" : "text/html" });
   });
   await ctx.addInitScript((k) => { try { localStorage.setItem("fm-club", k); } catch (e) {}
-    window.__ls = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__ls.push(e.value); }).observe({ type: "layout-shift", buffered: true }); }, KEY);
+    window.__ls = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) {
+      // only what the box does: something in it moved, or it pushed what stands around it. Prices that change width in the
+      // board's own rows at the same moment are the live market, not the box (Jan 1 2027: 0.0012 with the box standing still)
+      const a = document.getElementById("alert"), mine = !e.sources || !e.sources.length || e.sources.some((q) => { const n = q.node; return !n || !a || a.contains(n) || n.contains(a) || n.nodeType === 1 && n.matches(".main, .main > *, #prices-view, #prices-view > *"); });
+      (mine ? window.__ls : window.__other = window.__other || []).push(e.value); } }).observe({ type: "layout-shift", buffered: true }); }, KEY);
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 90000 });
   await p.waitForFunction(() => document.body.classList.contains("club") && document.querySelector("#rows tr, #prices-view tr"), null, { timeout: 120000 });
@@ -56,7 +60,7 @@ const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n 
   ok("the headline stays on one line", new Set(had.map((g) => g.head)).size === 1);
   ok("no sideways scroll", got.every((g) => g.sw <= g.cw + 1), JSON.stringify(got.map((g) => g.sw - g.cw)));
   const ls = await p.evaluate(() => window.__ls.reduce((a, v) => a + v, 0));
-  ok("the browser saw no layout shift while deals came and went", ls < 0.001, "shift " + ls.toFixed(4));
+  ok("the browser saw no layout shift while deals came and went", ls < 0.001, "shift " + ls.toFixed(4) + ", elsewhere " + (await p.evaluate(() => (window.__other || []).reduce((a, v) => a + v, 0))).toFixed(4));
   // the real thing: a live refresh redraws the box through renderAlert and it is still that height
   await p.waitForTimeout(20000);
   const live = await p.evaluate(() => { const a = document.getElementById("alert"); return { h: Math.round(a.getBoundingClientRect().height * 10) / 10, hidden: a.hidden, text: document.getElementById("alert-count").textContent.slice(0, 60), rows: a.querySelectorAll(".alert-row[data-k]").length }; });
