@@ -41,6 +41,21 @@ const REPORT = { ...day(D[2]), daily_lists: true, days: Object.fromEntries(D.map
     const pdf = await p.textContent("#pdfwhen");
     ok(w + "the PDF names Windia", /^Windia · .+ · exported .+ ET$/.test(pdf), pdf);
     ok(w + "the PDF leaves that path out", await p.evaluate(() => { const h = document.documentElement; h.classList.add("pdfdoc"); const hid = getComputedStyle(document.querySelector(".crumbs")).display === "none"; h.classList.remove("pdfdoc"); return hid; }), "shown");
+    // a whole PDF of one day, drawn for real: what the drawing tool finds at the coin when it starts, and how many pages come out
+    await p.waitForFunction(() => !document.getElementById("pdf").disabled, null, { timeout: 60000 });
+    await p.click('#tabs button[data-k="daily"]');
+    const drawn = await p.evaluate(async () => {
+      const coin = () => getComputedStyle(document.querySelector(".mz"), "::after").content, r = { page: coin() }, h2c = window.html2canvas;
+      window.html2canvas = (e, o) => { r.coin = coin(); const then = o.onclone; return h2c(e, { ...o, onclone: (d) => { then(d); r.menu = d.defaultView.getComputedStyle(d.querySelector(".nb")).display; } }); };
+      jspdf.jsPDF.API.save = function () { r.pages = this.internal.getNumberOfPages(); return this; };
+      const b = document.getElementById("pdf"); b.click();
+      for (let i = 0; i < 300 && (r.pages === undefined || b.disabled); i++) await new Promise((ok) => setTimeout(ok, 100));
+      window.html2canvas = h2c; r.after = coin(); return r;
+    });
+    ok(w + "the PDF of a day is one page", drawn.pages === 1, JSON.stringify(drawn));
+    ok(w + "the PDF leaves the menu out", drawn.menu === "none", JSON.stringify(drawn));
+    ok(w + "the PDF draws the coin without words over it", drawn.coin === '""', JSON.stringify(drawn));
+    ok(w + "the page still says mesos to screen readers, before and after", /mesos/.test(drawn.page) && drawn.after === drawn.page, JSON.stringify(drawn));
     await p.click('#tabs button[data-k="daily"]');
     const hrefs = await p.$$eval("a.row", (a) => a.map((x) => x.getAttribute("href")));
     ok(w + "every item link names Windia", hrefs.length === 3 && hrefs.every((h) => /[?&]w=windia#item=/.test(h)), hrefs.join(" "));
