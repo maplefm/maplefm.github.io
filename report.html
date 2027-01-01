@@ -121,7 +121,9 @@ html.pdfdoc {
 }
 html.pdfdoc body { font-size: 12.5px; }
 html.pdfdoc .val b, html.pdfdoc .chg, html.pdfdoc .row .r { font-variant-numeric: normal; }
-html.pdfdoc .sitenav, html.pdfdoc .crumbs, html.pdfdoc header, html.pdfdoc .tabs, html.pdfdoc .kofitab, html.pdfdoc .clubfoot, html.pdfdoc .pdfunknown { display: none !important; }
+html.pdfdoc .sitenav, html.pdfdoc .crumbs, html.pdfdoc header, html.pdfdoc .tabs, html.pdfdoc .nb, html.pdfdoc .kofitab, html.pdfdoc .clubfoot, html.pdfdoc .pdfunknown { display: none !important; }
+/* the tool that draws the PDF reads the coin before the copy is made, and would write its words for screen readers over it */
+html.pdfcoin .mz::after { content: ""; }
 html.pdfdoc .wrap { width: 760px; max-width: none; margin: 0; padding: 0; display: block; }
 html.pdfdoc .wrap > *, html.pdfdoc #body > div > * { margin: 0 0 12px; }
 html.pdfdoc #body > div { display: block !important; }
@@ -148,6 +150,7 @@ html.pdfdoc .pdfhead small { color: var(--muted); font-size: .8rem; }
 @media print { .sitenav, .kofitab, .clubfoot, #pdf { display: none !important; } }
 /* the report fills in after load: hold the space so the footer never jumps */
 body > .wrap{min-height:100vh;align-content:start}
+html.pdfdoc body > .wrap{min-height:0}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
 /* on a narrow phone a long date line breaks in its middle, not before the year alone */
@@ -330,6 +333,7 @@ body > .wrap{min-height:100vh;align-content:start}
     var W = 760, cuts = [], sparks = [].slice.call(document.querySelectorAll(".sp")), logo;
     Promise.all([window.jspdf ? 0 : script("/assets/vendor/jspdf-2.5.2.min.js"), window.html2canvas ? 0 : script("/assets/vendor/html2canvas-1.4.1.min.js"), dataUrl("/clubfm-icon-512.png").then(function (u) { logo = u; })])
     .then(function () {
+      document.documentElement.classList.add("pdfcoin");
       return html2canvas(document.querySelector(".wrap"), { scale: 2, useCORS: true, backgroundColor: "#ffffff", windowWidth: 820, logging: false, onclone: function (doc) {
         doc.documentElement.classList.add("pdfdoc"); doc.documentElement.removeAttribute("data-theme");
         doc.querySelectorAll(".sp").forEach(function (h, i) { var o = sparks[i]; if (!o) return; var big = !!h.closest(".big"); h.textContent = ""; h.appendChild(sparkSvg(o._s, o._b, big ? 734 : 160, big ? 90 : 52)); });
@@ -345,7 +349,7 @@ body > .wrap{min-height:100vh;align-content:start}
       var total = cv.height / s, pages = [], at0 = 0;
       cuts = cuts.filter(function (c) { return c > 0 && c <= total + 6; }).sort(function (a, b) { return a - b; });
       while (at0 < total - 2) {
-        var fit = cuts.filter(function (c) { return c > at0 + 40 && c - at0 <= room; }), end = fit.length ? fit[fit.length - 1] : Math.min(total, at0 + room);
+        var fit = cuts.filter(function (c) { return c > at0 + 40 && c - at0 <= room; }), end = total - at0 <= room ? total : fit.length ? fit[fit.length - 1] : Math.min(total, at0 + room);  // what is left and fits stays together
         pages.push([at0, Math.min(end, total)]); at0 = end;
       }
       pages.forEach(function (pg, i) {
@@ -365,7 +369,7 @@ body > .wrap{min-height:100vh;align-content:start}
       pdf.setProperties({ title: name, author: "Club FM", creator: "maplefm.gg" });
       pdf.save(name + ".pdf");
     }).catch(function (e) { alert("Couldn't make the PDF: " + (e && e.message || e)); })
-    .then(function () { btn.disabled = false; btn.textContent = "Export PDF"; });
+    .then(function () { document.documentElement.classList.remove("pdfcoin"); btn.disabled = false; btn.textContent = "Export PDF"; });
   }
   $("pdf").addEventListener("click", function () { if (R && !$("pdf").disabled) exportPdf(); });
   load(0);
