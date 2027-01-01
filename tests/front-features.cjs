@@ -123,7 +123,7 @@ async function links(b, s) {
 async function watching(b, s) {
   let p = await open(b, s, { member: true, at: "#item=Steely%20Throwing%20Knives" }); await card(p, "Steely Throwing Knives"); await press(p, ".cstar");
   ok(s, "the star in an item's window puts it on the watchlist", await p.evaluate(() => !!JSON.parse(localStorage.getItem("fm-watch") || "{}")["Steely Throwing Knives"]));
-  const names = await p.evaluate(() => fmD().list.filter((i) => i.mv && i.mv[0] != null && Math.abs(i.mv[0]) > .2 && i.salesN > 5).slice(0, 3).map((i) => i.item)); await p.context().close();
+  const names = await p.evaluate(() => fmD().list.filter((i) => !i.equip && i.mv && i.mv[0] != null && Math.abs(i.mv[0]) > .2 && i.salesN > 5).slice(0, 3).map((i) => i.item)); await p.context().close();
   p = await open(b, s, { member: true, ls: { "fm-watch": JSON.stringify(Object.fromEntries(names.map((x) => [x, {}]))) } }); await p.waitForTimeout(600);
   let a = await seen(p, "#walert"); ok(s, "watched items that moved are told on the first screen, in at most 90 px", a && a.on && a.y >= 0 && a.y + a.h < p.viewportSize().height / 2 && a.h <= 90, a);
   await p.locator("#walert .alert-row .wx").first().dispatchEvent("click"); await p.waitForTimeout(200); ok(s, "one of them can be cleared", /^\s*2 items/.test(await p.locator("#walert").innerText()), await p.locator("#walert").innerText());

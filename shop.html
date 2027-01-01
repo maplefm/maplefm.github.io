@@ -181,7 +181,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
   }
   function mineTools(o, s) {
     o.appendChild(el("p", "msg ok", "This is your shop."));
-    var known = s.rows.filter(function (r) { return ROWS[r.item]; });
+    var known = s.rows.filter(function (r) { return ROWS[r.item]; }), gear = known.filter(function (r) { return ROWS[r.item].equip; }).length;
     if (!ME.ok) { o.appendChild(el("p", "msg err", ME.why)); return; }
     var b = el("button", "btn go", "Put " + (known.length === s.rows.length ? "all " + known.length : known.length + " of these") + " on the market"); b.type = "button";
     if (!known.length) b.disabled = true;
@@ -190,7 +190,7 @@ main{max-width:1600px;margin:0 auto;padding:0 16px 40px}
       if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Tap again: list " + known.length + " at these prices"; return; }
       b.disabled = true; var ok = 0, skip = 0, i = 0;
       (function next() {
-        if (i >= known.length) { out.textContent = "Listed " + ok + (skip ? ", " + skip + " already listed or skipped" : "") + ". They're marked Seen in game once the next scan lands."; var l = el("a", "btn", "See my listings"); l.href = "/market.html#mine"; o.appendChild(l); b.textContent = "Done"; return; }
+        if (i >= known.length) { out.textContent = "Listed " + ok + (skip ? ", " + skip + " already listed or skipped" : "") + "." + (gear === known.length ? "" : (gear ? " Everything but gear is" : " They're") + " marked Seen in game once the next scan lands."); var l = el("a", "btn", "See my listings"); l.href = "/market.html#mine"; o.appendChild(l); b.textContent = "Done"; return; }
         var r = known[i++]; out.textContent = "Listing " + i + " of " + known.length + "…";
         api("/market", { item: r.item, price: r.price, qty: r.qty || 1, stats: r.stats || "", ign: s.name }).then(function (j) { if (j.ok) ok++; else skip++; next(); });
       })();

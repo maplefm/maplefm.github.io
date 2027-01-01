@@ -340,7 +340,7 @@
       var at = sales ? "" : opt.pin && !s.cmp && (c.ch || c.room) ? '<span data-pinof="' + c.id + '"><b>' + where(c) + "</b></span>" : "<b>" + where(c) + "</b>";
       var tail = sales ? '<span class="b2-av"><b class="b2-plainb">' + ago(c.t) + " ago</b></span>"
         : '<span class="b2-av b2-av-' + a.k + '"><b>' + ago(c.t) + '</b><small>' + a.s + "</small></span>" + (opt.sold && c.rep && !s.cmp ? '<span class="b2-rep" data-rep="' + c.id + '"></span>' : "");
-      return "<li" + (s.cmp ? "><label" : "") + ' class="b2-shop' + (hot ? " b2-came" : "") + (sales ? " b2-sale" : "") + (s.cmp ? " b2-pick" + (on ? " on" : "") : "") + '">' + tick + '<span class="b2-pr">' + mz(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
+      return "<li" + (!s.cmp && opt.tip && gameView(m, c) ? ' data-tip="' + c.id + '"' : "") + (s.cmp ? "><label" : "") + ' class="b2-shop' + (hot ? " b2-came" : "") + (sales ? " b2-sale" : "") + (s.cmp ? " b2-pick" + (on ? " on" : "") : "") + '">' + tick + '<span class="b2-pr">' + mz(c.u) + (c.fake ? '<i class="b2-fk">\u25c7</i>' : "") + "</span>" +
         '<span class="b2-wh">' + at + '<span class="b2-who">' + name + (sales && (c.ch || c.room) ? '<small class="b2-mut">' + where(c) + "</small>" : "") + "</span>" + (diff ? '<span class="b2-diff">' + diff + "</span>" : "") + (hot ? '<small class="b2-camet">This deal</small>' : "") + "</span>" + tail + (s.cmp ? "</label>" : "") + "</li>";
     }).join("");
     var more = n > cap ? '<button type="button" class="b2-more" data-act="more">Show ' + (n - cap) + " more</button>" : "";
@@ -353,6 +353,15 @@
     s.side = false;
     var bar = s.cmp ? '<div class="b2-cbar"><span role="status">' + (picked.length < 2 ? "Tick " + (picked.length ? "1 more copy" : "2 copies") : picked.length + " picked") + '</span><button type="button" class="b2-link" data-act="cmpoff">Cancel</button><button type="button" class="b2-done" data-act="side"' + (picked.length < 2 ? " disabled" : "") + ">Side by side</button></div>" : "";
     return '<section class="b2-shops" aria-label="Where to buy">' + title + tabs + controls(m, s, opt) + panel(m, s) + count + (sales && n ? '<p class="b2-same b2-seenby">Seen sold by scanners in the last 14 days</p>' : "") + (n ? '<ul class="b2-list">' + items + "</ul>" : "") + more + none + bar + "</section>";
+  }
+  // the item as the game shows it opens from a line (mouse over it, or a tap) only when that copy was read in full: the
+  // slots left, and every stat a new one has. A reading that is held back, or a line the reader may have missed, opens
+  // nothing: a stat that isn't there would read as 0. "pic": only the game's own picture of this copy is sure
+  function gameView(m, c) {
+    var b = m.rg && m.rg.base || {}, rd = { slotsLeft: c.left, stats: c.stats, confirmed: c.cf };
+    if (c.left != null && m.verified && Object.keys(b).every(function (k) { return !b[k] || !SN[k] || k === "MDEF" || c.stats[k] != null; }) &&
+      Object.keys(c.stats).every(function (k) { return k === "SLOTS" || k === "UP" || EquipRoll.publishable(EquipRoll.split(m.rg, rd, k)); })) return "full";
+    return /^[0-9a-f]{16}$/.test((c.l.x || {})._img || "") ? "pic" : "";
   }
   // picked copies side by side: only what differs gets a row, what they share is said once underneath. The best number
   // of a row says so in a word, never by colour alone
@@ -394,6 +403,7 @@
     // the board's own pin and stream link, so they look and work the same as on every other item
     var put = function (sel, make) { [].forEach.call(root.querySelectorAll("[" + sel + "]"), function (h) { var c = m.copies.filter(function (x) { return String(x.id) === h.getAttribute(sel); })[0]; if (!c) return; var b = make(c); if (b) { b.setAttribute("data-k", sel + c.ck); h.replaceWith(b); } }); };
     if (opt.pin) put("data-pinof", function (c) { var b = opt.pin(c.l); if (b.lastChild) b.lastChild.data = where(c); return b; });
+    if (opt.tip) [].forEach.call(root.querySelectorAll("[data-tip]"), function (li) { var c = m.copies.filter(function (x) { return String(x.id) === li.getAttribute("data-tip"); })[0]; opt.tip(li, c.l, gameView(m, c)); });
     if (opt.tv) put("data-tvof", function (c) { return opt.tv(c.l); });
     if (focus) { var el = root.querySelector(focus); if (el) el.focus({ preventScroll: true }); }
   }

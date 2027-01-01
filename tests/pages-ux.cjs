@@ -16,7 +16,7 @@ function first(dir, test) { for (const s of fs.readdirSync(path.join(BUILD, dir)
 srv.listen(PORT, async () => {
   const pages = {
     monster: first("monster", (h) => h.includes("<h2>Drops") && h.includes("<h2>Where to find it</h2>")),
-    item: first("item", (h) => h.includes("<h2>Price by grade</h2>")),
+    item: first("item", (h) => ["How to get", "Stats", "History"].every((t) => h.includes('data-tab="' + t + '"'))),
     quest: first("quest", (h) => h.includes("<h2>Hunt</h2>") && h.includes("<h2>Bring</h2>")),
     map: fs.existsSync(path.join(BUILD, "map/henesys/index.html")) ? "/map/henesys/" : first("map", (h) => h.includes("<h2>Exits</h2>")),
     training: first("training", (h) => h.includes("lay-train")),

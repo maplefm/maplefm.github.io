@@ -175,6 +175,8 @@ jobs:
       # Dec 22 2026: when the Earn status can't load, the Earn page says so with Try again, never the signed-out page
       - name: "Earn page says when it can't load your status"
         run: node tests/earn-load-error.cjs
+      - name: Build guides state Rage as the game data gives it, with no unconfirmed percentage
+        run: python3 tests/guide-rage-claims.py && python3 tests/guide-rage-claims.py faults
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -281,6 +283,11 @@ jobs:
       - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
         run: python3 tests/biggest-sale.py
       # after the steps above install Pillow and numpy, which the watcher imports
+      - name: A feed that sends no counts never overrules a count a player read
+        run: python3 tests/stack-count.py
+      - name: An ask of a billion mesos or more never prices an item
+        run: python3 tests/not-for-sale.py
+      # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
       - name: The scanner's first minute (world read off the game, the hold, hovers still wanted, the scan page's ticks)
@@ -679,7 +686,11 @@ jobs:
       - name: Every price suggested under "Sell my items" is the one its own words describe
         env:
           FIXTURE: market-a
-        run: node tests/sell-suggest.cjs
+        run: python3 tests/together.py -j 2 "node tests/sell-suggest.cjs windia-phone" "node tests/sell-suggest.cjs windia-desktop" "node tests/sell-suggest.cjs zenith-phone" "node tests/sell-suggest.cjs zenith-desktop"
+      - name: Gear has no price by its name alone (My Items, the sell form, Best deals)
+        run: python3 tests/together.py -j 3 "node tests/gear-prices.cjs phone" "node tests/gear-prices.cjs desktop" "node tests/gear-prices.cjs market" "node tests/gear-prices.cjs cases"
+      - name: A listing on a gear page opens the item as the game shows it, only when asked and only with stats read in full
+        run: python3 tests/together.py -j 2 "node tests/gear-game-view.cjs phone" "node tests/gear-game-view.cjs desktop"
       - name: Live, Delayed and Loading follow the newest shop scan of the world on screen (cold, saved page, world switch, left open, no answer)
         env:
           FIXTURE: market-a

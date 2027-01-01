@@ -244,8 +244,10 @@ body{padding-bottom:70px}
     return t;
   }
   function tradesTag(sel) { return sel.trades ? el("span", "tag rep", sel.trades + (sel.trades === 1 ? " trade" : " trades") + " confirmed") : null; }
+  // the scan is matched by the item's name alone. That is enough for a scroll or a potion; of gear the shop may hold another
+  // copy with other stats at another price, so gear gets no tick, nor does an item this page can't place
   function seenTag(l) {
-    if (!l.seen) return null;
+    if (!l.seen || /^(Equips|Other)$/.test(cat(l))) return null;
     var t = el("span", "tag seen", "✓ Seen in game");
     t.title = "A Club FM scanner saw " + (l.ign || "this seller") + "'s shop with this item" + (l.seen.price ? " at " + meso(l.seen.price) : "") + ", " + ago(l.seen.at) + ".";
     return t;
@@ -314,6 +316,8 @@ body{padding-bottom:70px}
   // Gear has a true equal on the board in one case: a weapon whose seller wrote "clean" and its attack and nothing else ("34 ATT,
   // clean"), when the board prices exactly that copy from 3 sales or more ("Clean 34 ATT", never "35 ATT or more"). Not armor:
   // its plain "Clean" price says nothing about an extra stat. "Clean" is the seller's word, so the page names the copy it means.
+  // the sell form says no price for gear: one name sells for very different amounts by its stats
+  function gearName(n, r) { return r ? !!r.equip : cat({ item: n }) === "Equips"; }
   function sameClean(r, l) { return cleanStep(r, l)[4] || 0; }
   function cleanStep(r, l) {
     if (r.cat !== "Weapons") return [];
@@ -487,7 +491,7 @@ body{padding-bottom:70px}
     }
     f.insertBefore(wf, f.firstChild);
     function pick() { var v0 = it.value.trim().toLowerCase(); return NAMES.concat(ONAMES).filter(function (n) { return shown(n).toLowerCase() === v0 || n.toLowerCase() === v0; })[0] || ""; }
-    function sync() { var n = pick(), r = rowOf(n), k = r || ROWS[n]; rich(hint, n ? !world() || world() !== WORLD && !OROWS ? "" : (r && refOf(r) ? "Typical on the board: " + M(refOf(r)) + (r.equip ? " for a clean one" : "") : r && r.check ? "Its typical price is unclear right now." : "No typical price yet for this one.") : it.value ? "Pick a name from the list so it lines up with the board." : ""); st.parentNode.hidden = !!(n && k && !k.equip); ig.parentNode.className = st.parentNode.hidden ? "wide" : "half"; }
+    function sync() { var n = pick(), r = rowOf(n), k = r || ROWS[n]; rich(hint, n ? gearName(n, k) ? "Price depends on its stats." : !world() || world() !== WORLD && !OROWS ? "" : (r && refOf(r) ? "Typical on the board: " + M(refOf(r)) : r && r.check ? "Its typical price is unclear right now." : "No typical price yet for this one.") : it.value ? "Pick a name from the list so it lines up with the board." : ""); st.parentNode.hidden = !!(n && k && !k.equip); ig.parentNode.className = st.parentNode.hidden ? "wide" : "half"; }
     it.addEventListener("input", sync); it.addEventListener("change", sync);
     if (pre) { it.value = shown(pre); }
     // what was typed here before a reload, unless this is about another item
