@@ -201,17 +201,27 @@ guard, end = pump.find("            if [ -f $T/scanwatch.on ]; then"), pump.find
 ok("the pump runs the check and the test scan only behind the switch", 0 <= guard < end and not [x for x in (pump[:guard] + pump[end:]).splitlines() if re.search(r"scan(test|watch)\.py", x) and not x.strip().startswith("#")], (guard, end))
 if not 0 <= guard < end: print("%d failed" % len(fails)); sys.exit(1)
 part = pump[guard:end]
-ok("nothing switches it on by itself", not os.path.exists(os.path.join(ROOT, "tools", "scanwatch.on")) and pump.count("scantest.py") == 2 and part.count("scantest.py") == 1)
+ok("nothing else starts it", pump.count("scantest.py") == 2 and part.count("scantest.py") == 1)
+# switched on for a stretch of time, and over by itself
+sw = os.path.join(tempfile.mkdtemp(), "scanwatch.on"); T0 = 1798909200; DAY7 = 7 * 86400
+def during(text, *at):
+    open(sw, "w").write(text); return [scanstages.running(t, sw) for t in at]
+ok("runs from its start to its end, not a moment longer", during("2027-01-02T17:00Z 2027-01-09T17:00Z\n", T0 - 1, T0, T0 + DAY7 - 1, T0 + DAY7) == [False, True, True, False])
+ok("a file that doesn't say when, or no file: off", not any(during(x, T0 + 60)[0] for x in ("", "on", "2027-01-02T17:00Z", "2027-01-02 2027-01-09", "2027-01-09T17:00Z 2027-01-02T17:00Z")) and not scanstages.running(T0 + 60, sw + ".none"))
+real_on = os.path.join(ROOT, "tools", "scanwatch.on")
+if os.path.exists(real_on):
+    a_, b_ = (time.mktime(time.strptime(x, "%Y-%m-%dT%H:%MZ")) for x in open(real_on).read().split()); ok("the run is seven days, no more", round(b_ - a_) == DAY7, b_ - a_)
 def run(on, report=None):
     d = tempfile.mkdtemp(); os.makedirs(d + "/data"); os.makedirs(d + "/t"); os.makedirs(d + "/bin")
     for x in ("scanwatch.py", "scantest.py", "scanstages.py", "statefile.py"): open(d + "/t/" + x, "w").write(open(os.path.join(ROOT, "tools", x), encoding="utf-8").read())
-    if on: open(d + "/t/scanwatch.on", "w").close()
+    if on: open(d + "/t/scanwatch.on", "w").write(" ".join(time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(time.time() + k)) for k in on))
     if report: json.dump(report, open(d + "/data/scan-stages.json", "w"))
     open(d + "/bin/python3", "w").write('#!/bin/sh\ncase "$1" in *scantest.py) echo "$SCAN_TEST" > %s/sent;; *) exec %s "$@";; esac\n' % (d, sys.executable)); os.chmod(d + "/bin/python3", 0o755)
     p = subprocess.run(["bash", "-e", "-c", "git init -q; T=%s/t; n=5; for i in 1; do\n%s\ndone" % (d, part)], cwd=d, env=dict(os.environ, PATH=d + "/bin:" + os.environ["PATH"]), capture_output=True, text=True); assert p.returncode == 0, p.stderr
     return os.path.exists(d + "/sent"), scanwatch.load(d + "/data/scan-stages.json")
 ok("merged, not switched on: no test scan, no report", run(False) == (False, None), run(False))
-s, rep = run(True); ok("switched on: both", s and rep and len(rep["lines"]) == 9, rep)
+s, rep = run((-3600, 3600)); ok("switched on: both", s and rep and len(rep["lines"]) == 9, rep)
+s, rep = run((-7200, -3600), {"at": NOW, "steps": [], "mine": 1}); ok("over: no new report, and the last one stays", rep == {"at": NOW, "steps": [], "mine": 1}, rep)
 s, rep = run(False, {"at": NOW, "steps": []}); ok("switched off again: says so in the report", not s and rep and rep.get("off") is True, rep)
 pub = "".join(open(os.path.join(ROOT, *p), encoding="utf-8").read() for p in (("tools", "watchdog.py"), ("tools", "archivewatch.py")))
 ok("nothing of it goes into the public status", "scan-stages" not in pub and "scanwatch" not in pub)
@@ -231,7 +241,13 @@ for n in (0, 3):
     scanwatch.report = lambda *a, n=n: {"steps": [{"sure": True}] * n}; lines_.append(said(scanwatch.main, [d, d + "/r.json"]))
 scanwatch.report = real_report; ok("nor a failing step from none", lines_ == ["scan watch: done\n"] * 2, lines_)
 json.dump({"Secret word": 1}, open(d + "/r.json", "w")); json.dump("Secret word", open(d + "/inbox.json", "w")); json.dump(["Secret word"], open(d + "/inbox_state.json", "w"))
-r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "scanwatch.py"), d, d + "/r.json"], capture_output=True, text=True)
+def script(name, when, *a):        # the real script beside a switch of its own. scantest.py only ever with a time that is over: else it would send
+    t = tempfile.mkdtemp()
+    for x in ("scanwatch.py", "scantest.py", "scanstages.py", "statefile.py"): open(t + "/" + x, "w").write(open(os.path.join(ROOT, "tools", x), encoding="utf-8").read())
+    open(t + "/scanwatch.on", "w").write(" ".join(time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(time.time() + k)) for k in when))
+    return subprocess.run([sys.executable, t + "/" + name, *a], capture_output=True, text=True, env=dict(os.environ, SCAN_TEST="1"))
+r = script("scantest.py", (-7200, -3600), d + "/over.json"); ok("over: no test scan either", r.stdout == "scan test: off\n" and not os.path.exists(d + "/over.json"), (r.stdout, r.stderr[-200:]))
+r = script("scanwatch.py", (-3600, 3600), d, d + "/r.json")
 ok("a broken file: only the kind of error", r.returncode == 0 and re.fullmatch(r"scan watch: (done|could not run \(\w+\))\n", r.stdout) and not r.stderr, (r.stdout, r.stderr[-300:]))
 # the counts of uploads the server couldn't store come from a private file of their own. Until something writes it, that step says nothing
 d = tempfile.mkdtemp(); f = files(); f["rejects"] = scanwatch.read(d)["rejects"]; r = scanwatch.report(f, NOW, scanwatch.report(f, NOW - 1800))
