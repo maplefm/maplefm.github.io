@@ -670,7 +670,10 @@ jobs:
       - name: Live, Delayed and Loading follow the newest shop scan of the world on screen (cold, saved page, world switch, left open, no answer)
         env:
           FIXTURE: market-a
-        run: node tests/live-pill.cjs desk,phone
+        run: |
+          node tests/live-pill.cjs desk,phone & P=$!
+          node tests/live-sign-seen.cjs; D=$?
+          wait $P && [ $D = 0 ]
       - name: A typed price means the same in every box and on the server ("1.5mil", "150k"; unclear ones are asked about)
         env:
           FIXTURE: market-a

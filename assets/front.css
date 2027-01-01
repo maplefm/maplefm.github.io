@@ -434,6 +434,7 @@
 @media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
   .fr :is(#rows, .rowg) .col-chg .chl { width: 40px; height: 16px; margin-right: 6px; } .fr .col-chg .cha { width: auto; margin-right: 5px; } .fr :is(#rows, .rowg) .col-chg .pct { min-width: 0; } .fr :is(#rows, .rowg) .col-chg { white-space: nowrap; }
   .fr body[data-tab="prices"]:not(.sheet) .top .brand p { visibility: hidden; }   /* the sign stands there, left of the worlds */
+  .fr .top-right { position: static; }   /* the sign takes its place from the header, not from the worlds' box: from 821 px on it lay under them */
   .fr .top-right .livew { position: absolute; left: 54px; top: 28px; } .fr .top-right #livepill { display: inline-flex !important; min-width: 0; min-height: 0; justify-content: flex-start; height: 20px; margin: 0; padding: 0 4px 0 1px; gap: 6px; font-size: 12.5px; } .fr #livepill::before { content: ""; position: absolute; inset: -14px -10px; } .fr #livepill .live { width: 8px; height: 8px; }
   .fr body.sheet .top-right .livew, .fr .top-right .adminpill { display: none !important; }   /* Admin is under More: beside the worlds it pushed the second one off the screen */
   .fr body:not([data-tab="prices"]) .top-right .livew { position: static; } .fr body:not([data-tab="prices"]) .top-right #livepill { position: relative; width: 14px; padding: 0 3px; } .fr body:not([data-tab="prices"]) #livetxt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -441,6 +442,7 @@
 }
 @media (max-width: 359px) and (orientation: portrait) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 3px; } }
 /* a phone held sideways: under the name too, which moves up for it */
+@media (min-width: 821px) and (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (min-width: 821px) and (max-width: 1100px) { .fr:not(.tx) body[data-tab="prices"] .livetip { right: auto; left: 0; } }   /* the sign stands at the left here, so its line opens to the right, as on narrower screens */
 @media (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 2px; } .fr .top-right .livew { position: fixed; left: calc(var(--nbw, 0px) + 54px); top: 28px; z-index: 58; } }
 /* the wide, short phone upright has one row for everything: only the light, between the search and the worlds */
 @media (min-width: 370px) and (max-width: 479px) and (max-device-height: 680px) and (orientation: portrait) {
