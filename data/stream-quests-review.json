@@ -1,5 +1,5 @@
 {
- "at": 1798726512,
+ "at": 1798813639,
  "review": [
   {
    "id": 10003,
@@ -124,6 +124,35 @@
    "why": "fewer lines than the guide"
   },
   {
+   "id": 10109,
+   "n": "Arcon's Blood?",
+   "guide": {
+    "need": [
+     [
+      "Charm of the Undead",
+      40
+     ]
+    ],
+    "kill": [
+     [
+      "Zombie Mushroom",
+      75
+     ]
+    ]
+   },
+   "stream": {
+    "need": [
+     [
+      "Charm of the Undead",
+      40
+     ]
+    ],
+    "kill": []
+   },
+   "channels": 1,
+   "why": "fewer lines than the guide"
+  },
+  {
    "id": 10110,
    "n": "Getting Arcon's Blood",
    "guide": {
@@ -192,39 +221,7 @@
     ],
     "kill": []
    },
-   "channels": 1,
-   "why": "fewer lines than the guide"
-  },
-  {
-   "id": 10121,
-   "n": "What Pia Borrowed",
-   "guide": {
-    "need": [
-     [
-      "Ancient Scroll",
-      1
-     ],
-     [
-      "Black Crystal",
-      1
-     ],
-     [
-      "Medicine With Weird Vibes",
-      30
-     ]
-    ],
-    "kill": []
-   },
-   "stream": {
-    "need": [
-     [
-      "Medicine With Weird Vibes",
-      30
-     ]
-    ],
-    "kill": []
-   },
-   "channels": 1,
+   "channels": 2,
    "why": "fewer lines than the guide"
   },
   {
@@ -416,7 +413,7 @@
     ],
     "kill": []
    },
-   "channels": 1,
+   "channels": 2,
    "why": "fewer lines than the guide"
   },
   {
