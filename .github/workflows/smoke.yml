@@ -282,6 +282,8 @@ jobs:
         run: python3 tests/npc-advice.py
       - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
         run: python3 tests/biggest-sale.py && python3 tests/world-movers.py
+      - name: The share pictures are drawn from today's page builder, and the daily page build doesn't stop on them
+        run: python3 tests/ogimages-draw.py && python3 tests/ogimages-draw.py faults
       # after the steps above install Pillow and numpy, which the watcher imports
       - name: A feed that sends no counts never overrules a count a player read
         run: python3 tests/stack-count.py

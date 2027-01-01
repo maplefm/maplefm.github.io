@@ -434,7 +434,7 @@ def og_url(s, r):
     which keeps a picture by its address for weeks, fetches the new one when the price moves (it showed a GFA 60
     at 1,065,000 when the page said 1.5M)."""
     mv = (r.get("mv") or [None])[0]
-    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
+    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}" + ("|g" if r.get("r1") else "")
     return OG + s + ".png?v=" + hashlib.md5(key.encode()).hexdigest()[:8]
 
 
