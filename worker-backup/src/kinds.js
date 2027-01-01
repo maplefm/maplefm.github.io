@@ -22,7 +22,7 @@ export const KEYS = new Map([
   ...all("snap: zfast: stats popular acctcount speed: data: stream: traffic:", "made"),
 ]);
 export const TABLES = new Map([
-  ...all("settings settings_old saves_log claims paylog nxrate hud market_listings market_offers market_reports market_seen market_shops msgcount", "copy"),
+  ...all("settings settings_old saves_log claims paylog paysnap nxrate hud market_listings market_offers market_reports market_seen market_shops msgcount", "copy"),
   ...all("turns fast fastmeta seen zposted presence gone dmwait", "short"),
   // scanner posts and refused rows have their own backup (tools/scanvault.py); signin and hits are visit counts
   ...all("posts heldrows heldstat rejlog scanhr hits signin speed ownerfeed", "made"),
