@@ -67,7 +67,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </div>
 <script>
 (function () {
-  var API = "https://api.maplefm.gg/admin/live-feed", POLL = 5000, WIN = 2 * 36e5;
+  var API = "https://api.maplefm.gg/admin/live-feed", POLL = 5000, TEST = "eabb", WIN = 2 * 36e5;
   var posts = [], seen = {}, last = 0, paused = false, open = {}, timer = null, okAt = 0;
   function $(id) { return document.getElementById(id); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -195,6 +195,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
       if (!j) return;
       $("gate").hidden = true; $("main").hidden = false;
       var newIds = {}, first = !last;
+      // the site's own hourly test scan (tools/scantest.py) is nobody's scan: in no list and no count here
+      var real = function (x) { return x.tag !== TEST; }; j.posts.forEach(function (p) { last = Math.max(last, p.id); }); j.posts = j.posts.filter(real); j.scanners = (j.scanners || []).filter(real);
       var empty = $("feed").querySelector(".empty"); if (empty) empty.remove();
       j.posts.forEach(function (p) { if (seen[p.id]) return; seen[p.id] = 1; if (!first) newIds[p.id] = 1; posts.push(p); last = Math.max(last, p.id); });
       posts.sort(function (a, b) { return b.id - a.id; });
