@@ -20,11 +20,11 @@ const priceFile = (url) => { const m = (SMALL ? /\/live\/data\/prices-(windia|ze
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + x)); if (!c) fails++; };
 
 // the pages: one item with every plain part (List at, the answer sentence, the days, prices of other items) and one
-// piece of gear with a price by grade
+// piece of gear
 const FRESH = process.env.ITEM_PAGES;
 const pick = (root, want) => { for (const d of fs.readdirSync(path.join(root, "item"))) { const file = path.join(root, "item", d, "index.html"); if (!fs.existsSync(file)) continue; const h = fs.readFileSync(file, "utf8"); if (want.every((w) => h.includes(w))) return { slug: d, html: h, set: root === R ? "" : ", new build", name: JSON.parse(/window\.FM_ITEM=("(?:[^"\\]|\\.)*")/.exec(h)[1]) }; } throw new Error("no built page in " + root + " has " + want.join(" + ")); };
 const plain = (root) => pick(root, ["window.FM_ITEM", 'class="note v2p"', 'class="ans"', 'class="chg ', 'data-tab="History"', 'class="rel"', "NPC pays"]);
-const gear = (root) => pick(root, ["window.FM_ITEM", 'data-tab="Grades"', "Typical clean", 'data-tab="History"', 'data-tab="Stats"']);
+const gear = (root) => pick(root, ["window.FM_ITEM", "Typical clean", 'data-tab="History"', 'data-tab="Stats"']);
 const PAGES = [R].concat(FRESH ? [FRESH] : []).flatMap((root) => [plain(root), gear(root)]);
 const isPlain = (p) => PAGES.indexOf(p) % 2 === 0;
 console.log("pages: " + PAGES.map((p) => p.name + p.set).join(", "));
@@ -47,7 +47,7 @@ const Z = {
 // every amount in the parts that are Windia's on the built page
 const strip = (h) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ");
 // a day is not a price: "December 29, 2026" on both sides read as a Windia number left behind
-const undated = (t) => t.replace(/\b(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]* \d{1,2}\b,?/g, " ");
+const undated = (t) => t.replace(/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.? \d{1,2}\b,?/g, " ");
 const money = (t) => undated(t).match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
 
 (async () => {

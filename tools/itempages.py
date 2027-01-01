@@ -15,23 +15,11 @@ TIER = {"Lesser": "100%", "Intermediate": "60%", "Greater": "10%"}
 CATS = {"Cash": "NX"}   # what players call it (owner, Dec 27 2026); the kind itself stays "Cash" in data and links
 
 
-STAT_WORD = {"ATT": "ATT", "MATT": "MATT", "STR": "STR", "DEX": "DEX", "INT": "INT", "LUK": "LUK", "HP": "HP", "MP": "MP", "ACC": "Accuracy",
-             "AVOID": "Avoidability", "SPEED": "Speed", "JUMP": "Jump", "CRIT": "Crit Rate", "CRITDMG": "Crit Damage", "WDEF": "Weapon Defense", "MDEF": "Magic Defense"}
 
 
 try: SOURCED = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "drops_sourced.json"), encoding="utf-8")).get("drops") or {}
 except Exception: SOURCED = {}
 
-
-def roll_words(r1):
-    """[gain, price, sales, stat, slots used, moves] as a visitor reads it: "Clean +1 crit rate", "Scrolled +6 ATT"."""
-    mv = r1[5] if len(r1) > 5 else ""
-    parts = []
-    for c in (mv or "").split("."):
-        m = re.match(r"([A-Z]+)([+-]\d+)$", c)
-        if m: parts.append(m.group(2) + " " + STAT_WORD.get(m.group(1), m.group(1)))
-    what = ", ".join(parts) or ("+" + str(r1[0]) + ((" " + STAT_WORD.get(r1[3], r1[3])) if len(r1) > 3 and r1[3] else ""))
-    return ("Clean " if len(r1) > 4 and r1[4] == 0 else "Scrolled ") + what
 
 def shown(name):
     m = re.match(r"^(.*Scroll): (Lesser|Intermediate|Greater|Chaos|Superior)$", name)
@@ -98,7 +86,8 @@ def card_top(r):
     """The headline grade, the same as the live card's: an equip whose typical is a clean copy's leads with Clean at
     that typical (the card says "Typical · Clean"); any other item leads with its plain typical, like the card. The
     busiest grade used to lead, so 76 pages said a scrolled price the card never shows: Crescent Polearm read 390K
-    against a 15K clean card (Dec 1 2026). Prices by grade stay in their own table below."""
+    against a 15K clean card (Dec 1 2026). Its page holds no prices by stat: those are on
+    the live card (Jan 1 2027)."""
     if r.get("equip") and r.get("basis") == "clean" and (r.get("typ") or 0) > 0:
         g = lad_top(r.get("lad"))
         lo, hi = r.get("lo") or r["typ"], r.get("hi") or r["typ"]
@@ -120,27 +109,6 @@ def _sec(h, cls="", tab=""):
 def _lay(kind, cols, tabs=False):
     cols = [c for c in cols if c]
     return f'<div class="lay lay-{kind} n{len(cols)}"' + (" data-tabs" if tabs else "") + ">" + "".join(f'<div class="col">{c}</div>' for c in cols) + "</div>"
-
-
-def ladder_html(lad, card=""):
-    """An equip's price by grade (Clean, +1 ATT...), from the board's summary, one table per stat buyers look for:
-    the middle of each grade's last 7 days of sales, or its asking prices when it has under 2 sales."""
-    if not lad: return ""
-    out = ""
-    for sv in lad:
-        try: stat, grades = sv[0], sv[1]
-        except Exception: continue
-        trs = ""
-        for g in grades:
-            try: name, basis, lo, hi, mid, ns, na = g[:7]
-            except Exception: continue
-            if basis in ("sold", "asking") or (basis == "few" and lo): price = '<span class="mz">' + meso(lo) + ("" if meso(lo) == meso(hi) else " to " + meso(hi)) + "</span>"
-            else: continue
-            note = f"{ns} sold" if basis == "sold" else f"asking, {na} listed" if basis == "asking" else "only 1 sold" if ns else "asking, only 1 listed"
-            trs += f"<tr><td><b>{f'<a href="{card}">' + html.escape(str(name)) + '</a>' if card else html.escape(str(name))}</b></td><td>{price}</td><td>{note}</td></tr>"
-        if trs: out += (f"<h3>{html.escape(str(stat))}</h3>" if len(lad) > 1 else "") + f"<table><tr><th>Grade</th><th>Price</th><th>Based on</th></tr>{trs}</table>"
-    if not out: return ""
-    return '<h2>Price by grade</h2><p class="note"><a href="/how-it-works.html#grades">How grades are priced</a></p>' + out
 
 
 def stack_html(stk):
@@ -555,18 +523,7 @@ def summary_lines(r, top, vp, daily, g):
         l1 += (f", about {x:.0f} times the {cmeso(vp)} an NPC pays" if x >= 3 else f", about {x:.1f} times the {cmeso(vp)} an NPC pays" if x >= 1.25
                else f", close to the {cmeso(vp)} an NPC pays" if x >= 0.95 else "")
     out.append(l1 + ".")
-    # equips: the roll that sells best above the busiest grade
-    best = None
-    if top and top[4]:
-        for sv in r.get("lad") or []:
-            for gg in sv[1]:
-                try:
-                    if gg[1] == "sold" and gg[5] >= 3 and gg[4] > top[4] * 1.5 and gg[0] != top[0] and (not best or gg[4] > best[4]): best = gg
-                except Exception: pass
-    if best:
-        rr = cmeso(best[2]) if meso(best[2]) == meso(best[3]) else f"\ue000{meso(best[2])} to {meso(best[3])}\ue001"
-        out.append(f"{gname(best[0])} copies sell for {rr}, about {best[4] / top[4]:.0f} times {gname(top[0]).lower()}, from {best[5]} sales.")
-    elif sure and len(daily) >= 4 and min(d[1] for d in daily) * 0.9 <= typ <= max(d[1] for d in daily) * 1.1:
+    if sure and len(daily) >= 4 and min(d[1] for d in daily) * 0.9 <= typ <= max(d[1] for d in daily) * 1.1:
         # only when the day table agrees with the typical above it; otherwise the two lines would read as a contradiction
         # the first three days against the last three (middle of each), so one odd day can't make a trend; a move
         # over 60% on day middles that include asking prices is more likely one odd listing than the market, so it's left out
@@ -872,11 +829,11 @@ def main():
                      (f"is listed at about {full(r['typ'])} mesos" + (f", most asks {rng}" if " to " in rng else "")) if asked(r) else
                      f"sells for about {full(r['typ'])} mesos" + (f", most sales {rng}" if " to " in rng else "")) if (top or firm(r)) else \
                     f"has been seen at {rng} mesos, too few sure sales for one price yet"
-        l3 = r.get("last3"); r1 = r.get("r1")
-        more_txt = (f" Last 3 sales average {meso(l3)}." if l3 and (top or firm(r)) else "") + (f" {roll_words(r1)} has sold around {meso(r1[1])}." if r1 else "")
+        l3 = r.get("last3")
+        more_txt = (f" Last 3 sales average {meso(l3)}." if l3 and (top or firm(r)) else "")
         if price_first or not fx:
-            # the price answers the search; what's only on the page (prices by grade, the daily chart) is the reason to click
-            hook = "See prices by grade and the daily chart." if top else "See the daily price chart." if firm(r) else "See every listing on the live card."
+            # the price answers the search; what's only on the page (the daily chart) is the reason to click
+            hook = "See the daily price chart." if top or firm(r) else "See every listing on the live card."
             desc = (f"{nm} {price_txt} in MapleStory Classic.{more_txt} {hook} {r.get('salesN') or 0:,} Free Market sales seen"
                     f"{', from asking prices' if asked(r) and not top else ''}, updated daily." + (f" Also called {', '.join(al[:2])}." if al else "") + eq_line(dbrow.get(name), KINDS))
             # the price itself in the title: a search for a price shows the answer, and the result that has it gets the click
@@ -907,7 +864,7 @@ def main():
             ansl = f'<p class="ans">{coins(html.escape(a1))} {f"{full(sn)} sales seen" if sn else "Prices"} as of {D_TXT}.</p>'
             desc = fit_desc([words(a1).replace(" on the Free Market", " in the MapleStory Classic Free Market"),
                              f"{full(sn)} sales seen, updated daily." if sn else "Updated daily.",
-                             f"Also called {al[0]}." if al else "", "Prices by grade and a daily chart." if top else "Daily price chart." if firm(r) else ""])
+                             f"Also called {al[0]}." if al else "", "Daily price chart." if top or firm(r) else ""])
         # two worlds (Dec 4 2026): the price above is Windia's; say so, and give Zenith's typical when the board states one
         zs = zen_sentence(name) if ZEN else ""
         if ZEN:
@@ -927,17 +884,14 @@ def main():
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
 <div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Sells for" if v2p else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>Sales seen</span><b id="sn">{full(r.get('salesN') or 0)}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
 {f'<div><span>Cheapest ask now</span><b id="ba" class="mz">{meso(r["best"])}</b></div>' if r.get('best') else ''}{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp else ''}{f'<div><span>Cash Shop</span><b>{full(nx)} NX</b></div>' if nx else ''}</div>"""
-        lad = ladder_html(r.get('lad'), "/#item=" + urllib.parse.quote(name))
         stk = "" if r.get("equip") else stack_html(r.get("stk"))
         days = f'<h2>Typical price by day</h2><div class="days">{dtab}</div>' if dtab and (top or firm(r)) else ''
         eqh = equip_html(dbrow.get(name), KINDS)
         guide = guide_html(name, GUIDE.get(name), page_of)
         faq = questions(nm, r, top, vp, GUIDE.get(name), rng)
         more = f'<h2>More {html.escape(cat)} prices</h2><div class="rel">{rels}</div>' if rels else ''
-        # Item A (Nov 19 2026): price and its days on the left, every grade's price in the middle, stats and how to get
-        # it on the right. No grades: how to get it takes the middle.
-        mid, right = (lad, eqh + guide) if lad else (guide, eqh)
-        cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(mid, "", "Grades" if lad else "How to get"), _sec(right, "", "Stats" if eqh else "How to get") + _sec(faq + more, "", "More")]
+        # Item A (Nov 19 2026): price and its days on the left, how to get it in the middle, stats on the right
+        cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(guide, "", "How to get"), _sec(eqh, "", "Stats") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
 <script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=12" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [

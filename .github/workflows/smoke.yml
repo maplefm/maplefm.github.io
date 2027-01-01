@@ -666,7 +666,9 @@ jobs:
       - name: Every price suggested under "Sell my items" is the one its own words describe
         env:
           FIXTURE: market-a
-        run: node tests/sell-suggest.cjs
+        run: python3 tests/together.py -j 2 "node tests/sell-suggest.cjs windia-phone" "node tests/sell-suggest.cjs windia-desktop" "node tests/sell-suggest.cjs zenith-phone" "node tests/sell-suggest.cjs zenith-desktop"
+      - name: Gear has no price by its name alone (My Items, the sell form, Best deals)
+        run: python3 tests/together.py -j 3 "node tests/gear-prices.cjs phone" "node tests/gear-prices.cjs desktop" "node tests/gear-prices.cjs market"
       - name: Live, Delayed and Loading follow the newest shop scan of the world on screen (cold, saved page, world switch, left open, no answer)
         env:
           FIXTURE: market-a

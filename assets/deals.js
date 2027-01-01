@@ -313,13 +313,13 @@
     if (held && document.activeElement !== a) { var h = Array.prototype.find.call(inf.querySelectorAll("button"), function (e) { return held.charAt(0) === "." ? e.classList.contains(held.slice(1)) : e.getAttribute("aria-label") === held; }); if (h) h.focus({ preventScroll: true }); }
     inf.hidden = !V.rows.length && !C.length; V.so.hidden = !V.rows.length || V.few; V.fb.hidden = !V.rows.length && !V.tools; if (V.fb.hidden) V.fp.hidden = true;   // nothing to sort or filter yet
     var none = !R.on.length && !old.length; V.none.hidden = !none; tb.parentNode.hidden = none;
-    var find = V.look && V.look[2], cut = C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
-    var lost = none && !cut && find && !V.rows.length ? "No deals match \u201c" + (find.length > 40 ? find.slice(0, 39) + "\u2026" : find) + "\u201d" : "";   // or the words in the search box are
+    var find = V.look && V.look[2], why = !V.rows.length && V.why, cut = !why && C.length && (hid || !V.rows.length && V.tags && V.tags.length);   // filters are why nothing shows
+    var lost = none && !why && !cut && find && !V.rows.length ? "No deals match \u201c" + (find.length > 40 ? find.slice(0, 39) + "\u2026" : find) + "\u201d" : "";   // or the words in the search box are
     V.out.textContent = ""; V.out.hidden = !find; if (find) V.out.appendChild(btn("dl-look", V.look[0], V.look[1]));
-    if (none) { V.none.textContent = ""; var ms = cut ? null : lost ? [lost, "Nothing on this list has these words right now."] : V.msg, st = E("strong", null, ms && !V.rows.length ? ms[0] : cut ? "No deals match your filters" : "Nothing available right now"); V.none.appendChild(st);
+    if (none) { V.none.textContent = ""; var ms = why ? why : cut ? null : lost ? [lost, "Nothing on this list has these words right now."] : V.msg, st = E("strong", null, ms && !V.rows.length ? ms[0] : cut ? "No deals match your filters" : "Nothing available right now"); V.none.appendChild(st);
       V.none.appendChild(document.createTextNode(ms && !V.rows.length ? ms[1] || "" : cut ? (S.budget ? "Raise your budget or clear a filter." : "Clear a filter to see more.") : "New deals show here as soon as a scanner finds them."));
       if (ms && ms[2] && !V.rows.length) V.none.appendChild(btn("dl-again", "Try again", ms[2])); }
-    V.say.textContent = V.rows.length ? R.on.length + (R.on.length === 1 ? " deal" : " deals") + " available" + (V.few ? "" : ", " + order(S).toLowerCase()) : cut ? "No deals match your filters" : lost ? "No deals match" : "";
+    V.say.textContent = V.rows.length ? R.on.length + (R.on.length === 1 ? " deal" : " deals") + " available" + (V.few ? "" : ", " + order(S).toLowerCase()) : why ? why[0] : cut ? "No deals match your filters" : lost ? "No deals match" : "";
     note(V); V.shown = { on: R.on, off: old }; if (H.count) H.count(V.kind, !V.rows.length ? null : R.on.length, V.rows.length);
   }
   window.FMDEALS = {
@@ -330,7 +330,7 @@
       var V = VIEWS[kind]; opt = opt || {};
       if (!V || V.host !== host) { V = VIEWS[kind] = { kind: kind, host: host, S: saved(kind), open: false, exp: null, rows: [] }; build(V); }
       // two scanners reading one deal at the same moment can record it twice: one row for it
-      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; }); V.msg = opt.msg; V.tools = opt.tools || null; V.tags = opt.tags || []; V.look = opt.look || null;
+      var had = {}; V.rows = rows.filter(function (r) { if (!(r.p > 0 && r.typ > 0) || had[r.id]) return false; return had[r.id] = true; }); V.msg = opt.msg; V.tools = opt.tools || null; V.tags = opt.tags || []; V.look = opt.look || null; V.why = opt.why || null;
       if (V.tools && V.tools.parentNode !== V.fp) putTools(V);
       draw(V);
     },

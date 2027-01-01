@@ -20,7 +20,7 @@ const form = (p) => p.evaluate(() => ({ item: document.getElementById("pos-item"
 (async () => {
   const site = await S.start();
   try {
-    const CASES = [["equipment", "prices"], ["equipment", "deals"], ["other item", "prices"], ["equipment", "prices", "a search, filters and Zenith"]];
+    const CASES = [["equipment", "prices"], ["other item", "deals"], ["other item", "prices"], ["equipment", "prices", "a search, filters and Zenith"]];
     for (const view of views) for (const [kind, from, set] of CASES.filter((c) => !process.env.ONLY || (c[2] || "").includes(process.env.ONLY))) {
       const c = await site.context(view), p = await c.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
       await p.goto("https://maplefm.gg/", { waitUntil: "load", timeout: 60000 }); await p.waitForFunction(() => { const D = window.fmD && window.fmD(); return D && !D.preview && document.querySelectorAll("#rows tr[data-item]").length > 20; }, null, { timeout: 90000 }); await p.waitForTimeout(1200);
