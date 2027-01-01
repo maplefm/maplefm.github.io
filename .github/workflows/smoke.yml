@@ -1125,6 +1125,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: python3 tests/together.py -j 2 "node tests/link-target.cjs desktop" "node tests/link-target.cjs phone"
+      - name: Buyers' offers say how old they are and leave in time (card, filter, sell list)
+        env:
+          FIXTURE: market-a
+        run: node tests/buy-offers.cjs
       - name: Speed budget (board scroll and item cards, desktop and a slowed phone)
         run: node tests/speed-budget.cjs
   live-market:
