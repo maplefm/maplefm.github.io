@@ -57,6 +57,7 @@ for ago in (8, 7, 2, 1):
     r += rows(SCROLL, [6000] * 36 if not late else [4000] * 36, t)
     docs.append({"at": datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat(), "src": "watcher-shop", "who": "Tester", "inbox": "aaaa", "rows": r})
 
+LISTS = True   # the daily lists are switched off for now (REPORT_DAILY_LISTS); checks 1 to 10 switch them on
 CLOCK = """import datetime, sys, runpy
 T = datetime.datetime.fromtimestamp(float(sys.argv[1]), datetime.timezone.utc); R = datetime.datetime
 class D(R):
@@ -74,7 +75,8 @@ def night(tools_dir, tmp, rows_of, ago, items=(ARMOR, WEAPON, ORE, SCROLL), hour
     json.dump({"rows": [{"item": n, "kind": "sale", "typ": 1000, "salesN": 20, "conf": "watched", "flags": []} for n in items]}, open(os.path.join(data, "summary.json"), "w"))
     d = TODAY - datetime.timedelta(days=ago); at = datetime.datetime(d.year, d.month, d.day, hour, 7, tzinfo=ET).timestamp()
     out = os.path.join(tmp, "out", "report.json")
-    p = subprocess.run([sys.executable, os.path.join(tmp, "clock.py"), str(at), os.path.join(tools_dir, "report.py"), data, DB, out], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, os.path.join(tmp, "clock.py"), str(at), os.path.join(tools_dir, "report.py"), data, DB, out], capture_output=True, text=True,
+                       env=dict(os.environ, REPORT_DAILY_LISTS="1" if LISTS else "0"))
     return p, json.load(open(out)) if p.returncode == 0 and os.path.isfile(out) else {}
 
 def run(tools_dir):
@@ -171,4 +173,11 @@ p, rep, was, now, rep2 = planted("late mark", "late[d] = 1", "pass", missed=True
 ok("10c. without the mark a late price is used that morning", p.returncode == 0 and moved(rep2) != (0, 0), moved(rep2))
 p, rep, *_ = planted("check against sales", " \\\n                    and sales_agree(name, d, p, raw - 1)", "")
 ok("10d. without the check against sales, dearer asking prices make a gainer", p.returncode == 0 and ASKS in named(rep.get("gainers")), both(rep))
+# 11. switched off, as now: no list for a day, the ranges keep theirs, the day still counts risers and fallers
+LISTS = False
+p, rep, *_ = nights(os.path.join(ROOT, "tools"))
+ok("11a. a day names nothing and carries no mark", p.returncode == 0 and not both(rep) and "daily_lists" not in rep and not any(both(x) for x in rep["days"].values()), both(rep))
+ok("11b. it still counts risers and fallers", moved(rep) == (2, 1), moved(rep))
+w = run(os.path.join(ROOT, "tools"))[1]["ranges"]["week"]
+ok("11c. the week keeps its lists", ORE in named(w.get("gainers")) and SCROLL in named(w.get("losers")), both(w))
 sys.exit(1 if fails else 0)

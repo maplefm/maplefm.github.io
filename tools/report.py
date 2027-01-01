@@ -182,6 +182,9 @@ def sales_agree(name, d, p, chg):
     c = b[0] / a[0] - 1
     return c * chg > 0 and abs(chg) >= 0.02 and abs(c - chg) <= SALES_AGREE   # under 2% counts as no change, as below
 
+# The day's own gainers and losers are left out for now: no list in the day's report, none on the page's Daily tab and
+# none in the nightly post. The week and longer ranges keep theirs, and the day still counts how many items rose and fell.
+DAILY_LISTS = os.environ.get("REPORT_DAILY_LISTS", "0") == "1"
 MOVER_MIN = 10   # prices seen on each of the two days before an item can be a top gainer or loser
 # Weapons and armor are left out of the gainers and losers (Dec 22 2026): an item's day price here mixes clean and scrolled
 # copies, asking and sold, so a day with more scrolled copies on sale read as a rise (Red Shouldermail +196% in a week
@@ -260,8 +263,8 @@ def make(today):
         "day": today,
         "market": card("Market"),
         "categories": [card(c) for c in CATS],
-        "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0],
-        "losers": [fmt(x) for x in movers[:8] if x[1] < 0],
+        "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0 and DAILY_LISTS],
+        "losers": [fmt(x) for x in movers[:8] if x[1] < 0 and DAILY_LISTS],
         "most_traded": [{"item": k, "sales": v[0], "volume": v[1], "cat": category(k)} for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
         "biggest_sale": (lambda b: {"item": b[0], "price": b[2], "seller": b[3]} if b else None)(max((x for x in day_sales if firm(x[0])), key=lambda x: x[2], default=None)),
         "stats": {"sales": len(day_sales), "volume": sum(x[2] for x in day_sales),
@@ -408,6 +411,7 @@ for d, pg in past.items():
 report["days"] = {d: past[d] for d in sorted(past)[-45:]}
 report["ranges"] = {k: make_range(k, lb, n) for k, lb, n in RANGES}
 report["first"] = first
+if DAILY_LISTS: report["daily_lists"] = True   # the page shows a day's lists only with this mark
 # names read off the screen in the last 3 days that the item list does not know: new Nexon items the list has not
 # caught up with, or misreads that keep coming back. Shown on the report so the owner notices either.
 unk = {}
