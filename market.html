@@ -254,7 +254,7 @@ body{padding-bottom:70px}
   function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.setAttribute("role", ok ? "status" : "alert"); rich(m, text || ""); m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } if (text && !ok) m.scrollIntoView({ block: "nearest" }); }   // never under the bar along the bottom of a phone
 
   // ---- loading
-  function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
+  function loadAll() { var w = WORLD; return api("/market?world=" + w + "&t=" + Date.now()).then(function (j) { if (w !== WORLD) return; /* too late: the world was changed meanwhile, and its own answer is on the way */ DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
   var DOWN = false;   // the list did not load: never say that nobody is selling
   function loadMine() { return api("/market?mine=1").then(function (j) {
     MINE = j.signedIn ? j : null; ME = j.signedIn ? j.me : null;
