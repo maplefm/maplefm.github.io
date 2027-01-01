@@ -127,6 +127,8 @@ jobs:
           # and each world's prices only, by name (Dec 22 2026)
           python3 tests/together.py "QUEST_PAGES=/tmp/wp node tests/quest-freshness.cjs" "QUEST_PAGES=/tmp/wp ITEM_PAGES=/tmp/ip node tests/world-names-ux.cjs" \
             "node tests/world-blocks-ux.cjs /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json chromium"
+          # a monster's drops: an estimated average per kill, from sure sales or what an NPC pays, with its coverage
+          python3 tests/drop-price-pages.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
           python3 tests/watchdog-page-retry.py
           python3 tests/watchdog-ledger-compare.py
           python3 tests/watchdog-cancelled.py
