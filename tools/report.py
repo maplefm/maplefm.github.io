@@ -131,6 +131,57 @@ def prev_day(d):
             return p
     return (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat()
 
+# ---- a lasting store of each item's daily price and each day's sales, so long ranges outlive the raw data
+STORE = os.path.join(os.path.dirname(OUT) or ".", "report-store.json")
+try:
+    store = json.load(open(STORE, encoding="utf-8"))
+except Exception:
+    store = {}
+
+now = datetime.datetime.now(ET)
+
+def ended(d):
+    return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=1)).replace(tzinfo=ET).timestamp()
+
+def cut_from(d):
+    """When tools/inbox.py starts to cut day d's stored rows to 16,000 a scanner (OLD_ROWS_DOC): 7 or 8 PM Eastern the day after."""
+    return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=2)).replace(tzinfo=datetime.timezone.utc).timestamp()
+
+def day_before(name, p):
+    """(price, prices seen) of an item on the earlier day p, from all of that day's rows, or None when nothing fair is
+    left to compare with. Cut rows are mostly sold ones, which are cheaper: compared with them the day before looked too
+    cheap, rises too big and falls too small. So once a day's rows may be cut, only the price saved before that counts."""
+    if now.timestamp() < cut_from(p):
+        v = daily[name].get(p)
+    elif ((store.get("saved") or {}).get(p) or 0) < ended(p) or (store.get("late") or {}).get(p):
+        return None
+    else:
+        v = ((store.get("px") or {}).get(name) or {}).get(p)
+    return v if v and v[0] > 0 else None
+
+# each item's middle sold price per day. A day's price above mixes asking and sold prices, so it also moves when more of
+# one kind are seen: a gainer or loser is named only when its own sales moved the same way, within SALES_AGREE
+SALES_AGREE = 0.05
+sold_now = {}
+for _d, _v in sales.items():
+    _by = {}
+    for x in _v: _by.setdefault(x[0], []).append(x[1])
+    sold_now[_d] = {n: [round(statistics.median(u), 2), len(u)] for n, u in _by.items()}
+
+def sold_before(name, p):
+    """(middle sold price, sales) on the earlier day p, as saved while its rows were whole. A day saved before this was
+    kept (the first night only) uses the sales still in the stored rows: about half, the same middle price within 5% for 9
+    of 10 items."""
+    v = (sold_now.get(p) or {}).get(name)
+    if now.timestamp() < cut_from(p) or p not in (store.get("sold") or {}): return v
+    return store["sold"][p].get(name)
+
+def sales_agree(name, d, p, chg):
+    a, b = sold_before(name, p), (sold_now.get(d) or {}).get(name)
+    if not a or not b or min(a[1], b[1]) < MOVER_MIN or not a[0]: return False
+    c = b[0] / a[0] - 1
+    return c * chg > 0 and abs(chg) >= 0.02 and abs(c - chg) <= SALES_AGREE   # under 2% counts as no change, as below
+
 MOVER_MIN = 10   # prices seen on each of the two days before an item can be a top gainer or loser
 # Weapons and armor are left out of the gainers and losers (Dec 22 2026): an item's day price here mixes clean and scrolled
 # copies, asking and sold, so a day with more scrolled copies on sale read as a rise (Red Shouldermail +196% in a week
@@ -138,21 +189,23 @@ MOVER_MIN = 10   # prices seen on each of the two days before an item can be a t
 MOVER_SKIP = {"Weapon", "Armor"}
 
 def move(d, cat=None):
-    """Geometric mean of each item's change from the day before, and how many rose and fell."""
+    """Geometric mean of each item's change from the day before's saved price, and how many rose and fell."""
     p = prev_day(d); logs = []; rose = fell = 0; movers = []
     for name, v in daily.items():
         if cat and category(name) != cat:
             continue
-        if d in v and p in v:
-            r = max(0.5, min(2.0, v[d][0] / v[p][0]))
+        was = day_before(name, p) if d in v else None
+        if was:
+            r = max(0.5, min(2.0, v[d][0] / was[0]))
             logs.append(math.log(r))
             if r > 1.02: rose += 1
             elif r < 0.98: fell += 1
             # a top mover needs enough prices on both days to mean something (a handful of listings swings 100%
             # on one odd ask), and a move past 4x either way is a misread, not a market
-            raw = v[d][0] / v[p][0]
-            if min(v[d][1], v[p][1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name) and category(name) not in MOVER_SKIP:
-                movers.append((name, raw - 1, v[d][0], v[p][0], v[d][1]))
+            raw = v[d][0] / was[0]
+            if min(v[d][1], was[1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name) and category(name) not in MOVER_SKIP \
+                    and sales_agree(name, d, p, raw - 1):
+                movers.append((name, raw - 1, v[d][0], was[0], v[d][1]))
     if not logs:
         return None
     return {"f": math.exp(sum(logs) / len(logs)), "n": len(logs), "rose": rose, "fell": fell, "movers": movers}
@@ -218,15 +271,9 @@ def make(today):
 
 # the day being closed: today in Eastern time, or yesterday when the run lands after midnight. GitHub often starts
 # the 11:55 PM run hours late, so any run before noon closes the day before.
-now = datetime.datetime.now(ET)
 close = (now.date() - datetime.timedelta(days=1 if now.hour < 12 else 0)).isoformat()
 
-# ---- a lasting store of each item's daily price and each day's sales, so long ranges outlive the raw data
-STORE = os.path.join(os.path.dirname(OUT) or ".", "report-store.json")
-try:
-    store = json.load(open(STORE, encoding="utf-8"))
-except Exception:
-    store = {}
+# ---- the lasting store (read above): each item's daily price and each day's sales, so long ranges outlive the raw data
 px = store.setdefault("px", {}); dv = store.setdefault("vol", {}); tot = store.setdefault("tot", {}); big = store.setdefault("big", {})
 
 past = old.get("days", {})
@@ -239,9 +286,9 @@ def saved_sales(d):
 # (the same rows in two files) than found again: it stays as saved, and the run says so. A day saved before its end
 # (the run that also saves the day just begun, or a late or missed night) may still grow without limit.
 saved_at = store.setdefault("saved", {})   # when each day's figures were saved (unix time)
-def ended(d):
-    return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=1)).replace(tzinfo=ET).timestamp()
 DOUBLE = 1.5
+sold = store.setdefault("sold", {})        # each item's middle sold price and its sales, for the next days' comparison
+late = store.setdefault("late", {})        # days first saved when their rows may already have been cut: no fair price
 made = {d: make(d) for d in days}
 # days saved with stream rows placed by world. A day saved before that counted every stream row as Windia's: it is
 # worked out again once without the rows now left out (they count in the comparison), unless it also lost rows
@@ -251,6 +298,8 @@ def stays(d):
     was, now_n = saved_sales(d), made[d]["stats"]["sales"]
     if was is None: return False
     if now_n + (0 if by_world.get(d) else left_out.get(d, 0)) < was: return True
+    # as many sales but fewer listings: the day's rows were cut since, and its prices would rest on what is left
+    if now_n >= was and now.timestamp() >= cut_from(d) and saved_at.get(d, 0) >= ended(d) and (by_world.get(d) or not SW.ok) and made[d]["stats"]["listings"] < ((tot.get(d) or {}).get("listings") or 0): return True
     if saved_at.get(d, 0) >= ended(d) and was >= 20 and now_n >= DOUBLE * was:
         print("market report: %s now counts %d sales against %d saved; kept as saved" % (d, now_n, was))
         return True
@@ -279,11 +328,14 @@ for d in days:
         x = vol.setdefault(name, [0, 0]); x[0] += 1; x[1] += p
     dv[d] = vol
     tot[d] = past[d]["stats"]
+    if saved_at.get(d, 0) < ended(d) and now.timestamp() >= cut_from(d): late[d] = 1
+    if d not in late: sold[d] = sold_now.get(d, {})
     saved_at[d] = int(now.timestamp())
     if SW.ok:
         if not by_world.get(d): sw_left[d] = left_out.get(d, 0)
         by_world[d] = 1
     big[d] = past[d]["biggest_sale"]
+for d in sorted(sold)[:-10]: del sold[d]   # only the last days are ever compared
 json.dump(store, open(STORE, "w", encoding="utf-8"), separators=(",", ":"))
 
 RANGES = [("3d", "72 hours", 3), ("week", "Week", 7), ("month", "Month", 30), ("quarter", "Quarter", 91), ("year", "Year", 365), ("all", "All time", None)]
