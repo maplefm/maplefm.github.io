@@ -77,7 +77,8 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .stats b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats em { font-style: normal; color: var(--muted); font-size: .8rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.lists.unk { grid-template-columns: minmax(0, 1fr); } .unknote { margin: 0 14px 6px; font-size: .82rem; color: var(--muted); }
+.lists.unk { grid-template-columns: minmax(0, 1fr); }
+.lists.one, html.pdfdoc .lists.one { grid-template-columns: minmax(0, 1fr) !important; } .unknote { margin: 0 14px 6px; font-size: .82rem; color: var(--muted); }
 .list h3 { margin: 0; padding: 14px 16px; font-family: var(--display); font-weight: 700; font-size: 1.05rem; border-bottom: 1px solid var(--line); }
 .row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); text-decoration: none; }
 .row:last-child { border-bottom: 0; }
@@ -169,7 +170,7 @@ body > .wrap{min-height:100vh;align-content:start}
   <div class="title"><h1 id="h1">Market Close</h1><p id="sub">Loading the report…</p></div>
   <div class="tabs" id="tabs" role="tablist" aria-label="Report range"></div>
   <div id="body"><div class="panel loading">Loading the report…</div></div>
-  <p class="foot"><span id="footlead">Gainers and losers compare each item's price on the day with the last earlier day that has scans (usually the day before, at most 4 days back), from watcher and stream scans, for items with enough prices on both days.</span> Spot holders and junk are left out, and so are weapons and armor for now: their prices mix clean and scrolled copies. Closes at midnight Eastern.</p>
+  <p class="foot"><span id="footlead">Gainers and losers compare each item's price on the day with the last earlier day that has scans (usually the day before, at most 4 days back), from watcher and stream scans, for items with enough prices on both days.</span> Spot holders and junk are left out<span id="footskip">, and so are weapons and armor for now: their prices mix clean and scrolled copies</span>. Closes at midnight Eastern.</p>
 </div>
 <script>
 (function () {
@@ -275,8 +276,12 @@ body > .wrap{min-height:100vh;align-content:start}
     });
     wrap.appendChild(st);
     var ls = el("div", "lists");
-    ls.appendChild(list("Top gainers", r.gainers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "up"); }));
-    ls.appendChild(list("Top losers", r.losers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "down"); }));
+    // a day's own gainers and losers show only where report.json says "daily_lists": true (tools/report.py)
+    var movers = !!range || R.daily_lists === true;
+    $("footlead").hidden = $("footskip").hidden = !movers;
+    if (!movers) ls.className += " one";   // the most traded list alone takes the whole width
+    if (movers) ls.appendChild(list("Top gainers", r.gainers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "up"); }));
+    if (movers) ls.appendChild(list("Top losers", r.losers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "down"); }));
     ls.appendChild(list("Most traded", r.most_traded, function (x) { return itemRow(x.item, x.sales + (x.sales === 1 ? " sale" : " sales"), money(x.volume), "volume"); }));
     wrap.appendChild(ls);
     if (!range && R.unknown && R.unknown.length) {
