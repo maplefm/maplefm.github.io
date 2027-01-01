@@ -397,7 +397,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     if (sure) { MEM = ""; mark("fm-build-dbt", ""); }
     else if (ACCT.signedIn && BID) { var d = doubt(); MEM = JSON.stringify({ was: d ? d.was : snap(), t: Date.now() }); mark("fm-build-dbt", MEM); if (marked("fm-build-dbt") === MEM) MEM = ""; }
     try { localStorage.setItem("fm-build", JSON.stringify(b)); BHERE = true; ONLY = null; } catch (e) { BHERE = false; only(sure ? holder() : ""); } mark("fm-build-mode", MODE); var now = Date.now(); mark("fm-build-wait", now);
-    MADE = TOK && !turned() ? { b: JSON.stringify(b), t: now, at: marked("fm-build-acct") === holder() ? marked("fm-build-at") : "", first: !BID } : null;
+    MADE = TOK && !turned() ? { b: JSON.stringify(b), who: holder(), t: now, at: marked("fm-build-acct") === holder() ? marked("fm-build-at") : "", first: !BID } : null;
     if (!turn()) sendBuild();
   }
   // ONLY: a change the browser had no room for and no account has yet, so it is on this page and nowhere else. who: the player it
@@ -530,7 +530,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
   var MADE = null;
   function putBack(id) {
     if (!MADE || !BHERE) return; var m = MADE, s = marked("fm-build"), w = +marked("fm-build-wait"), same = s === m.b, first = m.first; m.first = false;
-    if (!TOK || turned() || holder() !== String(id) || w > m.t || +marked("fm-build-last") >= m.t || !same && keptBuilds().some(function (x) { return x.o["fm-build"] === m.b && (!first || marked("fm-build-nope").split(" ").indexOf(x.k + "|" + id) >= 0); })) { MADE = null; return; }
+    if (!TOK || turned() || holder() !== String(id) || m.who !== String(id) || w > m.t || +marked("fm-build-last") >= m.t || !same && keptBuilds().some(function (x) { return x.o["fm-build"] === m.b && (!first || marked("fm-build-nope").split(" ").indexOf(x.k + "|" + id) >= 0); })) { MADE = null; return; }
     if (same && w === m.t) return;
     BUILD = JSON.parse(m.b); MODE = "mine"; EDITED = NEWER = true; mark("fm-build", m.b); mark("fm-build-mode", MODE); mark("fm-build-wait", m.t); mark("fm-build-at", m.at);
     if (TAB === "train") renderTrain();
