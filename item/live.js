@@ -28,6 +28,8 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
   function full(n) { return n > 0 && n < 10 && Math.round(n) !== n ? meso(n) : Math.round(n || 0).toLocaleString("en-US"); }
   function rowsOf(kind) { return fetch(fmWorldFile(kind)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { if (!j || !j.rows) throw 0; return j; }); }
   function prices() { return rowsOf("prices").catch(function () { return rowsOf("summary"); }); }      // the small file, else the big one, of the same world
+  // the sales beside the price: equipment counts its clean copies only, as tools/itempages.py seen_n
+  function cleanOnly(r) { return !!r.equip && r.cleanN != null; }
   function set(id, v) { var e = document.getElementById(id); if (e && v) e.textContent = v; }
   if (FM_WORLD !== "Windia") { otherWorld(); return; }
   prices().then(function (s) {
@@ -46,7 +48,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
     var tv = r.typ;
     // a price the board isn't sure of (flagged, rough, a lead, under 3 sales) keeps its range and never shows one number
     var sure = !!top || (r.kind === "sale" && !r.check && r.conf !== "lead" && (r.salesN || 0) >= 3 && !(r.flags || []).some(function (f) { return /^Rough price/.test(f); }));
-    set("rng", rng); if (sure) { set("typ", full(tv)); set("t2", meso(tv)); } set("sn", full(r.salesN)); set("ln", full(r.n));
+    set("rng", rng); if (sure) { set("typ", full(tv)); set("t2", meso(tv)); } set("sn", full(cleanOnly(r) ? r.cleanN : r.salesN)); var snl = document.getElementById("sn"); snl = snl && snl.previousElementSibling; if (snl) snl.textContent = cleanOnly(r) ? "Clean sales seen" : "Sales seen"; set("ln", full(r.n));
     if (r.best) set("ba", meso(r.best));
     if (r.v2p && sure && !top) advice(document.querySelector(".v2p"), r.v2p);
     set("upd", "Live as of " + stamp(s.at) + ".");
@@ -108,7 +110,7 @@ function fmWorldFile(kind) { return FM_LIVE + (kind === "summary" ? (FM_WORLD ==
       if (v2 && note) { var p = document.createElement("p"); p.className = "note v2p"; advice(p, v2); note.parentNode.insertBefore(p, note.nextSibling); }
       if (grid) {
         var first = grid.firstElementChild;
-        cell(clean ? "Typical, clean" : label, sure ? meso(r.typ) : "not sure yet", "t2", first); cell("Sales seen", full(r.salesN), "sn", first); cell("Listings seen", full(r.n), "ln", first);
+        cell(clean ? "Typical, clean" : label, sure ? meso(r.typ) : "not sure yet", "t2", first); cell(cleanOnly(r) ? "Clean sales seen" : "Sales seen", full(cleanOnly(r) ? r.cleanN : r.salesN), "sn", first); cell("Listings seen", full(r.n), "ln", first);
         if (r.best) cell("Cheapest ask now", meso(r.best), "ba", first);
         gridDone();
       }

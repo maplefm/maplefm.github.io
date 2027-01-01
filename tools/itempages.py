@@ -434,7 +434,7 @@ def og_url(s, r):
     which keeps a picture by its address for weeks, fetches the new one when the price moves (it showed a GFA 60
     at 1,065,000 when the page said 1.5M)."""
     mv = (r.get("mv") or [None])[0]
-    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}" + ("|g" if r.get("r1") else "")
+    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{seen_n(r)[0]}|m" + ("|g" if r.get("r1") else "")
     return OG + s + ".png?v=" + hashlib.md5(key.encode()).hexdigest()[:8]
 
 
@@ -488,6 +488,17 @@ def gname(n):
     return str(n).replace(" att", " ATT").replace(" matt", " MATT")
 
 
+def seen_n(r, world=""):
+    """The sales a page names beside the price, and what it calls them. Equipment counts its clean copies only: a scrolled
+    or unread copy says nothing about the clean price next to the number. A summary from before that count was kept is read
+    from its grade table; without one it still says all its sales."""
+    n = r.get("cleanN") if r.get("equip") else None
+    if n is None and r.get("equip") and r.get("lad"): n = sum(g[5] for g in r["lad"][0][1] if g[0] == "Clean" or str(g[0]).startswith("Clean "))
+    if n is None: n, w = r.get("salesN") or 0, world + "sales"
+    else: w = f"clean {world}sale" + ("" if n == 1 else "s")
+    return n, (f"{n:,} {w} seen" if n else f"No {w} seen yet")
+
+
 def firm(r):
     """A price the board states as a fact: 3+ sales, nothing flagged, not rough, not a lead (the board's own rule).
     Anything else shows the range it was seen at and no typical, trend or NPC multiple."""
@@ -536,7 +547,7 @@ def summary_lines(r, top, vp, daily, g):
             out.append(f"{'Up' if b > a else 'Down'} about {pct}% over the last {len(daily)} days." if pct else f"About level with {len(daily)} days ago, after moving between {cmeso(lo)} and {cmeso(hi)}.")
     dl = drop_line(g)
     if dl: out.append(dl)
-    elif r.get("salesN"): out.append(f"{full(r['salesN'])} sales seen so far.")
+    elif r.get("salesN"): out.append(seen_n(r)[1] + (" so far." if seen_n(r)[0] else "."))
     return out[:3]
 
 
@@ -625,7 +636,7 @@ def zen_html(name, nm):
         return (f'<h2 id="zenith">Zenith price</h2><p class="note">No Zenith sales of {html.escape(nm)} seen yet. Zenith is the newer server, '
                 'so its prices fill in as players scan it.</p>' + card)
     sn = zr.get("salesN") or 0
-    tail = f"{full(sn)} Zenith sales seen." if sn else "From asking prices; no Zenith sales seen yet."
+    tail = seen_n(zr, "Zenith ")[1] + "." if sn else "From asking prices; no Zenith sales seen yet."
     if wp[2]:
         line = f'{wp[0]} <b class="mz">{wp[1]}</b> in Zenith. Typical <b class="mz">{full(wp[2])}</b>. {tail}'
     else:
@@ -838,11 +849,11 @@ def main():
                      f"sells for about {full(r['typ'])} mesos" + (f", most sales {rng}" if " to " in rng else "")) if (top or firm(r)) else \
                     f"has been seen at {rng} mesos, too few sure sales for one price yet"
         l3 = r.get("last3")
-        more_txt = (f" Last 3 sales average {meso(l3)}." if l3 and (top or firm(r)) else "")
+        more_txt = (f" Last 3 sales: middle price {meso(l3)}." if l3 and firm(r) and not r.get("equip") else "")   # never on equipment: three copies with different stats say nothing
         if price_first or not fx:
             # the price answers the search; what's only on the page (the daily chart) is the reason to click
             hook = "See the daily price chart." if top or firm(r) else "See every listing on the live card."
-            desc = (f"{nm} {price_txt} in MapleStory Classic.{more_txt} {hook} {r.get('salesN') or 0:,} Free Market sales seen"
+            desc = (f"{nm} {price_txt} in MapleStory Classic.{more_txt} {hook} {seen_n(r, 'Free Market ')[1]}"
                     f"{', from asking prices' if asked(r) and not top else ''}, updated daily." + (f" Also called {', '.join(al[:2])}." if al else "") + eq_line(dbrow.get(name), KINDS))
             # the price itself in the title: a search for a price shows the answer, and the result that has it gets the click
             pt = f"{nm} price: {meso(top[4] if top else r['typ'])}" if (top or (r.get('typ') and firm(r))) else f"{nm} price"
@@ -869,9 +880,9 @@ def main():
             elif not sn: a1 = f"Sellers ask \ue000{rng}\ue001 for {nm} on the Free Market; no sales seen yet."
             elif r.get("kind") != "sale": a1 = f"Asking prices and the few sales seen for {nm} run \ue000{rng}\ue001 on the Free Market."
             else: a1 = f"{nm} sells for \ue000{rng}\ue001 on the Free Market."
-            ansl = f'<p class="ans">{coins(html.escape(a1))} {f"{full(sn)} sales seen" if sn else "Prices"} as of {D_TXT}.</p>'
+            ansl = f'<p class="ans">{coins(html.escape(a1))} {seen_n(r)[1] + ("" if seen_n(r)[0] else ",") if sn else "Prices"} as of {D_TXT}.</p>'
             desc = fit_desc([words(a1).replace(" on the Free Market", " in the MapleStory Classic Free Market"),
-                             f"{full(sn)} sales seen, updated daily." if sn else "Updated daily.",
+                             f"{seen_n(r)[1]}, updated daily." if sn else "Updated daily.",
                              f"Also called {al[0]}." if al else "", "Daily price chart." if top or firm(r) else ""])
         # two worlds (Dec 4 2026): the price above is Windia's; say so, and give Zenith's typical when the board states one
         zs = zen_sentence(name) if ZEN else ""
@@ -890,7 +901,7 @@ def main():
 {f'<p class="note v2p">{"Sell to an NPC for" if len(v2p) == 3 else "List at"} <b id="la" class="mz">{meso(v2p[2] if len(v2p) == 3 else v2p[0])}</b> · Good buy under <b id="gb" class="mz">{meso(v2p[1])}</b></p>' if v2p else ''}
 <ul class="sum">{"".join(f"<li>{coins(link_line(x, name, GUIDE.get(name)))}</li>" for x in lines)}</ul>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
-<div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Sells for" if v2p else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>Sales seen</span><b id="sn">{full(r.get('salesN') or 0)}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
+<div class="grid"><div><span>{"Typical, " + html.escape(top[0].lower().replace(' att', ' ATT').replace(' matt', ' MATT')) if top else "Sells for" if v2p else "Typical"}</span><b id="t2" class="mz">{meso(top[4] if top else r['typ']) if top or firm(r) else "not sure yet"}</b></div><div><span>{"Clean sales seen" if " clean " in " " + seen_n(r)[1].lower() else "Sales seen"}</span><b id="sn">{full(seen_n(r)[0])}</b></div><div><span>Listings seen</span><b id="ln">{full(r.get('n') or 0)}</b></div>
 {f'<div><span>Cheapest ask now</span><b id="ba" class="mz">{meso(r["best"])}</b></div>' if r.get('best') else ''}{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp else ''}{f'<div><span>Cash Shop</span><b>{full(nx)} NX</b></div>' if nx else ''}</div>"""
         stk = "" if r.get("equip") else stack_html(r.get("stk"))
         days = f'<h2>Typical price by day</h2><div class="days">{dtab}</div>' if dtab and (top or firm(r)) else ''
@@ -901,7 +912,7 @@ def main():
         # Item A (Nov 19 2026): price and its days on the left, how to get it in the middle, stats on the right
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(guide, "", "How to get"), _sec(eqh, "", "Stats") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=12" defer onerror="{OTHER_WORLD_ERR}"></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=13" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
@@ -950,7 +961,7 @@ def main():
 <div class="grid"><div><span>Sales seen</span><b id="sn">{full(mixed[name].get("salesN") or 0)}</b></div>{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp > 1 else ''}</div>"""
             cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else ""), _sec(guide_html(name, g, page_of), "", "How to get"), _sec(equip_html(dbrow.get(name), KINDS), "", "Stats")]
             body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=12" defer onerror="{OTHER_WORLD_ERR}"></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=13" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         d = os.path.join(out, "item", s); os.makedirs(d, exist_ok=True)
         pp = os.path.join(d, "index.html")
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)
