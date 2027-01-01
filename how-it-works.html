@@ -85,7 +85,7 @@ h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:
 </section>
 </main><script>
 // when the Windia price list was last rebuilt, as the server recorded it; says nothing when that can't be read
-fetch("https://api.maplefm.gg/data/snap-status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+fetch("https://api.maplefm.gg/data/snap-status?w=windia", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
   if (!s || !s.ok || !(s.at > 0)) return;
   var m = Math.max(0, Math.round((Date.now() - s.at) / 6e4)), h = Math.round(m / 60), n = m < 60 ? m : h, u = m < 60 ? "minute" : "hour";
   document.getElementById("lastup").textContent = " Last update: " + (m < 1 ? "just now" : n + " " + u + (n === 1 ? "" : "s") + " ago") + (m > 30 ? ", later than usual." : ".");

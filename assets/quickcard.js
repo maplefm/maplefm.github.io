@@ -69,7 +69,7 @@
   // the card's prices, asked for at the click (or the hover) while the card itself starts up; the card picks them up
   // through FM_QC_GET instead of asking again. Kept 25 seconds.
   var PRE = {};
-  function cardUrl(name) { return "https://api.maplefm.gg/data/card?item=" + encodeURIComponent(name) + (world() ? "&w=zenith" : ""); }
+  function cardUrl(name) { return "https://api.maplefm.gg/data/card?item=" + encodeURIComponent(name) + "&w=" + (world() ? "zenith" : "windia"); }
   function prefetch(name) {
     var u = cardUrl(name), c = PRE[u];
     if (c && Date.now() - c.at < 25e3) return;

@@ -191,7 +191,7 @@ with sync_playwright() as p:
     if snap and key:
         import urllib.request
         try:
-            r = urllib.request.urlopen(urllib.request.Request(WORKER + "snap", snap.encode("utf-8"), {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "maplefm pump"}), timeout=60)
+            r = urllib.request.urlopen(urllib.request.Request(WORKER + "snap?w=windia", snap.encode("utf-8"), {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "maplefm pump"}), timeout=60)
             print("board snapshot: %d bytes, %s" % (len(snap), r.status))
         except Exception as e: print("board snapshot upload", e)
         try:   # one slice per item for the item card popup on every page (tools/cardslice.py)
