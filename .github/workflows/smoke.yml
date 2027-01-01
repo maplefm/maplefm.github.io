@@ -490,6 +490,8 @@ jobs:
       # respawn timers, King Clang and Darkwood, the new recipes, and no pre-update numbers left in hand-written text
       - name: Dec 9 update data
         run: python3 tests/v3patch.py
+      - name: The Turkey and Moon Bunny pages say their events are over, and expire turns to expired by itself
+        run: python3 tests/fall-notes.py
       # Dec 14: the daily site note survives a missing bookmark, never reposts a backlog and never calls a failure a success
       - name: Daily site note (no network)
         run: python3 tests/sitenews.py
