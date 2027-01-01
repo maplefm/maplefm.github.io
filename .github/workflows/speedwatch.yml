@@ -1,7 +1,8 @@
 name: Speed watch
 # Daily: the live site's busiest pages on a slowed phone and a desktop, in Chromium, WebKit and Firefox (tools/speedwatch.cjs).
-# Numbers go to data/speed.json on live. A page that stays slower than its baseline two runs in a row fails this job,
-# and the watchdog DMs the admins. Run it by hand with rebase=true after an intended change to reset the baseline.
+# It also visits the front page of both worlds: first prices, search, hover, opening an item, and how soon a scanned shop shows.
+# Numbers go to data/speed.json in the private archive, never into this log. A page that stays slower than its baseline, or
+# past a fixed limit (data/speed-targets.json there), two runs in a row fails this job, and the watchdog DMs the admins. Run it by hand with rebase=true after an intended change to reset the baseline.
 on:
   schedule:
     - cron: "23 14 * * *"
@@ -12,7 +13,7 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
+  contents: read
 concurrency: speedwatch
 jobs:
   speed:
@@ -23,21 +24,36 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm i --no-save playwright@1.52.0 && npx playwright install --with-deps chromium webkit firefox
+      # only the steps that read and keep the numbers get the archive's key, never the one that runs the browsers
+      - name: Fetch the last numbers
+        env:
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          git config --global user.name maplefm
+          git config --global user.email maplefm@users.noreply.github.com
+          git clone -q --depth 5 -b live "https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git" /tmp/arch
+          git -C /tmp/arch remote set-url origin https://github.com/maplefm/clubfm-archive.git   # the key stays out of the folder
+          mkdir -p /tmp/speed
+          for f in speed speed-base speed-targets; do [ ! -s /tmp/arch/data/$f.json ] || cp /tmp/arch/data/$f.json /tmp/speed/; done
+          # the first run goes on from the numbers kept until now, so the trend and the starting point aren't lost
+          for f in speed speed-base; do
+            [ -s /tmp/speed/$f.json ] || curl -sSf -m 30 -o /tmp/speed/$f.json "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/live/data/$f.json" || rm -f /tmp/speed/$f.json
+          done
       - name: Measure
         run: |
-          git config user.name maplefm
-          git config user.email maplefm@users.noreply.github.com
-          git fetch -q origin live
-          git worktree add -q /tmp/live origin/live
-          mkdir -p /tmp/live/data
-          set +e
-          node tools/speedwatch.cjs /tmp/live/data ${{ inputs.rebase && 'rebase' || '' }}
-          code=$?
-          set -e
-          cd /tmp/live
-          git add -f data/speed.json data/speed-base.json
-          if ! git diff --cached --quiet; then
-            git commit -q -m "Speed watch"
-            for i in 1 2 3 4 5; do git pull --rebase -q origin live && git push -q origin HEAD:live && break; sleep 7; done
-          fi
-          exit $code
+          mkdir -p /tmp/speed
+          node tools/speedwatch.cjs /tmp/speed ${{ inputs.rebase && 'rebase' || '' }}
+      - name: Keep the numbers
+        if: always()
+        env:
+          ARCHIVE_TOKEN: ${{ secrets.ARCHIVE_TOKEN }}
+        run: |
+          [ -s /tmp/speed/speed.json ] || exit 0
+          cd /tmp/arch
+          mkdir -p data && cp /tmp/speed/speed.json data/ && { [ ! -s /tmp/speed/speed-base.json ] || cp /tmp/speed/speed-base.json data/; }
+          git add -f data/speed*.json   # the limits (speed-targets.json) are only read here, never changed
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Speed watch"
+          url="https://x-access-token:${ARCHIVE_TOKEN}@github.com/maplefm/clubfm-archive.git"
+          for i in 1 2 3 4 5; do git pull --rebase -q "$url" live && git push -q "$url" HEAD:live && exit 0; sleep 7; done
+          echo "could not save the numbers"; exit 1
