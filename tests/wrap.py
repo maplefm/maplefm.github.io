@@ -30,7 +30,10 @@ ok("top sales lead with the biggest, linked to that sale on the board", "Cromi" 
 ok("a 60x misread stays out", "9,000,000" not in sent[0][1], sent[0][1])
 ok("a sale from another day stays out", "5,000,000" not in sent[0][1], sent[0][1])
 ok("sales caught and scanners counted", "sales caught by" in sent[0][1], sent[0][1][:200])
-ok("movers listed", "Biggest movers" in sent[0][1] and "Cromi" in sent[0][1], sent[0][1])
+ok("no movers for now, and no empty part in their place", "movers" not in sent[0][1] and [f["name"] for f in json.loads(sent[0][1])[0]["fields"]] == ["Top sales"], sent[0][1])
+plain = sent[0][1]; dc.WRAP_MOVERS = True; json.dump({"wrap_day": "2000-01-01"}, open(stp, "w")); dc.job_wrap(data, stp); dc.WRAP_MOVERS = False
+with_movers = json.loads(sent.pop()[1])[0]
+ok("switched on they are listed, and the rest of the post is the same", "Cromi" in str(with_movers["fields"].pop()) and with_movers == json.loads(plain)[0], with_movers)
 dc.job_wrap(data, stp)
 ok("once a day", len(sent) == 1, len(sent))
 st2 = os.path.join(tmp, "w2.json"); json.dump({}, open(st2, "w")); sent.clear()

@@ -434,7 +434,7 @@ def og_url(s, r):
     which keeps a picture by its address for weeks, fetches the new one when the price moves (it showed a GFA 60
     at 1,065,000 when the page said 1.5M)."""
     mv = (r.get("mv") or [None])[0]
-    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
+    key = f"Windia|{full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}" + ("|g" if r.get("r1") else "")
     return OG + s + ".png?v=" + hashlib.md5(key.encode()).hexdigest()[:8]
 
 
@@ -636,6 +636,9 @@ def zen_sentence(name):
     return f"Zenith: about {meso(wp[2])}." if wp and wp[2] else ""
 
 
+# The world pages go out without "Rising today" and "Falling today" for now. WORLD_MOVERS=1 brings them back.
+WORLD_MOVERS = os.environ.get("WORLD_MOVERS") == "1"
+
 def world_hub(out, wname, summ, ids, page_of, when, hubs):
     """/windia/ and /zenith/: one page per world that is about exactly that world's Free Market, built from the same
     summary as the board, so a search for "windia market" or "zenith fm prices" lands on a page that answers it."""
@@ -663,7 +666,7 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
         return (f'<tr><td>{link(r)}</td><td class="n"><span class="mz">{meso(wp[2])}</span>{lab} {mvs(r)}</td><td class="n">{full(r.get("salesN") or 0)}</td></tr>')
 
     top = sure[:60]
-    busy = [r for r in sure if (r.get("salesN") or 0) >= 10 and isinstance((r.get("mv") or [None])[0], (int, float))]
+    busy = [r for r in sure if WORLD_MOVERS and (r.get("salesN") or 0) >= 10 and isinstance((r.get("mv") or [None])[0], (int, float))]
     up = sorted([r for r in busy if r["mv"][0] >= 0.05], key=lambda r: -r["mv"][0])[:8]
     dn = sorted([r for r in busy if r["mv"][0] <= -0.05], key=lambda r: r["mv"][0])[:8]
     head = '<tr><th>Item</th><th>Typical <span class="coin" role="img" aria-label="mesos"></span></th><th>Sales seen</th></tr>'
