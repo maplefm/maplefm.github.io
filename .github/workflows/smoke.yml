@@ -172,6 +172,9 @@ jobs:
       # Dec 25 2026: one potion listed for 1 meso made a touch cost "about 0 mesos" on seven training pages
       - name: What a touch costs comes from a price that can be trusted
         run: python3 tests/touch-cost.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
+      # Dec 22 2026: when the Earn status can't load, the Earn page says so with Try again, never the signed-out page
+      - name: "Earn page says when it can't load your status"
+        run: node tests/earn-load-error.cjs
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -680,7 +683,10 @@ jobs:
       - name: Live, Delayed and Loading follow the newest shop scan of the world on screen (cold, saved page, world switch, left open, no answer)
         env:
           FIXTURE: market-a
-        run: node tests/live-pill.cjs desk,phone
+        run: |
+          node tests/live-pill.cjs desk,phone & P=$!
+          node tests/live-sign-seen.cjs; D=$?
+          wait $P && [ $D = 0 ]
       - name: A typed price means the same in every box and on the server ("1.5mil", "150k"; unclear ones are asked about)
         env:
           FIXTURE: market-a
