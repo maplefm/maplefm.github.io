@@ -1,5 +1,5 @@
 {
- "at": 1798789161159,
+ "at": 1798794462611,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 63004,
-   "room24": 63004,
-   "ch24": 63004,
-   "rows7": 150788,
-   "room7": 150788,
+   "rows24": 63173,
+   "room24": 63173,
+   "ch24": 63173,
+   "rows7": 151134,
+   "room7": 151134,
    "late7": 0,
    "chat24": 0,
-   "last": 1798789107,
+   "last": 1798794435,
    "ver": "",
-   "eq24": 23850,
+   "eq24": 23612,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -266,70 +266,65 @@
    "unread_rate24": null
   },
   "physia": {
-   "rows24": 1095,
-   "room24": 247,
-   "ch24": 247,
-   "rows7": 1463,
-   "room7": 615,
+   "rows24": 1174,
+   "room24": 326,
+   "ch24": 326,
+   "rows7": 1542,
+   "room7": 694,
    "late7": 0,
    "chat24": 7,
-   "last": 1798789048,
+   "last": 1798790541,
    "ver": "2026.12.24.5",
-   "eq24": 489,
-   "equnread24": 383,
+   "eq24": 515,
+   "equnread24": 408,
    "equnread_items": {
     "Dark Shadow": 16,
+    "Blue Sauna Robe": 10,
+    "Blood Fitted Mail": 9,
     "Yellow Square": 9,
     "Dark Pilfer": 9,
-    "Blue Sauna Robe": 9,
-    "Blood Fitted Mail": 8,
-    "Korean Fan": 7,
+    "Korean Fan": 8,
     "Dark Cleave": 7,
     "Sai": 7
    },
-   "equnread_elsewhere24": 66,
+   "equnread_elsewhere24": 63,
    "hover": {
-    "brief": 131,
-    "cut": 19,
-    "got": 47,
-    "matched": 63,
-    "nomatch": 8,
-    "nopanel": 6,
-    "nostats": 66,
-    "panel": 163,
-    "read": 73,
-    "rest": 169,
-    "shots": 228,
-    "unread": 45,
-    "day": "2026-12-31"
+    "brief": 2,
+    "nopanel": 1,
+    "nostats": 2,
+    "panel": 2,
+    "rest": 3,
+    "shots": 3,
+    "unread": 1,
+    "day": "2027-01-01"
    },
    "lag_median_min": 2.2,
-   "room_rate24": 0.226,
-   "room_rate7": 0.42,
+   "room_rate24": 0.278,
+   "room_rate7": 0.45,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.783
+   "unread_rate24": 0.792
   }
  },
  "stream": {
-  "age_h": 0.1,
+  "age_h": 0.6,
   "service": "active",
   "watching": 10,
-  "live_classic": 64,
-  "shops_last_hour": 555
+  "live_classic": 58,
+  "shops_last_hour": 521
  },
  "unread": {
-  "eq24": 24339,
-  "equnread24": 383,
-  "rate24": 0.016,
+  "eq24": 24127,
+  "equnread24": 408,
+  "rate24": 0.017,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 489,
-    "equnread24": 383,
-    "unread_rate24": 0.783
+    "eq24": 515,
+    "equnread24": 408,
+    "unread_rate24": 0.792
    },
    "partner tool": {
-    "eq24": 23850,
+    "eq24": 23612,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -355,12 +350,12 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 1724
+   "bad row: 7dae (p range)": 1890
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 78% of equipment rows came in with no stats read in the last 24 hours (383 of 489). Most: Dark Shadow 16, Yellow Square 9, Dark Pilfer 9, Blue Sauna Robe 9. Another scanner read 66 of them in full",
-  "physia: 23% of shops placed in a room in the last 24 hours (1095 shop rows)"
+  "physia: 79% of equipment rows came in with no stats read in the last 24 hours (408 of 515). Most: Dark Shadow 16, Blue Sauna Robe 10, Blood Fitted Mail 9, Yellow Square 9. Another scanner read 63 of them in full",
+  "physia: 28% of shops placed in a room in the last 24 hours (1174 shop rows)"
  ]
 }
