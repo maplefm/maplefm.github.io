@@ -623,9 +623,12 @@ def trusted_sales(data_dir):
     return list(out.values())
 
 
+# The wrap goes out without "Biggest movers, 24h" for now. WRAP_MOVERS=1 brings that part back.
+WRAP_MOVERS = os.environ.get("WRAP_MOVERS") == "1"
+
 def job_wrap(data_dir, state_path):
-    """The daily wrap, one post per world after 1 AM Eastern for the day before: the top sales, the biggest movers, how
-    many sales our scanners caught and who caught the most. The live channel only gets surprises; this is the rest."""
+    """The daily wrap, one post per world after 1 AM Eastern for the day before: the top sales, the biggest movers (when
+    they are on), how many sales our scanners caught and who caught the most. The live channel only gets surprises; this is the rest."""
     st = load(state_path, {})
     nowet = datetime.datetime.now(ET)
     if nowet.hour < 1: return
@@ -667,7 +670,7 @@ def job_wrap(data_dir, state_path):
         top.append(f"{len(top) + 1}. [{plain(shown(r.get('i')), 48)}]({board_link("wrap", r.get('i'), r.get('s'), p, sold=True)}){tag} " + (f"×{q} " if q > 1 else "") + f"**{meso(p)}**")
         if len(top) >= 5: break
     mv = []
-    for it in board.values():
+    for it in board.values() if WRAP_MOVERS else []:
         m = (it.get("mv") or [None])[0]
         if firm(it) and (it.get("salesN") or 0) >= 10 and isinstance(m, (int, float)) and abs(m) >= 0.1: mv.append((abs(m), m, it))
     mv.sort(key=lambda x: -x[0])
