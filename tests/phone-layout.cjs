@@ -146,6 +146,22 @@ async function batches(b, s) {
   await p.context().close();
 }
 // prices are the first thing on a phone, so nothing may push them down while the page fills in (chromium measures it)
+// letters made larger in the browser (an iPhone's AA button, Android's text size): the bar's five names grow as far as their
+// places reach, each on one line and inside its place, and at normal size they stand exactly as they did
+async function letters(b, s) {
+  if (ENG !== "chromium") return;   // only this engine can be told to enlarge letters from a test
+  for (const u of ["", "quests.html", "shop.html"]) {
+    const p = await open(b, s, { page: u }), bar = () => p.evaluate(() => { const B = document.querySelector(".nb"), q = B.getBoundingClientRect(), g = document.createRange(); let px = 0;
+      const wrong = [...B.querySelectorAll("a")].filter((a) => { const t = a.querySelector("span"), A = a.getBoundingClientRect(), i = a.querySelector("svg").getBoundingClientRect(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); px = r.height;
+        return r.left < A.left - .5 || r.right > A.right + .5 || r.top < i.bottom - .5 || r.bottom > q.bottom + .5 || i.top < q.top - .5 || new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((a) => a.textContent.trim());
+      return { wrong, px: Math.round(px), own: B.className !== "nb" || !!B.style.length }; });
+    const big = (z) => p.evaluate((z) => { let e = document.getElementById("zz"); if (!e) { e = document.createElement("style"); e.id = "zz"; document.documentElement.append(e); } e.textContent = "html { text-size-adjust: " + z + "% !important; }"; }, z).then(() => p.waitForTimeout(400));
+    await p.evaluate(() => { window.__loop = 0; addEventListener("error", (e) => { if (/ResizeObserver/.test(e.message)) __loop++; }); });
+    const a = await bar(), out = []; for (const z of [130, 150, 200, 300]) { await big(z); out.push([z, await bar()]); } await big(100); const e = await bar();
+    ok(s, (u || "the front page") + ": with larger letters the bar's names stay whole, in their places, and no smaller", !a.wrong.length && !a.own && out.every(([, v]) => !v.wrong.length && v.px >= a.px), [a, ...out]);
+    ok(s, (u || "the front page") + ": back at normal letters the bar is as before", !e.own && e.px === a.px, [a, e]); const loop = await p.evaluate(() => __loop); ok(s, (u || "the front page") + ": changing the letters' size causes no error report", !loop, loop); await p.context().close();
+  }
+}
 async function still(b, s) {
   { // signed in without Mega Deals, on a browser that is new to the account: its saved settings arrive and the page loads again
     const p = await open(b, s, { hash: "#mega", plain: { "fm-watch": JSON.stringify({ "Work Gloves": { t: 1 } }) } }); await p.waitForFunction(() => sessionStorage.getItem("fm-synced") && performance.getEntriesByType("navigation")[0].type === "reload" && window.fmD && fmD() && fmD().snap, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1200);
@@ -250,7 +266,7 @@ async function steps(b, s) {
 }
 (async () => {
   const b = await pw[ENG].launch(), want = (process.argv[2] || "small,phone,phoneL,fold,foldL,tablet,desk").split(","), T = [];
-  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => menu(b)); T.push(() => steps(b, s)); T.push(() => shops(b, s)); T.push(() => batches(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => batches(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") T.push(() => still(b, s)); if (s === "phone" || s === "foldL") T.push(() => steps(b, s)); if (s === "phone" || s === "foldL") T.push(() => calm(b, s)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "contribute.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
+  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => menu(b)); T.push(() => steps(b, s)); T.push(() => shops(b, s)); T.push(() => batches(b, s)); continue; } T.push(() => home(b, s, false)); T.push(() => letters(b, s)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => batches(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") T.push(() => still(b, s)); if (s === "phone" || s === "foldL") T.push(() => steps(b, s)); if (s === "phone" || s === "foldL") T.push(() => calm(b, s)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "contribute.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /phone-layout/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);

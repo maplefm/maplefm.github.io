@@ -58,6 +58,27 @@
   })();
 
   var bar = document.querySelector(".nb"); if (!bar) return;
+  // Larger letters, chosen in the browser: the five names grow with them as far as their places reach, all the same size,
+  // and stay whole. Never smaller than at normal size, and at normal size nothing is set or measured.
+  if (window.ResizeObserver) (function () {
+    var names = [].slice.call(bar.querySelectorAll("a span")), LINE = 13.2, ICON = 27, now = 1, q = 0; if (!names.length) return;
+    function fit() {
+      q = 0; var box = names[0].parentNode; if (!box.clientWidth) return;
+      var own = document.documentElement.classList.contains("tx"); if (own) now = 1;   // the price board on a phone sizes them itself (assets/front.js)
+      bar.classList.add("nb-one"); var big = own ? 1 : names[0].getBoundingClientRect().height / now / LINE, f = 1;
+      if (big > 1.02) {
+        f = Math.min(1, (box.clientHeight - ICON) / (LINE * big));
+        names.forEach(function (n) { var on = n.parentNode.hasAttribute("aria-current"); f = Math.min(f, (box.clientWidth - 6) / (n.getBoundingClientRect().width / now * (on ? 1 : 1.04))); });   // the open place is bolder: room for that in each
+      }
+      var one = big > 1.02 && f * big >= 1; if (big > 1.02) f = Math.max(f, 1 / big); else f = 1;
+      bar.classList.toggle("nb-one", one); bar.classList.toggle("nb-big", f < 1); if (Math.abs(f - now) > .01 || f === 1) { now = f; if (f < 1) bar.style.setProperty("--nbf", f.toFixed(3)); else bar.style.removeProperty("--nbf"); }
+    }
+    var ro = new ResizeObserver(function (e) {
+      // a name's own height tells whether the letters are larger; on normal ones this is all that ever happens
+      if (!q && (now !== 1 || bar.className !== "nb" || e.some(function (x) { return x.target === names[0] && x.contentRect.height > LINE * 1.02; }))) q = requestAnimationFrame(fit);
+    });
+    ro.observe(names[0]); ro.observe(bar);
+  })();
   var home = !!$("tab-prices"), more = bar.querySelector('[data-nb="more"]'), sheet = null;
   var I = { rank: "M8 4h8v6a4 4 0 01-8 0zM8 6H4c0 3 1.5 5 4 5M16 6h4c0 3-1.5 5-4 5M12 14v4M8 20h8", quest: "M6 3h12v18l-6-4-6 4z", train: "M4 18l5-7 4 4 7-10", earn: "M12 3v18M8 7h6a2.5 2.5 0 010 5h-4a2.5 2.5 0 000 5h6", sales: "M4 6h12M4 12h16M4 18h9", tag: "M4 4h7l9 9-7 7-9-9z", heart: "M12 20s-7-4.500-7-10a4 4 0 017-2.600A4 4 0 0119 10c0 5.500-7 10-7 10z", marks: "M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4", chat: "M4 5h16v11H9l-5 4z", help: "M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4M12 21a9 9 0 100-18 9 9 0 000 18z", user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6", night: "M20 14a8 8 0 11-10-10 7 7 0 0010 10z", set: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M8 15v4" };
   // the board's own controls do the work, so a phone and a computer always behave the same
