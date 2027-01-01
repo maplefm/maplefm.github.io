@@ -1,5 +1,5 @@
 {
- "at": 1798765476735,
+ "at": 1798769126412,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -69,27 +69,6 @@
    "behind": 0,
    "unread_rate24": null
   },
-  "Partner": {
-   "rows24": 50011,
-   "room24": 50011,
-   "ch24": 50011,
-   "rows7": 137068,
-   "room7": 137068,
-   "late7": 0,
-   "chat24": 0,
-   "last": 1798765362,
-   "ver": "",
-   "eq24": 18954,
-   "equnread24": 0,
-   "equnread_items": {},
-   "equnread_elsewhere24": 0,
-   "lag_median_min": 0.0,
-   "room_rate24": 1.0,
-   "room_rate7": 1.0,
-   "late_share7": 0.0,
-   "behind": null,
-   "unread_rate24": 0.0
-  },
   "BWNBUTIHOAL": {
    "rows24": 0,
    "room24": 0,
@@ -120,6 +99,27 @@
    "late_share7": null,
    "behind": 0,
    "unread_rate24": null
+  },
+  "Partner": {
+   "rows24": 66336,
+   "room24": 66336,
+   "ch24": 66336,
+   "rows7": 153452,
+   "room7": 153452,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1798769085,
+   "ver": "",
+   "eq24": 24682,
+   "equnread24": 0,
+   "equnread_items": {},
+   "equnread_elsewhere24": 0,
+   "lag_median_min": 0.0,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.0
   },
   "anniexbao": {
    "rows24": 0,
@@ -266,69 +266,70 @@
    "unread_rate24": null
   },
   "physia": {
-   "rows24": 224,
-   "room24": 224,
-   "ch24": 224,
-   "rows7": 592,
-   "room7": 592,
+   "rows24": 1084,
+   "room24": 236,
+   "ch24": 236,
+   "rows7": 1452,
+   "room7": 604,
    "late7": 0,
-   "chat24": 1,
-   "last": 1798736734,
+   "chat24": 7,
+   "last": 1798768126,
    "ver": "2026.12.24.5",
-   "eq24": 135,
-   "equnread24": 99,
+   "eq24": 489,
+   "equnread24": 383,
    "equnread_items": {
-    "Dark Shadow": 12,
-    "Dark Pilfer": 8,
-    "Blood Fitted Mail": 5,
-    "Blue Avenger": 5,
-    "Pink-Flowered Earrings": 5,
-    "Sai": 5,
-    "Blue Sauna Robe": 5,
-    "Blue Crusader Chainmail": 3
+    "Dark Shadow": 16,
+    "Yellow Square": 9,
+    "Dark Pilfer": 9,
+    "Blue Sauna Robe": 9,
+    "Blood Fitted Mail": 8,
+    "Korean Fan": 7,
+    "Dark Cleave": 7,
+    "Sai": 7
    },
-   "equnread_elsewhere24": 15,
+   "equnread_elsewhere24": 269,
    "hover": {
-    "brief": 25,
-    "cut": 10,
-    "got": 17,
-    "matched": 25,
-    "nopanel": 2,
-    "nostats": 17,
-    "panel": 50,
-    "read": 25,
-    "rest": 52,
-    "shots": 77,
-    "unread": 16,
+    "brief": 126,
+    "cut": 19,
+    "got": 47,
+    "matched": 63,
+    "nomatch": 8,
+    "nopanel": 6,
+    "nostats": 66,
+    "panel": 163,
+    "read": 73,
+    "rest": 169,
+    "shots": 228,
+    "unread": 45,
     "day": "2026-12-31"
    },
-   "lag_median_min": 2.9,
-   "room_rate24": 1.0,
-   "room_rate7": 1.0,
+   "lag_median_min": 2.2,
+   "room_rate24": 0.218,
+   "room_rate7": 0.416,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 0.733
+   "unread_rate24": 0.783
   }
  },
  "stream": {
   "age_h": 0.9,
   "service": "active",
   "watching": 10,
-  "live_classic": 59,
-  "shops_last_hour": 80
+  "live_classic": 58,
+  "shops_last_hour": 853
  },
  "unread": {
-  "eq24": 19089,
-  "equnread24": 99,
-  "rate24": 0.005,
+  "eq24": 25171,
+  "equnread24": 383,
+  "rate24": 0.015,
   "tools": {
    "FM Watcher 2026.12.24.5": {
-    "eq24": 135,
-    "equnread24": 99,
-    "unread_rate24": 0.733
+    "eq24": 489,
+    "equnread24": 383,
+    "unread_rate24": 0.783
    },
    "partner tool": {
-    "eq24": 18954,
+    "eq24": 24682,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -354,11 +355,12 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 298
+   "bad row: 7dae (p range)": 424
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 73% of equipment rows came in with no stats read in the last 24 hours (99 of 135). Most: Dark Shadow 12, Dark Pilfer 8, Blood Fitted Mail 5, Blue Avenger 5. Another scanner read 15 of them in full"
+  "physia: 78% of equipment rows came in with no stats read in the last 24 hours (383 of 489). Most: Dark Shadow 16, Yellow Square 9, Dark Pilfer 9, Blue Sauna Robe 9. Another scanner read 269 of them in full",
+  "physia: 22% of shops placed in a room in the last 24 hours (1084 shop rows)"
  ]
 }
