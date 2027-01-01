@@ -281,7 +281,7 @@ jobs:
       - name: An item an NPC buys for as much is never told to be listed
         run: python3 tests/npc-advice.py
       - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
-        run: python3 tests/biggest-sale.py
+        run: python3 tests/biggest-sale.py && python3 tests/world-movers.py
       # after the steps above install Pillow and numpy, which the watcher imports
       - name: A feed that sends no counts never overrules a count a player read
         run: python3 tests/stack-count.py
