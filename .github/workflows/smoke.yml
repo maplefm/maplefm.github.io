@@ -673,7 +673,9 @@ jobs:
           FIXTURE: market-a
         run: python3 tests/together.py -j 2 "node tests/sell-suggest.cjs windia-phone" "node tests/sell-suggest.cjs windia-desktop" "node tests/sell-suggest.cjs zenith-phone" "node tests/sell-suggest.cjs zenith-desktop"
       - name: Gear has no price by its name alone (My Items, the sell form, Best deals)
-        run: python3 tests/together.py -j 3 "node tests/gear-prices.cjs phone" "node tests/gear-prices.cjs desktop" "node tests/gear-prices.cjs market"
+        run: python3 tests/together.py -j 3 "node tests/gear-prices.cjs phone" "node tests/gear-prices.cjs desktop" "node tests/gear-prices.cjs market" "node tests/gear-prices.cjs cases"
+      - name: A listing on a gear page opens the item as the game shows it, only when asked and only with stats read in full
+        run: python3 tests/together.py -j 2 "node tests/gear-game-view.cjs phone" "node tests/gear-game-view.cjs desktop"
       - name: Live, Delayed and Loading follow the newest shop scan of the world on screen (cold, saved page, world switch, left open, no answer)
         env:
           FIXTURE: market-a

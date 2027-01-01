@@ -5831,7 +5831,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // (what it rolled against the item's base in green or red), and upgrades left. Rebuilt from what FM Watcher read off
   // that copy's own popup. A copy nobody hovered shows the item's base stats, and says so.
   var TIPL = typeof WeakMap === "function" ? new WeakMap() : null, GTIP_ON = null;
-  function tipAttach(node, l, name) { if (!TIPL) return; TIPL.set(node, { l: l, n: name || (l && l.i) }); node.classList.add("gtipable"); }
+  function tipAttach(node, l, name, full) { if (!TIPL) return; TIPL.set(node, { l: l, n: name || (l && l.i), full: full }); node.classList.add("gtipable"); }
   // the game's own order and wording (read off thousands of hovers): main stats, MaxHP/MaxMP, attack, defense, the rest, crit
   var GTLINES = [["STR", "STR"], ["DEX", "DEX"], ["INT", "INT"], ["LUK", "LUK"], ["HP", "MaxHP"], ["MP", "MaxMP"], ["ATT", "Weapon Attack"], ["MATT", "Magic Attack"],
     ["WDEF", "Weapon Def."], ["MDEF", "Magic Def."], ["ACC", "Accuracy"], ["AVOID", "Evasion"], ["SPEED", "Speed"], ["JUMP", "Jump"], ["CRIT", "Critical Rate"], ["CRITDMG", "Critical Damage"]];
@@ -5840,11 +5840,11 @@ function holdNote(seen, post, bits, t, open, rec) {
   function aspdName(v) { return v <= 3 ? "Very Fast" : v <= 5 ? "Fast" : v === 6 ? "Average" : "Slow"; }
   // the real popup when FM Watcher sent one (equips at 500K and up), with the listing under it; the rebuilt one if
   // the picture is missing or still on its way
-  function gameTip(l, name) {
+  function gameTip(l, name, full) {
     var xi = l && l.x && typeof l.x === "object" && /^[0-9a-f]{16}$/.test(l.x._img || "") ? l.x._img : "";
-    if (!xi || gameTip.noimg[xi]) return gameTip0(l, name);
+    if (!xi || gameTip.noimg[xi]) return gameTip0(l, name, full);
     var wrap = el("div", "gt gt-pic"), im = new Image(); im.alt = showName(name) + " as seen in game"; im.className = "gt-real";
-    im.onerror = function () { gameTip.noimg[xi] = 1; var t = $("gtip"); if (t && t.contains(wrap)) { t.textContent = ""; t.appendChild(gameTip0(l, name)); } };
+    im.onerror = function () { gameTip.noimg[xi] = 1; var t = $("gtip"); if (t && t.contains(wrap)) { if (full === "pic") return gtipHide(); t.textContent = ""; t.appendChild(gameTip0(l, name, full)); } };
     im.onload = function () { var gi = GTIP_ON && TIPL.get(GTIP_ON); if (gi) gtipMove(gtipMove.x || 0, gtipMove.y || 0); };
     im.src = "https://api.maplefm.gg/tipimg/" + xi + ".png"; wrap.appendChild(im);
     var f = el("div", "gt-foot");
@@ -5855,7 +5855,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return wrap;
   }
   gameTip.noimg = {};
-  function gameTip0(l, name) {
+  function gameTip0(l, name, full) {   // full: a copy read in full, so a stat without a line has none, and no base number takes its place
     var x = l && l.x && typeof l.x === "object" ? l.x : null, read = !!(x && Object.keys(x).some(function (k) { return /^[A-Z]+$/.test(k); }));
     loadBase(name);   // requirements come from the item's full record; the popup fills them in when it lands
     var fb = fullBase(name), b = fb.s || {}, r = dbRow(name), api = BASE[name] || {}, box = el("div", "gt");
@@ -5872,7 +5872,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (b.ASPD) box.appendChild(el("div", "gt-l", "Attack Speed: " + aspdName(b.ASPD)));
     var any = false;
     GTLINES.forEach(function (t) {
-      var k = t[0], v = read && x[k] != null ? x[k] : b[k]; if (/^[WM]DEF$/.test(k) && !defShown(name, k, b)) return; if (v == null || (!(read && x[k] != null) && !v)) return;
+      var k = t[0], v = read && x[k] != null ? x[k] : b[k]; if (/^[WM]DEF$/.test(k) && !defShown(name, k, b)) return; if (v == null || (!(read && x[k] != null) && (!v || full))) return;
       var line = el("div", "gt-l"); line.appendChild(document.createTextNode(t[1] + ": +" + v)); any = true;
       if (read && x[k] == null) { line.className += " gt-dim"; line.appendChild(el("span", "gt-dim", " (base, not read)")); }
       var bv = read && x[k] != null ? (x[k + "_b"] != null ? x[k + "_b"] : baseRef(name, k)) : null;
@@ -5917,7 +5917,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   function gtipEl() { var t = $("gtip"); if (!t) { t = el("div", "gtip"); t.id = "gtip"; t.setAttribute("role", "tooltip"); t.hidden = true; document.body.appendChild(t); } return t; }
   function gtipShow(node, cx, cy) {
     var info = TIPL && TIPL.get(node); if (!info) return;
-    var t = gtipEl(); if (GTIP_ON !== node) { t.textContent = ""; t.appendChild(gameTip(info.l, info.n)); GTIP_ON = node; }
+    if (info.full === "pic" && gameTip.noimg[info.l.x._img]) { if (GTIP_ON) gtipHide(); return; }   // only its picture is sure, and that didn't come
+    var t = gtipEl(); if (GTIP_ON !== node) { t.textContent = ""; t.appendChild(gameTip(info.l, info.n, info.full)); GTIP_ON = node; }
     t.hidden = false; gtipMove(cx, cy);
   }
   function gtipMove(cx, cy) {
@@ -6759,7 +6760,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (!B) { EQB1 = false; renderItem0(); return; }
         if (b1t !== TURNS) b1w = window.innerWidth;   // the phone was turned while the view was loading
         var b1k = parseFloat(document.documentElement.style.getPropertyValue("--tk")) || 1;
-        B.render(i.item, { host: b1h, view: b1w / b1k >= 900 && (b1h.clientWidth || b1w) / b1k >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, npc: npcPays, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
+        B.render(i.item, { host: b1h, view: b1w / b1k >= 900 && (b1h.clientWidth || b1w) / b1k >= 900 ? "desktop" : "phone", sold: soldBtn, icon: b1Icon, npc: npcPays, pin: pinBtn, tv: function (l) { return l.stream ? tvLink(l) : null; }, tip: function (li, l, full) { tipAttach(li, l, i.item, full); }, sales: saleList(i) }).catch(function () { EQB1 = false; renderItem0(); });
       });
       return;
     }
@@ -9341,7 +9342,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "7338177e", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "5c08de2b", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "38739044", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
