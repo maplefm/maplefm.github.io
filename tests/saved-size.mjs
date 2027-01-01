@@ -80,7 +80,7 @@ const CASES = {
   },
   // trimming must not ring the bell again for what was seen today
   async today() {
-    const rig = await makeRig({}), st = {}, all = await (async () => { const c = await browser(rig, {}, {}), p = await open(c), n = await p.evaluate(() => window.fmD().list.filter((i) => i.mv && i.mv[0] != null && Math.abs(i.mv[0]) >= 0.2).slice(0, 5).map((i) => i.item)); await c.close(); return n; })();
+    const rig = await makeRig({}), st = {}, all = await (async () => { const c = await browser(rig, {}, {}), p = await open(c), n = await p.evaluate(() => window.fmD().list.filter((i) => !i.equip && i.mv && i.mv[0] != null && Math.abs(i.mv[0]) >= 0.2).slice(0, 5).map((i) => i.item)); await c.close(); return n; })();
     if (!all.length) return ok("the pack has items that moved", false, 0); const w = J(Object.fromEntries(all.map((n) => [n, { t: 1 }])));
     const c = await browser(rig, st, { "fm-watch": w, "fm-watch-seen": moves(30000, clock) }), p = await open(c); await wait(1500); const one = JSON.parse((await local(p))["fm-watch-seen"] || "{}"), day = await p.evaluate(() => new Date().toDateString()), got = Object.keys(one).filter((k) => k.includes("|" + day + "|"));
     ok("today's moves are noted", got.length === all.length, [got, all]); await p.reload(); await ready(p); await wait(2000); const two = JSON.parse((await local(p))["fm-watch-seen"]); ok("and are still noted after a reload, so nothing is announced twice", got.every((k) => two[k]), two); await c.close();
