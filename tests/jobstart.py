@@ -41,7 +41,12 @@ real_run = J.subprocess.run
 J.subprocess.run = lambda *a, **k: calls.append(a[0])
 import io, contextlib
 buf = io.StringIO(); sys.argv = ["jobstart.py", "o/r"]
-with contextlib.redirect_stdout(buf): J.main()
+# the same clock as the cases above: with the real one this failed from Dec 30 on, seven days after the made-up miss
+real_time = J.time
+J.time = type("Clock", (), {"time": staticmethod(lambda: NOW), "sleep": staticmethod(lambda s: None)})
+try:
+    with contextlib.redirect_stdout(buf): J.main()
+finally: J.time = real_time
 J.subprocess.run = real_run
 ok("the pump's call starts the fact check again when its wiki part is unchecked", any(c[:3] == ["gh", "workflow", "run"] and "factcheck.yml" in c for c in calls), (calls, buf.getvalue()))
 

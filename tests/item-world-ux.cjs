@@ -46,7 +46,9 @@ const Z = {
 
 // every amount in the parts that are Windia's on the built page
 const strip = (h) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ");
-const money = (t) => t.match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
+// a day is not a price: "December 29, 2026" on both sides read as a Windia number left behind
+const undated = (t) => t.replace(/\b(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]* \d{1,2}\b,?/g, " ");
+const money = (t) => undated(t).match(/\d[\d,]*(?:\.\d+)?[KMB]?/g) || [];
 
 (async () => {
   const b = await pw[which].launch();
