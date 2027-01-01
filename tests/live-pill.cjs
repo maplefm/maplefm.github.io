@@ -53,6 +53,7 @@ async function open(s, o) {
   if (o.newWorld) await c.route(/lifetime-public/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: HDR, body: "{}" }));
   if (o.dead) await c.route(/^https:\/\/(raw\.githubusercontent\.com|api\.maplefm\.gg)\//, (r) => net.dead || !/data\/(sig|live)/.test(r.request().url()) ? r.abort() : r.fallback());
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()); if (/^\/(data|i)\//.test(u.pathname)) return o.dead ? r.abort() : r.fallback(); const f = path.join(R, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: /\.js$/.test(f) ? "text/javascript" : /\.css$/.test(f) ? "text/css" : /\.html$/.test(f) ? "text/html" : "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
+  if (o.empty) await c.route("https://maplefm.gg/robots.txt", (r) => net.stay ? r.abort() : r.fallback());   // front.js loads the page again by itself about 30 seconds in, once this file and the prices' site answer: on a slow machine that's just when the words are read
   const p = await c.newPage(); p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message)); p.net = net;
   // every word the pill ever shows, and whether it was green
   await p.addInitScript((saved) => {
@@ -223,7 +224,7 @@ async function outage(s) {
   // the server is up but can't reach its own store: it answers with an empty list, the same as for a world nobody has scanned.
   // "yet" only for a world the server never had a finished board for (owner, Dec 24 2026). All others: missing right now, with the last update where it is known
   const E = (w) => () => ({ ["data/inbox" + (w === "Zenith" ? "-zenith" : "") + ".json"]: [] }), ago = (h) => (clk) => ({ at: clk() - h * 36e5, ok: true, bytes: 5e6 }), N = " right now. The page tries again every minute.", list = (p) => p.evaluate(() => { const e = document.getElementById("empty"); return e.offsetHeight ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
-  const one = async (w, status, word, box, words, o = {}) => { const p = await open(s, Object.assign({ world: w, empty: true, w: 0, z: 0, raw: E(w), status }, o)); const there = await until(p, word, 60000); if (word === "Loading") await wait(12000); else await wait(1500); const got = [await said(p), await title(p), await list(p)]; 
+  const one = async (w, status, word, box, words, o = {}) => { const p = await open(s, Object.assign({ world: w, empty: true, stay: true, w: 0, z: 0, raw: E(w), status }, o)); const there = await until(p, word, 60000); if (word === "Loading") await wait(12000); else await wait(1500); const got = [await said(p), await title(p), await list(p)]; p.net.stay = false; 
     // the redesigned page has the way to try again beside the words, and says in its own words that nothing loads
     if (await fr(p)) words = (word === "Loading" ? "Prices aren't loading right now Your connection or our price server may be down. This page keeps trying." + words.slice(words.indexOf(" Last ")) : words) + " Try again";
     return [p, there && only(got[0], ["Loading", word]) && got[1] === box && got[2] === words, got]; };

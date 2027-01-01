@@ -94,14 +94,16 @@ def private_names():
 
 
 PIC_VERSION = re.compile(r"\.(?:png|jpe?g|gif|webp|svg)\?v=$")
+PRICE_ATTR = re.compile(r"\sdata-(?:p|v|typ)=\"$")
 
 
 def scan_names(files, names, tags):
     """{file: {name or tag: hits}}: a whole word that is a real name (case-insensitive, 3+ letters) or a real install
-    tag (exact), also as the start of a longer id ('1a2babcd' is install 1a2b). One exception, and only this one: a
+    tag (exact), also as the start of a longer id ('1a2babcd' is install 1a2b). Two exceptions, and only these: a
     picture's version code, exactly 8 lower-case hex characters after ".png?v=" (or .jpg, .jpeg, .gif, .webp, .svg) that
     end at a quote, "&", "#" or the end of the text, is a cache code made from the picture's contents, not an id (Dec 26 2026: one began with a
-    real tag by chance and stopped the item pages). Kept in memory only, never printed."""
+    real tag by chance and stopped the item pages); and a price on a built page: four digits that are the whole value of data-p, data-v or data-typ in an .html file (Jan 1 2027:
+    an item's price was by chance the four digits of a tag and stopped the item pages). Kept in memory only, never printed."""
     low = {n.lower() for n in names if len(n) >= 3 and n.lower() not in ALLOW}
     out = {}
     for f in files:
@@ -116,7 +118,8 @@ def scan_names(files, names, tags):
         for m in re.finditer(r"(?<![0-9A-Za-z])([0-9a-f]{4})(?![0-9])", s):
             w = m.group(1)
             pic_code = PIC_VERSION.search(s[max(0, m.start() - 8):m.start()]) and re.match(r"[0-9a-f]{8}(?=[\"'&#]|$)", s[m.start():])
-            if w in tags and not pic_code:
+            price = f.endswith(".html") and w.isdigit() and s[m.end():m.end() + 1] == '"' and PRICE_ATTR.search(s[max(0, m.start() - 12):m.start()])
+            if w in tags and not pic_code and not price:
                 c["#" + w] = c.get("#" + w, 0) + 1
         if c:
             out[f] = c
@@ -147,6 +150,16 @@ open(os.path.join(d, "x.html"), "w").write('<img src="/i/a.png?v=9c9cabc"><img s
 h = scan([os.path.join(d, x) for x in ("v.html", "w.html", "x.html")], {"Zorblax"}, {"9c9c"})
 ok("only a picture's 8-hex ?v= code is passed: the tag as a bare id, in a link, or in a ?v= of any other shape still counts",
    h == {os.path.join(d, "w.html"): 2, os.path.join(d, "x.html"): 8}, str(sorted(h.values())))
+
+# a price on a built page that is by chance the four digits of a (made-up) tag is not counted; the same digits as a name's
+# tag, an id, in text, in another attribute, as part of a longer value or in code still are
+open(os.path.join(d, "p.html"), "w").write('<li data-n="red potion" data-p="9191" data-v="9191"><tr data-typ="9191">\n')
+open(os.path.join(d, "q.html"), "w").write('<b data-who="9191" data-p="9191abcd" data-v="Zed-9191" data-px="9191" xdata-p="9191">9191</b><a href="?id=9191">x</a>\n')
+open(os.path.join(d, "q.js"), "w").write('el.innerHTML = \'<li data-p="9191">\'; var T = { "9191": 1 };\n')
+h = scan([os.path.join(d, x) for x in ("p.html", "q.html", "q.js")], {"Zorblax"}, {"9191"})
+ok("only a built page's price of four digits is passed: the same digits as an id, in text, in code or in any other attribute still count",
+   h == {os.path.join(d, "q.html"): 7, os.path.join(d, "q.js"): 2}, str(sorted(h.values())))
+
 
 def ratchet(base, new, files, words, tags):
     """[(file, base hits, new hits)] for every file in which any one real name or tag stands more often than on the

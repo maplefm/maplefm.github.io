@@ -155,7 +155,7 @@ body{padding-bottom:70px}
   var WORLDS = ["Windia", "Zenith"];
   function savedWorld() { try { var m = /[?&]w=([a-z]+)/i.exec(location.search), w = m ? m[1] : localStorage.getItem("fm-world"); w = w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : ""; return WORLDS.indexOf(w) >= 0 ? w : ""; } catch (e) { return ""; } }
   var WORLD = savedWorld() || "Windia";
-  function setWorld(w) { if (w === WORLD) return; WORLD = w; try { localStorage.setItem("fm-world", w.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); refresh().then(function () { rowsP.then(route); }); if (window.fmWorldShown) window.fmWorldShown(w); }
+  function setWorld(w) { if (w === WORLD) return; WORLD = w; try { localStorage.setItem("fm-world", w.toLowerCase()); } catch (e) {} ROWS = {}; NAMES = []; rowsP = loadRows(); worldBar(); if (/^#l=/.test(location.hash)) location.hash = ""; refresh().then(function () { rowsP.then(route); }); }   // an open listing belongs to the other world: on to this one's list
   window.fmWorldPick = function (w) { setWorld(w); return true; };   // the header's worlds (assets/head.js)
   function $(id) { return document.getElementById(id); }
   function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) { if (typeof x === "string" && x.indexOf("\uE000") >= 0) rich(e, x); else e.textContent = x; } return e; }
@@ -256,7 +256,7 @@ body{padding-bottom:70px}
   function msg(box, text, ok) { var m = box.querySelector(".msg"); if (!m) { m = el("p"); box.appendChild(m); } m.className = "msg " + (ok ? "ok" : "err"); m.setAttribute("role", ok ? "status" : "alert"); rich(m, text || ""); m.hidden = !text; if (text === "Sign in with Discord first.") { m.appendChild(el("br")); m.appendChild(signIn()); } if (text && !ok) m.scrollIntoView({ block: "nearest" }); }   // never under the bar along the bottom of a phone
 
   // ---- loading
-  function loadAll() { return api("/market?world=" + WORLD + "&t=" + Date.now()).then(function (j) { DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
+  function loadAll() { var w = WORLD; return api("/market?world=" + w + "&t=" + Date.now()).then(function (j) { if (w !== WORLD) return; /* too late: the world was changed meanwhile, and its own answer is on the way */ DOWN = !j.listings; L = (j.listings || []).filter(function (l) { return (l.world || "Windia") === WORLD; }); }); }
   var DOWN = false;   // the list did not load: never say that nobody is selling
   function loadMine() { return api("/market?mine=1").then(function (j) {
     MINE = j.signedIn ? j : null; ME = j.signedIn ? j.me : null;
@@ -269,6 +269,8 @@ body{padding-bottom:70px}
     var b = $("worldbar"); if (!b) return; b.textContent = "";
     var canSwitch = !ME || !MYW || MYW.length !== 1 || savedWorld();
     b.appendChild(el("span", "wl", WORLD + " market"));   // the worlds themselves are in the header
+    // the header says the same world, also when a link to a listing or the member's Discord role picked it. Before head.js has run, its buttons are set here and it starts from them
+    if (window.fmWorldShown) window.fmWorldShown(WORLD); else [].forEach.call(document.querySelectorAll(".sitenav [data-hw]"), function (x) { x.setAttribute("aria-pressed", x.dataset.hw === WORLD); });
     var s = el("a", "btn sell", "+ Sell an Item"); s.id = "sell"; s.href = "#new"; s.hidden = !SELL; b.appendChild(s);
   }
   var SELL = false;   // the Sell button is there with the list, not on a listing or the form
@@ -661,7 +663,7 @@ body{padding-bottom:70px}
     // the listing as it is now, before each of the two taps counts: a price the seller changed in between is never bought by surprise
     function check(then) {
       api("/market/" + l.id).then(function (n) {
-        if (n._s === 200 && n.status === "active" && n.price === l.price && n.qty === l.qty && n.item === l.item && n.stats === l.stats) return then();
+        if (n._s === 200 && n.status === "active" && n.price === l.price && n.qty === l.qty && n.item === l.item && n.stats === l.stats && n.world === l.world) return then();
         if (!buy.isConnected) return;
         if (n._s === 200) return detail(l.id, "", n.status === "active" ? "The seller just changed this listing. Check it again before you buy." : "This listing just changed. Nothing was bought.");
         if (n._s === 404) return detail(l.id);
@@ -681,7 +683,7 @@ body{padding-bottom:70px}
         return;
       }
       clearTimeout(buy.t); hold(true);
-      check(function () { send("/market/" + l.id + "/buy", { ign: ig.value.trim(), saw: { price: l.price, qty: l.qty, item: l.item, stats: l.stats } }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.iAmBuyer === undefined ? null : z.iAmBuyer; }, taken).then(function (j) {
+      check(function () { send("/market/" + l.id + "/buy", { ign: ig.value.trim(), saw: { price: l.price, qty: l.qty, item: l.item, stats: l.stats, world: l.world } }, "/market/" + l.id, function (z) { return z._s === 404 ? false : z.iAmBuyer === undefined ? null : z.iAmBuyer; }, taken).then(function (j) {
         if (j.found) { draft(dk, null); return refresh().then(function () { detail(l.id); }); }
         if (j.gone) { rest(); hold(true); if (j.gone === HELD) buy.textContent = "Someone's buying this"; return msg(p, j.error); }
         if (!j.ok && j._s === 409) return detail(l.id, "", j.error);

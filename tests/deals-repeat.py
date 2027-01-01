@@ -4,6 +4,7 @@
 2. a repriced listing posts again only when the price drops 25% or more (Chimte's fan: 110K then 65K);
 3. no item posts more than ITEM_CAP times a day, except one with ITEM_BEAT times the profit of the item's best post (Dec 25
    2026: the first three of a day aren't its best three).
+4. one seller whose name two scans spelled with look-alike letters is one seller.
 Then it plants faults in a copy. DISCORD_PY=<file> checks another copy of tools/discord.py."""
 import importlib.util, json, os, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
@@ -79,13 +80,24 @@ D.scan_docs = lambda p: iter([(w, {"src": "watcher-shop", "rows": [{"s": "TwiceS
 json.dump({"rows": [{"item": "Made Up Potion", "typ": 1000, "kind": "sale", "n": 50, "salesN": 50, "n7": 50, "basis": "24h", "typWho": ["dopdop", "brann", "third"]}], "who": who}, open(summ, "w")); D.firm = lambda it: bool(it)
 D.job_deals(tmp, summ, state); D.scan_docs = lambda p: iter(())
 fd = [x for x in D.hold.deals(json.load(open(fp))) if x["s"] == "TwiceSeen"]; ok("a small deal two scanners read in one run is listed once", len(fd) == 1 and fd[0]["ping"] is False, len(fd))
+# 7. one seller, read with look-alike letters (l and I, t and f) by two scans: the same shop, so one post (Jan 1 2027)
+def posts(rows): n = len(sent); [run({i: [rd(s, p, t)]}) for i, s, p, t in rows]; return len(sent) - n
+ok("the same listing read with the seller's name spelled another way is posted once", posts([("Bath Robe", "SelIerTwo", 200000, 600000), ("Bath Robe", "SellerTwo", 200000, 600000), ("Bath Robe", "Sellerfwo", 200000, 600000)]) == 1)
+ok("... and is on the list once", len([x for x in D.hold.deals(json.load(open(fp))) if x["item"] == "Bath Robe"]) == 1)
+ok("... a small price cut under the other spelling doesn't post either", posts([("Bath Robe", "SellerTwo", 190000, 600000)]) == 0)
+ok("... a 25%+ cut does, once", posts([("Bath Robe", "SellerTwo", 120000, 600000), ("Bath Robe", "SelIerTwo", 118000, 600000)]) == 1)
+ok("another seller's is still posted", posts([("Bath Robe", "Somebody", 200000, 600000)]) == 1)
+ok("what was written down stays as it was read", {k for k in json.load(open(state))["deals_last"] if k.endswith("|bath robe")} == {"sellertwo|bath robe", "somebody|bath robe"}, [k for k in json.load(open(state))["deals_last"] if "robe" in k])
+good, D.post = D.post, lambda *a, **k: D.LAST.update(unsent=True) or False
+run({"Bath Towel": [rd("SelIerTry", 200000)]}); D.post = good; n = len(sent); run({"Bath Towel": [rd("SellerTry", 200000)]})
+fd = [x for x in D.hold.deals(json.load(open(fp))) if x["item"] == "Bath Towel"]; ok("a post that failed is tried again under the other spelling, and is one entry", len(sent) == n + 1 and len(fd) == 1 and bool(fd[0].get("sent")), (len(sent) - n, fd))
 st = json.load(open(state))
 ok("state keeps the repeat memory", "deals_last" in st and "deals_item" in st, sorted(st))
 if not fails and not os.environ.get("DISCORD_PY"):
     src = open(SRC, encoding="utf-8").read(); d = os.path.dirname(os.path.abspath(SRC))
     for name, a, b, want in (("the limit is gone", ">= ITEM_CAP and not", ">= 99 and not", "no item posts more than"), ("any better one goes out", "flip >= ITEM_BEAT *", "flip >=", "a little better isn't enough"),
                              ("nothing gets past the limit", "flip >= ITEM_BEAT *", "flip >= 99 *", "twice the best profit"), ("the best isn't kept up", "max(int(flip), topped.get(ik, 0))", "topped.get(ik) or int(flip)", "has to be twice that one"),
-                             ("the extra posts aren't written down", "extra.append(", "list().append(", "on record with its profit")):
+                             ("the seller's letters count again", 'return "|".join([who_is(s)] + rest)', "return str(k)", "spelled another way is posted once"), ("the extra posts aren't written down", "extra.append(", "list().append(", "on record with its profit")):
         f = os.path.join(d, "planted-%d.py" % os.getpid()); open(f, "w", encoding="utf-8").write(src.replace(a, b))
         try: o = subprocess.run([sys.executable, os.path.abspath(__file__)], env=dict(os.environ, DISCORD_PY=f), capture_output=True, text=True)
         finally: os.remove(f)

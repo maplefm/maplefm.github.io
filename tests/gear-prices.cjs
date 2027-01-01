@@ -3,7 +3,7 @@
 // leave out; everything else keeps its price. On the player market gear gets no "Seen in game", which goes by the name alone.
 // Best deals, on its own page and on the front page, lists no gear either, and no gear is called "under" in the price list.
 // "Sell my items" is in tests/sell-suggest.cjs, the built item pages in tests/static-price.py.
-// Run: NODE_PATH=$(npm root -g) node tests/gear-prices.cjs [phone|desktop|market]
+// Run: NODE_PATH=$(npm root -g) node tests/gear-prices.cjs [phone|desktop|market|cases]
 "use strict";
 const S = require("./qa/site.cjs"), J = JSON.stringify;
 let fails = 0; const ok = (n, c, x) => { console.log((c ? "ok   " : "FAIL ") + n + (c ? "" : " | " + String(J(x)).slice(0, 500))); if (!c) fails++; };
@@ -50,6 +50,31 @@ const SAY = "Price depends on its stats", AMOUNT = /\d[\d.,]*[KMB]\b|\d{1,3}(,\d
     for (const n of U) { await p.evaluate((n) => { const q = document.querySelector("#q"); q.value = n; q.dispatchEvent(new Event("input", { bubbles: true })); }, n); await p.waitForTimeout(700); und.push(await p.evaluate((n) => { const e = [...document.querySelectorAll("tr[data-item]")].find((e) => e.dataset.item === n && e.offsetHeight); return e ? /% under/.test(e.textContent) : "no row"; }, n)); }
     say("no gear in the price list is called under its price (" + U.length + ")", und.every((x) => x === false), [U, und]);
     say("no sideways scrolling", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 0);
+    say("no page error", !errs.length, errs); await c.close();
+  }
+  // the same for every kind of gear a scan can leave behind, each on its own: read, not read, read in part, one sale,
+  // none, only old shops, and a piece the other world sells and this one doesn't. And where the name leads: the item's own
+  // card in the same world, where every price is one a shop asks or a sale was made at, never one worked out for the name
+  if (want("cases")) for (const world of ["Windia", "Zenith"]) {
+    const say = (n, c, x) => ok(world + ": " + n, c, x), c = await site.context("phone"), p = await c.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.setDefaultTimeout(40000);
+    const go = async (w, h) => { await p.goto("about:blank"); await p.goto("https://maplefm.gg/?w=" + w.toLowerCase() + h); await p.waitForFunction((w) => window.fmD && fmD() && !fmD().preview && fmD().list.length > 100 && document.querySelector('#worldsw [aria-pressed="true"]').dataset.world === w, w); await p.waitForTimeout(600); };
+    const all = () => p.evaluate(() => fmD().list.filter((i) => i.equip).map((i) => i.item)); await go(world === "Windia" ? "Zenith" : "Windia", "#positions"); const there = await all(); await go(world, "#positions"); const here = await all();
+    const GL = JSON.parse(require("fs").readFileSync(require("path").join(S.R, "data/equip-rolls.public.json"))).items.filter((i) => i.category === "Glove").map((i) => i.name);
+    const K = await p.evaluate((GL) => {
+      const L = fmD().list.filter((i) => i.equip && !/\u2026/.test(i.item)), A = (i) => fmD().byName[i.item].buy || [], R = (l) => l.x && Object.keys(l.x).some((k) => /^[A-Z]+$/.test(k) && !/^(SLOTS|UP|REQLV)$/.test(k)), f = (t) => (L.filter((i) => t(i, A(i)))[0] || {}).item;
+      return { "every copy read": f((i, a) => a.length > 3 && a.every(R) && i.salesN > 3), "no copy read": f((i, a) => a.length && !a.some(R)), "some copies not read": f((i, a) => a.length > 5 && a.some(R) && a.some((l) => !R(l))), "gloves sold once": f((i) => i.salesN === 1 && GL.includes(i.item)), "never sold": f((i, a) => !i.salesN && a.length > 1), "only old shops": f((i, a) => a.length && a.every((l) => l.st !== "up") && i.salesN > 2), "sold, none listed": f((i, a) => !a.length && i.salesN > 1) }; }, GL);
+    K["only in the other world"] = there.filter((n) => !here.includes(n))[0];
+    const had = Object.entries(K).filter(([, n]) => n); say("the recorded market holds these kinds of gear (" + had.length + ")", had.length >= (world === "Windia" ? 8 : 7), K);
+    await p.evaluate(([L, w]) => { localStorage.setItem("fm-trades", JSON.stringify(L.map((i, k) => ({ id: "t" + k, i, side: "buy", q: 2, p: 12345, t: Date.now() - 1e6, w })))); localStorage.setItem("fm-watch", JSON.stringify(Object.fromEntries(L.map((i) => [i, { t: 1 }])))); localStorage.setItem("fm-sell", JSON.stringify(L.map((i, k) => ({ i, q: 3, t: k + 1 })))); }, [had.map((x) => x[1]), world]); await go(world, "#positions");
+    const cells = (b, n) => p.evaluate(([b, n]) => { const r = [...document.querySelectorAll(b + " tr")].find((e) => e.dataset.item === n); return r ? [...r.children].map((e) => e.innerText.replace(/\s+/g, " ").trim()) : null; }, [b, n]);
+    for (const [k, n] of had) { const a = await cells("#pos-rows", n), b = await cells("#watch-rows", n); say(k + " (" + n + "): held and watched, it names no price of its own", a && (a[3] === SAY || k === "only in the other world" && a[3] === "no price yet") && !a[4] && !a[5] && b && (b[1] === SAY || k === "only in the other world" && /^(n\/a)?$/.test(b[1])) && !b.slice(1, 6).some((t) => AMOUNT.test(t) || /%/.test(t)), [a, b]); }
+    await p.evaluate(() => document.getElementById("tab-sell").click()); await p.waitForTimeout(700);
+    for (const [k, n] of had) { const a = await cells("#sell-rows", n); say(k + ": in the sell list there is no price and no advice", a && !a.slice(1).some((t) => AMOUNT.test(t.replace(/An NPC pays [\d.,]+[KMB]?\.?$/, "")) || /list (it )?(at|for)|under/i.test(t)), a); }
+    for (const [k, n] of had) {
+      await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, n); const on = await p.waitForFunction((n) => window.FMEQB && FMEQB.current() && FMEQB.current().name === n && document.querySelector("#ip .b2"), n, { timeout: 15000 }).then(() => true, () => false); await p.waitForTimeout(250);
+      const r = await p.evaluate((n) => { const q = document.querySelector("#ip"), t = q ? q.innerText.replace(/\s+/g, " ") : "", i = fmD().byName[n] || {}, short = (e) => e.textContent.replace(/\s|mesos?/gi, ""); return { t: t.slice(0, 260), typ: /typical|worth|fair price/i.test(t), w: document.querySelector('#worldsw [aria-pressed="true"]').dataset.world, real: (i.buy || []).concat(i.sales || []).map((l) => FMEQB.fmt(l.u).replace(/<[^>]*>|\s/g, "")), cells: [...document.querySelectorAll("#ip .b2-pr .mz, #ip .b2-ask .mz, #ip .b2-sold .mz")].map(short) }; }, n);
+      say(k + ": its name opens its own card, in this world", (on || k === "only in the other world") && r.w === world && r.t.includes(n), r.t); say(k + ": that card names no price for the name (" + r.cells.length + " prices, each asked or paid)", !r.typ && r.cells.every((x) => r.real.includes(x)), [r.typ, r.cells.filter((x) => !r.real.includes(x)), r.real.slice(0, 5)]);
+    }
     say("no page error", !errs.length, errs); await c.close();
   }
   if (want("market")) {

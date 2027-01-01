@@ -172,6 +172,11 @@ jobs:
       # Dec 25 2026: one potion listed for 1 meso made a touch cost "about 0 mesos" on seven training pages
       - name: What a touch costs comes from a price that can be trusted
         run: python3 tests/touch-cost.py /tmp/world.json /tmp/itemguide.json /tmp/summary-public.json /tmp/summary-zenith-public.json
+      # Dec 22 2026: when the Earn status can't load, the Earn page says so with Try again, never the signed-out page
+      - name: "Earn page says when it can't load your status"
+        run: node tests/earn-load-error.cjs
+      - name: Build guides state Rage as the game data gives it, with no unconfirmed percentage
+        run: python3 tests/guide-rage-claims.py && python3 tests/guide-rage-claims.py faults
       # Dec 1 2026: static item pages headline the live card's price, never a scrolled grade's
       - name: Static item pages show the live card's price
         run: python3 tests/static-price.py /tmp/summary-public.json /tmp/ip
@@ -187,6 +192,8 @@ jobs:
       # that does the same things on the same map, so the ticks players made still show. Uses /tmp/*.json from above.
       - name: Quest route builds the same twice and keeps ticked steps
         run: python3 tests/questroute-stable.py && python3 tests/questroute-stable.py faults
+      - name: Quest dates follow today's date
+        run: python3 tests/quest-dates.py
       # two route steps that shared a tick key (a pick-up and its hand-in on one map) are ticked apart; old ticks and
       # an older copy of the page in another tab keep working. Chromium, made-up route plus the real one's keys
       - name: Quest route never ticks a hand-in with its pick-up
@@ -274,8 +281,15 @@ jobs:
       - name: An item an NPC buys for as much is never told to be listed
         run: python3 tests/npc-advice.py
       - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
-        run: python3 tests/biggest-sale.py
+        run: python3 tests/biggest-sale.py && python3 tests/world-movers.py
+      - name: The share pictures are drawn from today's page builder, and the daily page build doesn't stop on them
+        run: python3 tests/ogimages-draw.py && python3 tests/ogimages-draw.py faults
       # after the steps above install Pillow and numpy, which the watcher imports
+      - name: A feed that sends no counts never overrules a count a player read
+        run: python3 tests/stack-count.py
+      - name: An ask of a billion mesos or more never prices an item
+        run: python3 tests/not-for-sale.py
+      # after the step above installs Pillow and numpy, which the watcher imports
       - name: Zenith scans stay out of Windia
         run: python3 tests/worlds.py
       - name: The scanner's first minute (world read off the game, the hold, hovers still wanted, the scan page's ticks)
@@ -298,7 +312,7 @@ jobs:
       - name: A sold slot resent on a later day is one sale
         run: python3 tests/resent-sold.py
       - name: Big sales that arrive late or past the per-run cap still post once
-        run: python3 tests/bigsales.py && python3 tests/wrap.py && python3 tests/unread-copy-kind.py
+        run: python3 tests/bigsales.py && python3 tests/wrap.py && python3 tests/members-recap.py && python3 tests/unread-copy-kind.py
       - name: The partner's reads count as several viewers (big sales and Mega Deals)
         run: python3 tests/partner-deals.py && python3 tests/deal-hold.py
       - name: Mega Deals post as forum threads (pump and Worker), and still post to a text channel
@@ -590,6 +604,10 @@ jobs:
         env:
           FIXTURE: market-a
         run: python3 tests/together.py -j 2 "node tests/search-box.cjs phone" "node tests/search-box.cjs desk"
+      - name: On tablets held upright nothing of an item is cut at the price list's edge
+        env:
+          FIXTURE: market-a
+        run: node tests/price-row-fit.cjs
       - name: The tabs on a phone page don't push the cards down when they arrive
         run: |
           node tests/phone-tabs-still.cjs
@@ -672,11 +690,13 @@ jobs:
           FIXTURE: market-a
         run: python3 tests/together.py -j 2 "node tests/sell-suggest.cjs windia-phone" "node tests/sell-suggest.cjs windia-desktop" "node tests/sell-suggest.cjs zenith-phone" "node tests/sell-suggest.cjs zenith-desktop"
       - name: Gear has no price by its name alone (My Items, the sell form, Best deals)
-        run: python3 tests/together.py -j 3 "node tests/gear-prices.cjs phone" "node tests/gear-prices.cjs desktop" "node tests/gear-prices.cjs market"
+        run: python3 tests/together.py -j 3 "node tests/gear-prices.cjs phone" "node tests/gear-prices.cjs desktop" "node tests/gear-prices.cjs market" "node tests/gear-prices.cjs cases"
+      - name: A listing on a gear page opens the item as the game shows it, only when asked and only with stats read in full
+        run: python3 tests/together.py -j 2 "node tests/gear-game-view.cjs phone" "node tests/gear-game-view.cjs desktop"
       - name: Live, Delayed and Loading follow the newest shop scan of the world on screen (cold, saved page, world switch, left open, no answer)
         env:
           FIXTURE: market-a
-        run: node tests/live-pill.cjs desk,phone
+        run: node tests/live-sign-seen.cjs && node tests/live-pill.cjs desk,phone
       - name: A typed price means the same in every box and on the server ("1.5mil", "150k"; unclear ones are asked about)
         env:
           FIXTURE: market-a

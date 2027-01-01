@@ -82,8 +82,6 @@ def item_card(name, r, ic):
     if r.get("hi", 0) > r.get("lo", 0) and itempages.meso(r["lo"]) != itempages.meso(r["hi"]):
         more.append(f"most {itempages.meso(r['lo'])} to {itempages.meso(r['hi'])}" if more else f"Most sales between {itempages.meso(r['lo'])} and {itempages.meso(r['hi'])}")
     if more: d.text((380, y + 214), " · ".join(more), font=F("s", 32), fill=(205, 190, 245))
-    r1 = r.get("r1")
-    if r1 and y + 266 < 520: d.text((380, y + 262), f"{itempages.roll_words(r1)} sold around {itempages.meso(r1[1])}", font=F("b", 32), fill=(255, 211, 77))
     footer(im, d)
     return im
 
@@ -194,7 +192,7 @@ def main():
     for r in summ.get("rows") or []:
         if not isinstance(r, dict) or r.get("item") not in ids or (r.get("n") or 0) < 5 or not r.get("typ"): continue
         s = itempages.slug(r["item"]); mv = (r.get("mv") or [None])[0]
-        key = f"Windia|{itempages.full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}"
+        key = f"Windia|{itempages.full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}" + ("|g" if r.get("r1") else "")   # Jan 1 2027: gear was drawn again without a price by one stat
         if state.get(s) == key and os.path.exists(os.path.join(out, s + ".png")): continue
         save(item_card(r["item"], r, icon(ids[r["item"]], cache)), os.path.join(out, s + ".png")); state[s] = key; n += 1
     if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):

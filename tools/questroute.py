@@ -2,11 +2,13 @@
 """Quest route (maplefm.gg/quests/route/, owner approved Dec 4 2026). Builds one shared route through every quest from the guide and the
 world map graph, and compares it with doing the quests one at a time in plain level order.
 usage: questroute.py itemguide.json world.json out.json"""
-import json, sys, collections, heapq
+import json, sys, collections, datetime, heapq, os
 
 G = json.load(open(sys.argv[1], encoding="utf-8")); W = json.load(open(sys.argv[2], encoding="utf-8"))
 JOB = int(sys.argv[4]) if len(sys.argv) > 4 else None
 RANK = json.load(open(sys.argv[5])) ["builds"] if len(sys.argv) > 5 else {}
+# a quest can carry the moment it opens and the moment it ends (UTC). QUEST_NOW is for tests only
+NOW = os.environ.get("QUEST_NOW") or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M")
 MAPS = W["maps"]; ITEMS = G.get("items") or {}
 BANDS = [(1, 10), (10, 15), (15, 21), (21, 30), (30, 40), (40, 50), (50, 60), (60, 200)]
 
@@ -74,8 +76,8 @@ START = "Mushroom Town (Roger)"
 ON, OFF = [], []
 for q in G["quests"]:
     why = None
-    if q.get("ended"): why = "event has ended"
-    elif q.get("from"): why = "not released yet (opens " + str(q["from"])[:10] + ")"
+    if q.get("ended") or (q.get("to") and str(q["to"]) < NOW): why = "event has ended"
+    elif q.get("from") and str(q["from"]) > NOW: why = "not released yet (opens " + str(q["from"])[:10] + ")"
     elif q.get("a") == "Event": why = "event quest"
     elif q.get("a") == "Crafting": why = "crafting job quest, listed under Crafting"
     elif q.get("rep"): why = "repeatable, listed apart"
