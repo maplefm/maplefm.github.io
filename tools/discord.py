@@ -1331,6 +1331,21 @@ def who_is(s):
     return s.replace("l", "i").replace("|", "i").replace("t", "f").replace("v", "w")
 
 
+class BySeller(dict):
+    """A record whose keys begin with the seller ("seller|item" and so on), found again however a scan read the seller's letters:
+    the same listing read as SelIer once and Seller the next time is not posted twice. n: the parts after the seller.
+    A key stays as it was read, the newest spelling only, so what else reads the file (tools/dealcheck.py) sees no change."""
+    def __init__(self, d, n): self.n, self.at = n, {}; super().__init__(); [self.__setitem__(k, v) for k, v in d.items()]
+    def fold(self, k): s, *rest = str(k).rsplit("|", self.n); return "|".join([who_is(s)] + rest)
+    def __setitem__(self, k, v):
+        f = self.fold(k); self.pop(self.at.get(f), None); self.at[f] = k; super().__setitem__(k, v)
+    def __contains__(self, k): return self.fold(k) in self.at
+    def get(self, k, d=None): k = self.at.get(self.fold(k)); return d if k is None else super().get(k, d)
+    def setdefault(self, k, d=None):
+        if k not in self: self[k] = d
+        return self.get(k)
+
+
 class Others:
     """The shop rows of the last day, item by item, for resale(). Only from scanners who may call a deal: what can't make one
     can't take one away either."""
@@ -1412,7 +1427,7 @@ def job_deals(data_dir, summary_path, state_path):
     box_path = os.environ.get("DISCORD_OUTBOX") if WORLD else None
     if hold.journal(feed_path, [state_path, box_path], back=True): print("deals: the record was taken from the journal")
     st = load(state_path, {})
-    seen = st.get("deals_seen") or {}
+    seen = BySeller(st.get("deals_seen") or {}, 2)
     now = int(time.time())
     summ = load(summary_path, {})
     rows = {r["item"]: r for r in (summ.get("rows") or []) if isinstance(r, dict) and r.get("item")}
@@ -1526,7 +1541,7 @@ def job_deals(data_dir, summary_path, state_path):
     # Repeats: the fast lane runs this every 15 seconds, so "one per item per run" let one seller's three copies of an
     # item post in 18 seconds and a repriced listing post again. Now one post per seller and item a day, again only
     # when the price drops another 25% or more, and at most ITEM_CAP posts per item a day across all sellers.
-    last = st.get("deals_last") or {}
+    last = BySeller(st.get("deals_last") or {}, 1)
     per_item = st.get("deals_item") or {}
     # why a deal found was not posted, kept a day so the counts add up (tools/dealcheck.py): repeat (this seller's item was
     # posted today), cap (the item's posts for the day), late (its 12 minutes were over)
@@ -1588,7 +1603,7 @@ def job_deals(data_dir, summary_path, state_path):
         done = post("mega_deals", embeds=[emb], thread=deal_title(shown(r.get("i")), int(r["p"]), q, flip), once=True, until=when["start"] + DEAL_WIN)
         how = "failed" if LAST.get("unsent") else LAST.get("status") or ("delivered" if done else "failed")
         # the public deal feed: the Worker reads it to DM Mega Deals holders watching the item
-        e = next((x for x in feed if isinstance(x, dict) and x.get("key") == key and x.get("tries")), None)
+        e = next((x for x in feed if isinstance(x, dict) and x.get("tries") and seen.fold(x.get("key")) == seen.fold(key)), None)
         if e is None:
             e = {"t": now, "key": key, "item": r.get("i"), "s": r.get("s"), "p": int(r["p"]), "q": q, "where": where.strip(), "flip": int(flip), "off": round(off, 3), "typ": int(it["typ"]), "roll": r.get("roll") or "", "by": who}
             feed.append(e)
