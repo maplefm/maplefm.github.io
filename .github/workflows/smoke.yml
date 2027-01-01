@@ -403,6 +403,10 @@ jobs:
         run: python3 tests/pricev2log.py
       - name: Quest and training tiles keep their styles (item/world.css comes from tools/worldpages.py)
         run: python3 tests/world-css.py
+      - name: letters on the dark theme's lavender can be read
+        run: python3 tests/dark-letters.py
+      - name: The keyboard ring is whole and can be seen, also in rows that scroll sideways
+        run: node tests/ring-in-rows.cjs "" chromium /tmp/world.json
       - name: Each Mega Deal is posted once (the pump's record of posted deals always reaches the archive)
         run: python3 tests/pump-saves.py
       # Dec 22: a deal waited 6 minutes on average. Equipment is judged on the last board's lines, deals are looked for during
