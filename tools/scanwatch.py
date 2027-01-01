@@ -32,7 +32,7 @@ all is no proof either: that needs an upload that was kept after the last one th
 
 Private: OUT stays in the archive, and nothing public is written. "lines" is what the owner is told, one line per world and
 source; the server reads it and sends the messages (worker/src/scanalert.js). It runs only while tools/scanwatch.on is on
-main (.github/workflows/pump.yml)."""
+main (.github/workflows/pump.yml), and only between the two times in that file (scanstages.running)."""
 import datetime, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scanstages, statefile
@@ -270,5 +270,5 @@ def main(a, now=None):
 
 
 if __name__ == "__main__":
-    try: main(sys.argv[1:])
+    try: main(sys.argv[1:]) if sys.argv[1] == "--off" or scanstages.running(time.time()) else print("scan watch: off")     # over: the last report stays
     except Exception as e: print("scan watch: could not run (%s)" % type(e).__name__)
