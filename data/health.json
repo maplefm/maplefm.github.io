@@ -1,5 +1,5 @@
 {
- "at": 1798785127460,
+ "at": 1798789161159,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 64005,
-   "room24": 64005,
-   "ch24": 64005,
-   "rows7": 151645,
-   "room7": 151645,
+   "rows24": 63004,
+   "room24": 63004,
+   "ch24": 63004,
+   "rows7": 150788,
+   "room7": 150788,
    "late7": 0,
    "chat24": 0,
-   "last": 1798785095,
+   "last": 1798789107,
    "ver": "",
-   "eq24": 24208,
+   "eq24": 23850,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -266,14 +266,14 @@
    "unread_rate24": null
   },
   "physia": {
-   "rows24": 1084,
-   "room24": 236,
-   "ch24": 236,
-   "rows7": 1452,
-   "room7": 604,
+   "rows24": 1095,
+   "room24": 247,
+   "ch24": 247,
+   "rows7": 1463,
+   "room7": 615,
    "late7": 0,
    "chat24": 7,
-   "last": 1798776040,
+   "last": 1798789048,
    "ver": "2026.12.24.5",
    "eq24": 489,
    "equnread24": 383,
@@ -287,9 +287,9 @@
     "Dark Cleave": 7,
     "Sai": 7
    },
-   "equnread_elsewhere24": 182,
+   "equnread_elsewhere24": 66,
    "hover": {
-    "brief": 126,
+    "brief": 131,
     "cut": 19,
     "got": 47,
     "matched": 63,
@@ -304,22 +304,22 @@
     "day": "2026-12-31"
    },
    "lag_median_min": 2.2,
-   "room_rate24": 0.218,
-   "room_rate7": 0.416,
+   "room_rate24": 0.226,
+   "room_rate7": 0.42,
    "late_share7": 0.0,
    "behind": null,
    "unread_rate24": 0.783
   }
  },
  "stream": {
-  "age_h": 0.0,
+  "age_h": 0.1,
   "service": "active",
   "watching": 10,
-  "live_classic": 67,
-  "shops_last_hour": 556
+  "live_classic": 64,
+  "shops_last_hour": 555
  },
  "unread": {
-  "eq24": 24697,
+  "eq24": 24339,
   "equnread24": 383,
   "rate24": 0.016,
   "tools": {
@@ -329,7 +329,7 @@
     "unread_rate24": 0.783
    },
    "partner tool": {
-    "eq24": 24208,
+    "eq24": 23850,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -355,12 +355,12 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 1333
+   "bad row: 7dae (p range)": 1724
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 78% of equipment rows came in with no stats read in the last 24 hours (383 of 489). Most: Dark Shadow 16, Yellow Square 9, Dark Pilfer 9, Blue Sauna Robe 9. Another scanner read 182 of them in full",
-  "physia: 22% of shops placed in a room in the last 24 hours (1084 shop rows)"
+  "physia: 78% of equipment rows came in with no stats read in the last 24 hours (383 of 489). Most: Dark Shadow 16, Yellow Square 9, Dark Pilfer 9, Blue Sauna Robe 9. Another scanner read 66 of them in full",
+  "physia: 23% of shops placed in a room in the last 24 hours (1095 shop rows)"
  ]
 }
