@@ -133,12 +133,19 @@ GEAR = {"Warrior": (3.5, lambda L: 8 + 0.2 * L), "Magician": (1.2, lambda L: 10 
 # (Dec 1 2026, site audit: Turkey and Moon Bunny had no page). Ultra Jr. Necki 1 is in the game files too,
 # but no source shows players meeting it, so it gets no page.
 # the day a page in ONLY_WHERE last changed because of a game update, for its "Updated" line
-WHERE_SINCE = {"Darkwood": "2026-12-09"}
+WHERE_SINCE = {"Darkwood": "2026-12-09", "Turkey": "2026-12-09", "Moon Bunny": "2026-12-10"}
+# Both events' items expire at this moment (Nexon's notes for the November 24 maintenance). The pages are built every day,
+# so the words turn from "expire" to "expired" by themselves at the first build after it.
+FALL_ITEMS_END = datetime.datetime(2027, 1, 6, tzinfo=datetime.timezone.utc)
+def fall_items(now=None):
+    over = (now or datetime.datetime.now(datetime.timezone.utc)) >= FALL_ITEMS_END
+    return "expired on January 6, 2027" if over else "expire on January 6, 2027, at 12:00 AM UTC"
 ONLY_WHERE = {
-    "Turkey": "The Escaped Thanksgiving Turkey event. Since the Nov 24 update Turkeys appear in towns every hour and leave after 3 minutes; "
-              "players level 10 and up can beat them. They drop Pumpkin Pie, Roasted Turkey, Gravy, Turkey Leg and Cranberry Sauce for the "
-              "event's reward exchange, which expire on January 6, 2027. Turkey Eggs no longer drop; eggs you have still work.",
-    "Moon Bunny": "The Moon Bunny's Rice Cake party quest, added in the Nov 18 update. It gives no EXP. The party quest's rice cakes expire on January 6, 2027.",
+    # dates from Nexon's November update notes: to December 8 and December 9, 11:59 PM UTC
+    "Turkey": "The Escaped Thanksgiving Turkey event, which ran from November 18 to December 8, 2026 and is over. Turkeys dropped Pumpkin Pie, "
+              f"Roasted Turkey, Gravy, Turkey Leg and Cranberry Sauce, which {fall_items()}.",
+    "Moon Bunny": "The Moon Bunny's Rice Cake party quest, which ran from November 18 to December 9, 2026 and is over. The Moon Bunny itself gives "
+                  f"no EXP. The party quest's rice cakes {fall_items()}.",
     # Dec 9 2026 update (v3.0.0), Nexon's notes and the client
     "King Clang": "The King's Sandbar at Florina Beach, a map added in the Dec 9 update: go through Hot Sand and Scorching Sand. One King Clang "
                   "spawns there about every hour. It has two forms. The first has 13,410 HP, 100 weapon and magic defense and gives no EXP. The "
