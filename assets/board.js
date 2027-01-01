@@ -3155,11 +3155,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (long) b.appendChild(document.createTextNode(CONFTXT[i.conf][0] + (i.typWho.length ? " · " + i.typWho.length + (i.typWho.length === 1 ? " scanner" : " scanners") : "")));
     b.title = CONFTXT[i.conf][0] + ": " + CONFTXT[i.conf][1]; return b;
   }
-  function nameCell(i, extraTag) {
+  function nameCell(i, extraTag, bare) {
     var td = el("td"), w = el("div", "nm"); w.appendChild(iconBox(i.item, null, true));
     var t = el("div", "t"); var tw = !i.tier && /^(.*Scroll): (Chaos|Superior)$/.exec(i.baseName), b = el("b", null, tw ? tw[1] : i.baseName); b.title = i.item; t.appendChild(b); if (tw) t.appendChild(el("span", "tg tier", tw[2]));
     t.appendChild(el("small", null, CATNAME[i.cat] || i.cat));
     if (i.tier) { var tt = el("span", "tg tier", tierLabel(i.tier)); tt.title = i.tier + (TIERLBL[i.tier] && i.tier !== "Chaos" ? ": " + TIERLBL[i.tier] + " success" : ""); t.appendChild(tt); }
+    if (bare) { w.appendChild(t); td.appendChild(w); return td; }   // the name alone, without what is said about its price
     if (i.n < MIN) t.appendChild(el("span", "tg low", "Low data")); else if (i.kind === "ask") t.appendChild(el("span", "tg ask", "asking price"));
     else if (i.conf === "lead" || i.unreadTyp) { var rg = el("span", "tg ask", "rough price"); rg.title = CONFTXT.lead[1]; t.appendChild(rg); }   // in words: it was a small picture with its meaning on hover only
     var cb0 = i.n >= MIN ? confBadge(i) : null; if (cb0) t.appendChild(cb0);
@@ -3224,7 +3225,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (CL && CB) { var csp = el("span", "srcp"); csp.appendChild(el("span", "mz", short(CB.u))); csp.title = "Cheapest clean copy · " + sname(CB) + (where(CB) ? ", " + where(CB) : "") + ", " + ago(pubT(CB)); bc.appendChild(csp); var ct = el("small", "lgt", "clean"); ct.title = "The cheapest clean copy up now. Scrolled and failed copies are in Where to buy."; bc.insertBefore(ct, csp); }
       else if (CL && i.buy) bc.appendChild(el("span", "srcp none", "None clean"));
       else if (CL && i._cb === undefined && i.bestL) { var psp = el("span", "srcp"); psp.appendChild(el("span", "mz", "…")); bc.appendChild(psp); }
-      else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = sname(i.bestL) + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
+      else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 && !i.equip ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25 && !i.equip) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = sname(i.bestL) + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
       else bc.appendChild(el("span", "srcp none", "None for sale"));
       tr.appendChild(bc);
       var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", askPriced(i) ? "Too few sales" : "Too few days")); tr.appendChild(trc);
@@ -3484,16 +3485,17 @@ function holdNote(seen, post, bits, t, open, rec) {
   function renderPos() {
     fillNames(); posWorld();
     var lg = ledger(), days = +($("pf-period").value || 0), since = days ? (days === 1 ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - days * DAY) : 0;
-    var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0, hold = lg.hold.filter(here), sure = hold.filter(function (h) { return h.w; });
+    var tb = $("pos-rows"); tb.textContent = ""; var unreal = 0, inv = 0, worth = 0, unpriced = 0, hold = lg.hold.filter(here), sure = hold.filter(function (h) { return h.w; });
     hold.sort(function (a, b) { return b.cost - a.cost; }).forEach(function (h) {
       var i = posItem(h.i, true), tr = el("tr"); tr.dataset.item = i ? i.item : h.i;
-      var now = h.w && i && i.typ ? i.typ : 0, pl = now ? (now * (1 - lg.fee) - h.paid) * h.q : 0;
-      if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, h.i));
+      var gear = !!(i && i.equip), now = h.w && i && i.typ && !gear ? i.typ : 0, pl = now ? (now * (1 - lg.fee) - h.paid) * h.q : 0;
+      if (i) tr.appendChild(nameCell(i, null, gear)); else tr.appendChild(el("td", null, h.i));
       tr.appendChild(el("td", null, fmt(h.q)));
       var pc = el("td"); pc.appendChild(money(Math.round(h.paid))); tr.appendChild(pc);
-      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", h.w ? "no price yet" : "World not saved")); tr.appendChild(nc);
-      var mc = el("td"); if (!h.w) mc.textContent = ""; else if (i && i.mv[0] != null) mc.appendChild(moveTag(i.mv[0], "1d")); else if (i && i.mv[1] != null) mc.appendChild(moveTag(i.mv[1], "3d")); tr.appendChild(mc);
+      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", !h.w ? "World not saved" : gear ? GEARSAY : "no price yet")); tr.appendChild(nc);
+      var mc = el("td"); if (!h.w || gear) mc.textContent = ""; else if (i && i.mv[0] != null) mc.appendChild(moveTag(i.mv[0], "1d")); else if (i && i.mv[1] != null) mc.appendChild(moveTag(i.mv[1], "3d")); tr.appendChild(mc);
       var uc = el("td"); if (now) { uc.appendChild(plSpan(pl)); uc.appendChild(el("small", null, " " + (pl >= 0 ? "+" : "") + Math.round(pl / h.cost * 100) + "%")); } tr.appendChild(uc);
+      if (gear && h.w) unpriced++;
       if (now) { unreal += pl; worth += now * h.q; } if (h.w) inv += h.cost;
       if (now && pl < 0) tr.classList.add("under");
       var ac = el("td", "pact"), sb = el("button", "pbtn", "Sell"); sb.type = "button";
@@ -3508,7 +3510,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     inP.forEach(function (t) {
       var tr = el("tr"), c = byTr[t.id];
       tr.appendChild(el("td", "pwhen", new Date(t.t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + new Date(t.t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
-      var i = posItem(t.i, true); if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, t.i));
+      var i = posItem(t.i, true); if (i) tr.appendChild(nameCell(i, null, i.equip)); else tr.appendChild(el("td", null, t.i));
       tr.appendChild(el("td", null, "")).appendChild(el("span", "pside-tag " + t.side, t.side === "buy" ? "Bought" : "Sold"));
       tr.appendChild(el("td", null, fmt(t.q)));
       var pc = el("td"); pc.appendChild(money(t.p)); tr.appendChild(pc);
@@ -3526,18 +3528,18 @@ function holdNote(seen, post, bits, t, open, rec) {
     var pname = { 1: "today", 7: "7 days", 30: "30 days", 0: "all time" }[days];
     card("Profit, " + pname, real, sold.length ? sold.length + (sold.length === 1 ? " sale" : " sales") : open ? "none counted yet" : "no sales yet", real >= 0 ? "up" : "down");
     card("Win rate", sold.length ? Math.round(wins / sold.length * 100) + "%" : "–", sold.length ? wins + " of " + sold.length + " sales made money" : "");
-    card("Holding", M(Math.round(inv)), sure.length ? sure.length + (sure.length === 1 ? " item" : " items") + (worth ? " · worth " + M(Math.round(worth)) : "") : hold.length ? "none counted yet" : "nothing right now");
-    card("If you sold today", unreal, "on what you're holding", unreal >= 0 ? "up" : "down");
+    card("Holding", M(Math.round(inv)), sure.length ? sure.length + (sure.length === 1 ? " item" : " items") + (worth && !unpriced ? " · worth " + M(Math.round(worth)) : "") : hold.length ? "none counted yet" : "nothing right now");
+    card("If you sold today", unpriced === sure.length && unpriced ? "–" : unreal, unpriced ? "gear not counted" : "on what you're holding", unpriced && unpriced === sure.length ? "" : unreal >= 0 ? "up" : "down");
     if (best && best.pl > 0) card("Best flip", best.pl, showName(best.tr.i));
     if (worst && worst.pl < 0) card("Worst", worst.pl, showName(worst.tr.i));
     if (sold.length) { var hh = held / sold.length / 36e5; card("Average hold", hh < 48 ? Math.round(hh) + " hours" : Math.round(hh / 24) + " days", "from buy to sale"); }
     var wb = $("watch-rows"), rows = [];
     watched().forEach(function (name) {
-      var i = D.byName[name], tr = el("tr"); tr.dataset.item = name;
-      if (i) tr.appendChild(nameCell(i)); else tr.appendChild(el("td", null, name));
-      var tc = el("td"); if (i) tc.appendChild(money(i.typ)); tr.appendChild(tc);
-      [0, 1, 2].forEach(function (d) { var td = el("td"); if (i && i.mv[d] != null) td.appendChild(moveTag(i.mv[d])); else td.appendChild(el("span", "tfd", "n/a")); tr.appendChild(td); });
-      var cc = el("td", "clubonly"), wb0 = i ? shownBest(i) : null; if (i && cleanTyp(i)) { if (wb0 && wb0.u) cc.appendChild(money(wb0.u)); } else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
+      var i = D.byName[name], tr = el("tr"), gear = !!(i && i.equip); tr.dataset.item = name;
+      if (i) tr.appendChild(nameCell(i, null, gear)); else tr.appendChild(el("td", null, name));
+      var tc = el("td"); if (gear) tc.appendChild(el("span", "tfd", GEARSAY)); else if (i) tc.appendChild(money(i.typ)); tr.appendChild(tc);
+      [0, 1, 2].forEach(function (d) { var td = el("td"); if (i && !gear && i.mv[d] != null) td.appendChild(moveTag(i.mv[d])); else td.appendChild(el("span", "tfd", "n/a")); tr.appendChild(td); });
+      var cc = el("td", "clubonly"); if (gear) cc.appendChild(el("span", "tfd", "n/a")); else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
       var ac = el("td");
       if (WATCH[name]) {
         var ai = el("input"); ai.type = "text"; ai.inputMode = "text"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
@@ -3616,7 +3618,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     try { checkUnder(); } catch (e) {}
     var th = Math.max(3, +$("watch-th").value || 15) / 100, day = new Date().toDateString();
     var mkey = function (i) { return (ALTW ? WORLD + "|" : "") + i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); };
-    var moved = watched().map(function (n) { return D.byName[n]; }).filter(function (i) { return i && i.mv[0] != null && Math.abs(i.mv[0]) >= th && !WHIDE[mkey(i)]; })
+    var moved = watched().map(function (n) { return D.byName[n]; }).filter(function (i) { return i && !i.equip && i.mv[0] != null && Math.abs(i.mv[0]) >= th && !WHIDE[mkey(i)]; })
       .sort(function (a, b) { return Math.abs(b.mv[0]) - Math.abs(a.mv[0]); });
     $("walert").hidden = !moved.length;
     if (!moved.length) return;
@@ -3652,34 +3654,53 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
 
   // ---------- sell my items
+  // Gear of one name sells for very different amounts by its stats, and My Items keeps names only: it shows no price for gear
+  // and adds none to a total. What an NPC pays is the same for every copy, and what the player typed in is the player's own.
+  var GEARSAY = "Price depends on its stats";
   var SELL = loadLS("fm-sell", []), FASTPCT = loadLS("fm-fast-pct", 5);
   function saveSell() { saveLS("fm-sell", SELL); }
   // a suggested price has the three digits prices are shown with everywhere, rounded to the nearest, and stands just under the round number
   function nice(x) { if (!x || x < 10) return Math.max(1, Math.floor(x || 0)); var step = Math.pow(10, Math.max(0, String(Math.floor(x)).length - 3)); var n = Math.round(x / step) * step; return step >= 10 ? n - 1 : n; }
   // Quick: just under the cheapest listing up now, but never under the low end of real sales.
   // Fair: what it usually sells for. Patient: the top of the normal sale range.
+  // Advice needs three sales that compare with each other. Asking prices, sales whose stats nobody read, and older sales the
+  // market has left behind don't count. Neither does a price the item card calls not sure (firm() is false), so the two always
+  // agree. Such an item gets no Undercut, Fair or patient price, only what was seen, by its own name
+  function threeSales(i) { return i.kind === "sale" && !i.moved && !i.unreadTyp && (i.typN || 0) >= 3; }
+  // What there is to go by without them, said in words, with asking prices under their own name. The player's own Sell fast
+  // starts from the middle of it, which is the price the page has for such an item. That can rest on a price more than the
+  // ones this page still holds, and says so
+  function seenOnly(i) {
+    var set = i.typSet || [], shops = set.filter(function (x) { return !x.so && !x.chat; }), posts = set.filter(function (x) { return !x.so && x.chat; }), n = i.salesN || 0, more = (i.typN || 0) - set.length;
+    var range = function (a, one, many) { var v = a.map(function (x) { return x.u; }), who = {}, lo = M(Math.min.apply(null, v)), hi = M(Math.max.apply(null, v)); a.forEach(function (x) { who[String(x.s).toLowerCase()] = 1; }); return (Object.keys(who).length > 1 ? many : one) + " " + lo + (hi !== lo ? " to " + hi : ""); };
+    var sold = n ? n + (n > 1 ? " sales" : " sale") + " seen" : "no sales seen", near = Math.abs(median(set.map(function (x) { return x.u; })) - i.typ) <= 1;
+    var from = more > 0 && !near ? "the middle of " + (set.length > 1 ? "those" : "that") + " and " + more + (more > 1 ? " other prices" : " other price") : !near ? "the middle of what was seen" : set.length > 1 ? "the middle of those" : "that price";
+    if (i.moved) { var up = i.asks.filter(function (x) { return Date.now() - x.t <= DAY && !x.chat && !x.pricey; }); return { from: "the low end of what shops ask", say: "older sales only" + (up.length ? ", and " + range(up, "one shop now asks", "shops now ask") : "") }; }
+    if (i.kind === "sale" && i.unreadTyp) return { from: "the middle of those", say: n + " sales seen, but not the stats of what was sold" };
+    if (threeSales(i)) return { from: i.capped ? "what shops ask now" : "the middle of those", say: (i.capped ? "it sold for about " + M(i.typSales || i.hi) + ", but " + (i.cappedN || "several") + " shops ask less now" : "it sold for " + (M(i.lo) !== M(i.hi) ? M(i.lo) + " to " : "") + M(i.hi)) + (i.check ? ", and the prices seen don't agree" : ", and too little of that lately to be sure") };
+    if (shops.length) return { from: from, say: sold + ", " + range(shops, "one shop asked", "shops asked") };
+    if (posts.length) return { from: from, say: sold + ", " + range(posts, "one player asked", "players asked") + " in chat" };
+    if (set.length) return { from: from, say: sold + ", " + range(set, set.length < n ? "the last at" : "at", set.length < n ? "the last at" : "at") };
+    return { from: "an earlier price", say: "no sales or shops to go by right now" };
+  }
   function advice(i) {
-    // the same recent sales typical uses, not the whole week, so a fast-moving market does not drag prices down
-    var su = (i.kind === "sale" ? i.typSet : i.sales).map(function (x) { return x.u; });
-    var au = i.asks.filter(function (x) { return Date.now() - x.t <= 3 * DAY; }).map(function (x) { return x.u; });
-    if (!au.length) au = i.asks.map(function (x) { return x.u; });
-    var p25 = su.length >= 3 ? quant(su, .25) : 0, p50 = su.length >= 3 ? quant(su, .5) : 0, p75 = su.length >= 3 ? quant(su, .75) : 0;
-    if (i.moved || i.capped) { p25 = i.lo; p50 = i.typ; p75 = i.hi; }
-    var low = i.bestL ? i.bestL.u : 0, askMed = au.length ? median(au) : 0;
-    var fair = p50 || (askMed ? askMed * 0.95 : low);
-    var floor = p25 || (fair ? fair * 0.8 : 0);
-    var under = low && floor && low < floor;
-    var quick = !low ? (floor || fair * 0.9) : under ? floor : Math.max(floor, low - Math.max(1, low * 0.01));
-    var patient = p75 || askMed || fair * 1.15;
-    if (patient < fair) patient = fair;
-    var why = [];
-    if (low) why.push("Cheapest up now " + M(low) + " from " + swho(i.bestL, "a shop"));
-    if (su.length >= 3) why.push("sales usually " + short(p25) + " to " + M(p75)); else why.push(su.length ? "only " + su.length + " sale seen, priced from asking prices" : "no sales seen yet, priced from asking prices");
-    if (under) why.push("that is below what it normally sells for, so the quick price stays at the low end of sales instead of matching it");
-    var sellers = {}; (i.buy || []).forEach(function (x) { sellers[x.s] = 1; });
-    var bids = i.bids.map(function (x) { return x.u; }).filter(function (v) { return !fair || v <= fair * 2.5; });
-    // no sale, listing or asking price to go by: nothing is suggested. It used to say 1 meso
-    return { quick: !fair ? 0 : low && !under ? Math.min(nice(quick), low) : nice(quick) /* rounding must not lift it over the cheapest */, fair: fair ? nice(fair) : 0, patient: fair ? nice(patient) : 0, low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, why: why.join("; ") };
+    var vp = vendor(i.item), low = i.bestL ? i.bestL.u : 0, sellers = {}, mid = i.typ;
+    (i.buy || []).forEach(function (x) { sellers[x.s] = 1; });
+    var bids = i.bids.map(function (x) { return x.u; }).filter(function (v) { return !mid || v <= mid * 2.5; });
+    var a = { quick: 0, fair: 0, patient: 0, base: mid, low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, vp: vp };
+    if (!threeSales(i) || !firm(i)) { var u = seenOnly(i); a.unsure = true; a.from = ", " + u.from; a.say = "No sure price yet: " + u.say; return a; }
+    // Fair is the typical price every other page shows, and the range beside it is the one that belongs to it. Worked out again
+    // here from the sales this page still holds, it stood up to twice as high or low as the typical named in the same row
+    var floor = Math.min(i.lo, mid), top = Math.max(i.hi, mid), under = low && low < floor;
+    var quick = !low || under ? floor : Math.max(floor, low - Math.max(1, low * 0.01));
+    // rounding must not lift Undercut over the cheapest, and nothing is suggested under what an NPC pays
+    quick = low && !under ? Math.min(nice(quick), low) : nice(quick);
+    a.quick = Math.max(quick, vp); a.fair = Math.max(nice(mid), vp); a.patient = Math.max(nice(top), vp); a.npc = vp > Math.min(quick, nice(mid)); a.from = "";
+    // held down by what shops ask today: that range is theirs and isn't called sales
+    a.say = i.capped ? (i.typSales ? "It sold for about " + M(i.typSales) + ", but " : "") + (i.cappedN || "Several") + " shops ask less now, so these prices follow the shops" : "Sales usually " + (M(floor) !== M(top) ? short(floor) + " to " : "") + M(top) + (i.basis === "clean" ? " for a clean copy" : "");
+    if (under) a.opt = i.capped ? "Undercut doesn't follow the cheapest" : "The cheapest is below usual sales, so Undercut stays at their low end";
+    else if (low && !i.capped && a.quick > a.patient) a.opt = "The cheapest asks more than it usually sells for";   // why Undercut stands above the patient price
+    return a;
   }
   // removed game items remember when they were removed; hovering the item in game again brings it back
   var GAME = [], HOVER = false, HIDE = loadLS("fm-sell-hide", {});
@@ -3700,7 +3721,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function renderSell() {
     fillNames();
-    var tb = $("sell-rows"); tb.textContent = ""; var total = 0;
+    var tb = $("sell-rows"); tb.textContent = ""; var total = 0, notSure = 0, notSureSum = 0, noPrice = 0;
     var rows = SELL.map(function (s, k) { return { i: s.i, q: s.q, k: k, at: s.t || 0 }; });
     // hovered items whose name didn't read cleanly (not a real item and never seen in the market) are left out
     var junk = 0;
@@ -3715,39 +3736,39 @@ function holdNote(seen, post, bits, t, open, rec) {
       var i = D.byName[s.i], tr = el("tr"); tr.dataset.item = s.i; if (SELL_NEW && s.i === SELL_NEW && !s.g) tr.className = "justadded";
       var rmc = el("td", "c"), rm = el("button", "rm", "×"); rm.type = "button"; rm.setAttribute("aria-label", "Remove " + s.i); rm.title = "Remove";
       rmc.appendChild(rm); tr.appendChild(rmc);
-      if (!i) { tr.appendChild(el("td", null, s.i)); tr.appendChild(el("td", null, s.q)); var td = el("td", "why", "Not seen in the market yet, so no price to suggest."); td.colSpan = 5; tr.appendChild(td); }
+      if (!i) { noPrice++; tr.appendChild(el("td", null, s.i)); tr.appendChild(el("td", null, s.q)); var td = el("td", "why", "Not seen in the market yet, so no price to suggest."); td.colSpan = 5; tr.appendChild(td); }
       // the saved copy of the board that shows while the prices load has no listings to advise from. It was asked anyway:
       // the script stopped, and whoever came back to this page with items saved never got past the loading screen.
       else if (D.preview) { tr.appendChild(nameCell(i)); tr.appendChild(el("td", null, fmt(s.q))); var lt = el("td", "why", "Loading the latest prices…"); lt.colSpan = 5; tr.appendChild(lt); }
+      else if (i.equip) { noPrice++; var gv = vendor(i.item); tr.appendChild(nameCell(i, null, true)); tr.appendChild(el("td", null, fmt(s.q))); var gd = el("td", "why", GEARSAY + "." + (gv ? " An NPC pays " + M(gv) + "." : "")); gd.colSpan = 5; tr.appendChild(gd); }
       else {
-        var a = advice(i), vp = vendor(i.item), fast = Math.max(nice(i.typ * (1 - FASTPCT / 100)), vp);
+        var a = advice(i), vp = vendor(i.item), fast = Math.max(a.base ? nice(a.base * (1 - FASTPCT / 100)) : 0, vp);
         var nc = nameCell(i);
         if (s.g) { var tag = el("span", "tg ask", "From game " + ago(s.g.t * 1000)); nc.querySelector(".t").appendChild(tag); var ch = statChip(i.item, s.g.x, s.g.xj); if (ch) nc.querySelector("b").appendChild(ch); }
         tr.appendChild(nc);
         tr.appendChild(el("td", null, fmt(s.q)));
-        [[fast, "pick", ""], [a.quick, "", "col-opt"], [a.fair, "", "col-opt"]].forEach(function (v) { var td = el("td", v[2]); if (v[0]) td.appendChild(money(v[0], "rec " + v[1])); else td.textContent = "None"; tr.appendChild(td); });
+        [[fast, a.unsure ? "" : "pick", ""], [a.quick, "", "col-opt"], [a.fair, "", "col-opt"]].forEach(function (v) { var td = el("td", v[2]); if (v[0]) td.appendChild(money(v[0], "rec " + v[1])); else td.textContent = a.unsure ? "Not sure" : "None"; tr.appendChild(td); });
         var up = el("td", "col-opt"); if (a.low) { up.appendChild(money(a.low)); up.appendChild(el("small", null, " " + a.ups + (a.ups === 1 ? " seller" : " sellers"))); } else up.textContent = "None"; tr.appendChild(up);
-        var tot = el("td"); tot.appendChild(money(fast * s.q)); tr.appendChild(tot); total += fast * s.q;
+        var tot = el("td"); if (fast) tot.appendChild(money(fast * s.q)); else tot.textContent = "None"; tr.appendChild(tot); total += fast * s.q; if (a.unsure) { notSure++; notSureSum += fast * s.q; }
       }
       onRemove("sell", rm, function () { if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
       tb.appendChild(tr);
-      if (i && !D.preview) {
-        var ad = advice(i), why = ad.why;
-        why += "; sell fast at " + FASTPCT + "% under typical " + M(i.typ) + (ad.low && ad.low < i.typ * (1 - FASTPCT / 100) ? " (someone is listed cheaper, at " + M(ad.low) + ")" : "");
-        why += (ad.patient ? "; patient price " + M(ad.patient) : "") + (ad.bid ? "; a buyer offered " + M(ad.bid) + " in chat" : "");
-        var vpw = vendor(i.item); if (vpw) why += "; an NPC pays " + M(vpw) + (i.typ * (1 - FASTPCT / 100) < vpw ? ", so sell fast is held at the vendor price" : "");
-        if (s.g && s.g.x) {
-          var ks = keyStat(i.item, s.g.x, s.g.xj), v = s.g.x[ks];
-          if (ks && v != null) {
-            var same = i.all.filter(function (x) { return x.x && x.x[ks] === v && !x.b; }).map(function (x) { return x.u; });
-            why += same.length ? "; this roll (" + ks + " " + v + ") has been seen " + same.length + "x around " + M(median(same)) : "; no other listing with this exact roll seen yet";
-          }
-        }
-        var wr = el("tr", "whyrow"); var wd = el("td", "why", why); wd.colSpan = 8; wr.appendChild(wd); tb.appendChild(wr);
+      if (i && !D.preview && !i.equip) {
+        // one short sentence for each thing: what is known, the player's own sum, then what stands beside it
+        var ad = advice(i), cut = ad.base * (1 - FASTPCT / 100), sum = FASTPCT + "% under " + (ad.unsure ? "" : "typical ") + M(ad.base) + ad.from, why = [ad.say], held = ad.base && ad.vp > cut;
+        if (ad.base && !held) why.push("Your Sell fast is " + sum);
+        if (ad.patient) why.push("Patient price " + M(ad.patient));
+        if (ad.low) why.push("Cheapest now: " + M(ad.low) + ", " + sname(i.bestL) + (ad.low < fast && short(ad.low) !== short(fast) ? ", less than your Sell fast" : ""));
+        if (ad.opt) why.push([ad.opt]);
+        if (ad.bid) why.push("A buyer offered " + M(ad.bid) + " in chat");
+        if (ad.vp) why.push("An NPC pays " + M(ad.vp) + (held ? ", so your Sell fast is " + M(ad.vp) + " instead of " + sum : "") + (ad.npc ? (held ? ", and" : ", so") + " nothing here goes lower" : ""));
+        var wr = el("tr", "whyrow"); var wd = el("td", "why"), wl = el("div", "wl"); wd.colSpan = 8; wd.appendChild(wl);
+        // a part in brackets is about a column phones don't have
+        why.forEach(function (t, k) { wl.appendChild(el("span", Array.isArray(t) ? "col-opt" : null, (k ? " " : "") + (Array.isArray(t) ? t[0] : t) + ".")); }); wr.appendChild(wd); tb.appendChild(wr);
       }
     });
     $("sell-empty").hidden = rows.length > 0;
-    rich($("count"), rows.length && !D.preview ? rows.length + " items, about " + M(total) + " at sell fast prices" : "");
+    rich($("count"), rows.length && !D.preview ? rows.length + (rows.length === 1 ? " item" : " items") + (total ? ", about " + M(total) + " at your Sell fast prices" : "") + (notSure ? ". " + M(notSureSum) + " of it is for " + notSure + (notSure === 1 ? " item" : " items") + " with no sure price yet" : "") + (noPrice ? ". " + noPrice + (noPrice === 1 ? " item has" : " items have") + " no price and " + (noPrice === 1 ? "is" : "are") + " left out" : "") : "");
     $("sell-clear").disabled = !rows.length;
     if (SELL_NEW) { SELL_NEW = null; var ja = tb.querySelector("tr.justadded"); if (ja && ja.getBoundingClientRect().top < 0) ja.scrollIntoView({ block: "center", behavior: "smooth" }); }
     $("sell-help").textContent = noRoom() ? NOROOM_SAY : !HOVER ? "" : "From the game: pick your watcher, then hover each inventory item for a second. They show up within minutes." + (junk ? " " + junk + (junk === 1 ? " hovered item" : " hovered items") + " didn't read cleanly; hover again." : "");
@@ -3841,7 +3862,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "a573cc98", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "51b1e3e0", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -3930,17 +3951,18 @@ function holdNote(seen, post, bits, t, open, rec) {
     var wait = dealsWait(), find = !wait && MEGA && MEGA.length && boardQ().trim(); RSMEMO = null;
     dealsInto($("mega-list"), "mega", function () { return wait ? [] : megaFind(MEGA || []).map(megaRow); }, { look: find ? [lookWord(), lookAll, boardQ().trim()] : null, msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
+  // Gear isn't listed (Jan 1 2027): its usual price rests on a few sales of one exact roll, too few to call a copy a deal.
+  // Mega Deals has its own rule
   function bestRows(basel, all) {
     // a gap of a few mesos (arrows at 0.3 each) isn't a deal anyone would cross the market for
     var out = [], top = all ? null : state.dealTop, row = function (i, l, u, typ, d, pin) { var x = l || {}, ds = !l && d && d.s ? { s: d.s, nu: oddName(i, d.s) } : null; return { id: "b" + i.item + "|" + (x.s ? sid(x) : "") + "|" + u, item: i.item, name: showName(i.item), p: u, typ: typ, q: x.q > 1 ? x.q : 1, t: pubT(x.t ? x : d || x), seen: x.t || (d && d.t) || 0, st: l ? copySt(l) : ageSt(d ? d.t : 0),
       eq: !!i.equip, x: i.equip && x.x ? x.x : null, sure: sure(l), roll: "", k: d && d.g != null ? d.k : "", s: l ? sname(l) : ds ? sname(ds) : "", c: x.c || (d && d.c) || 0, r: x.r || (d && d.r) || "", px: l || Object.assign({ i: i.item, u: u }, d), l: l, pin: !!pin, ask: i.kind === "ask", ev: d && d.n ? fmt(d.n) + " sales of this exact roll in 14 days" : i.kind === "ask" ? "asking prices" : i.salesN ? fmt(i.salesN) + " sales" : "" }; };
     basel.forEach(function (i) {
       if ((!all && !inCat(i)) || i.n < MIN || i.deal < 0.15 || (all && (i.kind === "ask" || /\u2026$|^Scroll: /.test(i.item)))) return;
-      if (i.equip) { if (i.rd && i.rd.length) out.push(row(i, i.rd[0].l, i.rd[0].p, i.rd[0].typ, i.rd[0])); }
-      else if (i.bestL && i.typ - i.best >= 100) out.push(row(i, i.bestL, i.best, i.typ, null));
+      if (!i.equip && i.bestL && i.typ - i.best >= 100) out.push(row(i, i.bestL, i.best, i.typ, null));
     });
     // the deal picked from the alert goes first, even if filters or the deal rules would leave it out
-    if (top && D.byName[top.item]) { var ti = D.byName[top.item]; out = out.filter(function (r) { return r.item !== top.item; }); out.unshift(row(ti, top.l || null, top.u, ti.typ || top.u, top, true)); }
+    if (top && D.byName[top.item] && !D.byName[top.item].equip) { var ti = D.byName[top.item]; out = out.filter(function (r) { return r.item !== top.item; }); out.unshift(row(ti, top.l || null, top.u, ti.typ || top.u, top, true)); }
     return out;
   }
   var DTOOLS = null, NBK = { prices: "prices", deals: "deals", mega: "deals", sell: "items", pos: "items" }, NBAT = {};
@@ -3966,12 +3988,12 @@ function holdNote(seen, post, bits, t, open, rec) {
   function noDeals() { return neverHad() ? ["No " + WORLD + " deals yet", "Deals show here as players scan its Free Market."] : ["Deals aren't loading right now", "This page tries again every minute.", function () { location.reload(); }]; }
   function renderDeals() {
     var basel = visible(); renderChips(basel); $("count").textContent = "";
-    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), look: !wait && boardQ().trim() ? [lookWord(), lookAll, boardQ().trim()] : null, msg: wait ? ["Loading deals\u2026", ""] : !D.list.length ? noDeals() : ["No deals in view", "Nothing for sale under typical in the last day."] });
+    var wait = dealsWait(); RSMEMO = null; dealsInto($("deal-list"), "best", function () { return wait ? [] : bestRows(visible()); }, { tools: dealTools(true), tags: dealTags(), why: !wait && basel.some(inCat) && !basel.some(function (i) { return inCat(i) && !i.equip; }) ? ["Gear isn't listed in Best Deals", GEARSAY + "."] : null, look: !wait && boardQ().trim() ? [lookWord(), lookAll, boardQ().trim()] : null, msg: wait ? ["Loading deals\u2026", ""] : !D.list.length ? noDeals() : ["No deals in view", "Nothing for sale under typical in the last day."] });
     // searching on this tab: say which matching items exist but aren't under typical right now, so none seem missing
     var also = $("deal-also"); also.textContent = ""; also.hidden = true;
     if (boardQ().trim()) {
       var inDeals = {}; bestRows(basel).forEach(function (r) { inDeals[r.item] = 1; });
-      var rest = basel.filter(function (i) { return !inDeals[i.item] && inCat(i); }).slice(0, 6);
+      var rest = basel.filter(function (i) { return !inDeals[i.item] && !i.equip && inCat(i); }).slice(0, 6);
       if (rest.length) {
         also.appendChild(el("span", "dah", "Also matches, not under typical right now:"));
         rest.forEach(function (i) {
@@ -7720,7 +7742,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       li.appendChild(whs);
       ul.appendChild(li);
     });
-    if (hot.length > ALERTN) ul.appendChild(el("span", "alert-row more", "+" + (hot.length - ALERTN) + " more on the Best deals tab"));
+    var more = hot.slice(ALERTN).filter(function (r) { return !D.byName[r.l.i].equip; }).length; if (more) ul.appendChild(el("span", "alert-row more", "+" + more + " more on the Best deals tab"));
     if (fresh.length) ping(fresh.length);
   }
   function ping(n) {
@@ -8254,7 +8276,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
-    if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
+    if (i && i.equip) bits.push(GEARSAY); else if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item && x.w === WORLD; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : noWorldBuy({ i: i.item }) ? "The buy has no world saved, so this sale won't count toward profit yet" : "Not logged as bought in " + WORLD + ", so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));

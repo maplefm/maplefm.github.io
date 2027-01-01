@@ -56,6 +56,8 @@ async function clear(b, s) {
   ok(s, "the browser's own x is left out", await p.evaluate(() => [...document.styleSheets].some((S) => { try { return [...S.cssRules].some((x) => /search-cancel-button/.test(x.selectorText || "") && /^#q/.test(x.selectorText) && x.style.display === "none"); } catch (e) { return false; } })));
   ok(s, "no script errors", !p.errs.length, p.errs); await p.context().close();
 }
+// a shop's price that turns two hours old while a test runs leaves the list by rule: that is all that may be missing from it
+const aged = (p, L) => L.length < 3 && p.evaluate((L) => L.every((n) => { const i = fmD().list.find((i) => i.item === n), h = i && i.bestL ? (Date.now() - i.bestL.t) / 36e5 : 0; return h >= 2 && h < 2.1; }), L);
 async function deals(b, s) {
   const p = await open(b, s);
   for (const [tab, name] of [["mega", "Mega Deals"], ["deals", "Best deals"]]) {
@@ -67,7 +69,7 @@ async function deals(b, s) {
     await p.keyboard.press("Enter"); await p.waitForTimeout(700); r = await Q(p); ok(s, name + ": Enter stays with those deals and opens nothing", r.tab === tab && !r.card && r.rows.length === few.length && r.v === word, r);
     await press(p.locator((tab === "mega" ? "#mega-rows" : "#deal-rows") + " > tr[data-item] td").first(), s); await p.waitForTimeout(900); r = await Q(p); ok(s, name + ": a deal opens its item over them", r.card && r.tab === tab, r);
     await close(p, s); r = await Q(p); ok(s, name + ": closing it is back at the same deals, the word still there", !r.card && r.tab === tab && r.v === word && r.rows.length === few.length, r);
-    await press(p.locator("#qclr"), s); await p.waitForTimeout(600); r = await Q(p); ok(s, name + ": Clear brings the deals back (a long list draws 60 first)", r.tab === tab && r.rows.length >= Math.min(60, all.length) && r.rows.length > few.length && !r.sugg, [all.length, r.rows.length]);
+    await press(p.locator("#qclr"), s); await p.waitForTimeout(600); r = await Q(p); ok(s, name + ": Clear brings the deals back (a long list draws 60 first)", r.tab === tab && (r.rows.length >= Math.min(60, all.length) || await aged(p, all.filter((x) => !r.rows.includes(x)))) && r.rows.length > few.length && !r.sugg, [all.length, r.rows.length]);
     // one or two deals need no sorting: no order named, only plain words over the columns, and both are back with the whole list
     const sorts = () => p.evaluate((t) => { const v = document.querySelector("#" + t + "-view"), on = (e) => e.getClientRects().length > 0, V = FMDEALS._.views[t === "deals" ? "best" : t]; return { n: V.shown.on.length + V.shown.off.length, btn: [...v.querySelectorAll(".dl-ord, .dl-t thead button")].filter(on).length, heads: [...v.querySelectorAll(".dl-hd")].filter(on).length, table: V.lay === "dl-w3", say: v.querySelector('[role="status"].dl-sr').textContent, sorted: v.querySelectorAll("[aria-sort]").length }; }, tab);
     const all3 = await sorts(), lone = await p.evaluate((t) => { const N = FMDEALS._.views[t === "deals" ? "best" : t].rows.map((r) => r.name.toLowerCase()); return N.find((x) => N.filter((y) => y.includes(x)).length === 1); }, tab);
@@ -124,17 +126,19 @@ async function keys(b, s) {
 }
 // a search in Deals changes the words and nothing else: the world and the filters stay as they were
 async function kept(b, s) {
-  const p = await open(b, s), W = () => p.evaluate(() => ({ world: document.querySelector('#worldsw [aria-pressed="true"]').dataset.world, alt: document.body.classList.contains("altworld"), url: location.search, lo: document.querySelector("#lv-min").value, hi: document.querySelector("#lv-max").value, cash: document.querySelector("#f-cash").checked, sort: [...document.querySelectorAll("#deals-view th")].map((e) => e.getAttribute("aria-sort") || "").join() }));
+  const p = await open(b, s), W = () => p.evaluate(() => ({ world: document.querySelector('#worldsw [aria-pressed="true"]').dataset.world, alt: document.body.classList.contains("altworld"), url: location.search, low: document.querySelector("#f-low").checked, cash: document.querySelector("#f-cash").checked, sort: [...document.querySelectorAll("#deals-view th")].map((e) => e.getAttribute("aria-sort") || "").join() }));
   for (const w of ["Windia", "Zenith"]) {
     await p.evaluate((x) => document.querySelector('#worldsw [data-world="' + x + '"]').click(), w);
     await p.waitForFunction((x) => (x === "Zenith") === document.body.classList.contains("altworld") && document.querySelectorAll("#rows tr[data-item]").length > 5, w, { timeout: 60000 }); await p.waitForTimeout(500);
-    await p.evaluate(() => { document.querySelector("#tab-deals").click(); const c = document.querySelector("#f-cash"); if (c.checked) c.click(); const l = document.querySelector("#lv-min"); l.value = "10"; for (const e of ["input", "change"]) l.dispatchEvent(new Event(e, { bubbles: true })); }); await p.waitForTimeout(700);
+    await p.evaluate(() => { document.querySelector("#tab-deals").click(); const c = document.querySelector("#f-cash"); if (c.checked) c.click(); }); await p.waitForTimeout(700);
     const was = await W(), all = (await Q(p)).rows, word = all.length ? all[0].split(" ")[0].toLowerCase() : "a", few = (o) => JSON.stringify(Object.assign({}, o, { sort: 0 })), same = async () => JSON.stringify(await W()) === JSON.stringify(was), kept1 = async () => few(await W()) === few(was);   // one deal shows no sorting, on purpose
-    ok(s, w + ", Deals from level 10, no Cash Shop: there are deals to search", all.length > 1 && was.world === w && was.lo === "10" && !was.cash, [all.length, was]);
+    ok(s, w + ", Deals without the Cash Shop: there are deals to search", all.length > 1 && was.world === w && !was.cash, [all.length, was]);
     await type(p, s, word); await p.keyboard.press("Enter"); await p.waitForTimeout(600); let r = await Q(p);
     ok(s, w + ": Enter stays in Deals, in this world, with these filters", r.tab === "deals" && !r.card && await kept1() && r.rows.length > 0 && r.rows.every((x) => all.includes(x) && x.toLowerCase().includes(word)), [word, was, await W(), r.rows.slice(0, 5)]);
     await press(p.locator("#deal-rows > tr[data-item] td").first(), s); await p.waitForTimeout(900); await close(p, s); r = await Q(p); ok(s, w + ": so does opening a deal and closing it", r.tab === "deals" && r.v === word && await kept1(), [r.tab, r.v, await W()]);
-    await press(p.locator("#qclr"), s); await p.waitForTimeout(600); r = await Q(p); ok(s, w + ": and Clear brings back the same deals", r.tab === "deals" && r.rows.join() === all.join() && await same(), [all.length, r.rows.length, await W()]);
+    await press(p.locator("#qclr"), s); await p.waitForTimeout(600); r = await Q(p);
+    const gone = all.filter((x) => !r.rows.includes(x));
+    ok(s, w + ": and Clear brings back the same deals", r.tab === "deals" && await aged(p, gone) && r.rows.filter((x) => all.includes(x)).join() === all.filter((x) => !gone.includes(x)).join() && r.rows.length <= all.length && await same(), [all.length, r.rows.length, gone, await W()]);
   }
   ok(s, "no script errors with worlds and filters", !p.errs.length, p.errs); await p.context().close();
 }

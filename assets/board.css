@@ -779,7 +779,14 @@ dialog ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
 /* phones: the My Items forms start clear of the tabs above them, and their boxes and buttons are a full finger high */
 @media (max-width: 999px) { #sell-view > .selladd { padding-top: 12px; } .selladd input, .selladd select, .selladd .addbtn, #sell-view .selltools input, #sell-view .selltools .pbtn { min-height: 44px; } }
 #sell-view td.why { max-width: none; }
+/* the line under an item is as wide as the window, not as the table: beside it on a phone or an open Duo its end was cut off */
+#sell-view .tbox { container-type: inline-size; }
+#sell-view td.why .wl { position: sticky; left: 10px; width: fit-content; max-width: calc(100cqw - 20px); }
 @media (max-width: 640px) { #sell-view .col-opt { display: none; } #sell-view td.why { white-space: normal; } }
+/* between a phone and a computer: a long name takes two lines and, where even that isn't enough, the cheapest price stands only
+   in the line below, so Total stays in sight */
+@media (min-width: 641px) and (max-width: 900px) { #sell-view .nm { min-width: 150px; } #sell-view .nm b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
+@media (min-width: 641px) and (max-width: 800px) { #sell-view tr:not(.whyrow) > .col-opt:nth-child(7) { display: none; } }
 .ih p.vend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 600; color: var(--ink); }
 .ih p.vend .tg { margin-left: 4px; }
 #sell-view tbody td:first-child { width: 34px; padding-right: 0; }

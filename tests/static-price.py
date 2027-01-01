@@ -19,5 +19,9 @@ for r in j.get("rows") or []:
     if not t: continue
     n += 1
     if t.group(1).rstrip(",") != meso(r["typ"]): bad += 1; ex.append((r["item"], t.group(1), meso(r["typ"])))
+# one name of gear sells for very different amounts by its stats: its page holds no list of prices by stat (Jan 1 2027)
+by = [x for x in sorted(os.listdir(os.path.join(d, "item"))) if os.path.isfile(os.path.join(d, "item", x, "index.html"))
+      and re.search(r'(?i)prices? by grade|data-tab="Grades"|has sold around|<th>Grade</th>|times clean, from', open(os.path.join(d, "item", x, "index.html"), encoding="utf-8").read())]
+print(len(by), "item pages with prices by stat:", by[:5])
 print(n, "static titles with a price,", bad, "differ from the live typical:", ex[:5])
-sys.exit(1 if bad or n < 300 else 0)
+sys.exit(1 if bad or by or n < 300 else 0)
