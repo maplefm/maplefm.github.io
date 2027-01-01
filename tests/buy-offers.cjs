@@ -52,14 +52,16 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
         await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, N[k].item);
         await p.waitForFunction((n) => { const h = document.querySelector("#ip .ih"); return h && h.innerText.indexOf(n) >= 0; }, N[k].item, { timeout: 15000 });
         await p.evaluate(() => { const f = document.querySelector("#ip .morew .cfb"); if (f && f.getAttribute("aria-expanded") !== "true") f.click(); }); await p.waitForTimeout(250);
-        const t = await p.evaluate(() => { const b = document.querySelector("#ip .bids"); return b ? { t: b.innerText.replace(/\s+/g, " ").trim(), seen: !!b.offsetParent, wide: b.scrollWidth <= b.clientWidth + 1, lines: Math.round((b.clientHeight - 14) / (parseFloat(getComputedStyle(b).fontSize) * 1.5)) } : null; });
+        const t = await p.evaluate(() => { const b = document.querySelector("#ip .bids"); return b ? { t: b.innerText.replace(/\s+/g, " ").trim(), seen: !!b.offsetParent, wide: b.scrollWidth <= b.clientWidth + 1, lines: Math.round((b.clientHeight - 14) / (parseFloat(getComputedStyle(b).fontSize) * 1.5)),
+          // GitHub's machines have none of the site's letters and draw a much wider one: there the line may take a second row
+          row: (() => { const c = document.createElement("canvas").getContext("2d"), s = getComputedStyle(b), w = (f) => { c.font = s.fontWeight + " " + s.fontSize + " " + f; return c.measureText(b.innerText).width; }; return w(s.fontFamily) > 1.08 * w("'Liberation Sans', Arial") ? 2 : 1; })() } : null; });
         await p.evaluate(() => { location.hash = ""; }); await p.waitForTimeout(250); return t;
       };
       const kept = (k) => O[k].filter(([h]) => h < KEEP);
       for (const k of Object.keys(O)) {
         const got = await card(k), w = kept(k).sort((a, b) => b[1] - a[1] || a[0] - b[0]), top = w[0];
         const age = top && (top[0] < 48 ? top[0] + "h ago" : Math.round(top[0] / 24) + "d ago"), head = top && "Buyers in chat: " + (w.length === 1 ? "1 offer, " : w.length + " offers, top "), end = " · " + age;
-        ok(say("offers " + O[k].map((x) => x[0] + "h").join(", ") + " old: " + (top ? "the card says " + head + "…" + end : "the card says nothing")), top ? got && got.t.indexOf(head) === 0 && got.t.endsWith(end) && near(got.t, N[k].typ * top[1]) && got.seen && got.wide && got.lines === 1 : !got, got);
+        ok(say("offers " + O[k].map((x) => x[0] + "h").join(", ") + " old: " + (top ? "the card says " + head + "…" + end : "the card says nothing")), top ? got && got.t.indexOf(head) === 0 && got.t.endsWith(end) && near(got.t, N[k].typ * top[1]) && got.seen && got.wide && got.lines <= got.row : !got, got);
       }
       // the filter shows exactly the items whose card names an offer
       const list = () => p.evaluate(() => { const f = document.getElementById("f-bids"); if (!f.checked) f.click(); f.dispatchEvent(new Event("change", { bubbles: true })); return [...document.querySelectorAll("#rows tr[data-item]")].map((r) => r.dataset.item).sort(); });
