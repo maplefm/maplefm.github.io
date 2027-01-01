@@ -28,7 +28,7 @@
     // a search with nothing in the picked category looks in all of them, so a match elsewhere is never said not to exist
     var in1 = function (c) { return [].some.call(c.querySelectorAll(".it"), function (a) { return match(a.dataset.n, v); }); }, cat = CAT;
     if (v && CAT && !cats.some(function (c) { return c.dataset.c === CAT && in1(c); }) && cats.some(in1)) cat = "";
-    chips.forEach(function (x) { x.classList.toggle("on", x.dataset.c === cat); });
+    chips.forEach(function (x) { x.classList.toggle("on", x.dataset.c === cat); x.setAttribute("aria-pressed", x.dataset.c === cat); });
     cats.forEach(function (c) {
       var box = c.querySelector(".its"), its = [].slice.call(box.children), more = c.querySelector(".more");
       // only what changes is touched: not every item on every key
