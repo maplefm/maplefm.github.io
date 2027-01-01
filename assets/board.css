@@ -2058,6 +2058,8 @@ button#livepill { position: relative; font-family: inherit; cursor: pointer; } #
 .hstat .hnone { font-weight: 900; opacity: 1; }
 
 /* Mega Deals tab (Dec 1 2026) */
+.megashut { margin: 10px 14px; padding: 9px 12px; border-left: 4px solid var(--gold); border-radius: 6px; background: var(--gold-soft); color: var(--ink); font-size: 13px; line-height: 1.45; }
+.alertdlg .megashut { margin: 0; }
 
 /* No plain underlined text links (owner, Dec 3 2026): credits, the stream link and Full price history are small rounded buttons */
 .src a, .icred a, .unk a { text-decoration: none; color: inherit; font-weight: 700; background: var(--panel2); border: 1px solid var(--line2); border-radius: 999px; padding: 0 7px 1px; }

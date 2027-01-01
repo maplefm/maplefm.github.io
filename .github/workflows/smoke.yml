@@ -596,6 +596,7 @@ jobs:
           FIXTURE: market-a
         run: |
           python3 tests/together.py -j 2 "node tests/deals-head-start.cjs phone" "node tests/mega-world.cjs phone"
+          node tests/dm-closed-note.cjs phone,desk
       - name: On a phone a place opens its map where it can be seen, and a number box opens the number keyboard
         env:
           FIXTURE: market-a
