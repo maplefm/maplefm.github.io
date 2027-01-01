@@ -747,6 +747,13 @@ def rose_fell_up(rep):
     return len(rep.get("gainers") or []) >= len(rep.get("losers") or [])
 
 
+def day_words(day):
+    """2026-12-24 as "Thu, Dec 24", never broken over two lines; anything else stays as it is"""
+    try: d = datetime.date.fromisoformat(str(day))
+    except ValueError: return str(day)
+    return f"{d.strftime('%a, %b')} {d.day}".replace(" ", "\u00a0")
+
+
 def job_report(report_path, state_path, pdf_path=""):
     st = load(state_path, {})
     rep = load(report_path, {})
@@ -774,7 +781,8 @@ def job_report(report_path, state_path, pdf_path=""):
     cats = [c for c in (rep.get("categories") or []) if c.get("value")] if idx_on else []
     if cats:
         fields.append({"name": "Categories", "value": " · ".join(f'{c["name"]} {pct(c.get("chg") or 0)}' for c in cats)[:1000], "inline": False})
-    emb = {"title": f"Market close · {day}", "color": GREEN if up else RED, "fields": fields,
+    # the report counts Windia only (tools/report.py leaves every Zenith file out), so the post says so
+    emb = {"title": f"Windia market close · {day_words(day)}", "color": GREEN if up else RED, "fields": fields,
            **({"thumbnail": {"url": big_icon}} if big_icon else {}),
            "url": f"{SITE}/report.html?ref={ref('close')}", "footer": {"text": "Full report at maplefm.gg/report.html"}}
     # the day's report as a PDF (tools/reportpdf.py), attached when it was made and fits; the post goes out either way
@@ -1863,7 +1871,7 @@ def job_potd(summary_path, state_path):
               {"name": "This week", "value": pct(w) if abs(w) >= 0.01 else "steady", "inline": True},
               {"name": "Sales seen", "value": f'{r.get("salesN") or 0:,}', "inline": True}]
     url = f'{SITE}/item/{slug(r["item"])}/?w={wl()}&ref={ref("potd")}'
-    emb = {"title": f"Price of the day · {nm}", "url": url, "color": GOLD, "fields": fields,
+    emb = {"title": f"{WORLD or 'Windia'} price of the day · {nm}", "url": url, "color": GOLD, "fields": fields,
            "description": f"[Price history, live listings and drops]({url})",
            **({"thumbnail": {"url": icon_url(r["item"])}} if icon_url(r["item"]) else {}), "footer": {"text": "From sales players watched happen · maplefm.gg"}}
     if post("market_close", embeds=[emb]):
