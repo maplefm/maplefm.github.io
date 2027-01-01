@@ -25,7 +25,7 @@ Everyone earns rate_per_100 for each 100 verified sales, at most daily_cap a day
 if the week's total would still pass the budget, the rate scales down for that week so the budget
 holds, and the page says so.
 """
-import sys, os, re, json, glob, datetime, collections
+import sys, os, re, json, glob, hashlib, datetime, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import quietlog; quietlog.install()   # public job logs: no exception messages
 from zoneinfo import ZoneInfo
 try:
@@ -168,7 +168,7 @@ SELF_TO_BAR = 0.25         # an unverified sale counts this much toward the unlo
 def observations(data_dir):
     """Every look at a shop listing by a watcher: key -> [(t, scanner, sold, open)]"""
     obs = collections.defaultdict(list); away, home = collections.defaultdict(list), set()
-    TAGS.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear(); HOVER_INFO.clear(); SHOP_ROWS.clear()
+    TAGS.clear(); WHO.clear(); AWAY.clear(); HOVERS.clear(); HOVERS_REAL.clear(); SPOTS.clear(); KEYSPOT.clear(); HOVER_INFO.clear(); SHOP_ROWS.clear()
     hov, real = {}, {}                       # (key, world) -> (t, scanner, spot, stats) of the first such read
     for f in sorted(glob.glob(os.path.join(data_dir, "*.json"))):
         b = os.path.basename(f)
@@ -182,7 +182,7 @@ def observations(data_dir):
             if "chat" in src or (not stream and not src.startswith("watcher")): continue
             who = ("stream:" + str(d.get("by") or "")) if stream else (NAMES.get(b) or str(d.get("who") or d.get("inbox") or "Guest")[:24])
             who = ALIAS.get(who.lower(), who)
-            if not stream and d.get("inbox"): TAGS[who] = str(d["inbox"])[:4]
+            if not stream and d.get("inbox"): TAGS[who] = str(d["inbox"])[:4]; WHO[TAGS[who]] = who
             try: at = int(datetime.datetime.fromisoformat(d["at"]).timestamp())
             except Exception: continue
             look = collections.defaultdict(lambda: [0, 0])
@@ -213,6 +213,7 @@ def observations(data_dir):
     # worlds stay apart: the same listing read in Windia and in another world is two listings, and neither confirms the
     # other. A stream's look has no world, so it still counts for a listing read in one world only
     for (key, w), looks in away.items():
+        if key not in home: AWAY[key] = w.lower()
         obs[(key[0] + "|" + w.lower(),) + key[1:] if key in home else key] += looks
     return obs
 
@@ -258,6 +259,61 @@ def is_cold(key, t, who):
         if t - COLD_GAP <= t2 < t and person(w) != me: return False
     return True
 
+PROOF_FROM = 0              # pay.json proof_from (a date): sales from it on stay proven once they were (0: off, no sale is remembered)
+PROVEN = {}                 # sale_id -> [[t, the other scanners who saw it, first seen first, whose sale, 1 while its room looked cold]]: kept in the private ledger as "proven"
+WHO = {}                    # install tag -> the name it goes by now
+
+AWAY = {}                   # listings read in another world only -> that world: their key names it only while Windia has the same one
+
+def sale_id(key):
+    """one listing in one world, for the ledger (no names in it): the same id whether or not the other world has it too"""
+    if key in AWAY: key = (key[0] + "|" + AWAY[key],) + tuple(key[1:])
+    return hashlib.sha256(json.dumps(list(key)).encode()).hexdigest()[:20]
+
+def mark(who):
+    """a scanner as the ledger remembers it: its install tag, because its name changes when it is linked to an account"""
+    return "#" + TAGS[who] if TAGS.get(who) and not who.startswith("stream:") else who
+
+def unmark(m):
+    """the name a remembered scanner goes by now, also when none of its scans are here any more"""
+    if not m.startswith("#"): return m
+    who = WHO.get(m[1:]) or "Guest-" + m[1:]
+    TAGS.setdefault(who, m[1:])
+    return who
+
+def keep_proof(sales):
+    """Sales, as (id, row) with row as credits() returns it, with the proof each one ever had. A file keeps only its latest
+    look at a listing, so the look that proved a sale (someone else saw it sold too) can be gone on the next run, and the
+    credit went with it. Each proof counts for one sale of the same listing by the same person, within a day and in the
+    same week, so nothing is credited that wasn't proven at some run."""
+    if not PROOF_FROM: return [row for _, row in sales]
+    groups = collections.defaultdict(list)
+    for i, (sid, row) in enumerate(sales):
+        if row[0] >= PROOF_FROM: groups[sid].append(i)
+    out = [row for _, row in sales]
+    week = lambda t: week_start(datetime.datetime.fromtimestamp(t, ET))
+    for sid, idx in groups.items():
+        free = list(PROVEN.get(sid) or [])
+        have = {e[0] for e in free}                                 # a sale takes the proof remembered at its own time first, then the sales proven now, then the rest
+        idx.sort(key=lambda i: (out[i][0] not in have, not out[i][5], out[i][0]))
+        for i in idx:
+            t, who, seller, price, others, proven, wit, cold = out[i]
+            me = person(who); now = sorted(others, key=lambda w: (person(w) not in wit, person(w)))
+            near = [e for e in free if abs(e[0] - t) <= WITNESS_WINDOW and week(e[0]) == week(t) and person(unmark(e[2])) == me]
+            e = min(near, key=lambda e: abs(e[0] - t)) if near else None
+            if e is None:
+                if not proven: continue
+                e = [t, [], mark(who), cold & 1]; PROVEN.setdefault(sid, []).append(e)
+            else:
+                free.remove(e)
+                if not proven and e[1] and all(person(unmark(w)) == me for w in e[1]): continue   # two scanners now known to be one person never prove each other's sales
+            e[3] &= cold                     # the other looks that made its room no cold one can be gone as well: once not cold, never cold
+            e[0] = t; e[1] = e[1] + [m for m in map(mark, now) if m not in e[1]]
+            seen = [w for w in map(unmark, e[1]) if person(w) != me]
+            paid = list(dict.fromkeys(person(w) for w in seen if not w.startswith("stream:") and not unpaid(w)))[:WITNESS_MAX]
+            out[i] = (t, who, seller, price, set(seen), True, paid, cold & 2 | e[3])
+    return out
+
 def credits(obs, start, end):
     """Sales credited in [start, end): list of (t, scanner, seller, price, witnesses, consistent)
     A witness is a different person (not another watcher on the same account) who saw the same listing within a
@@ -282,8 +338,9 @@ def credits(obs, start, end):
                     saw_sold = any(person(w) != me and s2 >= sld and abs(t2 - t) <= WITNESS_WINDOW for (t2, w, s2, u2) in looks)
                     wit = sorted({person(w) for (t2, w, s2, u2) in looks if not w.startswith("stream:") and not unpaid(w) and person(w) != me and abs(t2 - t) <= WITNESS_WINDOW})[:WITNESS_MAX]
                     cold = (1 if is_cold(key, t, who) else 0) + (2 if GAP_MULT != 1 and is_gap(key, t) else 0)   # bit 1 cold room, bit 2 gap hour
-                    for _ in range(n): out.append((t, who, seller, price, others, saw_open or saw_sold, wit, cold))
+                    for _ in range(n): out.append((sale_id(key) if PROOF_FROM else "", (t, who, seller, price, others, saw_open or saw_sold, wit, cold)))
             if sld >= cur: hi_t = t
+    out = keep_proof(out)
     out.sort()
     # one seller's shop yields at most SHOP_CAP credits a day
     per_day = collections.Counter(); kept = []
@@ -569,6 +626,7 @@ if __name__ == "__main__":
         GAP_MIN = int(pool.get("gap_min_days") or GAP_MIN)
         if pool.get("gap_until"): GAP_UNTIL = int(datetime.datetime.fromisoformat(str(pool["gap_until"])).replace(tzinfo=ZoneInfo("America/Detroit")).timestamp())
         GAPS.update({k: v.get("m") or [] for k, v in (load(os.path.join(data_dir, "covhours.json"), {}).get("spots") or {}).items()})
+    if pool.get("proof_from"): PROOF_FROM = int(datetime.datetime.fromisoformat(str(pool["proof_from"])).replace(tzinfo=ET).timestamp())
     ledger_path = sys.argv[6] if len(sys.argv) > 6 else None
     if len(sys.argv) > 7: KOFI = load(sys.argv[7], {}) or {}
     ledger = load(ledger_path, {}) if ledger_path else {}
@@ -577,6 +635,8 @@ if __name__ == "__main__":
     obs = observations(data_dir)
     window_start = int((now - datetime.timedelta(days=12)).timestamp())   # the inbox keeps 14 days; trust the last 12 as complete
     end_all = int((this_wk + datetime.timedelta(days=7)).timestamp())
+    if PROOF_FROM:                                       # a sale older than the inbox can't be worked out again: its proof goes
+        PROVEN.update({k: [e for e in v if e[0] >= window_start - 7 * 86400] for k, v in (ledger.get("proven") or {}).items()})
     kept_all = credits(obs, 0, end_all)
     life = lifetime_verified(kept_all, ledger, window_start)
     # what has been paid out, per person: data/payouts.json next to pay.json, {"Name": [{"date": "2026-11-02", "amount": 12.5}]}
@@ -585,6 +645,7 @@ if __name__ == "__main__":
     life = collections.Counter({b["person"]: b["bar"] for b in bal})   # weekly rows show the same all-time credit bar
     KEPT_UNLOCK.update({b["person"]: b["unlock_kept"] for b in bal if b.get("unlock_kept")})
     if ledger_path:
+        if PROOF_FROM: ledger["proven"] = {k: v for k, v in PROVEN.items() if v}
         ledger["updated"] = now.isoformat()
         json.dump(ledger, open(ledger_path, "w", encoding="utf-8"), separators=(",", ":"), sort_keys=True)
     weeks = []

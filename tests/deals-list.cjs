@@ -246,6 +246,17 @@ async function searchKeys(b, s) {
   ok(s, "no script error searching by keyboard", !p.errs.length, p.errs); await p.context().close();
 }
 // what the list says while it loads, when it fails, when it is empty and when a refresh fails
+// a computer window of any width: the whole table where it fits, two lines a deal where it doesn't, never a column past the edge
+async function windows(b) {
+  for (const [k, id, name] of [["mega", "mega-list", "Mega Deals"], ["best", "deal-list", "Best deals"]]) {
+    const p = await open(b, "desk"); await go(p, "desk", k); const bad = [], kinds = new Set();
+    for (const w of [1024, 1050, 1061, 1090, 1120, 1150, 1180, 1200, 1225, 1230, 1280, 1366]) {
+      await p.setViewportSize({ width: w, height: 768 }); await p.waitForTimeout(350);
+      const v = await p.evaluate((id) => { const L = document.getElementById(id), e = Math.min(L.getBoundingClientRect().right, innerWidth) + 1, R = [...L.querySelectorAll("tr[data-item]")], out = (q) => R.filter((r) => { const x = r.querySelector(q), b = x && x.getBoundingClientRect(); return !b || !b.width || !x.textContent.trim() || b.right > e; }).length; return { n: R.length, full: L.classList.contains("dl-w3"), price: out(".c-p"), seen: out(".dl-st") }; }, id);
+      kinds.add(v.full); if (!v.n || v.price || v.seen) bad.push([w, v]); }
+    ok("desk", name + ": in windows from 1,024 to 1,366 wide every deal shows its price and when it was seen without a sideways scroll", !bad.length && kinds.size === 2, bad); await p.context().close();
+  }
+}
 // how much of the list the first screen shows, at each size a foldable gives a page, and that nothing is lost for it
 async function room(b, s) {
   const p = await open(b, s); await go(p, s); const need = { small: 2, phone: 3, duoC: 3, duoCS: 1, duoO: 7, foldL: 5, duoOS: 5, tablet: 10, desk: 8 }[s];
@@ -335,7 +346,7 @@ async function pressing(b, s) {
   }
 }
 (async () => {
-  const b = await pw[ENG].launch(), T = []; if (process.argv[2] === "press") for (const s of (process.argv[3] || "phone,desk").split(",")) T.push(() => pressing(b, s)); else if (process.argv[2] === "names") T.push(() => names(b)); else if (process.argv[2] === "fold") T.push(() => fold(b), () => letters(b)); else for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, searchKeys, honest, visitor, early, states, many, evidence, tabs, room].concat(s === "desk" ? [keys] : s === "phone" ? [qualifier, fingers, fold, letters, names] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
+  const b = await pw[ENG].launch(), T = []; if (process.argv[2] === "press") for (const s of (process.argv[3] || "phone,desk").split(",")) T.push(() => pressing(b, s)); else if (process.argv[2] === "names") T.push(() => names(b), () => windows(b)); else if (process.argv[2] === "windows") T.push(() => windows(b)); else if (process.argv[2] === "fold") T.push(() => fold(b), () => letters(b)); else for (const s of (process.argv[2] || "phone,foldL,desk").split(",")) T.push(...[sorting, filters, history, best, kinds, searchKeys, honest, visitor, early, states, many, evidence, tabs, room].concat(s === "desk" ? [keys, windows] : s === "phone" ? [qualifier, fingers, fold, letters, names] : []).map((f) => () => f(b, s)), () => read(b, s, true), () => read(b, s, false));
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /deals-list/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);
