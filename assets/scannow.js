@@ -25,11 +25,11 @@
   }
   function who() {
     var w = $("sc-acct"); w.textContent = "";
-    if (acct) { w.appendChild(document.createTextNode("Scanning as ")); var b = document.createElement("b"); b.textContent = acct.ign || acct.name || "you"; w.appendChild(b); w.appendChild(document.createTextNode(". Every shop counts toward your Earn total.")); return; }
+    if (acct) { w.appendChild(document.createTextNode("Scanning as ")); var b = document.createElement("b"); b.textContent = acct.ign || acct.name || "you"; w.appendChild(b); w.appendChild(document.createTextNode(". Every shop counts toward your credits.")); return; }
     w.appendChild(document.createTextNode("Scanning as a guest. "));
     var a = document.createElement("a"); a.href = API() + "/login?back=home"; a.className = "sc-dc"; a.textContent = "Sign in with Discord";
     a.addEventListener("click", function () { ls("fm-scan-resume", String(Date.now())); });
-    w.appendChild(a); w.appendChild(document.createTextNode(" to get paid for your shops."));
+    w.appendChild(a); w.appendChild(document.createTextNode(" so your shops count toward your Scanner Rank."));
   }
   function pill() {
     var F = window.FMScan, on = F && F.running();
