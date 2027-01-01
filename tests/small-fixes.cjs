@@ -13,9 +13,9 @@
 //          of Back are checked the same way.
 //   After switching worlds the totals stayed the other world's for up to 5 minutes, and a page opened in Zenith had no
 //          "Full price history" on Windia's items.
-//   On a computer the line over the list kept saying "Sorted by mesos asked" after another order was chosen, in browsers that
+//   On a computer the line over the list kept saying "Sorted by total asked" after another order was chosen, in browsers that
 //          report nothing when the same text is written again (Chrome up to 133 does). Every browser is made to do that here.
-//   "Back to mesos asked" and the filter tags over the list were made anew at every new price: the keyboard fell back to the
+//   "Back to Total Asked" and the filter tags over the list were made anew at every new price: the keyboard fell back to the
 //          top of the page and a press at that moment was lost.
 //   On a phone zoomed past 160% both world buttons were blank (one rule took their names, another their pictures), the search
 //          box had no glass, and the popular items stood in cards 180 px tall.
@@ -195,7 +195,7 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
     // after a switch the totals are those of the world on the screen, as on a page opened in it, there and back; also
     // when their file comes late, with the switch (and a switch back) before it. An item keeps its "Full price history"
     {
-      const total = (p) => p.evaluate(() => { const t = ["flife", "life"].map((i) => (document.getElementById(i) || {}).textContent || "").join(" "), n = (r) => { const m = r.exec(t); return m ? +m[1].replace(/,/g, "") : null; }; return { scanned: n(/([\d,]+)(?:\+[\d,]+)? listings scanned/), sale: n(/([\d,]+)(?:\+[\d,]+)? for sale now/), shops: n(/([\d,]+) shops/), since: (/since (\w{3} \d+)/i.exec(t) || [])[1] }; });
+      const total = (p) => p.evaluate(() => { const t = ["life"].map((i) => (document.getElementById(i) || {}).textContent || "").join(" "), n = (r) => { const m = r.exec(t); return m ? +m[1].replace(/,/g, "") : null; }; return { scanned: n(/([\d,]+)(?:\+[\d,]+)? listings scanned/), sale: n(/([\d,]+)(?:\+[\d,]+)? for sale now/), shops: n(/([\d,]+) shops/), since: (/since (\w{3} \d+)/i.exec(t) || [])[1] }; });
       const near = (a, b) => a === b || Math.abs(a - b) <= b * .02, same = (a, b) => !!(a.scanned && b.scanned) && near(a.scanned, b.scanned) && a.shops === b.shops && a.since === b.since && (a.sale === null) === (b.sale === null) && near(a.sale, b.sale);
       const start = async (w, late) => { const c = await context("desktop"); if (late) await c.route(/lifetime-public\.json/, async (r) => { await new Promise((f) => setTimeout(f, late)); await r.fallback(); }); const p = await c.newPage(); await p.goto("https://maplefm.gg/" + (w === "Zenith" ? "?w=zenith" : ""), { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && !fmD().preview, null, { timeout: 60000 }); return p; };
       const to = async (p, w, ms) => { await p.evaluate((w) => document.querySelector('#worldsw button[data-world="' + w + '"]').click(), w); await p.waitForFunction((w) => document.querySelector('#worldsw button[data-world="' + w + '"]').getAttribute("aria-pressed") === "true", w, { timeout: 30000 }); await p.waitForTimeout(ms); };
@@ -284,9 +284,9 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
       await p.addInitScript(() => { const d = Object.getOwnPropertyDescriptor(Node.prototype, "textContent"); Object.defineProperty(Node.prototype, "textContent", { ...d, set(v) { const t = this.firstChild; if (t && t === this.lastChild && t.nodeType === 3 && t.data === String(v)) return; d.set.call(this, v); } }); });
       await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr[data-item]"), null, { timeout: 30000 }); await p.waitForTimeout(800);
       const got = [];
-      for (const o of ["Highest price", "Lowest price", "Most seen sold", "Mesos asked"]) {
-        await p.click("#fbtn"); await p.locator("#fsort .fchip", { hasText: o }).click(); await p.waitForTimeout(500);
-        got.push(await p.evaluate((o) => [o, document.getElementById("fnow").firstElementChild.textContent.toLowerCase().startsWith("sorted by " + o.toLowerCase()), document.querySelector('#fsort [aria-pressed="true"]').innerText.toLowerCase() === o.toLowerCase(), !!document.querySelector("#fby #fback, #fby button") === (o !== "Mesos asked")], o));
+      for (const o of ["Highest price", "Lowest price", "Most seen sold", "Total asked"]) {
+        await p.click("#fbtn"); await p.locator("#fsort .fchip", { hasText: o.replace(" asked", "") }).click(); await p.waitForTimeout(500);
+        got.push(await p.evaluate((o) => [o, document.getElementById("fnow").firstElementChild.textContent.toLowerCase().replace(/\s+/g, " ").startsWith("sorted by " + o.toLowerCase()), document.querySelector('#fsort [aria-pressed="true"]').innerText.toLowerCase().replace(/\s+/g, " ") === o.toLowerCase(), !!document.querySelector("#fby #fback, #fby button") === (o !== "Total asked")], o));
       }
       ok(dev + ": the line over the list names the order chosen, and the way back stands there only when it leads somewhere", got.every((g) => g[1] && g[2] && g[3]), JSON.stringify(got)); await c.close();
     }
@@ -310,12 +310,12 @@ const log = []; const ok = (n, c, x) => log.push((c ? "ok   " : "FAIL ") + n + (
     }
     // zoomed far in, everything at the top of the front page still shows what it is
     {
-      const c = await context("phone"), p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#picks .pk"), null, { timeout: 30000 });
+      const c = await context("phone"), p = await c.newPage(); await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr[data-item]"), null, { timeout: 30000 });
       for (const w of [130, 160, 195, 215, 240, 241, 259, 260, 280, 320, 390]) {
-        await p.setViewportSize({ width: w, height: 640 }); let r, good = false;   // the row of popular items takes a moment to fit a new width
+        await p.setViewportSize({ width: w, height: 640 }); let r, good = false;
         for (let k = 0; k < 8 && !good; k++) { await p.waitForTimeout(300); r = await p.evaluate(() => { const seen = (e) => { const b = e && e.getBoundingClientRect(); return !!b && b.width >= 12 && b.height >= 12 && b.left >= 0 && b.right <= innerWidth; };
-          return { worlds: [...document.querySelectorAll(".top [data-world]")].map((b) => seen(b) && seen(b.querySelector("img"))), glass: seen(document.querySelector(".hsearch .search > svg")), cards: [...document.querySelectorAll("#picks .pk")].map((e) => Math.round(e.getBoundingClientRect().height)), wide: document.documentElement.scrollWidth - innerWidth }; }); good = r.worlds.length === 2 && r.worlds.every(Boolean) && r.glass && r.cards.length > 1 && r.cards.every((h) => h >= 44 && h <= 100) && r.wide <= 0; }
-        ok("a screen " + w + " px wide shows both worlds' pictures, the glass in the search box and popular items of a usual height", good, JSON.stringify(r));
+          return { worlds: [...document.querySelectorAll(".top [data-world]")].map((b) => seen(b) && seen(b.querySelector("img"))), glass: seen(document.querySelector(".hsearch .search > svg")), kinds: [...document.querySelectorAll("#chips .cchip")].filter((e) => e.offsetWidth).map((e) => [Math.round(e.getBoundingClientRect().height), e.querySelector("img") ? e.scrollWidth - e.clientWidth : 99]), wide: document.documentElement.scrollWidth - innerWidth }; }); good = r.worlds.length === 2 && r.worlds.every(Boolean) && r.glass && r.kinds.length === 6 && r.kinds.every((k) => k[0] >= 44 && k[0] <= 60 && k[1] <= 1) && r.wide <= 0; }
+        ok("a screen " + w + " px wide shows both worlds' pictures, the glass in the search box and six whole kinds", good, JSON.stringify(r));
       }
       await c.close();
     }

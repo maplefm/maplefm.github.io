@@ -636,7 +636,7 @@ def zen_sentence(name):
     return f"Zenith: about {meso(wp[2])}." if wp and wp[2] else ""
 
 
-# The world pages go out without "Rising today" and "Falling today" for now. WORLD_MOVERS=1 brings them back.
+# The world pages go out without "Rising over 1 day" and "Falling over 1 day" for now. WORLD_MOVERS=1 brings them back.
 WORLD_MOVERS = os.environ.get("WORLD_MOVERS") == "1"
 
 def world_hub(out, wname, summ, ids, page_of, when, hubs):
@@ -679,8 +679,8 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
     grid = (f'<div class="grid"><div><span>Items priced</span><b>{full(len(sure))}</b></div><div><span>Sales seen</span><b>{full(kpi.get("sales") or 0)}</b></div>'
             + bigcell + '</div>')
     movers = ""
-    if up: movers += f'<h2>Rising today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in up)}</table>'
-    if dn: movers += f'<h2>Falling today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in dn)}</table>'
+    if up: movers += f'<h2>Rising over 1 day in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in up)}</table>'
+    if dn: movers += f'<h2>Falling over 1 day in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in dn)}</table>'
     cats = ""
     t3 = ", ".join(shown(r["item"]) for r in sure[:3])
     qa = [(f"What sells most in {wname} right now?", f"By mesos traded: {t3}." if t3 else "Not enough sales seen yet."),
@@ -793,7 +793,7 @@ def main():
         top = card_top(r)
         if top: rng = f"{meso(top[2])} to {meso(top[3])}" if meso(top[2]) != meso(top[3]) else meso(top[4])
         mv = (r.get("mv") or [None])[0] if (top or firm(r)) else None
-        chg = f'<span class="chg {"up" if mv > 0 else "down"}">{"▲" if mv > 0 else "▼"} {abs(round(mv * 100))}% in 24h</span>' if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else ""
+        chg = f'<span class="chg {"up" if mv > 0 else "down"}">{"▲" if mv > 0 else "▼"} {abs(round(mv * 100))}% in 1 day</span>' if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else ""
         conf = CONF.get(r.get("conf") or "", None) if (top or firm(r)) else None
         basis = "from asking prices; few sales seen yet" if r.get("kind") != "sale" else "from today's asking prices, above older sales" if asked(r) else "from sales players watched happen"
         icon = f"https://maplefm.gg/i/{ids[name]}.png"
