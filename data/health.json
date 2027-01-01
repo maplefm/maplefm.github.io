@@ -1,5 +1,5 @@
 {
- "at": 1798814970078,
+ "at": 1798820628873,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 61039,
-   "room24": 61039,
-   "ch24": 61039,
-   "rows7": 149601,
-   "room7": 149601,
+   "rows24": 60076,
+   "room24": 60076,
+   "ch24": 60076,
+   "rows7": 149189,
+   "room7": 149189,
    "late7": 0,
    "chat24": 0,
-   "last": 1798814567,
+   "last": 1798820511,
    "ver": "",
-   "eq24": 22898,
+   "eq24": 22607,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -287,7 +287,7 @@
     "Dark Cleave": 7,
     "Sai": 7
    },
-   "equnread_elsewhere24": 53,
+   "equnread_elsewhere24": 50,
    "hover": {
     "brief": 2,
     "nopanel": 1,
@@ -307,16 +307,16 @@
   }
  },
  "stream": {
-  "age_h": 0.2,
+  "age_h": 0.8,
   "service": "active",
   "watching": 10,
-  "live_classic": 35,
-  "shops_last_hour": 515
+  "live_classic": 41,
+  "shops_last_hour": 404
  },
  "unread": {
-  "eq24": 23413,
+  "eq24": 23122,
   "equnread24": 408,
-  "rate24": 0.017,
+  "rate24": 0.018,
   "tools": {
    "FM Watcher 2026.12.24.5": {
     "eq24": 515,
@@ -324,7 +324,7 @@
     "unread_rate24": 0.792
    },
    "partner tool": {
-    "eq24": 22898,
+    "eq24": 22607,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -350,12 +350,12 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 3270
+   "bad row: 7dae (p range)": 3758
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 79% of equipment rows came in with no stats read in the last 24 hours (408 of 515). Most: Dark Shadow 16, Blue Sauna Robe 10, Blood Fitted Mail 9, Yellow Square 9. Another scanner read 53 of them in full",
+  "physia: 79% of equipment rows came in with no stats read in the last 24 hours (408 of 515). Most: Dark Shadow 16, Blue Sauna Robe 10, Blood Fitted Mail 9, Yellow Square 9. Another scanner read 50 of them in full",
   "physia: 28% of shops placed in a room in the last 24 hours (1174 shop rows)"
  ]
 }
