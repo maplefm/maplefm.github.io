@@ -1722,15 +1722,18 @@ def job_note(title, text, image=""):
     post("site", embeds=[emb])
 
 # ---------------------------------------------------------------- members' weekly market recap
+# The recap goes out without "Rising" and "Falling" for now. MEMBERS_MOVERS=1 brings them back.
+MEMBERS_MOVERS = os.environ.get("MEMBERS_MOVERS") == "1"
+
 def job_members(summary_path, feed_path, state_path):
-    """Sunday: the item-level week for members (signed-in site members hold the Members role): the biggest movers by
-    typical price over 7 days, and the best deals scanners caught. Nothing about contributor pay."""
+    """Sunday: the item-level week for members (signed-in site members hold the Members role): the best deals scanners
+    caught, and the biggest movers by typical price over 7 days (when they are on). Nothing about contributor pay."""
     st = load(state_path, {})
     wk = datetime.datetime.now(ET).date().isoformat()
     if st.get("members_week") == wk: return
     sm = load(summary_path, {}); feed = load(feed_path, [])
     moves = []
-    for r in sm.get("rows") or []:
+    for r in (sm.get("rows") or []) if MEMBERS_MOVERS else []:
         if not isinstance(r, dict) or (r.get("salesN") or 0) < 8 or r.get("equip") or not firm(r): continue
         d = [x for x in (r.get("daily") or []) if x and x[1]]
         if len(d) < 4 or not d[0][1]: continue
@@ -1749,7 +1752,7 @@ def job_members(summary_path, feed_path, state_path):
     if best: fields.append({"name": "Best deals caught", "value": "\n".join(best)[:1000], "inline": False})
     if not fields: return
     emb = {"title": "The week in the FM", "color": PURPLE, "fields": fields, "url": f"{SITE}/?w={wl()}&ref={ref('members')}",
-           "description": "Typical prices over the last 7 days from watched sales. Every listing behind these is on the board for Mega Deals holders.",
+           "description": ("Typical prices over the last 7 days from watched sales. " if up or dn else "") + "Every listing behind these is on the board for Mega Deals holders.",
            "footer": {"text": "Club FM · Mega Deals weekly recap"}}
     if post("mega_deals", embeds=[emb], thread="The week in the FM · " + wk):
         st["members_week"] = wk; save(state_path, st)
