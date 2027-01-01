@@ -7,7 +7,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const day = (d) => ({ day: d, gainers: [{ item: "Pine Test Scroll", chg: 0.12, price: 1120000, was: 1000000, seen: 14 }], losers: [{ item: "Oak Test Potion", chg: -0.08, price: 920, was: 1000, seen: 31 }],
   most_traded: [{ item: "Elm Test Stars", sales: 9, volume: 63000000 }], biggest_sale: { item: "Elm Test Stars", price: 9000000 }, stats: { sales: 41, volume: 210000000, listings: 5200, items: 640 }, categories: [], market: {} });
 const D = ["2026-12-22", "2026-12-23", "2026-12-24"], range = (label, start) => ({ ...day("2026-12-24"), label, start, end: "2026-12-24" });
-const REPORT = { ...day(D[2]), days: Object.fromEntries(D.map((d) => [d, day(d)])), first: "2026-11-01", ranges: { "3d": range("72 hours", D[0]), week: range("Week", "2026-12-18"), month: range("Month", "2026-11-25"), all: range("All time", "2026-11-01") } };
+const REPORT = { ...day(D[2]), daily_lists: true, days: Object.fromEntries(D.map((d) => [d, day(d)])), first: "2026-11-01", ranges: { "3d": range("72 hours", D[0]), week: range("Week", "2026-12-18"), month: range("Month", "2026-11-25"), all: range("All time", "2026-11-01") } };
 
 (async () => {
   const srv = http.createServer((q, r) => {
@@ -41,6 +41,21 @@ const REPORT = { ...day(D[2]), days: Object.fromEntries(D.map((d) => [d, day(d)]
     const pdf = await p.textContent("#pdfwhen");
     ok(w + "the PDF names Windia", /^Windia · .+ · exported .+ ET$/.test(pdf), pdf);
     ok(w + "the PDF leaves that path out", await p.evaluate(() => { const h = document.documentElement; h.classList.add("pdfdoc"); const hid = getComputedStyle(document.querySelector(".crumbs")).display === "none"; h.classList.remove("pdfdoc"); return hid; }), "shown");
+    // a whole PDF of one day, drawn for real: what the drawing tool finds at the coin when it starts, and how many pages come out
+    await p.waitForFunction(() => !document.getElementById("pdf").disabled, null, { timeout: 60000 });
+    await p.click('#tabs button[data-k="daily"]');
+    const drawn = await p.evaluate(async () => {
+      const coin = () => getComputedStyle(document.querySelector(".mz"), "::after").content, r = { page: coin() }, h2c = window.html2canvas;
+      window.html2canvas = (e, o) => { r.coin = coin(); const then = o.onclone; return h2c(e, { ...o, onclone: (d) => { then(d); r.menu = d.defaultView.getComputedStyle(d.querySelector(".nb")).display; } }); };
+      jspdf.jsPDF.API.save = function () { r.pages = this.internal.getNumberOfPages(); return this; };
+      const b = document.getElementById("pdf"); b.click();
+      for (let i = 0; i < 300 && (r.pages === undefined || b.disabled); i++) await new Promise((ok) => setTimeout(ok, 100));
+      window.html2canvas = h2c; r.after = coin(); return r;
+    });
+    ok(w + "the PDF of a day is one page", drawn.pages === 1, JSON.stringify(drawn));
+    ok(w + "the PDF leaves the menu out", drawn.menu === "none", JSON.stringify(drawn));
+    ok(w + "the PDF draws the coin without words over it", drawn.coin === '""', JSON.stringify(drawn));
+    ok(w + "the page still says mesos to screen readers, before and after", /mesos/.test(drawn.page) && drawn.after === drawn.page, JSON.stringify(drawn));
     await p.click('#tabs button[data-k="daily"]');
     const hrefs = await p.$$eval("a.row", (a) => a.map((x) => x.getAttribute("href")));
     ok(w + "every item link names Windia", hrefs.length === 3 && hrefs.every((h) => /[?&]w=windia#item=/.test(h)), hrefs.join(" "));
@@ -50,6 +65,26 @@ const REPORT = { ...day(D[2]), days: Object.fromEntries(D.map((d) => [d, day(d)]
     ok(w + "a pressed item's card opens on Windia", /[?&]w=windia(&|#)/.test(src), src);
     ok(w + "the card asks for Windia's prices", cards.length > 0 && !cards.some((u) => /w=zenith/i.test(u)), cards.join(" "));
     ok(w + "the saved world stays", await p.evaluate(() => localStorage.getItem("fm-world")) === saved, "changed");
+    await cx.close();
+  }
+  // without the mark (the daily lists are left out for now) a day shows no gainers and losers and doesn't explain them
+  for (const mark of [true, false]) {
+    const cx = await br.newContext({ viewport: { width: 390, height: 844 } }), p = await cx.newPage(), R = { ...REPORT, daily_lists: mark };
+    if (!mark) delete R.daily_lists;
+    await cx.route((u) => u.origin !== B, (r) => /report\.json/.test(r.request().url()) ? r.fulfill({ json: R, headers: { "access-control-allow-origin": "*" } }) : r.abort());
+    await p.goto(B + "/report.html"); await p.waitForSelector(".row");
+    const heads = () => p.$$eval(".lists h3", (a) => a.map((x) => x.textContent).join(", ")), foot = () => p.evaluate(() => document.querySelector(".foot").innerText.trim());
+    const all = "Top gainers, Top losers, Most traded", w = mark ? "with the mark: " : "without the mark: ";
+    for (const press of ["", "#prev"]) {
+      if (press) await p.click(press);
+      ok(w + (press ? "an earlier day" : "the latest day") + " lists " + (mark ? "all three" : "only the most traded"), await heads() === (mark ? all : "Most traded"), await heads());
+    }
+    ok(w + "the foot " + (mark ? "explains the lists" : "says nothing about them"), mark ? /^Gainers and losers compare/.test(await foot()) : await foot() === "Spot holders and junk are left out. Closes at midnight Eastern.", await foot());
+    await p.setViewportSize({ width: 1280, height: 900 });
+    const wide = () => p.evaluate(() => Math.round(100 * document.querySelector(".lists .panel:last-child").getBoundingClientRect().width / document.querySelector(".stats").getBoundingClientRect().width));
+    ok(w + "on a computer the most traded list takes " + (mark ? "a third of the width" : "the whole width"), mark ? await wide() < 40 : await wide() === 100, await wide() + "%");
+    await p.click('#tabs button[data-k="week"]');
+    ok(w + "the week lists all three and explains them", await heads() === all && /^Gainers and losers compare.*scrolled copies\. Closes/.test(await foot()), await heads() + " | " + await foot());
     await cx.close();
   }
   await br.close(); srv.close();

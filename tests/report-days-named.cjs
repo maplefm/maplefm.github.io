@@ -32,7 +32,7 @@ function made() {
       const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), named = m ? Object.keys(R.days).filter((d) => d >= iso(a) && d <= iso(end)) : [];
       const sales = named.reduce((n, d) => n + R.days[d].stats.sales, 0), shown = +(await p.locator(".stats b").first().innerText()).replace(/\D/g, "");
       if (iso(a) >= Object.keys(R.days).sort()[0]) ok(say(k + ": the sales shown are the sales of the days named"), shown === sales, { s, shown, sales }); else ok(say(k + ": it starts with our first day"), iso(a) === R.first, s);
-      const note = await p.locator(".note").count() ? await T(".note") : ""; if (note) ok(say(k + ": the note counts the days with scans and promises nothing more"), note.endsWith("the " + g.stats.days + " days with scans so far."), note);
+      const note = await p.locator(".note:not(.recnote)").count() ? await T(".note:not(.recnote)") : ""; if (note) ok(say(k + ": the note counts the days with scans and promises nothing more"), note.endsWith("the " + g.stats.days + " days with scans so far."), note);
       const f = await T("#footlead,p.foot:not(:has(#footlead))"); ok(say(k + ": the line under the lists says what a period compares"), /start of the period/.test(f) && (g.start === R.first) !== /the day before the sales are counted/.test(f), f);
     }
     await p.locator('#tabs button[data-k="daily"]').click(); ok(say("back on Daily the line is the day's again"), (await T("#footlead,p.foot:not(:has(#footlead))")) === lead);

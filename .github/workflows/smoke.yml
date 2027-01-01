@@ -78,13 +78,15 @@ jobs:
         run: python3 tests/fullday-private.py && python3 tests/fullday-private.py faults
       - name: Daily report counts each copy once
         # three identical copies in one shop are three, a repeat sighting of one copy is one (finding O, Dec 21 2026)
-        run: python3 tests/report-copies.py
+        run: python3 tests/report-copies.py && python3 tests/report-unread.py
       - name: Market report counts a stream-read shop for Windia only when it is placed in Windia
         run: python3 tests/report-stream-world.py
       - name: Top gainers and losers leave weapons and armor out
         run: python3 tests/report-movers.py
       - name: Market report never replaces a saved day with fewer sales
         run: python3 tests/report-days.py
+      - name: Market report page names the world, offers only closed days and says what the sales figures are
+        run: node tests/report-page.cjs
       - name: Board ships the minified, hash-stamped files
         # a debug switch (board.js?dbg=1) sat on the live board for four days in Oct and Nov: bigger download, no cache stamp
         run: |
@@ -304,7 +306,7 @@ jobs:
       - name: "A Discord post that didn't go out turns its job red; one with no clear answer is never posted twice"
         run: python3 tests/posts-failed.py && python3 tests/postwatch.py
       - name: Zenith posts go to #zenith-market through the outbox, never a Windia channel
-        run: python3 tests/zenith-discord.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs && node tests/market-private.mjs && node tests/market-typed-price.mjs
+        run: python3 tests/zenith-discord.py && python3 tests/market-close-world.py && python3 tests/ranks-guest.py && node tests/zenith-worker.mjs && node tests/dealfeed-worker.mjs && node tests/worlds-discord.mjs && node tests/market-worlds.mjs && node tests/market-private.mjs && node tests/market-typed-price.mjs
       - name: Surprise sales DM people who star the item, in their own world; record sales saved for the item page
         run: node tests/surprise-dms.mjs && python3 tests/bigsales.py
       - name: GET /buyer/focus returns the item list as the site names items

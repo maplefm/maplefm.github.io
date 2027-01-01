@@ -37,6 +37,18 @@ def firm(name):
     return bool(it) and it.get("kind") == "sale" and bool(it.get("typ")) and not it.get("check") and it.get("conf") != "lead" \
         and not any(str(f).startswith("Rough price") for f in (it.get("flags") or [])) and (it.get("salesN") or 0) >= 3
 
+# Sales whose count wasn't read: a stackable item sold with a count of 1 that nobody confirmed (a stack's price can then
+# count as one item's). Off: the report adds up whole prices as before. On: each sale keeps a mark, "Most traded" and the
+# day's volume say how many sales had no count, the page says "at least", and the biggest sale says when it was a stack.
+# The marks live in their own store key ("volu"), so going back to code without them reads the store as before.
+UNREAD_COUNTS = os.environ.get("REPORT_UNREAD_COUNTS", "0") == "1"
+
+def stacks(name):
+    """Items that sell in stacks: not equipment, not setup items (chairs, furniture), which hold one per slot, and not
+    throwing stars and other thrown items, whose price is always for the whole set (a set counts as one sale)."""
+    r = db.get(name.lower())
+    return bool(r) and r[1] >= 2000000 and not (3000000 <= r[1] < 4000000) and category(name) != "Stars"
+
 def category(name):
     r = db.get(name.lower())
     if not r:
@@ -104,19 +116,21 @@ for f in glob.glob(os.path.join(DATA, "*.json")):
                 if r.get("so") and SW.ok: left_out[day] = left_out.get(day, 0) + 1   # a stale file proves nothing
                 continue
             # su: a stream reader wasn't sure of the seller's name, so the biggest sale is told without one
-            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], "" if r.get("su") else r.get("s") or "", t))
+            qn = max(1, r.get("q") or 1)
+            unread = s.get("who") == "Partner" and qn == 1 and stacks(name)
+            obs.setdefault(name, []).append((day, r["p"] / q, bool(r.get("so")), r["p"], "" if r.get("su") else r.get("s") or "", t, qn, unread))
 
 # ---- each item's price per day, junk and spot-holder prices left out
 daily, sales = {}, {}
 for name, rows in obs.items():
     med = statistics.median(u for _, u, *_ in rows)
     by = {}
-    for day, u, so, p, s, t in rows:
+    for day, u, so, p, s, t, qn, unread in rows:
         if med and (u > med * 5 or u < med / 5):
             continue
         by.setdefault(day, []).append(u)
         if so:
-            sales.setdefault(day, []).append((name, u, p, s, t))
+            sales.setdefault(day, []).append((name, u, p, s, t, qn, unread))
     daily[name] = {d: (statistics.median(v), len(v)) for d, v in by.items() if len(v) >= 2}
 
 days = sorted({d for v in daily.values() for d in v})
@@ -131,6 +145,60 @@ def prev_day(d):
             return p
     return (datetime.date.fromisoformat(d) - datetime.timedelta(days=1)).isoformat()
 
+# ---- a lasting store of each item's daily price and each day's sales, so long ranges outlive the raw data
+STORE = os.path.join(os.path.dirname(OUT) or ".", "report-store.json")
+try:
+    store = json.load(open(STORE, encoding="utf-8"))
+except Exception:
+    store = {}
+
+now = datetime.datetime.now(ET)
+
+def ended(d):
+    return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=1)).replace(tzinfo=ET).timestamp()
+
+def cut_from(d):
+    """When tools/inbox.py starts to cut day d's stored rows to 16,000 a scanner (OLD_ROWS_DOC): 7 or 8 PM Eastern the day after."""
+    return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=2)).replace(tzinfo=datetime.timezone.utc).timestamp()
+
+def day_before(name, p):
+    """(price, prices seen) of an item on the earlier day p, from all of that day's rows, or None when nothing fair is
+    left to compare with. Cut rows are mostly sold ones, which are cheaper: compared with them the day before looked too
+    cheap, rises too big and falls too small. So once a day's rows may be cut, only the price saved before that counts."""
+    if now.timestamp() < cut_from(p):
+        v = daily[name].get(p)
+    elif ((store.get("saved") or {}).get(p) or 0) < ended(p) or (store.get("late") or {}).get(p):
+        return None
+    else:
+        v = ((store.get("px") or {}).get(name) or {}).get(p)
+    return v if v and v[0] > 0 else None
+
+# each item's middle sold price per day. A day's price above mixes asking and sold prices, so it also moves when more of
+# one kind are seen: a gainer or loser is named only when its own sales moved the same way, within SALES_AGREE
+SALES_AGREE = 0.05
+sold_now = {}
+for _d, _v in sales.items():
+    _by = {}
+    for x in _v: _by.setdefault(x[0], []).append(x[1])
+    sold_now[_d] = {n: [round(statistics.median(u), 2), len(u)] for n, u in _by.items()}
+
+def sold_before(name, p):
+    """(middle sold price, sales) on the earlier day p, as saved while its rows were whole. A day saved before this was
+    kept (the first night only) uses the sales still in the stored rows: about half, the same middle price within 5% for 9
+    of 10 items."""
+    v = (sold_now.get(p) or {}).get(name)
+    if now.timestamp() < cut_from(p) or p not in (store.get("sold") or {}): return v
+    return store["sold"][p].get(name)
+
+def sales_agree(name, d, p, chg):
+    a, b = sold_before(name, p), (sold_now.get(d) or {}).get(name)
+    if not a or not b or min(a[1], b[1]) < MOVER_MIN or not a[0]: return False
+    c = b[0] / a[0] - 1
+    return c * chg > 0 and abs(chg) >= 0.02 and abs(c - chg) <= SALES_AGREE   # under 2% counts as no change, as below
+
+# The day's own gainers and losers are left out for now: no list in the day's report, none on the page's Daily tab and
+# none in the nightly post. The week and longer ranges keep theirs, and the day still counts how many items rose and fell.
+DAILY_LISTS = os.environ.get("REPORT_DAILY_LISTS", "0") == "1"
 MOVER_MIN = 10   # prices seen on each of the two days before an item can be a top gainer or loser
 # Weapons and armor are left out of the gainers and losers (Dec 22 2026): an item's day price here mixes clean and scrolled
 # copies, asking and sold, so a day with more scrolled copies on sale read as a rise (Red Shouldermail +196% in a week
@@ -138,21 +206,23 @@ MOVER_MIN = 10   # prices seen on each of the two days before an item can be a t
 MOVER_SKIP = {"Weapon", "Armor"}
 
 def move(d, cat=None):
-    """Geometric mean of each item's change from the day before, and how many rose and fell."""
+    """Geometric mean of each item's change from the day before's saved price, and how many rose and fell."""
     p = prev_day(d); logs = []; rose = fell = 0; movers = []
     for name, v in daily.items():
         if cat and category(name) != cat:
             continue
-        if d in v and p in v:
-            r = max(0.5, min(2.0, v[d][0] / v[p][0]))
+        was = day_before(name, p) if d in v else None
+        if was:
+            r = max(0.5, min(2.0, v[d][0] / was[0]))
             logs.append(math.log(r))
             if r > 1.02: rose += 1
             elif r < 0.98: fell += 1
             # a top mover needs enough prices on both days to mean something (a handful of listings swings 100%
             # on one odd ask), and a move past 4x either way is a misread, not a market
-            raw = v[d][0] / v[p][0]
-            if min(v[d][1], v[p][1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name) and category(name) not in MOVER_SKIP:
-                movers.append((name, raw - 1, v[d][0], v[p][0], v[d][1]))
+            raw = v[d][0] / was[0]
+            if min(v[d][1], was[1]) >= MOVER_MIN and 0.25 <= raw <= 4 and firm(name) and category(name) not in MOVER_SKIP \
+                    and sales_agree(name, d, p, raw - 1):
+                movers.append((name, raw - 1, v[d][0], was[0], v[d][1]))
     if not logs:
         return None
     return {"f": math.exp(sum(logs) / len(logs)), "n": len(logs), "rose": rose, "fell": fell, "movers": movers}
@@ -187,6 +257,24 @@ for d in sorted({d for s in series.values() for d in s}):
     hist[d] = {k: s[d] for k, s in series.items() if d in s}
 
 # ---- one report per day with data; the newest is the headline (the job runs just before midnight Eastern)
+def traded(name, v):
+    """A "Most traded" row: sales seen and their mesos; with the switch on, how many of those sales had no count."""
+    x = {"item": name, "sales": v[0], "volume": v[1], "cat": category(name)}
+    if UNREAD_COUNTS and len(v) > 2 and v[2]:
+        x["unread"] = v[2]
+    if UNREAD_COUNTS and len(v) > 3 and v[3]:
+        x["unread_days_missing"] = v[3]        # the count above is then only a floor
+    return x
+
+def biggest(b):
+    x = {"item": b[0], "price": b[2], "seller": b[3]}
+    if UNREAD_COUNTS:
+        if b[5] > 1:                           # a stack (or a set of stars), its count read: the price is for all of them
+            x["qty"] = b[5]
+            if category(b[0]) == "Stars": x["set"] = True
+        elif b[6]: x["unread"] = True         # count not read: most likely one, not confirmed
+    return x
+
 def make(today):
     def card(key):
         s = series[key]; ds = [d for d in sorted(s) if d <= today]
@@ -201,33 +289,29 @@ def make(today):
     fmt = lambda x: {"item": x[0], "chg": round(x[1], 4), "price": round(x[2]), "was": round(x[3]), "seen": x[4], "cat": category(x[0])}
     day_sales = sales.get(today, [])
     vol = {}
-    for name, u, p, sl, t in day_sales:
-        v = vol.setdefault(name, [0, 0]); v[0] += 1; v[1] += p
+    for name, u, p, sl, t, qn, unread in day_sales:
+        v = vol.setdefault(name, [0, 0, 0]); v[0] += 1; v[1] += p; v[2] += unread
     return {
         "day": today,
         "market": card("Market"),
         "categories": [card(c) for c in CATS],
-        "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0],
-        "losers": [fmt(x) for x in movers[:8] if x[1] < 0],
-        "most_traded": [{"item": k, "sales": v[0], "volume": v[1], "cat": category(k)} for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
-        "biggest_sale": (lambda b: {"item": b[0], "price": b[2], "seller": b[3]} if b else None)(max((x for x in day_sales if firm(x[0])), key=lambda x: x[2], default=None)),
-        "stats": {"sales": len(day_sales), "volume": sum(x[2] for x in day_sales),
-                  "listings": sum(1 for v in obs.values() for r in v if r[0] == today),
-                  "items": sum(1 for v in daily.values() if today in v)},
+        "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0 and DAILY_LISTS],
+        "losers": [fmt(x) for x in movers[:8] if x[1] < 0 and DAILY_LISTS],
+        "most_traded": [traded(k, v) for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
+        "biggest_sale": (lambda b: biggest(b) if b else None)(max((x for x in day_sales if firm(x[0])), key=lambda x: x[2], default=None)),
+        "stats": dict({"sales": len(day_sales), "volume": sum(x[2] for x in day_sales),
+                       "listings": sum(1 for v in obs.values() for r in v if r[0] == today),
+                       "items": sum(1 for v in daily.values() if today in v)},
+                      **({"unread": sum(1 for x in day_sales if x[6])} if UNREAD_COUNTS else {})),
     }
 
 # the day being closed: today in Eastern time, or yesterday when the run lands after midnight. GitHub often starts
 # the 11:55 PM run hours late, so any run before noon closes the day before.
-now = datetime.datetime.now(ET)
 close = (now.date() - datetime.timedelta(days=1 if now.hour < 12 else 0)).isoformat()
 
-# ---- a lasting store of each item's daily price and each day's sales, so long ranges outlive the raw data
-STORE = os.path.join(os.path.dirname(OUT) or ".", "report-store.json")
-try:
-    store = json.load(open(STORE, encoding="utf-8"))
-except Exception:
-    store = {}
+# ---- the lasting store (read above): each item's daily price and each day's sales, so long ranges outlive the raw data
 px = store.setdefault("px", {}); dv = store.setdefault("vol", {}); tot = store.setdefault("tot", {}); big = store.setdefault("big", {})
+volu = store.setdefault("volu", {}) if UNREAD_COUNTS else store.get("volu", {})
 
 past = old.get("days", {})
 # A saved day is replaced only by a run that counts at least as many sales. The raw data a later run reads can hold fewer
@@ -239,9 +323,9 @@ def saved_sales(d):
 # (the same rows in two files) than found again: it stays as saved, and the run says so. A day saved before its end
 # (the run that also saves the day just begun, or a late or missed night) may still grow without limit.
 saved_at = store.setdefault("saved", {})   # when each day's figures were saved (unix time)
-def ended(d):
-    return (datetime.datetime.fromisoformat(d) + datetime.timedelta(days=1)).replace(tzinfo=ET).timestamp()
 DOUBLE = 1.5
+sold = store.setdefault("sold", {})        # each item's middle sold price and its sales, for the next days' comparison
+late = store.setdefault("late", {})        # days first saved when their rows may already have been cut: no fair price
 made = {d: make(d) for d in days}
 # days saved with stream rows placed by world. A day saved before that counted every stream row as Windia's: it is
 # worked out again once without the rows now left out (they count in the comparison), unless it also lost rows
@@ -251,6 +335,8 @@ def stays(d):
     was, now_n = saved_sales(d), made[d]["stats"]["sales"]
     if was is None: return False
     if now_n + (0 if by_world.get(d) else left_out.get(d, 0)) < was: return True
+    # as many sales but fewer listings: the day's rows were cut since, and its prices would rest on what is left
+    if now_n >= was and now.timestamp() >= cut_from(d) and saved_at.get(d, 0) >= ended(d) and (by_world.get(d) or not SW.ok) and made[d]["stats"]["listings"] < ((tot.get(d) or {}).get("listings") or 0): return True
     if saved_at.get(d, 0) >= ended(d) and was >= 20 and now_n >= DOUBLE * was:
         print("market report: %s now counts %d sales against %d saved; kept as saved" % (d, now_n, was))
         return True
@@ -275,15 +361,20 @@ for d in days:
     if d in keep:
         continue
     vol = {}
-    for name, u, p, sl, t in sales.get(d, []):
-        x = vol.setdefault(name, [0, 0]); x[0] += 1; x[1] += p
-    dv[d] = vol
+    for name, u, p, sl, t, qn, unread in sales.get(d, []):
+        x = vol.setdefault(name, [0, 0, 0]); x[0] += 1; x[1] += p; x[2] += unread
+    dv[d] = {k: v[:2] for k, v in vol.items()}
+    if UNREAD_COUNTS:
+        volu[d] = {k: v[2] for k, v in vol.items() if v[2]}
     tot[d] = past[d]["stats"]
+    if saved_at.get(d, 0) < ended(d) and now.timestamp() >= cut_from(d): late[d] = 1
+    if d not in late: sold[d] = sold_now.get(d, {})
     saved_at[d] = int(now.timestamp())
     if SW.ok:
         if not by_world.get(d): sw_left[d] = left_out.get(d, 0)
         by_world[d] = 1
     big[d] = past[d]["biggest_sale"]
+for d in sorted(sold)[:-10]: del sold[d]   # only the last days are ever compared
 json.dump(store, open(STORE, "w", encoding="utf-8"), separators=(",", ":"))
 
 RANGES = [("3d", "72 hours", 3), ("week", "Week", 7), ("month", "Month", 30), ("quarter", "Quarter", 91), ("year", "Year", 365), ("all", "All time", None)]
@@ -332,17 +423,24 @@ def make_range(key, label, n):
     for d in dv:
         if start < d <= end or (start == first and d == start):
             for name, (c, m) in dv[d].items():
-                x = vol.setdefault(name, [0, 0]); x[0] += c; x[1] += m
+                x = vol.setdefault(name, [0, 0, 0, 0]); x[0] += c; x[1] += m
+                # a day stored without the marks can't say how many of a stackable item's sales had no count
+                if d in volu: x[2] += volu[d].get(name, 0)
+                elif UNREAD_COUNTS and stacks(name): x[3] += 1
     tdays = [d for d in tot if start < d <= end or (start == first and d == start)]
     bigs = [big[d] for d in tdays if big.get(d)]
     return {"key": key, "label": label, "start": start, "end": end,
             "market": card("Market"), "categories": [card(c) for c in CATS],
             "gainers": [fmt(x) for x in movers[::-1][:8] if x[1] > 0], "losers": [fmt(x) for x in movers[:8] if x[1] < 0],
-            "most_traded": [{"item": k, "sales": v[0], "volume": v[1], "cat": category(k)} for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
+            "most_traded": [traded(k, v) for k, v in sorted(vol.items(), key=lambda kv: -kv[1][1])[:8]],
             "biggest_sale": max(bigs, key=lambda b: b["price"]) if bigs else None,
-            "stats": {"sales": sum(tot[d]["sales"] for d in tdays), "volume": sum(tot[d]["volume"] for d in tdays),
+            "stats": dict({"sales": sum(tot[d]["sales"] for d in tdays), "volume": sum(tot[d]["volume"] for d in tdays),
                       "listings": sum(tot[d]["listings"] for d in tdays),
-                      "items": sum(1 for v in px.values() if any(start <= d <= end for d in v)), "days": len(tdays)}}
+                      "items": sum(1 for v in px.values() if any(start <= d <= end for d in v)), "days": len(tdays)},
+                      # days stored before the switch have no count of unread sales: "at least" is then still true,
+                      # but the number of unread sales is only a floor, so the page says "some" instead of a number
+                      **({"unread": sum(tot[d].get("unread") or 0 for d in tdays),
+                          "unread_days_missing": sum(1 for d in tdays if "unread" not in tot[d])} if UNREAD_COUNTS else {}))}
 
 report = dict(past[latest])
 report["generated"] = datetime.datetime.now(ET).isoformat(timespec="seconds")
@@ -356,6 +454,8 @@ for d, pg in past.items():
 report["days"] = {d: past[d] for d in sorted(past)[-45:]}
 report["ranges"] = {k: make_range(k, lb, n) for k, lb, n in RANGES}
 report["first"] = first
+if DAILY_LISTS: report["daily_lists"] = True   # the page shows a day's lists only with this mark
+if UNREAD_COUNTS: report["unread_counts"] = True   # the page and posts show the marks only while the switch is on
 # names read off the screen in the last 3 days that the item list does not know: new Nexon items the list has not
 # caught up with, or misreads that keep coming back. Shown on the report so the owner notices either.
 unk = {}
