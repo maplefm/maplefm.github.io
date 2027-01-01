@@ -2835,21 +2835,9 @@ function holdNote(seen, post, bits, t, open, rec) {
       var i = hit[n], was = "", is = ""; if (!Array.isArray(i.buy)) return;
       if (GONE.v >= 2) rankCopies(i.buy);
       i.buy.forEach(function (x) { was += x.st + ","; markOne(x); is += x.st + ","; });
-      if (was !== is) repick(i, Date.now());
+      if (was === is) return; var b = i.bestL; repick(i, Date.now(), true);   // true: the last one up may be gone
+      if (b && !i.bestL) i.soldL = b;   // Deals keeps it among the sold ones
     });
-  }
-  // Cheapest now, its deal and the prices by stat, worked out again after a listing's status changed
-  function repick(i, now) {
-    var p = cheapestNow(i, now); i.bestAt = now;
-    if (p !== i.bestL) {
-      i.bestL = p; i.best = p ? p.u : 0;
-      if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && p && i.typ ? 1 - p.u / i.typ : -1; }
-    }
-    if (i.equip && Array.isArray(i.rd)) {   // an equip's deals are its own listings: a sold one is not a deal
-      if (!i._rd0) Object.defineProperty(i, "_rd0", { value: i.rd, configurable: true });
-      i.rd = i._rd0.filter(function (r) { return !r.l || r.l.st !== "sold"; }); i.deal = i.rd.length ? i.rd[0].off : -1;
-    }
-    i._cb = undefined; i._lad = null;
   }
   function loadGone(force) {
     if (!force && Date.now() - GONE_AT < 60e3) return; GONE_AT = Date.now();
@@ -3995,8 +3983,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     var out = [], top = all ? null : state.dealTop, row = function (i, l, u, typ, d, pin) { var x = l || {}, ds = !l && d && d.s ? { s: d.s, nu: oddName(i, d.s) } : null; return { id: "b" + i.item + "|" + (x.s ? sid(x) : "") + "|" + u, item: i.item, name: showName(i.item), p: u, typ: typ, q: x.q > 1 ? x.q : 1, t: pubT(x.t ? x : d || x), seen: x.t || (d && d.t) || 0, st: l ? copySt(l) : ageSt(d ? d.t : 0),
       eq: !!i.equip, x: i.equip && x.x ? x.x : null, sure: sure(l), roll: "", k: d && d.g != null ? d.k : "", s: l ? sname(l) : ds ? sname(ds) : "", c: x.c || (d && d.c) || 0, r: x.r || (d && d.r) || "", px: l || Object.assign({ i: i.item, u: u }, d), l: l, pin: !!pin, ask: i.kind === "ask", ev: d && d.n ? fmt(d.n) + " sales of this exact roll in 14 days" : i.kind === "ask" ? "asking prices" : i.salesN ? fmt(i.salesN) + " sales" : "" }; };
     basel.forEach(function (i) {
-      if ((!all && !inCat(i)) || i.n < MIN || i.deal < 0.15 || (all && (i.kind === "ask" || /\u2026$|^Scroll: /.test(i.item)))) return;
+      // an item whose last listing was reported sold has no deal left, only that one to show as sold
+      var gone = !i.equip && !i.bestL && i.soldL && i.soldL.st === "sold" && i.buy.indexOf(i.soldL) >= 0 && (i.basis === "24h" || i.basis === "3d") && i.typ ? i.soldL : null;
+      if ((!all && !inCat(i)) || i.n < MIN || (gone ? 1 - gone.u / i.typ : i.deal) < 0.15 || (all && (i.kind === "ask" || /\u2026$|^Scroll: /.test(i.item)))) return;
       if (!i.equip && i.bestL && i.typ - i.best >= 100) out.push(row(i, i.bestL, i.best, i.typ, null));
+      else if (gone && i.typ - gone.u >= 100) out.push(row(i, gone, gone.u, i.typ, null));
     });
     // the deal picked from the alert goes first, even if filters or the deal rules would leave it out
     if (top && D.byName[top.item] && !D.byName[top.item].equip) { var ti = D.byName[top.item]; out = out.filter(function (r) { return r.item !== top.item; }); out.unshift(row(ti, top.l || null, top.u, ti.typ || top.u, top, true)); }
@@ -9654,6 +9645,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     ["buy", "asks", "all"].forEach(function (k) { if (Array.isArray(i[k])) i[k] = i[k].filter(pub); });
     var gone = n - (i.buy || []).length - (i.asks || []).length; if (!gone) return;
     if (i.asksN != null) i.asksN = Math.max(i.asks.length, i.asksN - gone);
+    if (i.soldL && i.soldL.live) i.soldL = null;
     repick(i, now, true);
   }
   // the browser's own notes of what was pinged: seller, item and price of each

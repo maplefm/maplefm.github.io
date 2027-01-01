@@ -52,6 +52,9 @@ const press = async (p, w = 700) => { await p.locator("#sbar button").click(); a
   await p0.context().close(); const item = pickd.one, twin = pickd.copies;
   ok("the recorded market has what this needs", item && twin, JSON.stringify(pickd)); if (!item || !twin) { await b.close(); process.exit(1); }
 
+  // of two functions with one name only the last runs: that is how part 13 went wrong
+  const fns = [...fs.readFileSync(path.join(ROOT, "assets/board.js"), "utf8").matchAll(/^  (?:async )?function (\w+)/gm)].map((m) => m[1]), twice = fns.filter((n, i) => fns.indexOf(n) !== i);
+  ok("no two functions of the board share a name", fns.length > 500 && !twice.length, fns.length + " functions, twice: " + twice.join(" "));
   const tasks = [];
   // 1. the server takes the report
   tasks.push(async () => {
@@ -134,6 +137,23 @@ const press = async (p, w = 700) => { await p.locator("#sbar button").click(); a
     const p = await open(b, "", {}), name = await p.evaluate(() => { const i = fmD().list.find((i) => i.equip && i.buy && i.buy.filter((x) => x.st === "up" && x.x).length > 3); return i.item; }); await p.evaluate((n) => { location.hash = "item=" + encodeURIComponent(n); }, name); await p.waitForSelector(".eqb1 .b2-rep .soldbtn", { timeout: 30000 }); await p.waitForTimeout(500);
     const cnt = () => p.evaluate(() => [+(/\d+/.exec(document.querySelector('[data-tab2="buy"] b').innerText) || [0])[0], Math.round(document.getElementById("side").scrollTop)]); await p.evaluate(() => document.querySelector(".b2-rep .soldbtn").scrollIntoView({ block: "center" })); await p.waitForTimeout(200); const a = await cnt(); await p.locator(".b2-rep .soldbtn").first().click(); await p.waitForTimeout(1000); const z = await cnt(), c = await bar(p);
     ok("an equipment listing can be reported: it leaves, the count drops, the page stays put", z[0] === a[0] - 1 && Math.abs(z[1] - a[1]) < 60 && c && c.b === "Undo" && !c.over, JSON.stringify([name, a, z, c])); await press(p); ok("and Undo brings it back", (await cnt())[0] === a[0]); ok("no script errors on equipment", !p.errs.length, p.errs[0]); await p.context().close();
+  });
+  // 13. enough reports on the only listing of an item. A second function of the same name used to leave it where it was: the
+  // price list went on naming a price nobody asks any more
+  tasks.push(async () => {
+    const deals = async (p, name = "") => { await p.fill("#q", name); await p.evaluate(() => { location.hash = "deals"; }); await p.waitForFunction((n) => document.querySelectorAll("#deals-view tr[data-item]").length > n, name ? 0 : 3, { timeout: name ? 2500 : 15000 }).catch(() => {}); await p.waitForTimeout(600); await p.evaluate(() => { const e = [...document.querySelectorAll("#deals-view button")].find((x) => /^Show \d+ older or sold/.test(x.textContent) && x.offsetParent); if (e) e.click(); }); await p.waitForTimeout(500);
+      return p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#deals-view tr[data-item]")].map((x) => [x.dataset.item, [/dl-(up|recent|maybe|reported|gone)/.exec(x.className)[1], x.dataset.id]]))); };
+    const q = await open(b, ""), d0 = await deals(q), got = await q.evaluate((d0) => { const o = { now: Date.now() }, up = (i) => (i.buy || []).filter((x) => !x.chat && x.st !== "gone" && x.st !== "sold");
+      const k = (i, l) => [i.item, (l.s + "|" + i.item + "|" + Math.max(1, Math.round(l.u))).toLowerCase(), l.u], L = fmD().list, last = L.filter((i) => !i.equip && i.bestL && i.typ && up(i).length === 1 && up(i)[0] === i.bestL);
+      const d = L.filter((i) => !i.equip && d0[i.item] && up(i).length < 30).sort((x, y) => up(x).length - up(y).length)[0], only = last.find((i) => i !== d);
+      o.only = k(only, only.bestL); o.dealt = d && [d.item, up(d).map((l) => k(d, l)[1])]; return o; }, d0);
+    const read = (p) => p.evaluate((g) => { const a = fmD().byName[g.only[0]]; return { best: a.best, st: a.bestL && a.bestL.st, deal: a.deal }; }, got);
+    const list = async (p) => { await p.goto("https://maplefm.gg/", { waitUntil: "domcontentloaded" }); await up(p); await p.fill("#q", got.only[0]); await p.waitForTimeout(900); return p.evaluate((n) => { const r = [...document.querySelectorAll("#prices-view tr[data-item], #rows tr[data-item]")].find((x) => x.dataset.item === n), t = r ? r.textContent : ""; return [!!r, /None for sale/.test(t)]; }, got.only[0]); };
+    const was = await read(q), l0 = await list(q); await q.context().close();
+    const p = await open(b, "", { gone: { need: 3, items: { [got.only[1]]: [3, got.now], ...Object.fromEntries(got.dealt[1].map((x) => [x, [3, got.now]])) } } }), z = await read(p), l1 = await list(p), d1 = await deals(p), e1 = await deals(p, got.dealt[0]);
+    ok("the only listing is reported sold: no Cheapest now and no deal is left", was.best > 0 && z.best === 0 && !z.st && z.deal === -1, JSON.stringify([was, z])); ok("and the price list says None for sale", l0[0] && !l0[1] && l1[0] && l1[1], JSON.stringify([l0, l1]));
+    const g = got.dealt[0]; ok("a deal with every listing reported sold stays in Deals only as sold", d0[g][0] !== "reported" && (!d1[g] || d1[g][0] === "reported") && e1[g] && e1[g][0] === "reported", JSON.stringify([got.dealt[1].length, g, d0[g], d1[g], e1[g]]));
+    ok("no script errors with reported deals", !p.errs.length, p.errs[0]); await p.context().close();
   });
   // 12. a press waits five seconds before it is sent: Undo in that time means nothing was ever sent
   tasks.push(async () => {
