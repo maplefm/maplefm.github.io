@@ -178,7 +178,7 @@ html.pdfdoc body > .wrap{min-height:0}
   <div class="title"><h1 id="h1">Market Close</h1><p id="sub">Loading the report…</p></div>
   <div class="tabs" id="tabs" role="tablist" aria-label="Report range"></div>
   <div id="body"><div class="panel loading">Loading the report…</div></div>
-  <p class="foot"><span id="footlead">Gainers and losers compare each item's price on the day with the last earlier day that has scans (usually the day before, at most 4 days back), from watcher and stream scans, for items with enough prices on both days.</span> Spot holders and junk are left out<span id="footskip">, and so are weapons and armor for now: their prices mix clean and scrolled copies</span>. Closes at midnight Eastern.</p>
+  <p class="foot"><span id="footlead">Gainers and losers compare an item's middle sold price that day with the day before, from the sales our scanners saw, for items with at least 20 on both days.</span> Spot holders and junk are left out<span id="footskip">, and so are weapons and armor for now: their prices mix clean and scrolled copies</span>. Closes at midnight Eastern.</p>
 </div>
 <script>
 (function () {
@@ -297,12 +297,14 @@ html.pdfdoc body > .wrap{min-height:0}
     // what these figures are: a part of the sales scans saw, not the market's totals
     wrap.appendChild(el("p", "note recnote", "This report counts only part of the sales our scanners saw. A scan sees a listing marked sold but can't confirm the trade went through. These are not market totals or market trends."));
     var ls = el("div", "lists");
-    // a day's own gainers and losers show only where report.json says "daily_lists": true (tools/report.py)
-    var movers = !!range || R.daily_lists === true;
+    // a day's own gainers and losers show only on a day that carries the mark "lists" (tools/report.py): made from its sales
+    var movers = !!range || r.lists === "sales";
+    // a day's rows say no count: they rest on every recorded sale, and "Most traded" beside them counts the report's own part
+    var much = function (x) { return range ? x.seen + " seen" : ""; };
     $("footlead").hidden = $("footskip").hidden = !movers;
     if (!movers) ls.className += " one";   // the most traded list alone takes the whole width
-    if (movers) ls.appendChild(list("Top gainers", r.gainers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "up"); }));
-    if (movers) ls.appendChild(list("Top losers", r.losers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), x.seen + " seen", "down"); }));
+    if (movers) ls.appendChild(list("Top gainers", r.gainers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), much(x), "up"); }));
+    if (movers) ls.appendChild(list("Top losers", r.losers, function (x) { return itemRow(x.item, short(x.was) + " → " + short(x.price), pct(x.chg), much(x), "down"); }));
     // a row's sales whose count wasn't read; "at least" when some of its days were stored before the marks
     function ncRow(x) { var u = x.unread || 0, m = x.unread_days_missing; if (!on || (!u && !m)) return ""; if (m) return u ? ", quantity unknown for at least " + n_(u) : ""; return x.sales === 1 ? ", quantity unknown" : ", quantity unknown for " + (u === x.sales ? "all" : n_(u)); }
     ls.appendChild(list("Most traded", r.most_traded, function (x) { return itemRow(x.item, x.sales + (x.sales === 1 ? " sale" : " sales") + ncRow(x), atLeast(money(x.volume), on && (x.unread || x.unread_days_missing)), "volume"); }));

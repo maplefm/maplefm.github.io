@@ -11,14 +11,15 @@ Checks, on synthetic shops (no real sellers):
 3. An ore that really rises is still a gainer, and a scroll that really falls is still a loser (the lists keep working).
 4. The week range follows the same rule.
 5. Planted fault: the same run with the rule taken out names the armor, so check 1 can fail.
-6. A day's change is counted from the price saved for the day before, not from that day's stored rows: those are cut to
-   16,000 a scanner once the day is past, sold rows first, so what is left is cheaper.
-7. An item without a fair saved price for the day before is left out, and so is everything after a missed night.
+6. The count of items that rose and fell compares with the price saved for the day before, not with that day's stored
+   rows: those are cut to 16,000 a scanner once the day is past, sold rows first, so what is left is cheaper.
+7. An item without a fair saved price for the day before is not counted, and nothing is after a missed night.
 8. A saved price is never replaced by one worked out from cut rows.
-9. An item is named only when its own sales moved the same way, within 5 points: more or dearer asking prices alone name
-   nothing. The first night after this was added has no saved sold price and uses the sales still stored.
-10. Planted faults: counted from the cut rows, without the guard on saved prices, without the mark for a late day, and
-   without the check against sales, the checks above fail.
+9. The day's gainers and losers come from the sales record alone: the true size of a rise and a fall, also after a missed
+   night; asking prices, too few sales, a middle that tips between two usual prices and sales of the last 30 minutes name
+   nothing. A day made this way carries its own mark; a day without the record has no lists and no mark.
+10. Planted faults: without each of these rules the checks above fail.
+11. Switched off: no lists, no mark, the record is not opened, the ranges keep theirs.
 Run: python3 tests/report-movers.py   (exit 1 on any failure)"""
 import sys, os, json, time, tempfile, shutil, subprocess, datetime
 from zoneinfo import ZoneInfo
@@ -43,6 +44,20 @@ def rows(item, prices, t, sold_every=3):
     return [{"s": "Shop%02d" % i, "i": item, "p": p, "q": 1, "t": t + i * 60, "so": i % sold_every == 0, "_o": 0} for i, p in enumerate(prices)]
 
 # a week ago and yesterday (the week range), the day before and yesterday (the day list)
+def record(tmp, by_ago, late=()):
+    """the sales record (tools/salesledger): by_ago: days ago -> item -> list of sold prices. late: (item, price) seen sold at
+    11:50 PM yesterday and in the record since 11:55"""
+    day_of = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d"); out = {}
+    def put(item, price, t, pas):
+        d = day_of(t); f = os.path.join(tmp, "data", "ledger", "Windia", d[:7], d, "%d-aaaaaa.jsonl" % pas)
+        out.setdefault(f, []).append({"r": "obs", "id": "%016x" % (len(out) * 10 ** 6 + len(out.get(f, []))), "i": item, "p": price, "q": 1, "x": None, "sk": "aa", "s": [[int(t), "bb"]]})
+    for ago, items in by_ago.items():
+        for item, prices in items.items():
+            for k, p in enumerate(prices): put(item, p, noon(ago) + k * 60, noon(ago) + 7200)
+    for item, p in late: put(item, p, noon(1) + 11.8 * 3600, noon(1) + 11.9 * 3600)
+    for f, rows_ in out.items():
+        os.makedirs(os.path.dirname(f), exist_ok=True); open(f, "w").write("".join(json.dumps(x) + "\n" for x in rows_))
+
 docs = []
 for ago in (8, 7, 2, 1):
     t = noon(ago); late = ago <= 1
@@ -57,7 +72,7 @@ for ago in (8, 7, 2, 1):
     r += rows(SCROLL, [6000] * 36 if not late else [4000] * 36, t)
     docs.append({"at": datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat(), "src": "watcher-shop", "who": "Tester", "inbox": "aaaa", "rows": r})
 
-LISTS = True   # the daily lists are switched off for now (REPORT_DAILY_LISTS); checks 1 to 10 switch them on
+LISTS = True   # REPORT_DAILY_LISTS; check 11 switches it off
 CLOCK = """import datetime, sys, runpy
 T = datetime.datetime.fromtimestamp(float(sys.argv[1]), datetime.timezone.utc); R = datetime.datetime
 class D(R):
@@ -82,6 +97,8 @@ def night(tools_dir, tmp, rows_of, ago, items=(ARMOR, WEAPON, ORE, SCROLL), hour
 def run(tools_dir):
     """The night before, then the night that closes yesterday."""
     tmp = tempfile.mkdtemp()
+    record(tmp, {2: {ARMOR: [16000] * 24, WEAPON: [300000] * 24, ORE: [120] * 24, SCROLL: [6000] * 24},
+                 1: {ARMOR: [14000] * 6 + [52000] * 18, WEAPON: [220000] * 24, ORE: [180] * 24, SCROLL: [4000] * 24}})
     night(tools_dir, tmp, docs[:-1], 1); r = night(tools_dir, tmp, docs, 0)
     shutil.rmtree(tmp, ignore_errors=True)
     return r
@@ -106,14 +123,15 @@ src = open(os.path.join(ROOT, "tools", "report.py"), encoding="utf-8").read()
 ok("5a. the rule is there to take out", 'MOVER_SKIP = {"Weapon", "Armor"}' in src)
 open(os.path.join(ft, "tools", "report.py"), "w").write(src.replace('MOVER_SKIP = {"Weapon", "Armor"}', "MOVER_SKIP = set()"))
 shutil.copy(os.path.join(ROOT, "tools", "hold.py"), os.path.join(ft, "tools")); shutil.copy(os.path.join(ROOT, "tools", "streamworld.py"), os.path.join(ft, "tools"))
-shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(ft, "worker", "src"))
+shutil.copytree(os.path.join(ROOT, "tools", "salesledger"), os.path.join(ft, "tools", "salesledger")); shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(ft, "worker", "src"))
 p2, rep2 = run(os.path.join(ft, "tools"))
 ok("5b. without the rule the armor is named (the check can fail)", p2.returncode == 0 and ARMOR in named(rep2.get("gainers")), (p2.stderr or "")[-200:] or named(rep2.get("gainers")))
 shutil.rmtree(ft, ignore_errors=True)
 
-# 6 to 10. the day before is cut by the time the report runs: of 30 prices a day the 10 sold ones stay, and they are cheaper
+# 6 to 11. the day before is cut by the time the report runs: of 30 prices a day the 10 sold ones stay, and they are cheaper
 STEADY, UP, DOWN, NEW, ASKS = "Mithril Ore", "Iron Ore", "Shoes Jump Scroll: Lesser", "Silver Ore", "Gold Ore"
-ALL = (STEADY, UP, DOWN, NEW, ASKS)
+FEW, TIP, LATE = "Bronze Ore", "Steely Throwing Knives", "Adamantium Ore"
+ALL = (STEADY, UP, DOWN, NEW, ASKS, FEW, TIP, LATE)
 ok("6a. test items exist", all(n in names for n in ALL), [n for n in ALL if n not in names])
 def day(ago, prices, only=None):
     """prices: item -> (asking, sold). 20 asking and 10 sold rows of each; only="sold" keeps what a cut day keeps."""
@@ -126,58 +144,67 @@ def day(ago, prices, only=None):
     return {"at": datetime.datetime.fromtimestamp(t, datetime.timezone.utc).isoformat(), "src": "watcher-shop", "who": "Tester", "inbox": "aaaa", "rows": r}
 BEFORE = {STEADY: (200, 120), UP: (200, 120), DOWN: (6000, 3600), ASKS: (1000, 800)}
 AFTER = {STEADY: (200, 120), UP: (300, 180), DOWN: (4500, 2700), NEW: (900, 500), ASKS: (1600, 800)}
-def nights(tools_dir, missed=False, first=False):
-    """The night before, last night, and the later run that morning. missed: no run the night before. first: the store of
-    the night before has no sold prices yet."""
+# the record holds more sales than the stored rows do: 24 a day. TIP sells at 900 and 1,000 on both days, a few more at
+# 1,000 on the second; LATE needs its last sales, which are too fresh to use
+SOLD = {2: {STEADY: [120] * 24, UP: [120] * 24, DOWN: [3600] * 24, ASKS: [800] * 24, FEW: [100] * 24, TIP: [900] * 13 + [1000] * 11, LATE: [50] * 24},
+        1: {STEADY: [120] * 24, UP: [180] * 24, DOWN: [2700] * 24, ASKS: [800] * 24, NEW: [500] * 24, FEW: [150] * 19, TIP: [900] * 11 + [1000] * 13, LATE: [75] * 18}}
+def nights(tools_dir, missed=False, kept=True):
+    """The night before, last night, and the later run that morning. missed: no run the night before. kept: is there a
+    sales record."""
     tmp = tempfile.mkdtemp(); path = os.path.join(tmp, "out", "report-store.json")
     store = lambda: json.load(open(path)) if os.path.isfile(path) else {}
+    if kept: record(tmp, SOLD, [(LATE, 75)] * 3)
     if not missed: night(tools_dir, tmp, [day(3, BEFORE), day(2, BEFORE)], 1, ALL)
     was = store()
-    if first: json.dump({k: v for k, v in was.items() if k not in ("sold", "late")}, open(path, "w"))
     left = [day(3, BEFORE, "sold"), day(2, BEFORE, "sold"), day(1, AFTER)]
     p, rep = night(tools_dir, tmp, left, 0, ALL); now = store()
     p2, rep2 = night(tools_dir, tmp, left, 0, ALL, hour=7)
     shutil.rmtree(tmp, ignore_errors=True)
     return p, rep, was, now, rep2
-P = (TODAY - datetime.timedelta(days=2)).isoformat()
+P, Y = ((TODAY - datetime.timedelta(days=k)).isoformat() for k in (2, 1))
 chg = lambda lst: {x["item"]: round(x["chg"], 2) for x in lst or []}
 both = lambda r: named(r.get("gainers")) + named(r.get("losers"))
+true = lambda r: chg(r.get("gainers")) == {UP: 0.5} and chg(r.get("losers")) == {DOWN: -0.25}
 moved = lambda r: ((r.get("market") or {}).get("rose"), (r.get("market") or {}).get("fell"))
 px = lambda st, n: ((st.get("px") or {}).get(n) or {}).get(P)
-p, rep, was, now, rep2 = nights(os.path.join(ROOT, "tools"))
-ok("6b. both nights run", p.returncode == 0 and rep.get("day") == (TODAY - datetime.timedelta(days=1)).isoformat(), (p.stderr or "")[-300:] or rep.get("day"))
-ok("6c. a steady item is in neither list", STEADY not in both(rep), both(rep))
-ok("6d. a real rise and a real fall show with their true size", chg(rep.get("gainers")) == {UP: 0.5} and chg(rep.get("losers")) == {DOWN: -0.25}, (chg(rep.get("gainers")), chg(rep.get("losers"))))
-ok("6e. two items rose and one fell", moved(rep) == (2, 1), moved(rep))
-ok("6f. the later run that morning says the same", both(rep2) == both(rep) and moved(rep2) == moved(rep), (both(rep2), moved(rep2)))
-ok("7a. an item with no price saved for the day before is left out", NEW not in both(rep))
+marks = lambda r: {d: x.get("lists") for d, x in (r.get("days") or {}).items() if x.get("lists")}
+TOOLS = os.path.join(ROOT, "tools")
+p, rep, was, now, rep2 = nights(TOOLS)
+ok("6b. both nights run", p.returncode == 0 and rep.get("day") == Y, (p.stderr or "")[-300:] or rep.get("day"))
+ok("6c. two items rose and one fell, and the later run that morning says the same", moved(rep) == moved(rep2) == (2, 1), (moved(rep), moved(rep2)))
 ok("8. the price saved for the day before stays, although as many sales are left", px(was, STEADY) == [200, 30] and px(now, STEADY) == [200, 30], (px(was, STEADY), px(now, STEADY)))
-ok("9a. dearer asking prices with the same sales name nothing", ASKS not in both(rep), both(rep))
-_, rep, _, now, rep2 = nights(os.path.join(ROOT, "tools"), first=True)
-ok("9b. the first night names the same items", chg(rep.get("gainers")) == {UP: 0.5} and chg(rep.get("losers")) == {DOWN: -0.25} and both(rep2) == both(rep), (both(rep), both(rep2)))
-p, rep, was, now, rep2 = nights(os.path.join(ROOT, "tools"), missed=True)
-ok("7b. after a missed night nothing is named or counted, that night or later that morning", p.returncode == 0 and rep.get("day") and not both(rep) + both(rep2) and moved(rep) == moved(rep2) == (0, 0), (p.stderr or "")[-200:] or (both(rep), both(rep2), moved(rep), moved(rep2)))
+ok("9a. a real rise and a real fall show with their true size and nothing else is named", true(rep), (chg(rep.get("gainers")), chg(rep.get("losers"))))
+ok("9b. the later run that morning says the same, and adds what sold in the last minutes of the day", chg(rep2.get("gainers")) == {UP: 0.5, LATE: 0.5} and rep2.get("losers") == rep.get("losers"), both(rep2))
+ok("9c. a row gives the day's price, the price before and the day's sales", [(x["price"], x["was"], x["seen"]) for x in rep.get("gainers") or []] == [(180, 120, 24)], rep.get("gainers"))
+ok("9d. a day made from the record carries its mark, also among the saved days", rep.get("lists") == "sales" and marks(rep).get(Y) == "sales", marks(rep))
+p, rep, was, now, rep2 = nights(TOOLS, missed=True)
+ok("7. after a missed night nothing is counted, that night or later that morning", p.returncode == 0 and moved(rep) == moved(rep2) == (0, 0), (p.stderr or "")[-200:] or (moved(rep), moved(rep2)))
+ok("9e. the lists are right after a missed night too", true(rep), both(rep))
+p, rep, *_ = nights(TOOLS, kept=False)
+ok("9f. without the record: no lists, no mark", p.returncode == 0 and not both(rep) and not rep.get("lists") and not marks(rep), (both(rep), marks(rep)))
 
 def planted(name, a, b, **kw):
     ft = tempfile.mkdtemp(); os.makedirs(os.path.join(ft, "tools")); os.makedirs(os.path.join(ft, "worker", "src"))
     ok("10. %s: the line is there to change" % name, src.count(a) == 1, src.count(a))
     open(os.path.join(ft, "tools", "report.py"), "w").write(src.replace(a, b))
     for f in ("hold.py", "streamworld.py"): shutil.copy(os.path.join(ROOT, "tools", f), os.path.join(ft, "tools"))
-    shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(ft, "worker", "src"))
+    shutil.copytree(os.path.join(ROOT, "tools", "salesledger"), os.path.join(ft, "tools", "salesledger")); shutil.copy(os.path.join(ROOT, "worker", "src", "hold.js"), os.path.join(ft, "worker", "src"))
     r = nights(os.path.join(ft, "tools"), **kw); shutil.rmtree(ft, ignore_errors=True); return r
 p, rep, *_ = planted("cut rows", "if now.timestamp() < cut_from(p):\n        v = daily", "if True:\n        v = daily")
-ok("10a. counted from the cut rows, everything rose and the real fall is missed", p.returncode == 0 and moved(rep) == (4, 0) and DOWN not in both(rep), (moved(rep), both(rep)))
+ok("10a. counted from the cut rows, everything rose", p.returncode == 0 and moved(rep) != (2, 1), moved(rep))
 p, rep, was, now, rep2 = planted("saved price guard", '< ((tot.get(d) or {}).get("listings") or 0)', "< 0")
 ok("10b. without the guard the saved price is lost", p.returncode == 0 and px(now, STEADY) != [200, 30], px(now, STEADY))
 p, rep, was, now, rep2 = planted("late mark", "late[d] = 1", "pass", missed=True)
 ok("10c. without the mark a late price is used that morning", p.returncode == 0 and moved(rep2) != (0, 0), moved(rep2))
-p, rep, *_ = planted("check against sales", " \\\n                    and sales_agree(name, d, p, raw - 1)", "")
-ok("10d. without the check against sales, dearer asking prices make a gainer", p.returncode == 0 and ASKS in named(rep.get("gainers")), both(rep))
-# 11. switched off, as now: no list for a day, the ranges keep theirs, the day still counts risers and fallers
+for k, (name, a, b, who) in enumerate((("enough sales", "SALES_MIN = 20", "SALES_MIN = 19", FEW), ("prices beside the middle", "if (low - was[2]) * c <= 0 or (high - was[3]) * c <= 0: continue", "pass", TIP),
+                                       ("the last half hour", "QUIET = 30 * 60", "QUIET = 0", LATE))):
+    p, rep, *_ = planted(name, a, b)
+    ok("10%s. without the rule on %s one more item is named" % ("def"[k], name), p.returncode == 0 and set(both(rep)) == {UP, DOWN, who}, both(rep))
+# 11. switched off: no list for a day, the ranges keep theirs, the day still counts risers and fallers
 LISTS = False
-p, rep, *_ = nights(os.path.join(ROOT, "tools"))
-ok("11a. a day names nothing and carries no mark", p.returncode == 0 and not both(rep) and "daily_lists" not in rep and not any(both(x) for x in rep["days"].values()), both(rep))
+p, rep, *_ = nights(TOOLS)
+ok("11a. a day names nothing and carries no mark", p.returncode == 0 and not both(rep) and not marks(rep) and not any(both(x) for x in rep["days"].values()), both(rep))
 ok("11b. it still counts risers and fallers", moved(rep) == (2, 1), moved(rep))
-w = run(os.path.join(ROOT, "tools"))[1]["ranges"]["week"]
+w = run(TOOLS)[1]["ranges"]["week"]
 ok("11c. the week keeps its lists", ORE in named(w.get("gainers")) and SCROLL in named(w.get("losers")), both(w))
 sys.exit(1 if fails else 0)

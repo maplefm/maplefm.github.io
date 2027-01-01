@@ -4,10 +4,10 @@
 const http = require("http"), fs = require("fs"), path = require("path"), pw = require("playwright");
 const ROOT = path.join(__dirname, ".."), KIND = process.argv[2] || "chromium";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
-const day = (d) => ({ day: d, gainers: [{ item: "Pine Test Scroll", chg: 0.12, price: 1120000, was: 1000000, seen: 14 }], losers: [{ item: "Oak Test Potion", chg: -0.08, price: 920, was: 1000, seen: 31 }],
+const day = (d) => ({ day: d, lists: "sales", gainers: [{ item: "Pine Test Scroll", chg: 0.12, price: 1120000, was: 1000000, seen: 14 }], losers: [{ item: "Oak Test Potion", chg: -0.08, price: 920, was: 1000, seen: 31 }],
   most_traded: [{ item: "Elm Test Stars", sales: 9, volume: 63000000 }], biggest_sale: { item: "Elm Test Stars", price: 9000000 }, stats: { sales: 41, volume: 210000000, listings: 5200, items: 640 }, categories: [], market: {} });
 const D = ["2026-12-22", "2026-12-23", "2026-12-24"], range = (label, start) => ({ ...day("2026-12-24"), label, start, end: "2026-12-24" });
-const REPORT = { ...day(D[2]), daily_lists: true, days: Object.fromEntries(D.map((d) => [d, day(d)])), first: "2026-11-01", ranges: { "3d": range("72 hours", D[0]), week: range("Week", "2026-12-18"), month: range("Month", "2026-11-25"), all: range("All time", "2026-11-01") } };
+const REPORT = { ...day(D[2]), days: Object.fromEntries(D.map((d) => [d, day(d)])), first: "2026-11-01", ranges: { "3d": range("72 hours", D[0]), week: range("Week", "2026-12-18"), month: range("Month", "2026-11-25"), all: range("All time", "2026-11-01") } };
 
 (async () => {
   const srv = http.createServer((q, r) => {
@@ -32,7 +32,7 @@ const REPORT = { ...day(D[2]), daily_lists: true, days: Object.fromEntries(D.map
     const w = "saved world " + saved + ": ";
     ok(w + "the latest day names Windia", await sub() === "Windia · Thursday, December 24, 2026 · latest report", await sub());
     ok(w + "the path above the title names this page", await p.textContent('.crumbs [aria-current="page"]') === "Market Close", await p.textContent(".crumbs"));
-    ok(w + "the foot says which day the changes are measured against", /with the last earlier day that has scans \(usually the day before, at most 4 days back\)/.test(await p.textContent(".foot")), await p.textContent(".foot"));
+    ok(w + "the foot says which day the changes are measured against", /middle sold price that day with the day before, from the sales our scanners saw, for items with at least 20 on both days/.test(await p.textContent(".foot")), await p.textContent(".foot"));
     await p.click("#prev");
     ok(w + "an earlier day names Windia", await sub() === "Windia · Wednesday, December 23, 2026", await sub());
     for (const k of Object.keys(REPORT.ranges)) { await p.click('#tabs button[data-k="' + k + '"]'); ok(w + "the range " + k + " names Windia", /^Windia · \w+ \d+ to Thursday, December 24, 2026$/.test(await sub()), await sub()); }
@@ -67,10 +67,10 @@ const REPORT = { ...day(D[2]), daily_lists: true, days: Object.fromEntries(D.map
     ok(w + "the saved world stays", await p.evaluate(() => localStorage.getItem("fm-world")) === saved, "changed");
     await cx.close();
   }
-  // without the mark (the daily lists are left out for now) a day shows no gainers and losers and doesn't explain them
+  // without the mark (a day made before its lists came from sales) a day shows no gainers and losers and doesn't explain them
   for (const mark of [true, false]) {
-    const cx = await br.newContext({ viewport: { width: 390, height: 844 } }), p = await cx.newPage(), R = { ...REPORT, daily_lists: mark };
-    if (!mark) delete R.daily_lists;
+    const cx = await br.newContext({ viewport: { width: 390, height: 844 } }), p = await cx.newPage(), R = JSON.parse(JSON.stringify(REPORT));
+    if (!mark) { delete R.lists; for (const d of Object.values(R.days)) delete d.lists; }
     await cx.route((u) => u.origin !== B, (r) => /report\.json/.test(r.request().url()) ? r.fulfill({ json: R, headers: { "access-control-allow-origin": "*" } }) : r.abort());
     await p.goto(B + "/report.html"); await p.waitForSelector(".row");
     const heads = () => p.$$eval(".lists h3", (a) => a.map((x) => x.textContent).join(", ")), foot = () => p.evaluate(() => document.querySelector(".foot").innerText.trim());
@@ -85,6 +85,18 @@ const REPORT = { ...day(D[2]), daily_lists: true, days: Object.fromEntries(D.map
     ok(w + "on a computer the most traded list takes " + (mark ? "a third of the width" : "the whole width"), mark ? await wide() < 40 : await wide() === 100, await wide() + "%");
     await p.click('#tabs button[data-k="week"]');
     ok(w + "the week lists all three and explains them", await heads() === all && /^Gainers and losers compare.*scrolled copies\. Closes/.test(await foot()), await heads() + " | " + await foot());
+    await cx.close();
+  }
+  // the first day made from sales: the days before it keep their lists out of sight
+  {
+    const cx = await br.newContext({ viewport: { width: 390, height: 844 } }), p = await cx.newPage(), R = JSON.parse(JSON.stringify(REPORT));
+    for (const d of D.slice(0, 2)) delete R.days[d].lists;
+    await cx.route((u) => u.origin !== B, (r) => /report\.json/.test(r.request().url()) ? r.fulfill({ json: R, headers: { "access-control-allow-origin": "*" } }) : r.abort());
+    await p.goto(B + "/report.html"); await p.waitForSelector(".row");
+    const heads = () => p.$$eval(".lists h3", (a) => a.length), says = () => p.$eval(".row .r", (a) => a.textContent), now = await heads(), day1 = await says();
+    await p.click("#prev"); const before = await heads(), text = await p.textContent("#body");
+    ok("only the marked day shows its gainers and losers", now === 3 && before === 1 && !/Pine Test Scroll|Oak Test Potion/.test(text), now + " " + before);
+    ok("a day's row says no count of its own, a week's row counts prices seen", day1 === "+12.0%" && (await p.click('#tabs button[data-k="week"]'), /^\+12\.0%14 seen$/.test(await says())), day1 + " | " + await says());
     await cx.close();
   }
   await br.close(); srv.close();
