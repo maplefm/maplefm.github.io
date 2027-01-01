@@ -1,5 +1,5 @@
 {
- "at": 1798769126412,
+ "at": 1798774438624,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 66336,
-   "room24": 66336,
-   "ch24": 66336,
-   "rows7": 153452,
-   "room7": 153452,
+   "rows24": 63121,
+   "room24": 63121,
+   "ch24": 63121,
+   "rows7": 150380,
+   "room7": 150380,
    "late7": 0,
    "chat24": 0,
-   "last": 1798769085,
+   "last": 1798774404,
    "ver": "",
-   "eq24": 24682,
+   "eq24": 24142,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -287,7 +287,7 @@
     "Dark Cleave": 7,
     "Sai": 7
    },
-   "equnread_elsewhere24": 269,
+   "equnread_elsewhere24": 75,
    "hover": {
     "brief": 126,
     "cut": 19,
@@ -312,16 +312,16 @@
   }
  },
  "stream": {
-  "age_h": 0.9,
+  "age_h": 0.4,
   "service": "active",
   "watching": 10,
   "live_classic": 58,
-  "shops_last_hour": 853
+  "shops_last_hour": 826
  },
  "unread": {
-  "eq24": 25171,
+  "eq24": 24631,
   "equnread24": 383,
-  "rate24": 0.015,
+  "rate24": 0.016,
   "tools": {
    "FM Watcher 2026.12.24.5": {
     "eq24": 489,
@@ -329,7 +329,7 @@
     "unread_rate24": 0.783
    },
    "partner tool": {
-    "eq24": 24682,
+    "eq24": 24142,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -355,12 +355,12 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 424
+   "bad row: 7dae (p range)": 647
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 78% of equipment rows came in with no stats read in the last 24 hours (383 of 489). Most: Dark Shadow 16, Yellow Square 9, Dark Pilfer 9, Blue Sauna Robe 9. Another scanner read 269 of them in full",
+  "physia: 78% of equipment rows came in with no stats read in the last 24 hours (383 of 489). Most: Dark Shadow 16, Yellow Square 9, Dark Pilfer 9, Blue Sauna Robe 9. Another scanner read 75 of them in full",
   "physia: 22% of shops placed in a room in the last 24 hours (1084 shop rows)"
  ]
 }
