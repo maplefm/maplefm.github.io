@@ -18,13 +18,14 @@ const L = (id, item, world) => ({ id, item, qty: 1, price: 100000, stats: "", no
       const w = u.searchParams.get("world") || "Windia";
       return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ listings: w === "Zenith" ? [L("z1", "Pan Lid", "Zenith")] : [L("w1", "Cromi", "Windia"), L("w2", "Work Gloves", "Windia")] }) });
     });
+    await ctx.route(/api\.maplefm\.gg\/market\/00000000a1/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(L("00000000a1", "Pan Lid", "Zenith")) }));
     await ctx.route(/api\.maplefm\.gg\/(?!market)/, (r) => r.fulfill({ status: 204, body: "" }));
     await ctx.route(/raw\.githubusercontent\.com\/.*summary(-zenith)?-public\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ world: /zenith/.test(r.request().url()) ? "Zenith" : "Windia", rows: [{ item: "Cromi", typ: 1e6 }, { item: "Pan Lid", typ: 2e5 }, { item: "Work Gloves", typ: 3000 }] }) }));
     await ctx.route(/^https:\/\/maplefm\.gg\/market\.html/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: fs.readFileSync(R + "/market.html") }));
     await ctx.route(/^https:\/\/maplefm\.gg\/assets\/head\.js/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: fs.readFileSync(R + "/assets/head.js") }));     // the header's worlds
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto("https://maplefm.gg/market.html"); await p.waitForTimeout(2500);
-    const txt = () => p.evaluate(() => document.getElementById("view").innerText);
+    const txt = () => p.evaluate(() => document.getElementById("view").innerText), head = () => p.$$eval('.sitenav [data-hw][aria-pressed="true"]', (a) => a.map((x) => x.dataset.hw).join("+"));
     if (who === "out") {
       ok("signed out: asks the Worker for Windia", asked.includes("Windia"), asked);
       let t = await txt();
@@ -35,8 +36,18 @@ const L = (id, item, world) => ({ id, item, qty: 1, price: 100000, stats: "", no
       t = await txt();
       ok("switching shows Zenith's listings only", /Pan Lid/.test(t) && !/Cromi/.test(t), t.slice(0, 200));
       ok("and remembers it like the board does", (await p.evaluate(() => localStorage.getItem("fm-world"))) === "zenith");
+      // a link to a Zenith listing, for someone whose own world is Windia: the page and the header say the same, and Windia is one press away
+      for (const late of [false, true]) {
+        const how = late ? " (the header's script comes last)" : ""; await p.evaluate(() => localStorage.setItem("fm-world", "windia")); if (late) await ctx.route(/\/assets\/head\.js/, async (r) => { await new Promise((z) => setTimeout(z, 1200)); return r.fulfill({ status: 200, contentType: "text/javascript", body: fs.readFileSync(R + "/assets/head.js") }); });
+        await p.goto("about:blank"); await p.goto("https://maplefm.gg/market.html#l=00000000a1"); await p.waitForTimeout(2500); t = await txt();
+        ok("a link to a Zenith listing opens it" + how, /Pan Lid/.test(t), t.slice(0, 200));
+        ok("the header says Zenith too" + how, (await head()) === "Zenith", await head());
+        await p.click(".sitenav [data-hw=Windia]"); await p.waitForTimeout(900);
+        ok("and one press goes back to Windia" + how, (await head()) === "Windia" && (await p.innerText("#worldbar .wl")) === "Windia market" && /Cromi/.test(t = await txt()) && !/Pan Lid/.test(t), [await head(), await p.innerText("#worldbar .wl"), t.slice(0, 200)]);
+      }
     } else {
       let t = await txt();
+      ok("the header shows their world", (await head()) === "Zenith", await head());
       ok("a Zenith member sees Zenith's market", /Pan Lid/.test(t) && !/Cromi/.test(t), [asked, t.slice(0, 200)]);
       ok("with no switch", (await p.$$("#worldbar button")).length === 0);
       await p.goto("https://maplefm.gg/market.html#new"); await p.waitForTimeout(1500);
