@@ -2619,13 +2619,13 @@
     // Scan now: starts the browser scanner right here (assets/scannow.js); without it, the Earn page
     var liveN = liveScanners(), help;
     if (window.openScanNow) {
-      help = el("button", "st scannow"); help.type = "button"; help.setAttribute("data-scannow", ""); help.title = "Scan shops from this tab while you browse the Free Market and earn from them. No download.";
+      help = el("button", "st scannow"); help.type = "button"; help.setAttribute("data-scannow", ""); help.title = "Scan shops from this tab while you browse the Free Market. No download.";
       var ss = el("img"); ss.src = "/assets/superstar@4x.png"; ss.alt = ""; help.appendChild(ss);
       help.appendChild(el("b", null, "Scan from this tab"));
       if (liveN > 2) { var lv = el("span", "scn live"); lv.appendChild(el("i")); lv.appendChild(document.createTextNode(liveN + " scanning now")); help.appendChild(lv); }
-      else help.appendChild(el("span", "scn", "earn, no download"));
+      else help.appendChild(el("span", "scn", "no download"));
     } else {
-      help = el("a", "st"); help.href = "contribute.html"; help.title = "Run FM Watcher while you shop and get paid for the shops you browse";
+      help = el("a", "st"); help.href = "contribute.html"; help.title = "Run FM Watcher while you shop. What you catch sets the prices here";
       help.appendChild(el("span", "heart", "♥"));
       if (liveN >= 2) { help.appendChild(el("b", null, liveN + " scanning now")); help.appendChild(document.createTextNode(" · Earn by scanning")); }
       else help.appendChild(el("b", null, "Earn by scanning"));
@@ -6966,7 +6966,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       b: "Your watchlist, in Discord", t: "A free DM once a day with your watched items' prices.", go: function () { return ME_ACCT ? "Turn on Daily DM" : "Sign in with Discord"; },
       act: function () { if (!ME_ACCT) { toLogin(); return; } saveLS("fm-digest", true); try { digestBtn(); } catch (e) {} tipHit("dm", "on"); } },
     { id: "earn", when: function () { return (NUDGE.s >= 3 || NUDGE.v >= 2) && !(ME_ACCT && ME_ACCT.watchers && ME_ACCT.watchers.length); },
-      b: "Get paid in mesos for the shops you already browse", t: "Claimed in one tap every Friday. Free, never touches your game.", go: "Earn by scanning", href: "contribute.html" },
+      b: "Put the shops you browse on Club FM", t: "Every sale you catch counts toward your Scanner Rank. Free, never touches your game.", go: "Earn by scanning", href: "contribute.html" },
     { id: "discord", when: function () { return NUDGE.v >= 3 && !ME_ACCT; },
       b: "Club FM on Discord", t: "Price of the day, the market close and big sales as they happen.", go: "Join the Discord", href: "https://discord.gg/cXnVBTUUPk" }
   ];

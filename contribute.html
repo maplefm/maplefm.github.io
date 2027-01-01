@@ -5,12 +5,12 @@
 <script>try{if(/signed-in/.test(location.hash)){var fa=+sessionStorage.getItem("fm-after");sessionStorage.removeItem("fm-after");if(fa&&Date.now()-fa<6e5)location.replace("/ranks/")}}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Earn by Scanning · Club FM</title>
+<title>Scan the Free Market · Club FM</title>
 <link rel="canonical" href="https://maplefm.gg/contribute.html">
-<meta name="description" content="Earn by scanning: get paid in mesos for the MapleStory Classic Free Market shops you already browse. Claimed in one tap every Friday. Free, only reads your screen.">
+<meta name="description" content="Scan the MapleStory Classic Free Market shops you already browse. Your scans set the prices on Club FM and count toward your Scanner Rank. Free, only reads your screen.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Earn by Scanning · Club FM">
-<meta property="og:description" content="Get paid in mesos for the Free Market shops you already browse. Free, only reads your screen.">
+<meta property="og:title" content="Scan the Free Market · Club FM">
+<meta property="og:description" content="Your scans set the prices on Club FM and count toward your Scanner Rank. Free, only reads your screen.">
 <meta property="og:image" content="https://maplefm.gg/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -201,6 +201,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .ratebox p { margin: 8px 0 2px; color: var(--muted); font-size: .92rem; max-width: 70ch; }
 .pool { margin: 10px 0 0; color: var(--muted); font-size: .92rem; }
 .pool b { color: var(--ink); }
+.payend p { margin: 6px 0 0; } .payoff { display: none !important; }
 .strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 0; }
 .strip div { background: var(--panel); border: 2.5px solid var(--line); border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 0 rgba(20,6,50,.4); }
 .strip b { display: block; font: 700 1.6rem/1.1 var(--display); color: var(--ink); }
@@ -320,15 +321,21 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 </style>
 
   <div class="hero">
-    <h1>Earn by <b>scanning</b></h1>
-    <p class="pitch"><b>Get paid in mesos for the shops you already browse.</b> Claimed in one tap every Friday.</p>
-    <div class="herobtn" id="herobtn"><a class="btnx" id="hstart" href="#setup">Start earning</a></div>
+    <h1>Scan the <b>Free Market</b></h1>
+    <p class="pitch"><b>The shops you browse set the prices on Club FM.</b> Every sale you catch counts toward your Scanner Rank.</p>
+    <div class="herobtn" id="herobtn"><a class="btnx" id="hstart" href="#setup">Start scanning</a></div>
     <p class="loaderr" id="loaderr" role="alert" hidden><span id="loaderrt"></span> <button type="button" class="btnx ghost" id="loadretry">Try again</button></p>
   </div>
+  <section class="card payend" id="payend" aria-labelledby="payend-t">
+    <h2 id="payend-t">Pay in mesos is ending</h2>
+    <p id="payend-when"><b>Scans through Sunday, January 3, 11:59 PM ET count for pay.</b> The last payday is Friday, January 8. Scans after that Sunday don't earn mesos.</p>
+    <p id="payend-min"><b>The 50K mesos minimum still applies on the last payday.</b> Less than that, carried-over pay included, isn't paid out. If you're close, scan before Sunday ends.</p>
+    <p><b>Claim within 7 days.</b> After that the claim expires. Mesos you've already claimed are still on their way.</p>
+  </section>
   <div class="strip" id="strip">
     <div class="gold"><b id="r100" class="mz">…</b><small>per 100 credits today<span class="rw rwait"> on <span id="rw1">Windia</span></span></small></div>
     <div><b id="rcap" class="mz">…</b><small>most a person earns a week<span class="rw rwait"> on <span id="rw2">Windia</span></span></small></div>
-    <div><b>Friday</b><small>payday, for the week before</small></div>
+    <div><b id="lastpay">January 8</b><small>the last payday</small></div>
   </div>
   <p class="rworld rwait" id="rworld"><span id="rwsay">Showing <b id="rwname">Windia</b>'s pay</span><button type="button" id="rtog" aria-describedby="rwsay"><img src="/assets/world-zenith.png" alt="" width="24" height="24"><span>See Zenith's</span></button><span class="rnote" id="rnote" hidden></span></p>
   <details class="ratebox rwait" id="ratebox">
@@ -340,11 +347,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <h2 id="setup-t">Get set up</h2>
     <p class="note" id="setupnote" style="margin:0 0 4px">Three steps. Nothing to type or copy.</p>
     <ol class="track" id="track">
-      <li id="s1"><span class="n">1</span><div><h3>Sign in with Discord</h3><p class="help">It also adds you to the Club FM Discord, where pay is claimed.</p><div class="acts" id="a1"><a class="btnx" id="signin" href="https://api.maplefm.gg/login?back=earn">Sign in with Discord</a></div></div></li>
+      <li id="s1"><span class="n">1</span><div><h3>Sign in with Discord</h3><p class="help">It also adds you to the Club FM Discord.</p><div class="acts" id="a1"><a class="btnx" id="signin" href="https://api.maplefm.gg/login?back=earn">Sign in with Discord</a></div></div></li>
       <li id="s2"><span class="n">2</span><div><h3>Get your scanner</h3><p class="help">Pick one. Both link to your account by themselves.</p><div class="acts" id="a2"><a class="btnx" id="dlbtn" href="https://api.maplefm.gg/earn/download">⬇ FM Watcher for Windows</a><a class="btnx ghost" href="/scan/">Scan in your browser</a></div><p class="note" id="dlmeta" style="margin:6px 0 0">Unzip, double-click <code>install.bat</code> once, then <code>start.bat</code>.</p></div></li>
       <li id="s3"><span class="n">3</span><div><h3>Play your character</h3><p class="help">Log in with your scanner running. It reads the name next to your level, and you confirm it here once.</p><div id="a3"></div></div></li>
     </ol>
-    <div class="party" id="party" hidden>You're earning. Every shop you scan counts toward Friday.</div>
+    <div class="party" id="party" hidden>You're set up. Every shop you scan counts.</div>
     <div class="ask" id="crewjoin" hidden></div>
   </section>
 
@@ -376,14 +383,14 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     <h2 id="how-t">How it works</h2>
     <div class="hw">
       <div><b>Scan shops</b><p>Open shops in the Free Market as you play. Each sale your scanner catches earns credits.</p></div>
-      <div><b>Hover equips</b><p>Hover an equip's icon for a second so its stats are read. That pays the most: 2 credits each at 10K and up.</p></div>
-      <div><b>Claim Friday</b><p>Every Friday the Club FM bot sends your mesos for the week before. One tap to claim, within 7 days.</p></div>
+      <div><b>Hover equips</b><p>Hover an equip's icon for a second so its stats are read. That counts the most: 2 credits each at 10K and up.</p></div>
+      <div><b>Climb the ranks</b><p>Every sale you catch counts toward your <a class="lk" href="/ranks/">Scanner Rank</a>. At 50,000 sales, Titan unlocks Mega Deals.</p></div>
     </div>
     <p class="note" style="margin:10px 0 0"><a class="lk" href="/how-it-works.html">How Club FM works</a> · <a class="lk" href="/guides/scan-and-earn/">Scanning guide</a></p>
   </section>
 
   <section class="card folds" aria-label="More">
-    <details id="pay"><summary>How pay works</summary><div class="fb"><ol class="steps" id="payrules"></ol></div></details>
+    <details id="pay"><summary>How the last pay works</summary><div class="fb"><ol class="steps" id="payrules"></ol></div></details>
     <details><summary>While you shop</summary><div class="fb">
       <div class="must"><b>Open the Change Channel window once every login, before you open a shop.</b> It tells FM Watcher your world, channel and FM room. Without it, your scans can't be placed on a channel and FM room, and Zenith scans can land in Windia's prices.</div>
       <ol class="steps">
@@ -523,6 +530,31 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   }
   function low(x) { return String(x || "").toLowerCase(); }
 
+  // The last day whose scans are paid (the same day as "to" in data/pay.json) and the last payday, both Eastern dates.
+  // tests/pay-end.cjs checks that the words on the page and in the guide name these days.
+  var LASTSCAN = "2027-01-03", LASTPAY = "2027-01-08";
+  function dayName(d, wk) { var o = { month: "long", day: "numeric", timeZone: "UTC" }; if (wk) o.weekday = "long"; return new Date(d + "T12:00:00Z").toLocaleDateString("en-US", o); }
+  function payOver() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) > LASTSCAN; }
+  // once no scan earns pay any more, the rates and the crews go, and what is left is about pay already earned
+  function payWords() {
+    var over = payOver(), w = $("payend-when"), day = dayName(LASTSCAN, 1); w.textContent = "";
+    $("payend-t").textContent = over ? "Pay in mesos has ended" : "Pay in mesos is ending";
+    w.appendChild(el("b", null, "Scans through " + day + ", 11:59 PM ET count for pay."));
+    w.appendChild(document.createTextNode(" The last payday is " + dayName(LASTPAY, 1) + ". Scans after that " + day.split(",")[0] + " don't earn mesos."));
+    $("lastpay").textContent = dayName(LASTPAY); w = $("payend-min"); w.textContent = "";
+    w.appendChild(el("b", null, "The 50K mesos minimum still applies on the last payday."));
+    w.appendChild(document.createTextNode(" Less than that, carried-over pay included, isn't paid out." + (over ? "" : " If you're close, scan before Sunday ends.")));
+    [$("strip"), $("rworld"), $("ratebox"), document.querySelector("#mine .tabs")].forEach(function (x) { x.classList.toggle("payoff", over); });
+    $("mine-t").textContent = over ? "Your scanning" : "Your earnings"; $("rank-t").textContent = over ? "Top scanners this week" : "Who's earning this week";
+    if (over) { tab("scan"); payRules(); }
+    return over;
+  }
+  var MINLAST = "The 50K mesos minimum applies on the last payday too. Less than that, carried-over pay included, isn't paid out.";
+  function payRules(list) {
+    var o = $("payrules"); o.textContent = "";
+    (payOver() ? ["The last paid week ended " + dayName(LASTSCAN, 1) + ".", "The last payday is " + dayName(LASTPAY, 1) + ". The Club FM bot's message has a Claim button; claim within 7 days or the claim expires.", MINLAST, "Pay needed 500 credits, all time, and each world is paid in its own mesos at its own rate.", "Maya sends claimed mesos in game to your character."] : list || []).forEach(function (x) { o.appendChild(el("li", null, x)); });
+  }
+
   // what 100 credits pays today, in mesos, per world. The figures are one world's, named: the world a tap picked, else
   // the world the player is paid in, else the site's world (?w= or the World button). They are the rate that world is
   // paid at. Only the server says where it came from: src "windia" means the world is paid at Windia's rate; with no src,
@@ -545,16 +577,15 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     var note = ok && typeof w.note === "string" ? w.note.trim().slice(0, 160) : "";
     var n = !ok ? k + "'s pay figures aren't available right now." : lent ? k + " currently uses Windia's rate." : note ? (/^(Windia|Zenith)/.test(note) ? "" : k + ": ") + note.replace(/\.$/, "") + "." : "";
     $("rnote").textContent = n; $("rnote").hidden = !n;
-    var o = $("payrules"); o.textContent = "";
-    ["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (ok && amt(w.per1kNX) ? " (about " + M(w.per1kNX) + " mesos for " + k + " pay today" + (lent ? ", Windia's rate" : "") + ")" : "") + ".",
+    payRules(["Pay is in mesos, worked out each Friday at the Cash Shop rate: what 1,000 NX of Cash Shop items sells for on the Free Market" + (ok && amt(w.per1kNX) ? " (about " + M(w.per1kNX) + " mesos for " + k + " pay today" + (lent ? ", Windia's rate" : "") + ")" : "") + ".",
      ok ? "On " + k + ", 100 credits pays " + M(w.per100) + " mesos today, up to " + M(w.cap) + " mesos a week per person. The rate follows the market and moves at most 20% a week." : "The rate follows the market and moves at most 20% a week.",
      "Each world is paid in its own mesos at its own rate.",
-     "Weeks run Monday to Sunday, Eastern. Friday's message from the Club FM bot has a Claim button; claim within 7 days or that week expires.",
-     "Under 50K mesos in a week rolls into the next one.",
+     "Weeks run Monday to Sunday, Eastern. The last paid week ends " + dayName(LASTSCAN, 1) + ".",
+     "Friday's message from the Club FM bot has a Claim button; claim within 7 days or the claim expires. The last one comes " + dayName(LASTPAY, 1) + ".",
      "Pay comes from a weekly pool. In a big week, everyone's pay scales down by the same share, so it stays fair.",
      "Pay unlocks once your scans pass 500 credits, all time.",
      "A sale counts once, when another scanner or a stream also saw it. Your own sales count half. Two scanners on one person count as one.",
-     "Maya sends claimed mesos in game to your character within 3 days."].forEach(function (x) { o.appendChild(el("li", null, x)); });
+     "Maya sends claimed mesos in game to your character within 3 days.", MINLAST]);
     mzify(document.body);
   }
   if (rateWorld() === "Zenith") { $("rnote").textContent = "Zenith currently uses Windia's rate."; $("rnote").hidden = false; }   // unseen, in its place, until the answer says what is true
@@ -580,10 +611,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function step(i, state) { var li = $("s" + i); li.classList.toggle("done", state === "done"); li.classList.toggle("now", state === "now"); }
   function draw() {
     var s = ST || { signedIn: false, steps: {} }, k = s.steps || {};
+    var over = payWords();
     crewDraw(s);
     var pw = s.payTo && (s.payTo.world === "Zenith" || s.payTo.world === "Windia") ? s.payTo.world : "";
     if (pw !== PAYW) { PAYW = pw; showRate(); }
-    if (!s.signedIn) { step(1, "now"); step(2, ""); step(3, ""); $("hstart").textContent = "Start earning"; $("setupnote").textContent = "Three steps. Nothing to type or copy."; return; }
+    if (!s.signedIn) { step(1, "now"); step(2, ""); step(3, ""); $("hstart").textContent = "Start scanning"; $("setupnote").textContent = "Three steps. Nothing to type or copy."; return; }
     var a1 = $("a1"); a1.textContent = "";
     if (!k.discord) { a1.appendChild(Object.assign(el("a", "btnx", "Join the Club FM Discord"), { href: API + "/login?back=earn" })); a1.appendChild(el("span", "note", "Signs you in again and adds you to the server.")); }
     step(1, k.discord ? "done" : "now");
@@ -609,14 +641,14 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     } else if (!k.character && k.scanner) a3.appendChild(el("p", "note", s.scanned ? "Your scanner is reading. Your name shows here after about 10 minutes of play with it running." : "Waiting for your first scan. Open a few shops with your scanner running."));
     step(3, k.character ? "done" : k.scanner ? "now" : "");
     $("party").hidden = !s.ready; $("setupnote").textContent = s.ready ? "All set. Paid to " + s.payTo.ign + " on " + s.payTo.world + "." : "Three steps. Nothing to type or copy.";
-    $("hstart").textContent = s.ready ? "Your earnings" : "Finish setup"; $("hstart").href = s.ready ? "#mine" : "#setup";
+    $("hstart").textContent = s.ready ? (over ? "Your scanning" : "Your earnings") : "Finish setup"; $("hstart").href = s.ready ? "#mine" : "#setup";
     // earnings and the ranking: only for people whose linked scanner has logged scans
     $("mine").hidden = !s.scanned; $("rank").hidden = !(s.scanned && (s.board || []).length);
     if (!s.scanned) return;
     var w = s.week || {}, mb = $("minebox"); mb.textContent = "";
-    [[M(w.mesos), "so far this week", "mz"], [num(w.credits), "credits this week"], [num(w.hovers), "equips hovered, 2 credits each"]].forEach(function (x) { var d = el("div"); d.appendChild(el("b", x[2] || null, x[0])); d.appendChild(el("small", null, x[1])); mb.appendChild(d); });
+    [over ? [num(w.sales), "sales caught this week"] : [M(w.mesos), "so far this week", "mz"], [num(w.credits), "credits this week"], [num(w.hovers), "equips hovered, 2 credits each"]].forEach(function (x) { var d = el("div"); d.appendChild(el("b", x[2] || null, x[0])); d.appendChild(el("small", null, x[1])); mb.appendChild(d); });
     var pl = mb.nextElementSibling && mb.nextElementSibling.className === "pool" ? mb.nextElementSibling : null; if (pl) pl.remove();
-    if (s.pool) { pl = el("p", "pool"); pl.appendChild(document.createTextNode("This week's pay pool: ")); pl.appendChild(el("b", null, s.pool.used + "% used")); pl.appendChild(document.createTextNode(s.pool.scale < 100 ? ". Pay this week is scaled to " + s.pool.scale + "% for everyone." : ". If it fills, everyone's pay is scaled down evenly.")); mb.parentNode.insertBefore(pl, mb.nextSibling); }
+    if (s.pool && !over) { pl = el("p", "pool"); pl.appendChild(document.createTextNode("This week's pay pool: ")); pl.appendChild(el("b", null, s.pool.used + "% used")); pl.appendChild(document.createTextNode(s.pool.scale < 100 ? ". Pay this week is scaled to " + s.pool.scale + "% for everyone." : ". If it fills, everyone's pay is scaled down evenly.")); mb.parentNode.insertBefore(pl, mb.nextSibling); }
     var cb = $("claimbox"); cb.textContent = "";
     if ((s.claims || []).length) {
       cb.appendChild(el("h3", null, "Paydays")); var ul = el("ul", "claims");
@@ -644,12 +676,12 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
       pb.appendChild(sel); wrong("payto", pb);
     }
     var t = $("lb"); t.textContent = ""; var hr = el("tr");
-    ["#", "Scanner", "Mesos so far", "Sales caught", "Equips hovered"].forEach(function (x, i) { hr.appendChild(el("th", i === 4 ? "wide" : "", x)); }); t.appendChild(hr);
+    ["#", "Scanner", over ? "Credits" : "Mesos so far", "Sales caught", "Equips hovered"].forEach(function (x, i) { hr.appendChild(el("th", i === 4 ? "wide" : "", x)); }); t.appendChild(hr);
     var rows = s.board || [];
     rows.slice(0, SHOWALL ? rows.length : 8).forEach(function (r, i) {
       var tr = el("tr", (i === 0 ? "top1" : "") + (r.me ? " me" : "")); tr.appendChild(el("td", null, i + 1));
-      var nm = el("td"); nm.appendChild(el("b", null, r.name)); nm.appendChild(el("small", null, num(r.credits) + " credits")); tr.appendChild(nm);
-      [[M(r.mesos), "", "mz"], [num(r.sales), ""], [num(r.hovers), "wide"]].forEach(function (x) { var td = el("td", x[1]); td.appendChild(el("b", x[2] || null, x[0])); tr.appendChild(td); });
+      var nm = el("td"); nm.appendChild(el("b", null, r.name)); if (!over) nm.appendChild(el("small", null, num(r.credits) + " credits")); tr.appendChild(nm);
+      [over ? [num(r.credits), ""] : [M(r.mesos), "", "mz"], [num(r.sales), ""], [num(r.hovers), "wide"]].forEach(function (x) { var td = el("td", x[1]); td.appendChild(el("b", x[2] || null, x[0])); tr.appendChild(td); });
       t.appendChild(tr);
     });
     var sa = $("showall"); sa.hidden = rows.length <= 8; sa.textContent = SHOWALL ? "Show the top 8" : "Show all " + rows.length; sa.onclick = function () { SHOWALL = !SHOWALL; draw(); };
@@ -665,6 +697,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   function crewDraw(s) {
     var cj = $("crewjoin"), cb = $("crewbox"); cj.textContent = ""; cj.hidden = true; if (cb) cb.textContent = "";
     if (s.signedIn) drafts(s);
+    if (payOver()) return;   // no scan earns pay, so there is no crew pay to join for
     var inCrew = s.crew && s.crew.in;
     if (s.signedIn && !inCrew) {
       cj.hidden = false;
@@ -732,7 +765,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
     cb.appendChild(el("h3", null, "Your invite"));
     var link = "https://maplefm.gg/earn?r=" + c.code, inv = el("div", "invite");
     inv.appendChild(el("b", null, c.code)); inv.appendChild(el("code", null, link));
-    var cp = el("button", "btnx ghost", "Copy link"), msg = "Scan the Free Market with me for Club FM and earn mesos: " + link, cm = el("button", "btnx ghost", "Copy a Discord message");
+    var cp = el("button", "btnx ghost", "Copy link"), msg = "Scan the Free Market with me for Club FM: " + link, cm = el("button", "btnx ghost", "Copy a Discord message");
     cp.type = cm.type = "button";
     function copy(b, t, done) { var ok = function () { b.textContent = done; }; try { navigator.clipboard.writeText(t).then(ok, function () { prompt0(t); }); } catch (e) { prompt0(t); } }
     function prompt0(t) { var r = document.createRange(), x = inv.querySelector("code"); if (x) { r.selectNodeContents(x); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); } }
@@ -783,13 +816,14 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
   }
   $("tab-scan").onclick = function () { tab("scan"); try { history.replaceState(null, "", "#mine"); } catch (e) {} };
   $("tab-crew").onclick = function () { tab("crew"); try { history.replaceState(null, "", "#crew"); } catch (e) {} };
-  if (location.hash === "#crew") { tab("crew"); setTimeout(function () { var m = $("mine"); if (m && !m.hidden) m.scrollIntoView(); }, 600); }
+  if (location.hash === "#crew" && !payOver()) { tab("crew"); setTimeout(function () { var m = $("mine"); if (m && !m.hidden) m.scrollIntoView(); }, 600); }
   // Your Earn status. If it can't be read (server down, network, an error answer), say so and offer a retry: never draw
   // the signed-out page for someone who may be signed in, and keep what loaded before on screen (Dec 22 2026)
   var LOADED = 0;
   // the five states: loading and failed (nothing known yet: no step buttons, no hero button), signed out, loaded, and
   // loaded before with a refresh that failed (what loaded stays, with the time it is from)
   function unknown(st, note) { $("setup").setAttribute("data-st", st); $("setupnote").textContent = note; [1, 2, 3].forEach(function (i) { step(i, ""); }); }
+  payWords();
   $("herobtn").classList.add("hold"); unknown("wait", "Checking whether you're signed in…");
   function load() {
     // a server that never answers counts as one that can't be read: without a limit the page would stay without a button and without a word

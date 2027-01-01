@@ -36,6 +36,8 @@ const clock = () => {
     if (real() - last > 2000) { held = window.__held = last + 2000; clearInterval(t); }
   }, 100);
 };
+// a day on which scans still earned pay: crews are on the Earn page until then (tests/pay-end.cjs has the days after)
+const PAYDAYS = () => { const D = Date, off = D.parse("2026-12-30T17:00:00Z") - D.now(); window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + off); } static now() { return D.now() + off; } }; };
 const where = (p) => p.evaluate(() => { const x = document.querySelector("#side .li.linkhit"); if (!x) return { on: false, top: null }; const a = x.getBoundingClientRect(), e = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); return { on: !!(e && x.contains(e)), top: Math.round(a.top) }; });
 (async () => {
   const b = FX.attach(await pw.chromium.launch()), errs = [];
@@ -154,7 +156,7 @@ const where = (p) => p.evaluate(() => { const x = document.querySelector("#side 
   await p.waitForFunction(() => /item=/.test(location.hash), null, { timeout: 90000 }).catch(() => null);
   const at = await p.evaluate(() => location.search + decodeURIComponent(location.hash));
   ok("a short link with no page opens the item, in its world", at === "?w=zenith#item=Blue Chaos Robe", at); await c.close();
-  ({ c, p } = await open("https://maplefm.gg/earn#crew")); await p.waitForTimeout(1500);
+  ({ c, p } = await open("https://maplefm.gg/earn#crew", 0, 0, PAYDAYS)); await p.waitForTimeout(1500);
   const crew = await p.evaluate(() => { const t = document.getElementById("tab-crew"); return { h: location.pathname + location.hash, on: !!t && (t.getAttribute("aria-selected") === "true" || t.classList.contains("on")) }; });
   ok("the bot's crew link opens the crew tab", crew.h === "/contribute.html#crew" && crew.on, JSON.stringify(crew)); await c.close();
   ({ c, p } = await open("https://maplefm.gg/earn?r=ABC234")); await p.waitForTimeout(1000);

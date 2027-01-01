@@ -7,6 +7,7 @@ const pw = require("playwright"), fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, ".."), OUT = process.argv[2] || "";
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const log = [], ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (c || note === undefined ? "" : " | " + String(note).slice(0, 200)));
+const MINE = /^Your (earnings|scanning)$/;   // the button's words until the last paid day and after it (tests/pay-end.cjs)
 const READY = { signedIn: true, steps: { discord: true, scanner: true, character: true }, ready: true, scanned: false, payTo: { ign: "Brightpaw", world: "Windia" }, rate: {} };
 const SCANNED = { signedIn: true, steps: { discord: true, scanner: true }, ready: false, scanned: true, pending: [], rate: {}, week: { mesos: 123456, credits: 4321, hovers: 17 } };
 const SETUP = { signedIn: true, steps: { discord: true, scanner: true }, ready: false, scanned: false, pending: [], rate: {} };
@@ -49,8 +50,8 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
     await p.goto("https://maplefm.gg/contribute.html"); await p.waitForTimeout(800);
     const s = await state(p);
     ok(name + ": the failure is said plainly", s.err && /Couldn't load your Earn status/.test(s.text), JSON.stringify(s));
-    ok(name + ": not shown as signed out", s.hstart !== "Start earning", s.hstart);
-    ok(name + ": one way on: the message's Try again (the Start earning button is hidden)", s.hstart === "" && await p.locator("#loadretry").isVisible());
+    ok(name + ": not shown as signed out", s.hstart !== "Start scanning", s.hstart);
+    ok(name + ": one way on: the message's Try again (the Start scanning button is hidden)", s.hstart === "" && await p.locator("#loadretry").isVisible());
     const col = await p.evaluate(() => { const t = document.getElementById("loaderrt"), e = document.getElementById("loaderr"); return t && e ? [getComputedStyle(t).color, getComputedStyle(e).backgroundColor] : ["none", "none"]; });
     ok(name + ": the message is dark on light (readable)", col[0] !== col[1] && /rgb\((\d+), (\d+), (\d+)\)/.test(col[0]) && col[0].match(/\d+/g).slice(0, 3).reduce((a, x) => a + +x, 0) < 300, col.join(" on "));
     ok(name + ": no script error", !errs.length, errs.join("; "));
@@ -66,7 +67,7 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
       if (vis) { if (dn === "phone") await btn.tap(); else await btn.click(); }
       await p.waitForTimeout(800);
       const s = await state(p);
-      ok(dn + " " + scheme + ": after Try again the message goes and the account shows", !s.err && s.hstart === "Your earnings" && s.href === "#mine" && /All set/.test(s.setupnote), JSON.stringify(s));
+      ok(dn + " " + scheme + ": after Try again the message goes and the account shows", !s.err && MINE.test(s.hstart) && s.href === "#mine" && /All set/.test(s.setupnote), JSON.stringify(s));
       ok(dn + " " + scheme + ": asked the server twice, no more", calls() === 2, calls());
       ok(dn + " " + scheme + ": no script error", !errs.length, errs.join("; "));
       await c.close();
@@ -75,7 +76,7 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
   // 5: signed out for real: unchanged
   { const { c, p } = await open(b, DESK, [{ signedIn: false, steps: {} }]);
     await p.goto("https://maplefm.gg/contribute.html"); await p.waitForTimeout(800);
-    const s = await state(p); ok("signed out (a real answer): the page is as before", !s.err && s.hstart === "Start earning" && s.href === "#setup", JSON.stringify(s)); await c.close(); }
+    const s = await state(p); ok("signed out (a real answer): the page is as before", !s.err && s.hstart === "Start scanning" && s.href === "#setup", JSON.stringify(s)); await c.close(); }
   // 6: a later refresh fails: what loaded stays, with a short note
   { const { c, p } = await open(b, DESK, [SETUP, 503]);
     await p.clock.install(); await p.goto("https://maplefm.gg/contribute.html"); await p.waitForTimeout(800);
@@ -94,7 +95,7 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
     ok("loading: no hero button and no error yet", s.hstart === "" && !s.err, JSON.stringify(s));
     if (OUT) await p.screenshot({ path: path.join(OUT, "earn-loading-phone-light.png"), fullPage: false });
     await p.waitForTimeout(2500); const t = await state(p);
-    ok("loading then loaded: the account shows", t.hstart === "Your earnings" && /All set/.test(t.setupnote), JSON.stringify(t));
+    ok("loading then loaded: the account shows", MINE.test(t.hstart) && /All set/.test(t.setupnote), JSON.stringify(t));
     ok("loading: no script error", !errs.length, errs.join("; ")); await c.close(); }
   // 8: the first load fails: the steps offer no button either, and say why
   { const { c, p } = await open(b, PHONE, [503]);
@@ -111,8 +112,8 @@ const state = (p) => p.evaluate(() => ({ err: !!document.getElementById("loaderr
     const early = await state(p); await p.clock.runFor(4000); await p.waitForFunction(() => !document.getElementById("loaderr").hidden, null, { timeout: 4000 }).catch(() => {}); const s = await state(p);
     ok("a silent server: still checking at 9 seconds", !early.err && /Checking whether/.test(early.setupnote), JSON.stringify(early));
     ok("a silent server: the message and Try again after 12 seconds", s.err && /Couldn't load your Earn status/.test(s.text) && await p.locator("#loadretry").isVisible(), JSON.stringify(s));
-    if (s.err) await p.locator("#loadretry").click(); await p.waitForFunction(() => document.getElementById("hstart").textContent === "Your earnings", null, { timeout: 5000 }).catch(() => {}); const t = await state(p); await p.clock.runFor(13000); await p.waitForTimeout(300); const u = await state(p);
-    ok("a silent server: Try again loads the account, and it stays", !t.err && t.hstart === "Your earnings" && !u.err && u.hstart === "Your earnings" && calls() >= 2, JSON.stringify([t, u, calls()]));
+    if (s.err) await p.locator("#loadretry").click(); await p.waitForFunction(() => /^Your (earnings|scanning)$/.test(document.getElementById("hstart").textContent), null, { timeout: 5000 }).catch(() => {}); const t = await state(p); await p.clock.runFor(13000); await p.waitForTimeout(300); const u = await state(p);
+    ok("a silent server: Try again loads the account, and it stays", !t.err && MINE.test(t.hstart) && !u.err && MINE.test(u.hstart) && calls() >= 2, JSON.stringify([t, u, calls()]));
     ok("a silent server: no script error", !errs.length, errs.join("; ")); await c.close(); }
   // 9: earnings were on screen, then a refresh fails: the earnings stay
   { const { c, p } = await open(b, DESK, [SCANNED, 503]);

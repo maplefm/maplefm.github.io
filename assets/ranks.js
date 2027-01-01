@@ -5,7 +5,7 @@
   "use strict";
   // the same ranks as the price board and Discord (assets/board.js TIERS; tests/ranks-page.cjs compares them)
   var TIERS = [[100000, "Mythic", "#d13f8f"], [50000, "Titan", "#1fa3a3"], [25000, "Immortal", "#4b3ad1"], [10000, "Legend", "#c2447f"], [5000, "Monarch", "#8a5cf0"], [2500, "Royal", "#6d3fd1"], [1000, "Tycoon", "#2f62d6"], [400, "Broker", "#17935f"], [150, "Trader", "#c99512"], [50, "Merchant", "#7b8799"], [10, "Apprentice", "#a9703c"], [0, "Scout", "#a79fbd"]];
-  var PERK = { Titan: "Unlocks Mega Deals", Broker: "Pay unlocks at 500 credits" };
+  var PERK = { Titan: "Unlocks Mega Deals" };
   var RAW = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/ranks.json", API = "https://api.maplefm.gg", DAY = 864e5, MIN = 6e4;
   var $ = function (id) { return document.getElementById(id); }, fmt = function (n) { return Number(n || 0).toLocaleString("en-US"); };
   var LED = null, ALL = { players: [], streams: [] }, KIND = location.hash === "#streams" ? "streams" : "players", MORE = 0, Q = "", OPEN = "", RANK = "", ACC, SUPP = Object.create(null), GOT = 0;     // names are keys here: "constructor" is a name like any other
