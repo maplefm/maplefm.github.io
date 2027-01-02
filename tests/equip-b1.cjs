@@ -5,7 +5,7 @@
 // card before B1 on ?equip=cur and whenever B1 can't load.
 // Run: FIXTURE=market-a NODE_PATH=$(npm root -g) node tests/equip-b1.cjs
 const S = require("./qa/site.cjs");   // the real board on the recorded market pack, signed out, as the stability checks use it
-const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note !== undefined && note !== "" ? " | " + note : ""));
+const log = []; const ok = (n, c, note) => log.push((c ? "ok   " : "FAIL ") + n + (note !== undefined && note !== "" ? " | " + (typeof note === "string" ? note : JSON.stringify(note)) : ""));
 const SL = "Steel Slain", WG = "Work Gloves";
 let site;
 async function page(view, item, q, prep) {
@@ -18,7 +18,10 @@ async function page(view, item, q, prep) {
   return p;
 }
 const card = (p) => p.$eval("#ip > .eqb1", (e) => e.innerText).catch(() => "");
-const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-type", (e) => e.map((x) => ({ c: x.className, t: x.innerText.replace(/\s+/g, " ").trim() })));
+// The page draws the card again when its data comes in. Read in that moment "ATT 36 (+2)" is "ATT 36(+2)" too (a slow machine at
+// GitHub, Jan 1 2027; seen here with the processor six times slower), so the rows are read again until they are laid out.
+// A card that never gets there still fails, with what was read.
+const cells = async (p) => { let r; for (let i = 0; i < 50; i++) { r = await p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-type", (e) => e.map((x) => ({ c: x.className, t: x.innerText.replace(/\s+/g, " ").trim() }))); if (r.length && !r.some((x) => /\S\(/.test(x.t))) break; await p.waitForTimeout(200); } return r; };
 (async () => {
   site = await S.start();
   // ---- phone, clean Steel Slain
@@ -29,9 +32,9 @@ const cells = (p) => p.$$eval("#ip .eqb1 [data-row] .b2-stat > .b2-v:first-of-ty
   ok("no question mark anywhere on the card", !/\?/.test(t));
   let cs = await cells(p);
   const find = (re) => cs.find((c) => re.test(c.t));
-  ok("above base is green with its sign: 'ATT 36 (+2)'", /b2-hi/.test((find(/^ATT 36 \(\+2\)$/) || {}).c || ""), (find(/^ATT 36 /) || {}).t);
-  ok("base is neutral: 'ATT 34 (Base)'", /b2-base/.test((find(/^ATT 34 \(Base\)$/) || {}).c || ""), (find(/^ATT 34 /) || {}).t);
-  ok("below base is red with its sign: 'ATT 33 (−1)'", /b2-lo/.test((find(/^ATT 33 \(\u22121\)$/) || {}).c || ""), (find(/^ATT 33 /) || {}).t);
+  ok("above base is green with its sign: 'ATT 36 (+2)'", /b2-hi/.test((find(/^ATT 36 \(\+2\)$/) || {}).c || ""), (find(/^ATT 36 /) || {}).t || cs.slice(0, 5));
+  ok("base is neutral: 'ATT 34 (Base)'", /b2-base/.test((find(/^ATT 34 \(Base\)$/) || {}).c || ""), (find(/^ATT 34 /) || {}).t || cs.slice(0, 5));
+  ok("below base is red with its sign: 'ATT 33 (−1)'", /b2-lo/.test((find(/^ATT 33 \(\u22121\)$/) || {}).c || ""), (find(/^ATT 33 /) || {}).t || cs.slice(0, 5));
   // pick 35: its shops open under the row, each with the seller's name; shop titles never shown
   await p.click('#ip .eqb1 [data-row^="35"]'); await p.waitForTimeout(300);
   const shops = await p.$$eval("#ip .eqb1 .b2-shop", (e) => e.map((x) => x.innerText.replace(/\s+/g, " ")));
