@@ -100,7 +100,7 @@ jobs:
     needs: build
     if: ${{ needs.build.outputs.pr != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 255   # Dec 26 2026: up to 3 rounds of 75 min (--wait-min below) plus 5 each to bring the branch up to date; must stay the longer one, or the clean-up below is cut off
+    timeout-minutes: 300   # Jan 2 2027: up to 3 rounds of 90 min (--wait-min below) plus 5 each to bring the branch up to date; must stay the longer one, or the clean-up below is cut off
     env:
       CHECKED_MERGE: "1"
       GH_TOKEN: ${{ github.token }}
@@ -117,7 +117,7 @@ jobs:
           R=repos/${{ github.repository }}
           rc=0
           if [ "$CHECKED_MERGE" = 1 ]; then
-            python3 tools/prgate.py --repo ${{ github.repository }} --pr "$N" --input required_only=true --wait-min 75 --rounds 3 --method squash $([ "$DRY" = true ] && echo --dry-run) || rc=$?
+            python3 tools/prgate.py --repo ${{ github.repository }} --pr "$N" --input required_only=true --wait-min 90 --rounds 3 --method squash $([ "$DRY" = true ] && echo --dry-run) || rc=$?
           else
             ok=
             for i in 1 2 3 4 5; do gh api -X PUT $R/pulls/$N/merge -f merge_method=rebase >/dev/null && { ok=1; break; }; sleep 10; done
