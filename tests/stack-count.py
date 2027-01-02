@@ -70,7 +70,7 @@ ok("board built", bool(summ.get("rows")), (r.stdout + r.stderr)[-300:])
 got = {x["item"]: x for x in summ.get("rows") or []}
 g = lambda i, f: (got.get(i) or {}).get(f)
 ok("1. a player's count stands against the feed's 1: one listing, 40,000 each", g("Safety Charm", "typ") == 40000 and g("Safety Charm", "n") == 1, (g("Safety Charm", "typ"), g("Safety Charm", "n")))
-ok("2. the feed's sale of it is 3 at 40,000 each", g("Item Megaphone", "salesN") == 1 and g("Item Megaphone", "last3") == 40000, (g("Item Megaphone", "salesN"), g("Item Megaphone", "last3"), g("Item Megaphone", "typ")))
+ok("2. the feed's sale of it is 3 at 40,000 each; one sale is no last three", g("Item Megaphone", "salesN") == 1 and g("Item Megaphone", "typ") == 40000 and not g("Item Megaphone", "last3"), (g("Item Megaphone", "salesN"), g("Item Megaphone", "last3"), g("Item Megaphone", "typ")))
 ok("3. players read 4 and 1: held, no price", "Megaphone" not in got or not g("Megaphone", "typ"), (g("Megaphone", "typ"), g("Megaphone", "n")))
 ok("4. a feed row with no player count stays one", g("Lupin Doll", "typ") == 50000, g("Lupin Doll", "typ"))
 ok("5. players read 3 and 1: held, the feed's row too", "Super Megaphone" not in got or not g("Super Megaphone", "typ"), (g("Super Megaphone", "typ"), g("Super Megaphone", "n")))
@@ -78,7 +78,7 @@ ok("6. players read 3 and 4: held, the feed's row too", "Mystery Face Coupon" no
 ok("7. equipment stays one listing of one", g("Work Gloves", "typ") == 30000 and g("Work Gloves", "n") == 1, (g("Work Gloves", "typ"), g("Work Gloves", "n")))
 pf = got.get("Pet Food") or {}
 vals = [pf.get("typ"), pf.get("last3"), (pf.get("best") or {}).get("u") if isinstance(pf.get("best"), dict) else pf.get("best"), pf.get("lo")]
-ok("8. divided once: Pet Food is 40,000 each as typical, cheapest and last sale", pf.get("typ") == 40000 and pf.get("last3") == 40000 and pf.get("salesN") == 1 and all(v in (None, 0, 40000) for v in vals) and pf.get("n") == 1, (vals, pf.get("n"), pf.get("salesN")))
+ok("8. divided once: Pet Food is 40,000 each as typical and cheapest; one sale is no last three", pf.get("typ") == 40000 and not pf.get("last3") and pf.get("salesN") == 1 and all(v in (None, 0, 40000) for v in vals) and pf.get("n") == 1, (vals, pf.get("n"), pf.get("salesN")))
 ok("9. the summary counts the held rows (2 + 3 + 3)", (summ.get("kpi") or {}).get("qtyHeld") == 8, summ.get("kpi"))
 dbt = lambda i: any("count was read" in f for f in (got.get(i) or {}).get("flags") or [])
 info = lambda i: (g(i, "typ"), g(i, "check"), g(i, "flags"), g(i, "n"))

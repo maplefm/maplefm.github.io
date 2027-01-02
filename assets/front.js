@@ -107,8 +107,8 @@
     if (i.lo && i.hi && i.hi > i.lo) { var g = el("p", "fp-r", (F.askTyp(i) ? "Most ask " : F.few(i) ? "Sold for " : "Most sell for ")); g.appendChild(F.money(i.lo)); g.appendChild(document.createTextNode(" to ")); g.appendChild(F.money(i.hi)); peek.appendChild(g); }
     var ch = F.chart(i, Math.max(260, peek.clientWidth - 32 || $("fdeals").clientWidth - 34)); if (ch) { var fc = el("div", "fp-g"); fc.appendChild(ch); peek.appendChild(fc); }
     var s = el("div", "fp-s"); peek.appendChild(s); if (i.equip) return byStat(s, i);
-    var b = (i.buy || []).filter(function (l) { return !l.so && !l.b && l.u > 0 && l.st !== "sold" && l.st !== "gone"; }).sort(function (x, y) { return x.u - y.u; }), known = b.filter(function (l) { return l.c && l.r; }); if (known.length > 2) b = known;
-    s.appendChild(el("h3", null, b.length ? "Cheapest shops" : "Nobody is selling one right now")); b.slice(0, innerHeight > 860 ? 8 : 5).forEach(function (l) { var r = el("div", "fp-l"); r.appendChild(F.money(l.u)); var x = el("div"); x.appendChild(el("b", null, place(l) || "Place not read")); x.appendChild(el("small", null, F.seller(l) + " · " + ago(l.t))); r.appendChild(x); s.appendChild(r); });
+    var b = (i.buy || []).filter(function (l) { return !l.so && !l.b && l.u > 0 && l.st !== "sold" && l.st !== "gone"; }).sort(function (x, y) { return F.rowPrice(i, x) - F.rowPrice(i, y); }), known = b.filter(function (l) { return l.c && l.r; }); if (known.length > 2) b = known;
+    s.appendChild(el("h3", null, b.length ? "Cheapest shops" : "Nobody is selling one right now")); b.slice(0, innerHeight > 860 ? 8 : 5).forEach(function (l) { var r = el("div", "fp-l"); r.appendChild(F.money(F.rowPrice(i, l))); var x = el("div"); x.appendChild(el("b", null, place(l) || "Place not read")); x.appendChild(el("small", null, F.seller(l) + " · " + ago(l.t))); r.appendChild(x); s.appendChild(r); });
   }
   // equipment: the lowest asking price for each value of its main stat, read by the item card's own model, which leaves
   // out readings that are not confirmed

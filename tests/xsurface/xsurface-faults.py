@@ -27,7 +27,7 @@ FAULTS = [
      "x4", "Last sold shows another number than the sale"),
     ("listing-row-wrong-price", B, 'var p = el("div", "p"); if (blank) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole || guessed ? x.p : x.u));', 'var p = el("div", "p"); if (blank) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole || guessed ? x.p : x.u * 1.5));',
      "x5", "a listing's own row shows a price it was not listed at"),
-    ("board-row-wrong-price", B, "tc.appendChild(i.mix ? mixSay() : money(i.typ)); tr.appendChild(tc);\n      var cc", "tc.appendChild(i.mix ? mixSay() : money(i.typ * 3)); tr.appendChild(tc);\n      var cc",
+    ("board-row-wrong-price", B, "tc.appendChild(i.mix ? mixSay() : money(i.typ)); tr.appendChild(tc);\n      var bc", "tc.appendChild(i.mix ? mixSay() : money(i.typ * 3)); tr.appendChild(tc);\n      var bc",
      "x6", "the board's typical column disagrees with the card", [("sp.appendChild(el(\"span\", \"mz\", short(i.best)));", "sp.appendChild(el(\"span\", \"mz\", short(i.best * 3)));")]),
     ("impossible-read-accepted", B, "(x.ATT || 0) > used * 4", "(x.ATT || 0) > used * 12",
      "x7b", "a 30 ATT read that 5 slots cannot give is accepted as a real 30 ATT copy"),

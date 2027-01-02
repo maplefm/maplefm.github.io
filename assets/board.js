@@ -274,6 +274,10 @@
   function countUnread(x) { return !!OFF_LADDER_WHO[x.who || ""] && (x.q || 1) === 1 && x.qg !== 2; }
   function saleStacks(i) { var id = idOf(i.item); return !i.equip && !(id >= 1000000 && id < 2000000) && !(id >= 3010000 && id < 3020000) && subKind(i.item) !== "Thrown"; }
   function countKnown(i, x) { return x.n > 1 || !saleStacks(i) || !(countUnread(x) || ((x.q || 1) > 1 && x.qg === 1)); }
+  // only guessed from the item's usual stack: the price was read, how many it is for wasn't
+  function countGuessed(i, x) { return !(x.n > 1) && x.q > 1 && x.qg === 1 && saleStacks(i); }
+  // the middle of the newest three sales whose count is known, and nothing when there aren't three
+  function lastThree(i, list) { var k = list.filter(function (x) { return countKnown(i, x); }).slice(0, 3); return k.length === 3 ? median(k.map(function (x) { return x.u; })) : 0; }
   function knownSale(i) { return (i.sales || []).reduce(function (m, x) { return countKnown(i, x) && (!m || x.t > m.t) ? x : m; }, null); }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
@@ -2156,7 +2160,7 @@
       // 15M pair of 10 ATT Work Gloves never lands in the 2,000 average of the plain ones
       var l3 = it.sales.filter(function (x) { return !x.pricey && !(it.equip && x.x && !pxp(x) && rollOf(it.item, x) > 0) && !(it.equip && (!x.x || pxp(x)) && it.typ && x.u > it.typ * 3); });
       if (!l3.length) l3 = it.sales;
-      it.last3 = l3.length ? median(l3.slice(0, 3).map(function (x) { return x.u; })) : 0;
+      it.last3 = !it.equip ? lastThree(it, l3) : l3.length ? median(l3.slice(0, 3).map(function (x) { return x.u; })) : 0;
       it.lastSale = it.sales[0] || null;
       it.vol = it.sales.reduce(function (a, x) { return a + x.p; }, 0);
       // every listing of the last day, cheapest first
@@ -3707,16 +3711,16 @@ function holdNote(seen, post, bits, t, open, rec) {
     Object.keys(WATCH).forEach(function (name) {
       var w = WATCH[name], i = D.byName[name]; if (!w || !w.under || !i || i.mix || (alertWorld(w) || WORLD) !== WORLD) return;
       (i.buy || []).forEach(function (x) {
-        if (x.st === "gone" || x.st === "sold" || x.u > w.under || Date.now() - x.t > 2 * H) return;
+        if (x.st === "gone" || x.st === "sold" || rowPrice(i, x) > w.under || Date.now() - x.t > 2 * H) return;
         var k = name + "|" + String(x.s).toLowerCase() + "|" + x.u + (ALTW ? "|" + WORLD : ""); if (USEEN[k]) return;
-        USEEN[k] = Date.now(); hits.push({ name: name, x: x });
+        USEEN[k] = Date.now(); hits.push({ name: name, x: x, u: rowPrice(i, x) });
       });
     });
     Object.keys(USEEN).forEach(function (k) { if (Date.now() - USEEN[k] > 2 * DAY) delete USEEN[k]; });
     saveLS("fm-under-seen", USEEN);
     if (!uArmed) { uArmed = true; return; }          // listings already up when the page opened don't ping
     hits.slice(0, 4).forEach(function (h) {
-      var body = swho(h.x, "A shop") + " has it for " + fmt(h.x.u) + (where(h.x) ? " · " + where(h.x) : "");
+      var body = swho(h.x, "A shop") + " has it for " + fmt(h.u) + (where(h.x) ? " · " + where(h.x) : "");
       try { if (window.Notification && Notification.permission === "granted") { var n = new Notification(showName(h.name) + " under your price in " + WORLD, { body: body, icon: "og-icon.png?v=3", tag: h.name }); n.onclick = function () { window.focus(); pick(h.name); n.close(); }; } } catch (e) {}
     });
     if (hits.length) { if ($("sound").checked) beep(); clearInterval(titleTimer); var on = false, left = 20, n = hits.length, w = WORLD;
@@ -4037,7 +4041,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, cleanSold: cleanSold, askTyp: askTyp, few: fewSales, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
+  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, cleanSold: cleanSold, askTyp: askTyp, few: fewSales, tags: dealTags, seller: sname, sure: sure, rowPrice: rowPrice, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
     sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return orderNow(); }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
@@ -5034,20 +5038,21 @@ function holdNote(seen, post, bits, t, open, rec) {
   function buyList(i, S) {
     var seenS = {};
     // one listing per shop, and it is that shop's cheapest: sorted here so that holds whatever order the list is in
-    return (i.buy || []).slice().sort(function (a, b) { return a.u - b.u || b.t - a.t; }).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || x.st === "sold") return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
+    return (i.buy || []).slice().sort(function (a, b) { return rowPrice(i, a) - rowPrice(i, b) || b.t - a.t; }).filter(function (x) { if (S && !S.set.has(x)) return false; if (x.st === "gone" || x.st === "sold") return false; if (seenS[x.s] && !(linkOn(i, false) && linkHit(x))) return false; seenS[x.s] = 1; return true; });
   }
   function saleList(i, S) {
     var sOnce = {};
     return (i.sales || []).filter(function (x) { if (S && !S.set.has(x)) return false; var k = x.s + "|" + x.u + "|" + Math.floor(x.t / 6e5); if (sOnce[k]) return false; sOnce[k] = 1; return true; });
   }
+  // Only copies whose count was read, and only sizes with three of them: a guessed size has no price of its own.
   function stackModel(i) {
     if (i.equip) return null;
     var by = {};
-    (i.buy || []).concat(i.sales || []).forEach(function (l) { var q = l.q || 1; if (l.n > 1 || l.b) return; (by[q] || (by[q] = { q: q, all: [] })).all.push(l); });
+    (i.buy || []).concat(i.sales || []).forEach(function (l) { var q = l.q || 1; if (l.n > 1 || l.b || !countKnown(i, l)) return; (by[q] || (by[q] = { q: q, all: [] })).all.push(l); });
     var sizes = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (q) {
       var g = by[q], set = { set: new Set(g.all) };
       g.asks = buyList(i, set).filter(function (l) { return !l.chat && l.st !== "sold"; }); g.sold = saleList(i, set); return g;
-    }).filter(function (g) { return g.asks.length + g.sold.length >= 2; });
+    }).filter(function (g) { return g.asks.length + g.sold.length >= 3; });
     if (sizes.length < 2 || !sizes.some(function (g) { return g.q > 1; })) return null;
     sizes.forEach(function (g) { g.id = "q|" + g.q; g.label = g.q === 1 ? "One at a time" : "Stack of " + fmt(g.q); });
     return sizes;
@@ -5216,7 +5221,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // headline while the board showed the real cheapest. A live update took the plain cheapest, so an older, cheaper
   // listing could go back on the board's row while the card kept the fresh one. The build had the rule below.
   // tests/cheapest-now-shared.cjs holds one case of each.
-  //   not counted: gone or sold; a chat listing; a price under a small slice of the typical (8% for equips, 15% for the
+  //   not counted: gone or sold; a chat listing; one whose count is only guessed, as its price each would be a guess too; a price under a small slice of the typical (8% for equips, 15% for the
   //   rest: almost always a quantity read as the price); a stale bargain (staleCheap above).
   // S is the visitor's own pick of a stat or stack box on the card; the board passes none.
   function floorOf(i) { return i && i.typ > 0 ? i.typ * (i.equip ? 0.08 : 0.15) : 0; }
@@ -5228,7 +5233,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var floorU = floorOf(i), b = i.buy || [], out = [], inOrder = true, prev = -Infinity;
     for (var k = 0; k < b.length; k++) {
       var x = b[k];
-      if ((S && !S.set.has(x)) || x.st === "gone" || x.st === "sold" || x.chat || (floorU && x.u < floorU) || staleCheap(i, x, now)) continue;
+      if ((S && !S.set.has(x)) || x.st === "gone" || x.st === "sold" || x.chat || countGuessed(i, x) || (floorU && x.u < floorU) || staleCheap(i, x, now)) continue;
       if (x.u < prev) inOrder = false; prev = x.u; out.push(x);
     }
     return inOrder ? out : out.sort(function (a, b) { return a.u - b.u || b.t - a.t; });
@@ -5247,7 +5252,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function notCounted(i, now, S, pick) {
     var floorU = floorOf(i), out = { floor: 0, stale: 0, older: 0 };
     (i.buy || []).forEach(function (x) {
-      if ((S && !S.set.has(x)) || x.st === "gone" || x.st === "sold" || x.chat || x === pick || !pick || !(x.u < pick.u)) return;
+      if ((S && !S.set.has(x)) || x.st === "gone" || x.st === "sold" || x.chat || countGuessed(i, x) || x === pick || !pick || !(x.u < pick.u)) return;
       if (floorU && x.u < floorU) out.floor++; else if (staleCheap(i, x, now)) out.stale++; else out.older++;
     });
     return out;
@@ -5601,7 +5606,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     } }
     var kv2 = el("div", "kv");
     // the middle of the last three sales; equipment leaves it out, where three copies with different stats say nothing
-    [i.equip ? ["Clean sales seen", fmt(cleanSold(i))] : ["Sales seen", fmt(i.salesN)], i.equip ? null : ["Last 3, middle price", i.last3 ? M(i.last3) : "–"], ["Last sold", i.lastSale ? ago(i.lastSale.t) : "never"], ["Asking now", i.bestL ? M(i.best) : "–"]].slice(0, i.mix ? 1 : 4).filter(Boolean).forEach(function (p) { kv2.appendChild(el("span", null, p[0])); kv2.appendChild(el("b", null, p[1])); });
+    [i.equip ? ["Clean sales seen", fmt(cleanSold(i))] : ["Sales seen", fmt(i.salesN)], i.equip || !i.last3 ? null : ["Last 3, middle price", M(i.last3)], knownSale(i) ? ["Last sold", ago(knownSale(i).t)] : null, ["Asking now", i.bestL ? M(i.best) : "–"]].slice(0, i.mix ? 1 : 4).filter(Boolean).forEach(function (p) { kv2.appendChild(el("span", null, p[0])); kv2.appendChild(el("b", null, p[1])); });
     s2.appendChild(kv2);
     var ups = {}; (i.buy || []).forEach(function (x) { if (x.st !== "gone") ups[x.s] = 1; }); var nu = Object.keys(ups).length;
     var lst = el("div", "stl"); lst.appendChild(el("span", null, "Listed")); lst.appendChild(el("span", "ok", nu ? nu + (nu === 1 ? " shop listing" : " shops listing") : "none up now")); s2.appendChild(lst);
@@ -6622,9 +6627,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   var SALESORT = "seen";
   var SORTS = { price: ["Price", 1], stock: ["Stock", -1], shop: ["Shop", 1], where: ["Where", 1], seen: ["Seen", -1] };
   function roomNo(l) { var m = /^FM(\d+)$/.exec(l.r || ""); return m ? +m[1] : l.r === "FM Entrance" ? 0 : 99; }
+  function rowPrice(i, x) { return countGuessed(i, x) ? x.p : x.u; }   // the price a row is listed by: never one worked out from a guessed count
   function sortRows(i, rows, key, buy) {
     var desc = key.charAt(0) === "-", k = desc ? key.slice(1) : key, dir = (SORTS[k] ? SORTS[k][1] : 1) * (desc ? -1 : 1);
-    var val = function (x) { return k === "price" ? x.u : k === "stock" ? (x.n > 1 ? x.n : x.q || 1) : k === "shop" ? String(sname(x)).toLowerCase() : k === "where" ? (x.c ? x.c * 100 + roomNo(x) : 1e9) : buy ? pubT(x) : x.t; };
+    var val = function (x) { return k === "price" ? rowPrice(i, x) : k === "stock" ? (x.n > 1 ? x.n : x.q || 1) : k === "shop" ? String(sname(x)).toLowerCase() : k === "where" ? (x.c ? x.c * 100 + roomNo(x) : 1e9) : buy ? pubT(x) : x.t; };
     return rows.map(function (x, ix) { return [x, ix]; }).sort(function (a, b) {
       // Price, cheapest first: shops whose channel and room were read come first, as before (listRank)
       if (buy && k === "price" && !desc) { var r = listRank(a[0]) - listRank(b[0]); if (r) return r; }
@@ -6632,7 +6638,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (k === "stock") { var ka = countKnown(i, a[0]), kb = countKnown(i, b[0]); if (ka !== kb) return ka ? -1 : 1; if (!ka) return b[0].t - a[0].t || a[1] - b[1]; }
       var va = val(a[0]), vb = val(b[0]);
       if (va < vb) return -dir; if (va > vb) return dir;
-      return a[0].u - b[0].u || a[1] - b[1];
+      return rowPrice(i, a[0]) - rowPrice(i, b[0]) || a[1] - b[1];
     }).map(function (z) { return z[0]; });
   }
   // the same sorts as the column headings, as a menu people can see: "Sort by  Last seen"
@@ -6676,7 +6682,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var whole = !(x.n > 1) && x.q > 1 && x.q < 50, mixed = !!i.mix;
     // a count that wasn't read, or is only guessed from the item's usual stack (qg 1), is left out: the row shows the
     // price that was read, and no count, no size and no price each
-    var guessed = !(x.n > 1) && x.q > 1 && x.qg === 1 && saleStacks(i);
+    var guessed = countGuessed(i, x);
     var blank = mixed && !(x.n > 1) && (!(x.q > 1) || guessed);
     var p = el("div", "p"); if (blank) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole || guessed ? x.p : x.u)); if (!mixed && !guessed && (x.n > 1 || x.q > 1)) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
     var unread = blank || !countKnown(i, x);
@@ -6984,7 +6990,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     ip.appendChild(listHead("buy", stk, i.mix));
     var ls = el("div", "list lbuy" + (stk ? "" : " nostk"));
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
-    var cheapest = buyRows.filter(function (x) { return !x.chat && x.st !== "sold"; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
+    var cheapest = buyRows.filter(function (x) { return !x.chat && x.st !== "sold" && !countGuessed(i, x); }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     // the highlighted row is the one the headline shows, when it is in the list (Stage 5); an equip priced clean keeps its own
     if (!cleanTyp(i) && cheap && buyRows.indexOf(cheap) >= 0) cheapest = cheap;
     buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest && !i.mix) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
@@ -7869,7 +7875,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (l.so || l.b || l.spot || now - l.t > WIN || !l.tx) return;
       // a shop with several copies open is one listing in the alert, not one line per copy
       var ok1 = String(l.s).toLowerCase() + "|" + l.i + "|" + l.u + "|" + (l.q || 1); if (one[ok1]) return; one[ok1] = 1;
-      var i = D.byName[l.i]; if (!i) return;
+      var i = D.byName[l.i]; if (!i || countGuessed(i, l)) return;   // no deal on a guessed count
       var q = l.q || 1, vp = vendor(l.i), npcGain = vp > l.u ? (vp - l.u) * q : 0;
       var sold7 = i.sales.filter(function (x) { return now - x.t <= WEEK; }).length;
       var ref = i.typ, g = i.equip ? rollOf(l.i, l) : null;
@@ -9765,9 +9771,9 @@ function holdNote(seen, post, bits, t, open, rec) {
         var sl = String(r.s).toLowerCase(); if (ownShop(sl)) return;
         var cn = canon(r.i), name = snapScroll(cn.n), i = D.byName[name];
         if (!i || !Array.isArray(i.asks)) return;
-        var set = i.cat === "Stars", qty = r.q || 1, t = (r.t || 0) * 1000 || now;
+        var set = i.cat === "Stars", qty = r.q || 1, guess = 0, t = (r.t || 0) * 1000 || now;
         // a stack read as one, the same check the full build makes (crates come in 11s)
-        var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) qty = ub0.n;
+        var ub0 = UB[name] || sumUB()[name]; if (!set && qty === 1 && ub0 && r.p > ub0.each * 4 && r.p / ub0.n >= ub0.each / 2 && r.p / ub0.n <= ub0.each * 2) { qty = ub0.n; guess = 1; }
         var u = set ? r.p : r.p / qty;
         if (now - t > DAY || t > (clock() || now) + 120e3) return;
         if (+r.t > 0 && t > scanLast()) D._scanF = t;   // only a time of its own counts
@@ -9776,12 +9782,13 @@ function holdNote(seen, post, bits, t, open, rec) {
         var k = freshKey(r.s, name, u, set ? 1 : qty);
         // already on the board: the same seller, item, price and bundle seen in the last day is the same listing, now seen again
         var same = null; at(i, u).some(function (x) { if (!x.chat && freshKey(x.s, x.i, x.u, x.q) === k && Math.abs(x.t - t) < DAY) { same = x; return true; } return false; });
-        if (same) { if (t > same.t) { same.t = t; same.st = "up"; markOne(same); touched.push(i); } return; }   // seen in the shop again: still up, also after a report older than this scan
+        if (same) { if (!guess && qty > 1 && same.qg === 1) { same.qg = 2; touched.push(i); } if (t > same.t) { same.t = t; same.st = "up"; markOne(same); touched.push(i); } return; }   // seen in the shop again: still up, also after a report older than this scan
         if (!DEALS_ON && heldBy(i, { i: name, u: u, t: t, x: r.x || null, xt: r.xt || null, xj: r.xj || "", xn: r.xn || "" }, now)) return;           // the members' head start (a listing already here was public before)
         if (FRESH_KEYS[k]) return;
         var room = fixRoom(r.r) || "";
         var l = { i: name, raw: r.i, tl: cn.tl, s: r.s, p: r.p, q: set ? 1 : qty, u: u, n: set ? qty : 0, so: false, b: false, r: room, c: r.c || 0, t: t, tx: !!r.t, chat: false, ns: false,
           who: by, stream: false, sk: by + "|" + r.s + "|" + d.at, x: r.x || null, xt: r.xt || null, v: "", vt: 0, xn: r.xn || "", xj: r.xj || "", mg: "", sn: 0, st: "up", sold: 0, live: true };
+        if (guess) l.qg = 1;   // worked out, not read: the same mark the full build sets
         if (r.sh) l.sh = String(r.sh).slice(0, 60);
         if (typeof r.sx === "number" && typeof r.sy === "number") { l.sx = r.sx; l.sy = r.sy; }
         FRESH_KEYS[k] = 1; added++;
