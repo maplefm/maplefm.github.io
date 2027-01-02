@@ -25,8 +25,8 @@ const sold = (item, typ, more) => Object.assign({ item, typ, lo: typ, hi: typ, n
       return r.abort();
     });
     await pg.goto(base + "/map.html?w=" + world + "#train", { waitUntil: "domcontentloaded" });
-    await pg.waitForFunction(() => /cheapest HP potion/.test(document.body.textContent), null, { timeout: 60000 });
-    const t = await pg.evaluate(() => (/cheapest HP potion: (.+?), ([\d.]+) per HP( on the| at the)/.exec([...document.querySelectorAll("p.note")].map((p) => p.textContent).join(" ")) || []).slice(1, 4));
+    await pg.waitForFunction(() => /today's cheapest: /.test(document.body.textContent), null, { timeout: 60000 });
+    const t = await pg.evaluate(() => (/HP potions count at today's cheapest: (.+?), ([\d.]+) per HP( on the| at the)/.exec([...document.querySelectorAll("p.note")].map((p) => p.textContent).join(" ")) || []).slice(1, 4));
     await ctx.close(); return { pot: t[0], per: +t[1], fm: t[2] === " on the", errs };
   }
   const red = sold("Red Potion", 34), per = (n, v) => +(v / POTS[n].hp).toFixed(2), is = (r, n, v) => r.pot === n && r.per === per(n, v) && r.fm && !r.errs.length;

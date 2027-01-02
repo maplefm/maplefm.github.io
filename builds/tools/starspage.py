@@ -61,6 +61,7 @@ def build():
 
     def fm(n):
         r = rows.get(n) or {}
+        if r.get("mix"): return {"mix": 1, "sales": r.get("salesN") or 0}   # one arrow or a bundle: the board names no price either
         if not r.get("typ"): return None
         sales = r.get("salesN") or 0
         from_asks = (r.get("basis") or "").startswith("ask") or sales < 3
@@ -77,7 +78,9 @@ def build():
             nl = G.npc_link(sh[0][0]) if sh else ""
             npc = (f'<span class="npc">{("<a href=" + chr(34) + nl + chr(34) + ">" + E(sh[0][0]) + "</a>") if nl else E(sh[0][0])}, {E(sh[0][1])}<br><b class="mz">{mesos(sh[0][2] * (1000 if unit == "each" else 1))}</b> {"per 1,000" if unit == "each" else unit}</span>'
                    + (f'<br><small>also {len(sh) - 1} more NPC{"s" if len(sh) > 2 else ""}</small>' if len(sh) > 1 else "")) if sh else '<span class="none">not sold by NPCs</span>'
-            if f:
+            if f and f.get("mix"):
+                fmh = f'<span class="none">No clear price</span><br><small>{f["sales"]} sales seen, of single arrows and bundles, and most scans can\'t tell which</small>'
+            elif f:
                 note = "asking prices only" if not f["sales"] else f'{f["sales"]} sale{"s" if f["sales"] != 1 else ""} seen' + (", mostly asking prices" if f["asks"] else "")
                 if sh and f["v"] > sh[0][2] and "Arrow" not in n: note += ", the NPC is cheaper"
                 if any("bundle" in x for x in f["flags"]): note += ", bundle sizes vary"

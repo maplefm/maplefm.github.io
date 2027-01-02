@@ -4,11 +4,28 @@ changes skills, weapons, monsters or maps. Stats, skills, gear and every sentenc
   python3 builds/tools/retrain.py WORLD.json [--write]      without --write it only lists what would change
 
 The maps come from the same run of the site's damage engine the guides were built with (batch2.py and batch3.py).
-The first-job guides (warrior, magician, bowman, thief) are rebuilt the same way up to level 30. The Sindit guide is
-hand-kept and is not touched here."""
+The first-job guides (warrior, magician, bowman, thief) are rebuilt the same way up to level 30. A Sindit throws the
+Assassin's Lucky Seven to 39 and stabs with the Pure Bandit's dagger from 40, so its maps are taken from those two
+guides: one source for every thief."""
 import sys, os, json, shutil, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+
+
+def sindit(folder, write):
+    """the Sindit guide's maps: the Assassin's while it throws, the Pure Bandit's once it stabs; its own tips stay"""
+    read = lambda n: json.load(open(os.path.join(folder, n + ".json"), encoding="utf-8"))
+    d, claw, dagger = read("sindit"), read("assassin"), read("pure-bandit")
+    at = d["switch"]["level"] if isinstance(d["switch"], dict) else int(d["switch"])
+    low = lambda t: int(t["levels"].split(" ")[0])
+    tips = {t["levels"]: t.get("tip", "") for t in d["train_ranges"]}
+    new = [{**t, "tip": tips.get(t["levels"], "")} for t in claw["train_ranges"] if low(t) < at] + [{**t, "tip": tips.get(t["levels"], "")} for t in dagger["train_ranges"] if low(t) >= at]
+    if new == d["train_ranges"]: return 0
+    print("sindit:", ", ".join(t["levels"] for t in new))
+    d["train_ranges"] = new
+    if write:
+        with open(os.path.join(folder, "sindit.json"), "w", encoding="utf-8") as f: json.dump(d, f, indent=1, ensure_ascii=False)
+    return 1
 
 
 def main():
@@ -43,6 +60,7 @@ def main():
         if write and new != d["train_ranges"]:
             d["train_ranges"] = new
             json.dump(d, open(p, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    changed += sindit(B2.B, write)
     print(changed, "level ranges changed" + ("" if write else " (not written)"))
 
 

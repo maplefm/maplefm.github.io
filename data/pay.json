@@ -27,6 +27,7 @@
  "gap_until": "2026-11-30",
  "hover_equip_from": "2026-11-30",
  "proof_from": "2026-12-28",
+ "own_from": "2027-01-04",
  "same_person": {"551f": "meisvanni", "38f0": "meisvanni", "f357": "smurp", "0802": "smurp"},
  "gap_min_days": 5,
  "meso": {"from": "2026-11-30", "to": "2027-01-03", "rate_per_100": 0.25, "weekly_cap": 25, "earners_from": "2026-12-07"},

@@ -5,7 +5,7 @@ for p in /admin/weekly/post /admin/score/post /admin/setup-commands /admin/gone-
 for p in /me /me/alerts /me/settings /me/build /me/quests /me/digest/test; do t GET $p; done
 t POST /me/settings --data '{"settings":{}}'
 for p in /inbox /inbox/fast /inbox/miss /inbox/pull /inbox/rejects /inbox/wrong /watcher/quests; do t POST $p --data '{}'; done
-for p in /data/live /data/sig /data/snap-status /public/stats /public/popular /public/gone /public/scanners /public/beacons /public/links /public/supporters /public/kofi-income /public/coin /market /market/stats /shop /chat/price; do t GET $p; done
+for p in /data/live /data/sig /data/snap-status?w=windia /public/stats /public/popular /public/gone /public/scanners /public/beacons /public/links /public/supporters /public/kofi-income /public/coin /market /market/stats /shop /chat/price; do t GET $p; done
 t GET "/chat/price?q=work%20gloves"
 t GET "/chat/price?q=$(python3 -c 'print("a"*600)')"
 t POST /gone --data '{"k":"bad"}'

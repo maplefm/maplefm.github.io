@@ -46,10 +46,18 @@ jobs:
           # when they can't be read (maplestory.io down), the skills are "not checked", never "checked"
           skills=checked; skwhy=""
           if python3 tools/skilldata.py /tmp/skills-now.json /tmp/live/data/itemdb.json > /tmp/skilldata.log 2>&1; then
-            python3 -c "import json,sys;a=json.load(open('assets/classic-skills.json'));b=json.load(open('/tmp/skills-now.json'));[x.pop('built',None) for x in (a,b)];sys.exit(0 if a==b else 1)" || { echo "game files changed skill or weapon numbers: run tools/skilldata.py and commit assets/classic-skills.json"; tcode=1; skills=differs; }
+            # what each weapon needs and whether players can get it: names the ones nobody can
+            python3 tools/weaponsource.py /tmp/skills-now.json builds/data/weapons.json /tmp/live/data/itemguide.json $(ls /tmp/live/data/summary-public.json /tmp/live/data/summary-zenith-public.json 2>/dev/null)
+            python3 tools/weaponsource.py --compare assets/classic-skills.json /tmp/skills-now.json || { echo "game files changed skill or weapon numbers: run tools/skilldata.py and commit assets/classic-skills.json"; tcode=1; skills=differs; }
           else
             tail -3 /tmp/skilldata.log; skills=unchecked
             if grep -q "could not read" /tmp/skilldata.log; then skwhy="maplestory.io could not be reached"; else skwhy="the skill reader stopped with an error (see this job's log)"; fi
+          fi
+          # the skill numbers the build guides rest on (3: the game's numbers moved; anything else but 0: they couldn't be read)
+          if [ "$skills" != unchecked ]; then
+            python3 builds/tools/skillfacts.py --compare; gcode=$?
+            if [ $gcode = 3 ]; then echo "run builds/tools/skillfacts.py, then tests/guide-facts.py, and repair the guides it names"; tcode=1; skills=differs
+            elif [ $gcode != 0 ]; then skills=unchecked; skwhy="the build guides' skill numbers could not be read"; fi
           fi
           set -e
           if [ ! -s /tmp/factcheck.json ]; then echo "fact check wrote nothing (exit $code)"; exit 1; fi

@@ -11,12 +11,12 @@
    "Spear Mastery 20 gives a 20% chance to ignore weapon defense"
   ],
   "weak_spots": [
-   "Spears hit a little softer than polearms until 70",
+   "Spears do about 10% less damage a second than polearms",
    "DEX has to match your level from 30"
   ],
   "difficulty": "Medium",
   "level_range": "1 to 70",
-  "game_version": "Classic World v2.1.0 (Nov 24, 2026). Skill numbers: game files MCW 1.2",
+  "game_version": "Classic World v3.1.0 (Dec 17, 2026). Skill numbers: game files MCW 3.1",
   "gear_cost": {
    "to_level_50": {
     "mesos": 179998,
@@ -782,13 +782,14 @@
   "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 4 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
   "Maxing Spear Booster early. Points 2 to 20 only stretch it from 100 to 300 seconds. That's 19 SP, over 6 levels, that should be in Mastery and Final Attack.",
   "Forgetting DEX before 30. Forked Spear needs 30 DEX, so put your AP from 28 to 30 into DEX, or you stay on Fish Spear's 39 attack instead of 52.",
-  "Buying a polearm with a spear build. Spear Mastery, Spear Booster and Final Attack: Spear only work with a spear, so you lose most of 2nd job."
+  "Buying a polearm with a spear build. Spear Mastery, Spear Booster and Final Attack: Spear only work with a spear, so you lose most of 2nd job.",
+  "Walking up to the Iron Hog in L Forest I. It's level 28: at 10 you can't hit it, and it hits hard. Stay with the pigs and Shrooms."
  ],
  "compare": [
   {
    "build": "Spearman, spear (this guide)",
    "best_at": "a step faster than polearms",
-   "weak": "spears hit a little softer until 70"
+   "weak": "spears do about 10% less damage a second"
   },
   {
    "build": "Spearman, polearm",

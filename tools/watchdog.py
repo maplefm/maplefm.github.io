@@ -343,7 +343,7 @@ for name, base in (("!price (api.maplefm.gg)", "https://api.maplefm.gg"),):
     check(name, ok, body[:90] if ok else f"status {st} {body[:60]}", ms)
 
 # 2b. The server-built board first visits load: uploaded by the pump within the last half hour
-st, body, ms = get("https://api.maplefm.gg/data/snap-status")
+st, body, ms = get("https://api.maplefm.gg/data/snap-status?w=windia")
 try:
     sj = json.loads(body); sage = (NOW * 1000 - sj.get("at", 0)) / 60000
     ok = bool(sj.get("ok")) and sage < 60
