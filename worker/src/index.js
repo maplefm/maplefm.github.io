@@ -968,9 +968,14 @@ async function inboxSimple(req, env) {
     // q how many are in it), so for them price stays as sent.
     const q = it.quantity || 1, gid = it.item_id || (ids && ids.byName ? ids.byName.get(it.name.toLowerCase()) : 0) || 0;
     const set = [207, 233].includes(Math.floor(gid / 10000)) || /throwing stars?$|^wooden top$/i.test(it.name);
-    // "bundle_price" (optional, Jan 2 2027): the shop's price for the whole bundle of q items, exactly as the game lists it
-    // (core.player_shop price is mesos per bundle). Stored as sent, so a bundle whose price doesn't divide by q (299,999
-    // for 11) keeps its exact price; "price" is then only the sender's rounded each, for older receivers.
+    // "bundle_price" (optional, Jan 2 2027): the shop's price for the whole bundle of q items, exactly as the game lists
+    // it. Stored as sent, so a bundle whose price doesn't divide by q (299,999 for 11) keeps its exact price; "price" is
+    // then only the sender's rounded each. The two must fit: further apart than rounding one item to a whole meso
+    // explains, one of them is wrong, and the row is kept apart instead of pricing the item. (A set's price may also come
+    // as the set's price in both.)
+    if (it.bundle_price != null && Math.abs(it.price * q - it.bundle_price) > q && !(set && it.price === it.bundle_price)) {
+      held.push({ index: n, name: it.name, why: ["bundle_price " + it.bundle_price + " doesn't fit price x quantity (" + it.price + " x " + q + ")"] }); return;
+    }
     const p = it.bundle_price != null ? it.bundle_price : set ? it.price : it.price * q;
     if (!set && p > Number.MAX_SAFE_INTEGER) { held.push({ index: n, name: it.name, why: ["price x quantity is too large to store"] }); return; }
     const base = JSON.stringify([b.seller, it.name, p, q, it.sold === true]);
