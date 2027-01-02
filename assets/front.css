@@ -172,7 +172,7 @@
   .fr body[data-tab="prices"] .tabs { display: none; }
   /* the six kinds in one row that slides, then the days of the change beside Sort & Filter */
   .fr body[data-tab="prices"] .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0 12px 8px; border: 0; background: none; }
-  .fr body[data-tab="prices"] .tools #chips { flex: 1 0 calc(100% + 24px); width: 0; min-width: 0; max-width: none; min-height: 44px; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 -12px; padding: 3px 12px; box-sizing: border-box; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 12px; -webkit-mask-image: none; mask-image: none; } .fr body[data-tab="prices"] .tools #chips::-webkit-scrollbar { display: none; } .fr .tools #chips::before, .fr .tools #chips::after { display: none; }
+  .fr body[data-tab="prices"] .tools #chips { flex: 1 0 calc(100% + 24px); width: 0; min-width: 0; max-width: none; min-height: 50px; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 -12px; padding: 3px 12px; box-sizing: border-box; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 12px; -webkit-mask-image: none; mask-image: none; } .fr body[data-tab="prices"] .tools #chips::-webkit-scrollbar { display: none; } .fr .tools #chips::before, .fr .tools #chips::after { display: none; }
   .fr body[data-tab="prices"] .tools #chips > .cchip { flex: 1 0 auto; max-width: none; height: 44px; padding: 0 12px 0 9px; }
   .fr .tools .fwrap { flex: none; } .fr .fbtn { height: 44px; padding: 0 10px; } .fr .fbtn svg { display: none; } .fr .cchip .kl, .fr .fbl { font-size: 13.5px; } .fr .tools .subchips { order: 1; flex: 1 0 100%; width: 0; min-width: 0; margin: 8px 0 0; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px 28px 3px 3px; box-sizing: border-box; -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }   /* the kinds of weapon are one line that slides: wrapped, they pushed every price off a short screen */
   .fr .tools .subchips { scroll-padding-inline: 28px; } .fr .tools .subchips::-webkit-scrollbar { display: none; } .fr .tools .subchips > * { flex: none; white-space: nowrap; }
@@ -450,7 +450,7 @@
   .fr #prices-view :is(th, td):is(.col-chg, .col-sales) { text-align: right; } .fr #prices-view .col-chg { width: 172px; } .fr #prices-view :is(th, td).col-sales { padding-right: 18px; } .fr:not(.tx):not(.tx-d) #prices-view thead th { white-space: nowrap; } .fr #prices-view:has(table.fit5) .per { display: none; } .fr.tx-d #prices-view .nm .t { white-space: normal; }
   .fr :is(#rows, .rowg) .xd { padding: 8px 10px 8px 56px; }
 }
-.fr:is(.tx, .tx-d) .xd { flex-wrap: wrap; } .fr:is(.tx, .tx-d) :is(.xd, .xp, .xopen) { min-width: 0; } .fr.tx-1 .col-chg .chn { white-space: normal; }   /* larger letters: the opened row takes more lines */
+.fr .xd { flex-wrap: wrap; } .fr :is(.xd, .xp, .xopen) { min-width: 0; } .fr.tx-1 .col-chg .chn { white-space: normal; }   /* long prices, narrow screens, larger letters: the opened row takes more lines */
 /* room for the price first: the cheapest shop is in the item's window too */
 @media (min-width: 1000px) and (max-width: 1179px) { .fr #prices-view .col-src { display: none; } .fr #prices-view .col-chg { width: 150px; } }
 @media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
@@ -462,4 +462,6 @@
   .fr .foot { padding: 0; } .fr .foot .fsold { margin: 10px 14px 4px; }
   .fr :is(#rows, .rowg) > tr.justin > td { animation: none; } @media (prefers-reduced-motion: no-preference) { .fr :is(#rows, .rowg) > tr.justin { animation: justin 2.4s ease-out; } }   /* one tint for the row, not a strip behind each figure */
 }
+@media (max-width: 359px) { .fr .xd { gap: 6px 8px; padding-left: 10px; } .fr .xopen { padding: 0 6px; } }
+@media (max-width: 299px) { .fr .col-chg .chb::after { right: -6px; } .fr .col-chg .chn { white-space: normal; } }
 @media (orientation: landscape) and (max-height: 640px) and (min-width: 480px) and (max-width: 1100px) { .fr:not(.tx) .fnow > :is(:first-child, #oldline) { flex: 0 1 auto; } .fr:not(.tx) .fnow > .fn-i { display: none; } .fr:not(.tx) .fnow > .fn-p { margin-left: auto; } }   /* a phone on its side: one line, so one more price fits */
