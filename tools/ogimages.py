@@ -73,8 +73,8 @@ def item_card(name, r, ic):
     d.text((380, y + 56), price, font=F("b", 84), fill=(255, 211, 77))
     mv = (r.get("mv") or [None])[0]; sub = f"{r.get('salesN') or 0:,} sales seen"
     if isinstance(mv, (int, float)) and abs(mv) >= 0.01:
-        d.text((380, y + 160), ("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 24h", font=F("b", 34), fill=(90, 230, 160) if mv > 0 else (255, 130, 115))
-        sub = "   " + sub; d.text((380 + d.textlength(("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 24h", font=F("b", 34)), y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
+        d.text((380, y + 160), ("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 1 day", font=F("b", 34), fill=(90, 230, 160) if mv > 0 else (255, 130, 115))
+        sub = "   " + sub; d.text((380 + d.textlength(("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 1 day", font=F("b", 34)), y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
     else:
         d.text((380, y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
     more = []
@@ -90,16 +90,11 @@ def recap_card(rc):
     im = bg(); d = ImageDraw.Draw(im)
     d.text((60, 56), "This week in Windia's Free Market", font=F("b", 58), fill="white")
     d.text((60, 128), rc.get("range", ""), font=F("s", 32), fill=(205, 190, 245))
-    y = 190
-    for label, rows, col in (("Up", rc.get("up", [])[:3], (90, 230, 160)), ("Down", rc.get("down", [])[:3], (255, 130, 115))):
-        for x in rows:
-            t = f"{'▲' if label == 'Up' else '▼'} {abs(round(x['chg'] * 100))}%"
-            d.text((60, y), t, font=F("b", 36), fill=col)
-            nm = wrap(d, itempages.shown(x["item"]), F("s", 36), 640, 1)[0]
-            d.text((230, y), nm, font=F("s", 36), fill="white")
-            d.text((W - 60, y), itempages.meso(x["now"]), font=F("b", 36), fill=(255, 211, 77), anchor="ra")
-            y += 54
-        y += 10
+    y = 196; d.text((60, y), "Most mesos traded", font=F("b", 36), fill=(255, 211, 77)); y += 60
+    for x in rc.get("hot", [])[:5]:
+        d.text((60, y), wrap(d, itempages.shown(x["item"]), F("s", 36), 700, 1)[0], font=F("s", 36), fill="white")
+        d.text((W - 60, y), f"{x['sold']:,} sales seen", font=F("b", 36), fill=(90, 230, 160), anchor="ra")
+        y += 54
     footer(im, d)
     return im
 
@@ -197,7 +192,7 @@ def main():
         save(item_card(r["item"], r, icon(ids[r["item"]], cache)), os.path.join(out, s + ".png")); state[s] = key; n += 1
     if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):
         rc = json.load(open(sys.argv[3], encoding="utf-8"))
-        key = "Windia|" + json.dumps([rc.get("range"), rc.get("up", [])[:3], rc.get("down", [])[:3]])
+        key = "Windia|" + json.dumps([rc.get("range"), rc.get("hot", [])[:5]])
         if state.get("_recap") != key: save(recap_card(rc), os.path.join(out, "recap.png")); state["_recap"] = key; n += 1
     if len(sys.argv) > 4 and os.path.exists(sys.argv[4]):
         n += world_cards(json.load(open(sys.argv[4], encoding="utf-8")), sys.argv[2], out, state)

@@ -30,7 +30,7 @@
   function text() {
     var R = document.documentElement, C = R.classList, k = Math.max(parseFloat(getComputedStyle(probe).fontSize) || 16, probe.offsetHeight) / 16, w = R.clientWidth, on = k > 1.05 && PHONE.matches;
     ["tx", "tx-n", "tx-w", "tx-i"].forEach(function (c) { C.toggle(c, on && c === "tx"); }); [["tx-2", 300], ["tx-1", 215], ["tx-s", 150]].forEach(function (c) { C.toggle(c[0], on && w / k < c[1]); }); C.toggle("tx-3", w > 640 && k > 1.2); var wide = !PHONE.matches; C.toggle("tx-d", wide && k > 1.05); C.toggle("tx-4", wide && w / k < 640); if (k > 1.05) R.style.setProperty("--tk", k.toFixed(3)); else R.style.removeProperty("--tk"); if (!on) return;
-    R.style.setProperty("--tk", k.toFixed(3)); R.style.setProperty("--tb", Math.min(k, Math.max(1, w / 275)).toFixed(3));
+    R.style.setProperty("--tk", k.toFixed(3)); R.style.setProperty("--tb", Math.min(k, 2, Math.max(1, w / 275)).toFixed(3));   // twice at most: the bar is no taller
     var W = $("worldsw"), room = w - 24, h = document.querySelector(".top .brand h1"), g = document.createRange(); g.selectNodeContents(h);
     var live = document.querySelector(".top .livew"), sign = live && live.getClientRects().length ? Math.ceil(live.getBoundingClientRect().width) + 8 : 0;   // Live or Delayed, left of the worlds
     var full = W.offsetWidth + sign, one = W.querySelector('button[aria-pressed="true"]'), small = full - (one ? one.offsetWidth - 44 : 0), tight = full > room - 150;
@@ -45,17 +45,18 @@
   }
   // the header gets its room while the page is still loading: the browser must not take that for a reason to scroll it out of sight
   if (!window.scrollY && PHONE.matches) { document.documentElement.style.overflowAnchor = "none"; window.addEventListener("load", function () { setTimeout(function () { document.documentElement.style.overflowAnchor = ""; }, 1000); }); }
-  text(); window.addEventListener("resize", text); PHONE.addEventListener("change", text); if (window.ResizeObserver) { var RO = new ResizeObserver(text); RO.observe(probe); if (document.querySelector(".top .livew")) RO.observe(document.querySelector(".top .livew")); } if (document.fonts && document.fonts.ready) document.fonts.ready.then(text);
+  text(); window.addEventListener("resize", text); PHONE.addEventListener("change", text); if (window.ResizeObserver) { var tq = 0, RO = new ResizeObserver(function () { if (probe.offsetHeight < 17 && !document.documentElement.classList.contains("tx")) text(); else if (!tq) tq = requestAnimationFrame(function () { tq = 0; text(); }); });   // larger letters: next frame, because the bar below watches its own names too
+    RO.observe(probe); if (document.querySelector(".top .livew")) RO.observe(document.querySelector(".top .livew")); } if (document.fonts && document.fonts.ready) document.fonts.ready.then(text);
 
   // ---------- best deals: the site's own Best deals, the ones a player can still reach. Seen in the last 2 hours, with the
   // channel and room read, worth the most first, as on the Deals page. A seller's name that wasn't read is said in
   // words: the shop can be walked to without it. Equipment only once its stats can be shown
-  var DL = null;
+  var DL = null, LEAST = 1e4;   // the box says "10K profit or more"
   function deals() {
     var L = F.rows(); if (!L || !DL) return null;
     return L.filter(function (r) {
       if (!(r.st === "up" || r.st === "recent") || !r.c || !r.r) return false;
-      r.gain = DL._.est(r).net; if (!(r.gain > 0)) return false;   // no estimate on the Deals page: not one of the best here either
+      r.gain = DL._.est(r).net; if (!(r.gain >= LEAST)) return false;   // no estimate on the Deals page: not one of the best here either
       if (r.eq) { r.say = DL._.stats(r); if (!r.say || !r.say.length || (r.k && r.say[0].t.indexOf(DL._.SN[r.k] + " ") !== 0)) return false; }   // the stat its price rests on has to be one we can show
       return true;
     }).sort(function (a, b) { return b.gain - a.gain || b.t - a.t; });
@@ -63,13 +64,14 @@
   function under(r) { return Math.round((1 - r.p / r.typ) * 100) + "% under"; }
   function said(r) { return r.say ? r.say.map(function (x) { return x.t.replace(/ /g, NB); }).join(", ") : ""; }
   function noName(r) { return !r.s || r.s === "name not read"; }
+  // name and price, then the shop's place and the profit. Its stats, its age and a seller's name that wasn't read are said aloud, in
+  // the title, and in the item's window that a press opens
   function dealRow(r) {
-    var b = btn("fd", null, function () { F.open(r); }), t = el("span", "fd-t"); b.dataset.item = r.item; b.appendChild(F.icon(r.item));
+    var b = btn("fd", null, function () { F.open(r); }), t = el("span", "fd-t"), more = [said(r), "seen " + ago(r.seen), noName(r) ? "seller\u2019s name not read" : ""].filter(Boolean).join(", "); b.dataset.item = r.item; b.appendChild(F.icon(r.item));
     var a = el("span", "fd-1"); a.appendChild(name(r.item)); a.appendChild(F.money(r.p)); t.appendChild(a);
-    if (r.say) t.appendChild(el("span", "fd-s", said(r))); else if (noName(r)) t.appendChild(el("span", "fd-s fd-u", "Seller" + "\u2019s name not read"));
-    var c = el("span", "fd-2"); c.appendChild(el("span", null, place(r) + " · " + ago(r.seen) + "" + (r.say && noName(r) ? " · name" + NB + "not" + NB + "read" : ""))); var g = el("span", "good"); g.appendChild(el("span", "mz", "+" + F.money(r.gain).textContent)); g.title = under(r) + " typical" + (r.q > 1 ? ", profit for all " + r.q : ""); g.appendChild(el("span", "fd-pr", r.q > 1 ? " for" + NB + "all" + NB + r.q : " profit")); g.appendChild(el("span", "sr", (r.q > 1 ? " profit" : "") + ", " + under(r) + " typical")); c.appendChild(g); t.appendChild(c); b.appendChild(t);
-    // read aloud as it stands there, with a pause between the parts; "typical" is said where there is no room to show it
-    [a.firstChild, a.lastChild, t.querySelector(".fd-s"), c.firstChild].forEach(function (x) { if (x) x.appendChild(el("span", "sr", ", ")); });
+    var c = el("span", "fd-2"); c.appendChild(el("span", "fd-pl", place(r).replace(NB + "\u00b7", ",").replace(" \u00b7", ","))); var g = el("span", "good"); g.appendChild(el("span", "mz", "+" + F.money(r.gain).textContent)); g.appendChild(el("span", "fd-pr", r.q > 1 ? " for" + NB + "all" + NB + r.q : " profit"));
+    g.appendChild(el("span", "sr", (r.q > 1 ? " profit" : "") + ", " + under(r) + " typical, " + more)); c.appendChild(g); t.appendChild(c); b.appendChild(t); b.title = under(r) + " typical, " + more.replace(/\u00a0/g, " ");
+    [a.firstChild, a.lastChild, c.firstChild].forEach(function (x) { if (x) x.appendChild(el("span", "sr", ", ")); });   // read aloud with a pause between the parts
     return b;
   }
   function waiting(n) { var w = el("div", "fr-wait"); w.setAttribute("aria-hidden", "true"); while (n--) w.appendChild(el("i")); return w; }
@@ -88,7 +90,7 @@
     var s = [box.clientHeight, box.clientWidth].concat(L.slice(0, 40).map(function (r) { return r.id + r.typ + ago(r.seen) + said(r); })).join("|"); if (s === sig && !force) return; sig = s;
     var was = document.activeElement, at = was && was.classList.contains("fd") ? was.dataset.item : ""; box.textContent = "";
     L.slice(0, 40).forEach(function (r) { box.appendChild(dealRow(r)); }); while (box.children.length > 3 && box.scrollHeight > box.clientHeight + 1) box.lastChild.remove();
-    if (!L.length) box.appendChild(el("p", "fr-none", $("oldline").hidden ? "Nothing for sale well under its typical price right now." : "No fresh deals until new scans come in."));
+    if (!L.length) box.appendChild(el("p", "fr-none", $("oldline").hidden ? "No deal with 10K profit or more right now." : "No fresh deals until new scans come in."));
     roving(box, ".fd");
     if (at) { var b = [].filter.call(document.querySelectorAll(".fd"), function (x) { return x.dataset.item === at; })[0]; if (b) b.focus({ preventScroll: true }); }
   }
@@ -124,26 +126,27 @@
   function look(n, wait) { if (PHONE.matches) return; on = n; clearTimeout(pt); pt = setTimeout(function () { var i = D() && D().byName[n]; if (!i || !D().snap || !i.typ) return; facts(i); peek.hidden = false; fits(); }, wait); }
   function away() { on = ""; clearTimeout(pt); peek.hidden = true; }
   // what a screen reader says when the arrow keys reach a row: the item, its price, its change and its sales
-  function spoken(r) { var t = function (q) { var e = r.querySelector(q); return e ? e.textContent.trim() : ""; }, p = r.cells[1].querySelector(".num"), c = t(".col-chg"), n = t(".col-sales").replace(/\D/g, ""); return [F.name(r.dataset.item), p ? p.textContent.trim() + " mesos" + (r.cells[1].querySelector(".lgt") ? " clean" : "") : "", /\d/.test(c) ? c + " in 24 hours" : "", n ? n + " seen sold" + (span() ? ", " + span().replace("Last", "last") : "") + ", partial data" : ""].filter(Boolean).join(", "); }
+  function spoken(r) { var t = function (q) { var e = r.querySelector(q); return e ? e.textContent.trim() : ""; }, p = r.cells[1].querySelector(".num"), cb = r.querySelector(".chb .pct"), c = cb ? cb.textContent : "", n = t(".col-sales").replace(/\D/g, ""); return [F.name(r.dataset.item), p ? p.textContent.trim() + " mesos" + (r.cells[1].querySelector(".lgt") ? " clean" : "") : "", /\d/.test(c) ? c + " in " + days(F.gap()) : t(".chn").toLowerCase(), n ? n + " seen sold" + (span() ? ", " + span().replace("Last", "last") : "") + ", partial data" : ""].filter(Boolean).join(", "); }
   rows.addEventListener("mouseover", function (e) { var r = e.target.closest("tr[data-item]"); if (r && r.dataset.item !== on && !document.documentElement.classList.contains("fm-scrolling")) look(r.dataset.item, peek.hidden ? 260 : 80); });
   rows.addEventListener("mouseleave", away);
-  $("picks").addEventListener("mouseover", function (e) { var b = e.target.closest(".pk"); if (b && b.dataset.item !== on) look(b.dataset.item, peek.hidden ? 160 : 60); }); $("picks").addEventListener("mouseleave", away);
-  $("picks").addEventListener("focusin", function (e) { var b = e.target.closest(".pk"); if (b && b.matches(":focus-visible")) look(b.dataset.item, 120); }); $("picks").addEventListener("focusout", function (e) { if (!e.relatedTarget || !$("picks").contains(e.relatedTarget)) away(); });
-  rows.addEventListener("focusin", function (e) { var r = e.target.closest("tr[data-item]"); if (!r) return; [].forEach.call(rows.querySelectorAll('tr[tabindex="0"]'), function (x) { if (x !== r) x.tabIndex = -1; }); r.tabIndex = 0; r.setAttribute("aria-label", spoken(r)); if (r.matches(":focus-visible")) look(r.dataset.item, 120); });
+  rows.addEventListener("focusin", function (e) { var r = e.target.closest("tr[data-item]"); if (!r) return; [].forEach.call(rows.querySelectorAll('tr[tabindex="0"]'), function (x) { if (x !== r) x.tabIndex = -1; }); [].forEach.call(rows.querySelectorAll('.chb[tabindex="0"]'), function (x) { x.tabIndex = -1; }); r.tabIndex = 0; var xb = r.querySelector(".chb"); if (xb) xb.tabIndex = 0; r.setAttribute("aria-label", spoken(r)); if (r.matches(":focus-visible")) look(r.dataset.item, 120); });
   rows.addEventListener("focusout", function (e) { if (!e.relatedTarget || !rows.contains(e.relatedTarget)) away(); });
 
   // ---------- keyboard: one Tab stop for the kinds, one for the list, one for the deals; arrow keys move inside them
   function move(L, from, k) { var i = L.indexOf(from), n = k === "Home" ? 0 : k === "End" ? L.length - 1 : k === "ArrowDown" || k === "ArrowRight" ? i + 1 : i - 1; return L[Math.max(0, Math.min(L.length - 1, n))]; }
   function roving(host, sel) { var L = [].slice.call(host.querySelectorAll(sel)); L.forEach(function (b, k) { b.tabIndex = k ? -1 : 0; }); }
   function arrows(host, sel, keys) { host.addEventListener("keydown", function (e) { var c = e.target.closest(sel); if (!c || e.target !== c || !keys.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); var L = [].slice.call(host.querySelectorAll(sel)).filter(function (x) { return x.offsetHeight; }), t = move(L, c, e.key); if (!t) return; L.forEach(function (x) { x.tabIndex = x === t ? 0 : -1; }); t.focus(); t.scrollIntoView({ block: "nearest" }); }); }
-  arrows($("chips"), ".cchip", /^(ArrowLeft|ArrowRight|Home|End)$/); arrows($("picks"), ".pk", /^(ArrowLeft|ArrowRight|Home|End)$/); arrows(rows, "tr[data-item]", /^(ArrowDown|ArrowUp|Home|End)$/); arrows(box, ".fd", /^(ArrowDown|ArrowUp|Home|End)$/);
+  arrows($("chips"), ".cchip", /^(ArrowLeft|ArrowRight|Home|End)$/); arrows(rows, "tr[data-item]", /^(ArrowDown|ArrowUp|Home|End)$/); arrows(box, ".fd", /^(ArrowDown|ArrowUp|Home|End)$/);
 
   // ---------- Sort & filter on phones, the order in words, and a tag for everything that shortens the list
-  var SORTS = [["vol", -1, "Mesos Asked"], ["salesN", -1, "Most Seen Sold"], ["salesN", 1, "Least Seen Sold"], ["typ", -1, "Highest Price"], ["typ", 1, "Lowest Price"], ["chg", -1, "Rising Most"], ["chg", 1, "Falling Most"]], WORDS = { "best-1": "Highest cheapest shop", "best1": "Lowest cheapest shop" };
+  var SORTS = [["vol", -1, "Total Mesos Asked"], ["salesN", -1, "Most Seen Sold"], ["salesN", 1, "Least Seen Sold"], ["typ", -1, "Highest Price"], ["typ", 1, "Lowest Price"], ["chg", -1, "Rising Most"], ["chg", 1, "Falling Most"]], WORDS = { "best-1": "Highest cheapest shop", "best1": "Lowest cheapest shop" };
   // these orders rest on what the scans saw sold: the line over the list says the period, and that it is not every sale
   var COUNTED = /^(vol|salesN)-?1$/;
+  // the coin stands for the word "mesos", read aloud as the word
+  function coin(e, t) { t.split("mesos").forEach(function (x, k) { if (k) { var c = el("span", "coin"); c.setAttribute("role", "img"); c.setAttribute("aria-label", "mesos"); e.appendChild(c); } if (x) e.appendChild(document.createTextNode(x)); }); return e; }
+  function days(g) { return g + (g > 1 ? " days" : " day"); }
   function done() { if (PHONE.matches && !$("fbox").hidden) $("fbtn").click(); }
-  SORTS.forEach(function (s) { var b = btn("fchip", s[2], function () { F.sort(s[0], s[1]); if (!$("fbox").hidden) $("fbtn").click(); }); b.dataset.s = s[0] + s[1]; $("fsort").querySelector(".fchips").appendChild(b); });
+  SORTS.forEach(function (s) { var b = btn("fchip", null, function () { F.sort(s[0], s[1]); if (!$("fbox").hidden) $("fbtn").click(); }); coin(b, s[2].replace("Mesos", "mesos")); b.dataset.s = s[0] + s[1]; $("fsort").querySelector(".fchips").appendChild(b); });
   var KIND = [["All", "All"]].concat(F.cats().slice(1).map(function (c) { return [c[0], c[0] === "Cash" ? "NX" : c[0]]; })); KIND.splice(5, 0, ["Stars", "Throwing Stars"]);
   KIND.forEach(function (k) { var b = btn("fchip", k[1], function () { F.cat(k[0]); done(); }); b.dataset.k = k[0]; $("fkinds").querySelector(".fchips").appendChild(b); });
   // the days the sales on the page really cover: "Last 7 days" only when the first one is from the start of those 7 days and the newest
@@ -158,26 +161,57 @@
   }
   function order() { var s = F.sort(), k = s[0] + s[1], o = SORTS.filter(function (x) { return x[0] + x[1] === k; })[0], w = o ? o[2] : WORDS[k] || ""; return w ? "Sorted by " + w.toLowerCase() : "Sorted"; }
   // each part is one piece, so a narrow line breaks between them. The period keeps its room until it is known, and gives it up when the full prices don't come
-  function basis(e, k) { var c = COUNTED.test(k), t = span(); e.appendChild(el("span", null, order() + (c ? " \u00b7" : ""))); if (!c) return; [[(t || "Last 7 days") + " \u00b7", t ? "" : "wait"], ["Partial data", ""]].slice(t || !gaveUp ? 0 : 1).forEach(function (x) { e.appendChild(document.createTextNode(" ")); e.appendChild(el("span", x[1], x[0])); }); }
+  function basis(e, k) { var c = COUNTED.test(k), t = span(); e.appendChild(coin(el("span"), order() + (c ? "," : ""))); if (!c) return; [[(t || "Last 7 days").replace(/^(Last|No) /, function (x) { return x.toLowerCase(); }) + ",", t ? "" : "wait"], ["partial data", ""]].slice(t || !gaveUp ? 0 : 1).forEach(function (x) { e.appendChild(document.createTextNode(" ")); e.appendChild(el("span", x[1], x[0])); }); }
   // the explanation and the rows say no period before it is known
-  function period() { var t = span(), c = document.querySelector("#prices-view th.col-sales small"), w = t || (gaveUp ? "" : "Last 7 days"); if (c && c.dataset.w !== w + !t) { c.dataset.w = w + !t; c.textContent = ""; if (w) c.appendChild(el("span", t ? "" : "wait", w)); c.appendChild(document.createTextNode(w ? PART : "Partial data")); }
-    var x = !t || t === "No sales seen" ? "" : t, days = x === "Last 7 days", said = (x ? x + ", from" : "From") + " our scans."; [].forEach.call(document.querySelectorAll(".fsold > span"), function (e) { if (e.textContent !== said) e.textContent = said; });
-    $("prices-view").style.setProperty("--sold", '"' + (!x ? "" : days ? " in 7 days" : ", " + t) + '"'); $("prices-view").classList.toggle("dated", !!x && !days); }   // the same period in each row on a phone
+  function period() {
+    var t = span(), x = !t || t === "No sales seen" ? "" : t, d = x === "Last 7 days", said = (x ? x + ", from" : "From") + " our scans."; [].forEach.call(document.querySelectorAll(".fsold > span"), function (e) { if (e.textContent !== said) e.textContent = said; });
+    var c = document.querySelector("#prices-view th .sold-d"), w = d || !t && !gaveUp ? ", 7 days" : x ? ", " + x : ""; if (c) { if (c.textContent !== w) c.textContent = w; c.classList.toggle("wait", !t && !gaveUp); }
+  }
   function words() {
     document.body.classList.toggle("fq", !!q.value.trim());
+    switched(); shelf(); var hd = $("pth"), ht = F.cat() === "All" ? "All Prices" : KIND.filter(function (x) { return x[0] === F.cat(); }).map(function (x) { return x[1]; })[0] || "Prices"; if (hd.textContent !== ht) hd.textContent = ht;
     var s = F.sort(), n = $("fby"), k = s[0] + s[1], base = k === "vol-1"; var fn = $("fnow").firstElementChild; fn.textContent = ""; basis(fn, k); fn.parentNode.classList.toggle("ct", COUNTED.test(k)); period();
     var back = n.querySelector(".fback"), held = back && back === document.activeElement;   // new prices write these words again: the button stays the same one, so the keyboard and a press under way keep it
-    if (base) { n.textContent = ""; n.appendChild(document.createTextNode("\u00b7 ")); basis(n, k); if (held) $("fbtn").focus({ preventScroll: true }); } else if (!back) { n.textContent = ""; n.appendChild(btn("fback", "Back to Mesos Asked", function () { F.sort("vol", -1); })); }
+    if (base) { n.textContent = ""; basis(n, k); if (held) $("fbtn").focus({ preventScroll: true }); } else if (!back) { n.textContent = ""; n.appendChild(coin(btn("fback", null, function () { F.sort("vol", -1); }), "Back to Total mesos Asked")); }
     [].forEach.call(document.querySelectorAll("#fsort .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.s === k); }); [].forEach.call(document.querySelectorAll("#fkinds .fchip"), function (b2) { b2.setAttribute("aria-pressed", b2.dataset.k === F.cat()); });
     var tags = document.body.dataset.tab === "prices" ? F.tags().filter(function (t) { return t[0].indexOf("Search: "); }) : [], h = $("ftags"), wo = $("wonly").getAttribute("aria-pressed") === "true"; if (wo) tags.push(["Watchlist only", function () { $("wonly").click(); }]);
     // a kind whose own button is lit in the row above needs no tag
-    if (!PHONE.matches || ["Scrolls", "Equips", "Weapons"].indexOf(F.cat()) >= 0) tags = tags.filter(function (t) { return F.cat() === "All" || t !== tags[0]; });
+    if (["Stars", "Other"].indexOf(F.cat()) < 0) tags = tags.filter(function (t) { return F.cat() === "All" || t !== tags[0]; });
     var L = [].slice.call(h.children), names = function (x) { return x.map(function (t) { return t.textContent || t[0]; }).join("\n"); }; if (names(L) !== names(tags)) {
       var at = L.indexOf(document.activeElement); h.textContent = ""; h.hidden = !tags.length; tags.forEach(function (t) { var b3 = btn("ftag", t[0], t[1]); b3.setAttribute("aria-label", "Remove " + t[0]); h.appendChild(b3); });
       if (at >= 0) (h.children[Math.min(at, tags.length - 1)] || $("fbtn")).focus({ preventScroll: true }); }   // one taken away: the keyboard goes on from the next
     var c = F.found(); $("fdone").textContent = c == null ? "Show prices" : "Show " + c.toLocaleString("en-US") + (c === 1 ? " price" : " prices");
     if (D() && $("fbtn")) $("fbtn").querySelector(".fbl").textContent = innerWidth < 350 ? "Filter" : "Sort & Filter";
   }
+  // ---------- the days a change is taken over: one choice for every item, kept in this browser. It stands beside Sort & Filter on a
+  // phone and over the table on a computer. Zenith has sales enough for 7 days only, so there it is a word, not a choice
+  var per = $("per"), one = document.documentElement.classList;
+  function perPlace() { var to = PHONE.matches ? $("fbtn").parentNode : null; if (to) { if (per.nextElementSibling !== to) to.parentNode.insertBefore(per, to); } else if (per.parentNode !== $("ptop")) $("ptop").appendChild(per); }
+  perPlace(); PHONE.addEventListener("change", perPlace);
+  per.addEventListener("click", function (e) { var b = e.target.closest("button[data-g]"); if (b && +b.dataset.g !== F.gap()) { F.gap(+b.dataset.g); told.textContent = "Change over " + days(F.gap()); } });
+  function switched() {
+    one.toggle("one-per", F.world() === "Zenith"); one.toggle("no-chg", !F.days()); var g = F.gap();
+    [].forEach.call(per.querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", +b.dataset.g === g); });
+  }
+  // one row at a time opens under itself: the two days, their prices and the way into the item
+  var openOn = "", SHORT = function (t) { return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
+  function shelf() {
+    var was = rows.querySelector("tr.xr"), r = openOn && rows.querySelector('tr[data-item="' + CSS.escape(openOn) + '"]'), b = r && r.querySelector(".chb"), i = b && D() && D().byName[openOn], c = i && F.change(i);
+    [].forEach.call(rows.querySelectorAll('.chb[aria-expanded="true"]'), function (x) { if (x !== b) x.setAttribute("aria-expanded", "false"); }); [].forEach.call(rows.querySelectorAll("tr.xo"), function (x) { if (x !== r) x.classList.remove("xo"); });
+    if (!c || c.v == null) { if (was) was.remove(); return; }
+    b.setAttribute("aria-expanded", "true"); r.classList.add("xo"); var sig2 = [openOn, c.a, c.b, c.g, c.to].join("|"); if (was && was.dataset.sig === sig2 && was.previousElementSibling === r) return;
+    var held = was && was.contains(document.activeElement); if (was) was.remove();
+    var tr = el("tr", "xr"), td = el("td"), h = el("div", "xd"), part = function (t, v) { var p = el("span", "xp"); p.appendChild(el("small", null, t)); p.appendChild(el("span", "sr", ": ")); p.appendChild(v); p.appendChild(el("span", "sr", ", ")); h.appendChild(p); }, to = el("span", "xt", "\u203a"), p = Math.round(c.v * 100);
+    tr.dataset.sig = sig2; td.colSpan = 6; part(SHORT(c.from), F.money(c.a)); to.setAttribute("aria-hidden", "true"); h.appendChild(to); part(SHORT(c.to), F.money(c.b)); part("Change", el("span", "pct " + (p > 0 ? "up" : p < 0 ? "down" : "flat"), (p > 0 ? "+" : p < 0 ? "\u2212" : "") + Math.abs(p) + "%"));
+    h.title = "The middle sale of each day, midnight to midnight Eastern"; var o = btn("xopen", "Open Item", function (e) { e.stopPropagation(); F.item(openOn); }); h.appendChild(o); td.appendChild(h); tr.appendChild(td); r.after(tr); if (held) o.focus({ preventScroll: true });
+  }
+  rows.addEventListener("click", function (e) { var b = e.target.closest(".chb"); if (b) { e.stopPropagation(); var n = b.closest("tr").dataset.item; openOn = openOn === n ? "" : n; shelf(); } else if (e.target.closest("tr.xr")) { if (!e.target.closest(".xopen")) e.stopPropagation(); } }, true);
+  rows.addEventListener("keydown", function (e) { var r = e.target.closest("tr[data-item]"), b = r && e.target === r && r.querySelector(".chb"); if (!b || e.key !== "ArrowRight" && e.key !== "ArrowLeft") return; e.preventDefault(); if ((e.key === "ArrowRight") !== (openOn === r.dataset.item)) b.click(); });
+  // the kinds slide on a narrow screen: drawn again, the row stays where it was, and a chosen kind is in sight
+  (function () {
+    var c = $("chips"), x = 0, mine = false; c.addEventListener("scroll", function () { if (!mine) x = c.scrollLeft; }, { passive: true });
+    new MutationObserver(function () { mine = true; c.scrollLeft = x; var b = c.querySelector('.cchip[aria-pressed="true"]:not(.all)'); if (b && c.scrollWidth > c.clientWidth) { var l = b.offsetLeft - c.offsetLeft, r = l + b.offsetWidth; if (l < c.scrollLeft + 12) c.scrollLeft = l - 24; else if (r > c.scrollLeft + c.clientWidth - 40) c.scrollLeft = r - c.clientWidth + 40; } x = c.scrollLeft; requestAnimationFrame(function () { mine = false; }); }).observe(c, { childList: true });
+  })();
   // a new order redraws the rows, but often leaves the count as it was, and older Chrome (up to 133) reports nothing when the same
   // text is written again: so the rows are watched too
   var redrawn = new MutationObserver(words); redrawn.observe($("count"), { childList: true, characterData: true, subtree: true }); redrawn.observe(firstRows, { childList: true });
@@ -248,8 +282,9 @@
   // (the same rule as the header's sign on the other pages: board.js livePill)
   // Read aloud once, when it comes and when its reason or the world changes, not at every minute its age moves on
   var oldSay = el("p", "sr"), oldWhy = ""; oldSay.setAttribute("role", "status"); $("oldline").after(oldSay);
-  // it stands in the place of the count of listings, so it can come after ten slow seconds and go again without moving a price
-  $("oldline").className = "flife"; $("flife").after($("oldline"));
+  // where the order is said, so that no price moves when it comes
+  $("oldline").className = ""; $("fnow").children[1].before($("oldline"));
+  // Only the newest prices that never came take a line of their own. Everything else is said by the sign beside the worlds
   // The same when only the quick first prices came and nothing newer after ten seconds. How old they are is said only by
   // the server's clock: this device's own can be wrong
   function old() {

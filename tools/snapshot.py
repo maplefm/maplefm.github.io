@@ -90,6 +90,28 @@ def hourly_sales(pg):
     except BaseException as e: print("hourly", type(e).__name__)
     finally: signal.alarm(0)
 
+# The price changes over 1, 3, 7 and 30 full days: daychange-<world>.json (tools/daychange.py). Made after the prices like the
+# hourly sales, with its own 90 seconds; a failure costs only newer changes. The next pass hands the file to the board.
+def day_changes(pg):
+    if not (PUBLIC_OK and os.environ.get("SALES_LEDGER_DIR")): return
+    import signal
+    class Slow(Exception): pass
+    def stop(*_): raise Slow()
+    try:
+        signal.signal(signal.SIGALRM, stop); signal.alarm(int(os.environ.get("HOURLY_LIMIT") or 90))
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import daychange
+        names = pg.evaluate("window.fmNames ? window.fmNames() : {}")
+        clean = {k: v["n"] for k, v in names.items() if isinstance(v, dict) and v.get("n")}
+        skip = daychange.no_figure(os.path.join(SITE, "data", "itemdb.json"))
+        print(daychange.build(os.environ["SALES_LEDGER_DIR"], "Zenith" if ALT else "Windia", clean, skip, os.path.dirname(OUT) or "."))
+    except BaseException as e: print("day changes", type(e).__name__)
+    finally: signal.alarm(0)
+
+def day_input():
+    try: return json.load(open(os.path.join(os.path.dirname(OUT) or ".", "daychange-%s.json" % ("zenith" if ALT else "windia")), encoding="utf-8"))
+    except (OSError, ValueError): return None
+
 with sync_playwright() as p:
     b = None
     for kw in ({"channel": "chrome"}, {}):
@@ -99,7 +121,7 @@ with sync_playwright() as p:
     pg = b.new_page()
     pg.route("**/*", answer)
     before = hold_input()
-    pg.add_init_script("window.FM_HOLD=" + json.dumps(before))
+    pg.add_init_script("window.FM_HOLD=" + json.dumps(before) + ";window.FM_DAYS=" + json.dumps(day_input()))
     pg.goto(HOST + "index.html" + ("?w=zenith" if ALT else ""), wait_until="domcontentloaded")
     SKEY = "fm-summary-zenith" if ALT else "fm-summary"
     s = None
@@ -172,6 +194,7 @@ with sync_playwright() as p:
                 from cardslice import publish
                 publish(snap, "Zenith", key)
             except Exception as e: print("Zenith card slices", e)
+        day_changes(pg)
         hourly_sales(pg)
         sys.exit(0)
     # the public copy: prices only (tools/vault.py decides what stays for signed-in members)
@@ -204,4 +227,5 @@ with sync_playwright() as p:
     nj = json.loads(names)
     print("names: %d, %d bytes" % (len(nj.get("cl") or {}), len(names)))
     if PUBLIC_OK: open(os.path.join(os.path.dirname(OUT) or ".", "names.json"), "w", encoding="utf-8").write(names)
+    day_changes(pg)
     hourly_sales(pg)

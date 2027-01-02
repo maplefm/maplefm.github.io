@@ -6,7 +6,7 @@
 // Run: NODE_PATH=$(npm root -g) node tests/phone-layout.cjs [size,size]     ENGINE=webkit|firefox   ROOT=<checkout>
 // MOVES=report prints how far a page moves while it loads without failing on it: that depends on the machine's own letters and speed
 process.env.FIXTURE = process.env.FIXTURE || "market-a";
-const pw = require("playwright"), fs = require("fs"), path = require("path"), ROOT = process.env.ROOT || path.join(__dirname, ".."), FX = require("./fixture.cjs"), ENG = process.env.ENGINE || "chromium";
+const pw = require("playwright"), fs = require("fs"), path = require("path"), ROOT = process.env.ROOT || path.join(__dirname, ".."), FX = require("./fixture.cjs"), DC = require("./day-changes.cjs"), ENG = process.env.ENGINE || "chromium";
 const SIZES = { zoom: [195, 332], small: [320, 568], phone: [390, 664], phoneL: [844, 340], fold: [669, 835], foldL: [871, 547], tablet: [820, 1106], desk: [1366, 768] };
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" }, cors = { "access-control-allow-origin": "https://maplefm.gg", "access-control-allow-credentials": "true" };
 const J = (r, j) => r.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(j) });
@@ -15,7 +15,7 @@ const moves = (s, t, c, note) => c || process.env.MOVES !== "report" ? ok(s, t, 
 async function open(b, s, o = {}) {
   const [w, h] = SIZES[s], touch = s !== "desk", c = await b.newContext(Object.assign({ viewport: { width: w, height: h }, hasTouch: touch, serviceWorkers: "block", colorScheme: "dark" }, ENG === "firefox" ? {} : { isMobile: touch }));
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { let f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname)); if (f.endsWith(path.sep)) f += "index.html"; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: MIME[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); });
-  await FX.use(c, {});
+  await FX.use(c, {}); await DC.use(c);
   await c.route(/^https:\/\/classicrank\.com\//, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: cors, body: '{"data":[]}' }));   // players' pictures: another site's, never asked for in a test
   await c.route(/\/data\/(live\.)?(sig|live)(\?|$)/, (r) => r.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));   // a slow run lasts past the page's next look for newer prices: there are none here
   await c.route(/\/live\/data\/icons\/index\.json/, (r) => J(r, []));   // the pack holds no shop-window crops
@@ -49,7 +49,7 @@ async function home(b, s, member) {
   const star = "#side .cstar:visible"; const has = await p.locator(star).count(); ok(who, "the star is in the item's card", has > 0, has);
   if (has) { const st = () => p.locator(star).first().getAttribute("aria-pressed"), a = await st(); await p.locator(star).first().tap(); await p.waitForTimeout(300); const c = await st(); ok(who, "a tap on it stars the item and keeps the card open", a !== c && c === "true" && await p.evaluate(() => /item=/.test(location.hash)), [a, c]); await p.locator(star).first().tap(); await p.waitForTimeout(200); }
   await hit(p, "#sheetback"); await p.waitForTimeout(500); const order = () => p.evaluate(() => [...document.querySelectorAll("#rows tr[data-item]")].slice(0, 5).map((r) => r.dataset.item).join()); const o0 = await order();
-  await hit(p, "#fbtn"); await p.waitForTimeout(300); const sheet = await p.evaluate(() => { const b = document.getElementById("fbox"), k = [...document.querySelectorAll("#fsort button")]; return { open: !b.hidden, sort: k.length, big: k.every((e) => e.getBoundingClientRect().height >= 40), done: (document.getElementById("fdone").innerText || ""), all: (/Showing ([\d,]+) of ([\d,]+) items/.exec(document.getElementById("count").textContent) || []).slice(1)[+(document.getElementById("count").textContent.indexOf("Showing 80 of ") === 0)] }; });   // the line counts the 80 on the page where the rest waits for a button
+  await hit(p, "#fbtn"); await p.waitForTimeout(300); const sheet = await p.evaluate(() => { const b = document.getElementById("fbox"), k = [...document.querySelectorAll("#fsort button")].filter((e) => e.offsetHeight); return { open: !b.hidden, sort: k.length, big: k.every((e) => e.getBoundingClientRect().height >= 40), done: (document.getElementById("fdone").innerText || ""), all: (/Showing ([\d,]+) of ([\d,]+) items/.exec(document.getElementById("count").textContent) || []).slice(1)[+(document.getElementById("count").textContent.indexOf("Showing 80 of ") === 0)] }; });   // the line counts the 80 on the page where the rest waits for a button
   ok(who, "Sort & filter opens a sheet with the orders and a way back to the prices", sheet.open && sheet.sort >= 4 && sheet.big && !!sheet.all && sheet.done.trim() === "Show " + sheet.all + " prices", sheet); await p.locator("#fsort button", { hasText: "price" }).first().tap(); await p.waitForTimeout(400);   // one tap picks the order and closes the sheet
  
   ok(who, "a new order is picked there and the list follows", (await order()) !== o0 && await p.evaluate(() => document.getElementById("fbox").hidden), [o0, await order()]); await p.reload({ waitUntil: "domcontentloaded" }); await p.waitForFunction(() => window.fmD && fmD() && fmD().snap && document.querySelector("#rows tr"), null, { timeout: 60000 }); await p.waitForTimeout(600);
@@ -128,8 +128,8 @@ async function batches(b, s) {
   });
   ok(s, "a new order while rows are arriving: none missing, none twice, in order, and never the whole list at once", r.length === 3 && r.every((x) => x.n >= 80 && x.n <= 400 && !x.twice && x.order), r);
   if (s === "phone") { const q = await open(b, s, { member: true });   // what is under the list can be read and tapped: it stays put, and the list goes on when asked
-    const at = () => q.evaluate(() => ({ y: Math.round(document.querySelector("#board a").getBoundingClientRect().top), n: document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]").length }));
-    await q.locator("#board a").scrollIntoViewIfNeeded(); await q.waitForTimeout(300); const a = await at(); await q.waitForTimeout(1500); const c = await at(); ok(s, "Scanner Ranks under the list can be reached and stays where it is", a.y > 0 && a.y < q.viewportSize().height && a.y === c.y && a.n === c.n, [a, c]);
+    const at = () => q.evaluate(() => ({ y: Math.round(document.querySelector("#clubfoot a").getBoundingClientRect().top), n: document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]").length }));
+    await q.locator("#clubfoot a").first().scrollIntoViewIfNeeded(); await q.waitForTimeout(300); const a = await at(); await q.waitForTimeout(1500); const c = await at(); ok(s, "the links under the list can be reached and stay where they are", a.y > 0 && a.y < q.viewportSize().height && a.y === c.y && a.n === c.n, [a, c]);
     const end = await q.evaluate(async () => { for (let k = 0; k < 90; k++) { scrollBy(0, 300); await new Promise((ok) => setTimeout(ok, 30)); } const f = document.querySelector("#clubfoot").getBoundingClientRect(); return { n: document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]").length, foot: f.top < innerHeight && f.bottom > 0, screens: +(document.documentElement.scrollHeight / innerHeight).toFixed(1) }; }); ok(s, "scrolling on reaches the foot of the page: no price comes by itself", end.foot && end.n === a.n, end);
     await q.evaluate(() => document.querySelector(".rowmore").scrollIntoView({ block: "center" })); await q.waitForTimeout(300); const top = await q.evaluate(() => Math.round(document.querySelector(".more-row").getBoundingClientRect().top)); await q.locator(".rowmore").tap(); await q.waitForTimeout(1500);
     const m = await q.evaluate(() => { const L = [...document.querySelectorAll("#rows tr[data-item], .rowg tr[data-item]")]; return { n: L.length, next: Math.round(L[80].getBoundingClientRect().top), more: document.querySelectorAll(".rowmore").length }; }); ok(s, "Show more prices adds the next 80, starting where the button was", m.n === a.n + 80 && Math.abs(m.next - top) < 3 && m.more === 1, [a.n, top, m]);
@@ -146,6 +146,22 @@ async function batches(b, s) {
   await p.context().close();
 }
 // prices are the first thing on a phone, so nothing may push them down while the page fills in (chromium measures it)
+// letters made larger in the browser (an iPhone's AA button, Android's text size): the bar's five names grow as far as their
+// places reach, each on one line and inside its place, and at normal size they stand exactly as they did
+async function letters(b, s) {
+  if (ENG !== "chromium") return;   // only this engine can be told to enlarge letters from a test
+  for (const u of ["", "quests.html", "shop.html"]) {
+    const p = await open(b, s, { page: u }), bar = () => p.evaluate(() => { const B = document.querySelector(".nb"), q = B.getBoundingClientRect(), g = document.createRange(); let px = 0;
+      const wrong = [...B.querySelectorAll("a")].filter((a) => { const t = a.querySelector("span"), A = a.getBoundingClientRect(), i = a.querySelector("svg").getBoundingClientRect(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); px = r.height;
+        return r.left < A.left - .5 || r.right > A.right + .5 || r.top < i.bottom - .5 || r.bottom > q.bottom + .5 || i.top < q.top - .5 || new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1; }).map((a) => a.textContent.trim());
+      return { wrong, px: Math.round(px), own: B.className !== "nb" || !!B.style.length }; });
+    const big = (z) => p.evaluate((z) => { let e = document.getElementById("zz"); if (!e) { e = document.createElement("style"); e.id = "zz"; document.documentElement.append(e); } e.textContent = "html { text-size-adjust: " + z + "% !important; }"; }, z).then(() => p.waitForTimeout(400));
+    await p.evaluate(() => { window.__loop = 0; addEventListener("error", (e) => { if (/ResizeObserver/.test(e.message)) __loop++; }); });
+    const a = await bar(), out = []; for (const z of [130, 150, 200, 300]) { await big(z); out.push([z, await bar()]); } await big(100); const e = await bar();
+    ok(s, (u || "the front page") + ": with larger letters the bar's names stay whole, in their places, and no smaller", !a.wrong.length && !a.own && out.every(([, v]) => !v.wrong.length && v.px >= a.px), [a, ...out]);
+    ok(s, (u || "the front page") + ": back at normal letters the bar is as before", !e.own && e.px === a.px, [a, e]); const loop = await p.evaluate(() => __loop); ok(s, (u || "the front page") + ": changing the letters' size causes no error report", !loop, loop); await p.context().close();
+  }
+}
 async function still(b, s) {
   { // signed in without Mega Deals, on a browser that is new to the account: its saved settings arrive and the page loads again
     const p = await open(b, s, { hash: "#mega", plain: { "fm-watch": JSON.stringify({ "Work Gloves": { t: 1 } }) } }); await p.waitForFunction(() => sessionStorage.getItem("fm-synced") && performance.getEntriesByType("navigation")[0].type === "reload" && window.fmD && fmD() && fmD().snap, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1200);
@@ -164,7 +180,7 @@ async function still(b, s) {
   // whatever letters the machine has. Failed figures leave no empty box behind
   for (const good of [true, false]) {
     const w = (n) => ({ per1kNX: n, per100: n / 4, cap: n * 25, note: "" }); let answer; const held = new Promise((z) => { answer = z; });
-    const p = await open(b, s, { page: "contribute.html", before: (c) => c.route(/api\.maplefm\.gg\/earn\/rate/, async (r) => { await held; return good ? J(r, { Windia: w(46111), Zenith: w(52000) }) : r.abort(); }) });
+    const p = await open(b, s, { page: "contribute.html", before: async (c) => { await c.clock.setFixedTime("2026-12-30T17:00:00Z"); await c.route(/api\.maplefm\.gg\/earn\/rate/, async (r) => { await held; return good ? J(r, { Windia: w(46111), Zenith: w(52000) }) : r.abort(); }); } });
     await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300); const at = () => p.evaluate(() => Math.round(document.getElementById("setup").getBoundingClientRect().top + scrollY)), a = await at(); answer();
     await p.waitForFunction((g) => g ? /\d/.test(document.getElementById("r100").textContent) : /Not/.test(document.getElementById("r100").textContent), good); await p.waitForTimeout(300);
     const v = await p.evaluate(() => { const e = document.getElementById("ratebox"); return { box: !!e.offsetHeight, seen: getComputedStyle(e).visibility, says: document.getElementById("ratetxt").textContent }; }), z = await at();
@@ -250,7 +266,7 @@ async function steps(b, s) {
 }
 (async () => {
   const b = await pw[ENG].launch(), want = (process.argv[2] || "small,phone,phoneL,fold,foldL,tablet,desk").split(","), T = [];
-  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => menu(b)); T.push(() => steps(b, s)); T.push(() => shops(b, s)); T.push(() => batches(b, s)); continue; } T.push(() => home(b, s, false)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => batches(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") T.push(() => still(b, s)); if (s === "phone" || s === "foldL") T.push(() => steps(b, s)); if (s === "phone" || s === "foldL") T.push(() => calm(b, s)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "contribute.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
+  for (const s of want) { if (s === "desk") { T.push(() => desk(b)); T.push(() => menu(b)); T.push(() => steps(b, s)); T.push(() => shops(b, s)); T.push(() => batches(b, s)); continue; } T.push(() => home(b, s, false)); T.push(() => letters(b, s)); if (s !== "small") T.push(() => home(b, s, true)); T.push(() => back(b, s)); T.push(() => shops(b, s)); if (s === "phone") T.push(() => batches(b, s)); if (s === "phone") T.push(() => zoomed(b)); if (s === "phone" || s === "foldL") T.push(() => still(b, s)); if (s === "phone" || s === "foldL") T.push(() => steps(b, s)); if (s === "phone" || s === "foldL") T.push(() => calm(b, s)); if (s === "phone" || s === "foldL") for (const u of ["market.html", "quests.html", "map.html", "shop.html", "contribute.html", "how-it-works.html"]) T.push(() => page(b, s, u)); }
   // a crash prints the browser's own reasons, so a click that never landed can be explained from the log
   const run = async () => { let t; while ((t = T.shift())) await t().catch((e) => ok("run", "crashed", false, e.message.replace(/\x1b\[\d+m/g, "").split("\n").filter((l, i, L) => L.indexOf(l) === i).slice(0, 14).join(" ").slice(0, 1200) + (e.stack.split("\n").find((l) => /phone-layout/.test(l)) || ""))); }; await Promise.all([run(), run(), run(), run()]);
   await b.close(); console.log(bad ? bad + " of " + n + " failed" : "all " + n + " passed"); process.exit(bad ? 1 : 0);

@@ -134,9 +134,9 @@
     fetch(API + "/earn/status", { credentials: "include" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
       var el = $("payline"); if (!st || !st.signedIn) { el.hidden = true; return; }
       el.hidden = false; el.textContent = "";
-      if (st.week) rich(el, "This week so far: " + num(st.week.credits) + " credits, about " + C(num(st.week.mesos)) + ". Paid Friday. ");
+      if (st.week) rich(el, "This week so far: " + num(st.week.credits) + " credits. ");
       else el.appendChild(document.createTextNode("No credits yet this week. They start with your first shop. "));
-      if (!st.ready) { var a = document.createElement("a"); a.href = "/contribute.html"; a.textContent = "Finish set-up to get paid"; el.appendChild(a); }
+      if (!st.ready) { var a = document.createElement("a"); a.href = "/contribute.html"; a.textContent = "Finish set-up"; el.appendChild(a); }
     }).catch(function () {});
   }
   // the last shop in a small window that stays on top of the game (Chrome and Edge)
@@ -197,7 +197,7 @@
   }
   F.on(function (k, d) {
     if (k === "signed") {
-      $("who").innerHTML = d ? "Signed in as <b></b>. Your scans count toward your Earn total." : 'Scanning as a guest. <a class="lk" href="' + API + '/login?back=scan">Sign in with Discord</a> to earn from them.';
+      $("who").innerHTML = d ? "Signed in as <b></b>. Your scans count toward your credits." : 'Scanning as a guest. <a class="lk" href="' + API + '/login?back=scan">Sign in with Discord</a> so they count for you.';
       if (d) $("who").querySelector("b").textContent = d.ign || d.name || "you";
     }
     if (k === "status" && d === "loading") say("Loading the reader, about 25 MB the first time…");
