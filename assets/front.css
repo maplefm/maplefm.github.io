@@ -10,7 +10,7 @@
 .fr .fdeals #alert.none .alert-list, .fr .fdeals #alert .alert-row > .n, .fr .fdeals #alert .alert-row > .pc, .fr .fdeals #alert .alert-row > .wh { display: none; }
 @media (min-width: 1000px) { .fr .wrap > #alert { display: none; } }
 /* ---------- not on the front page: a second search box, helper lines, counters, floating bits. Their places: Recent sales, Feedback, Ko-fi and Discord are in the menu, all items in the menu and the footer */
-.fr .ssf, .fr .hero.v2 .allitems, .fr .picks .pk i, .fr body:not([data-tab="prices"]) .hero.v2 .hrow, .fr #eqnote, .fr .bdtools, .fr #fbwrap, .fr .fbwrap, .fr #kofitab, .fr .clouds, .fr .hero.v2 .htitle, .fr kbd, .fr .sbtns .sgo, .fr .sbtns .advbtn, .fr .main > .window:first-child > .wtitle, .fr .drawer:not(.open), .fr .legendbox:not(.nbo) { display: none !important; }
+.fr .ssf, .fr .hero.v2 .allitems, .fr #eqnote, .fr .bdtools, .fr #fbwrap, .fr .fbwrap, .fr #kofitab, .fr .clouds, .fr .hero.v2 .htitle, .fr kbd, .fr .sbtns .sgo, .fr .sbtns .advbtn, .fr .main > .window:first-child > .wtitle, .fr .drawer:not(.open), .fr .legendbox:not(.nbo) { display: none !important; }
 .fr .fmore a[aria-selected="true"] { background: var(--accent-soft); }
 /* only while they matter, one line each beside the search box: this tab is scanning (press for Stop), and watched items that moved a lot today (press for the watchlist, × clears one) */
 .fr .wrap > #scanpill { position: static; order: 1; align-self: flex-start; justify-self: start; margin: 0 0 10px; min-height: 40px; padding: 4px 16px 4px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font: 600 14px/1.35 var(--body); box-shadow: none; white-space: normal; text-align: left; max-width: 100%; } .fr .wrap > #scanpill[hidden] { display: none; }
@@ -140,7 +140,7 @@
   .fr header.top { gap: 12px; } .fr .top .sn-links a { padding: 0 7px; font-size: 14px; } .fr .top-right { gap: 8px; } .fr .worldsw button { padding: 0 9px 0 6px; } .fr .signpill { padding: 0 11px; }
   .fr .cchip { padding: 0 11px; } .fr body[data-tab="prices"] .tools #chips { gap: 6px; } .fr .fd { padding: 7px 10px; gap: 9px; }
 }
-@media (min-width: 1000px) and (max-width: 1279px) { .fr .top .brand p { display: none; } .fr .worldsw button[aria-pressed="false"] { font-size: 0; gap: 0; padding: 0 5px; } } @media (min-width: 1000px) and (max-width: 1239px) { .fr #prices-view .col-trend { display: none; } }
+@media (min-width: 1000px) and (max-width: 1279px) { .fr .top .brand p { display: none; } .fr .worldsw button[aria-pressed="false"] { font-size: 0; gap: 0; padding: 0 5px; } } 
 /* the line beside the name gives way first when the row needs the room ("Not saved", a long name, wider letters): it drops out
    of sight whole, before any place in the menu is cut */
 /* the item window's top bar is as high with the item's name in it as without: the shops under it stay where they are */
@@ -170,16 +170,17 @@
   .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search { flex: none; position: sticky; z-index: 58; top: 0; left: auto; right: auto; order: 0; margin: 0; padding: 4px 12px 8px; background: var(--bg); border: 0; box-shadow: none; border-radius: 0; } .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search input { height: 50px; padding-left: 42px; border: 2px solid var(--accent); border-radius: 12px; background: var(--panel); font-size: 16px; } .fr body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search > svg { left: 26px; top: 21px; }
   .fr body[data-tab="prices"].sheet .wrap { padding-top: 118px !important; } .fr body[data-tab="prices"]:not(.sheet) .hsearch .sugg { top: var(--sgt, 118px); max-height: calc(100vh - var(--sgt, 118px) - 8px - var(--bbh, 0px)); }
   .fr body[data-tab="prices"] .tabs { display: none; }
-  /* four main kinds and Sort & filter share one row; nothing is off the side. The other kinds open the sheet's list */
-  .fr body[data-tab="prices"] .tools { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0; padding: 0 12px 8px; border: 0; background: none; } .fr body[data-tab="prices"] .tools #chips { flex: 1 1 0; min-height: 44px; width: auto; min-width: 0; gap: 6px; margin: 0; padding: 0; } .fr body[data-tab="prices"] .tools #chips > .cchip { flex: 1 1 auto; min-width: 44px; max-width: none; height: 44px; padding: 0 4px; } .fr body[data-tab="prices"] #chips .cchip[data-k="Use"], .fr body[data-tab="prices"] #chips .cchip[data-k="Etc"], .fr body[data-tab="prices"] #chips .cchip[data-k="Cash"] { display: none; }
-  .fr .tools .fwrap { flex: none; } .fr .fbtn { height: 44px; padding: 0 10px; } .fr .fbtn svg { display: none; } .fr .cchip .kl, .fr .fbl { font-size: 13.5px; } .fr .tools .subchips { order: 3; flex: 1 0 100%; width: 0; min-width: 0; margin: 8px 0 0; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px 28px 3px 3px; box-sizing: border-box; -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }   /* the kinds of weapon are one line that slides: wrapped, they pushed every price off a short screen */
+  /* the six kinds in one row that slides, then the days of the change beside Sort & Filter */
+  .fr body[data-tab="prices"] .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0 12px 8px; border: 0; background: none; }
+  .fr body[data-tab="prices"] .tools #chips { flex: 1 0 calc(100% + 24px); width: 0; min-width: 0; max-width: none; min-height: 50px; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 -12px; padding: 3px 12px; box-sizing: border-box; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 12px; -webkit-mask-image: none; mask-image: none; } .fr body[data-tab="prices"] .tools #chips::-webkit-scrollbar { display: none; } .fr .tools #chips::before, .fr .tools #chips::after { display: none; }
+  .fr body[data-tab="prices"] .tools #chips > .cchip { flex: 1 0 auto; max-width: none; height: 44px; padding: 0 12px 0 9px; }
+  .fr .tools .fwrap { flex: none; } .fr .fbtn { height: 44px; padding: 0 10px; } .fr .fbtn svg { display: none; } .fr .cchip .kl, .fr .fbl { font-size: 13.5px; } .fr .tools .subchips { order: 1; flex: 1 0 100%; width: 0; min-width: 0; margin: 8px 0 0; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 3px 28px 3px 3px; box-sizing: border-box; -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }   /* the kinds of weapon are one line that slides: wrapped, they pushed every price off a short screen */
   .fr .tools .subchips { scroll-padding-inline: 28px; } .fr .tools .subchips::-webkit-scrollbar { display: none; } .fr .tools .subchips > * { flex: none; white-space: nowrap; }
   .fr #deals-view > .fmega { margin: 10px 12px 10px; padding: 0 2px; font: 500 13px/1.4 var(--body); color: var(--muted); } .fr .fmega button { position: relative; } .fr .fmega button::after { content: ""; position: absolute; inset: -13px -8px; } .fr #mega-ask:not([hidden]) + .fmega { display: none !important; }
   .fr .ftags { padding: 0 12px 8px; } .fr .ftag { min-height: 44px; }
   .fr .wrap > #scanpill, .fr .wrap > #walert { margin: 0 12px 8px; max-width: calc(100% - 24px); width: auto; } .fr body:not([data-tab="prices"]) .ftags { display: none; } .fr .b2-phone .b2-th { font-size: 12px; letter-spacing: 0; }
-  .fr .fnow i { font-style: normal; } .fr .fnow b { display: none; font-weight: inherit; } .fr .fnow { gap: 8px; } .fr:not(.tx) .fnow > :last-child { flex: none; }
-  .fr .foot .fsold { display: none; }
-  .fr .fnow { display: flex; justify-content: space-between; margin: 0; padding: 2px 14px 5px; font: 500 13px/1.3 var(--body); color: var(--muted); }
+  .fr .fnow i { font-style: normal; }
+  .fr .fnow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 8px; margin: 0; padding: 1px 14px 6px; font: 500 13px/1.3 var(--body); color: var(--muted); }
 
   /* two-line rows: name and price, then how many we saw sold and the day's move */
   .fr #prices-view .tbox { max-height: none; border: 0; margin: 0; background: var(--panel); } .fr #prices-view table, .fr #prices-view tbody { display: block; width: 100%; } .fr #prices-view thead { display: none; }
@@ -187,7 +188,7 @@
   .fr :is(#rows, .rowg) tr[data-item] > td { display: block; width: auto; height: auto; padding: 0; border: 0; background: none; } .fr :is(#rows, .rowg) tr[data-item] > td:first-child, .fr :is(#rows, .rowg) .nm { display: contents; }
   .fr :is(#rows, .rowg) .itc { grid-area: i; width: 40px; height: 40px; } .fr :is(#rows, .rowg) .itc img { max-width: 36px; max-height: 36px; } .fr :is(#rows, .rowg) .nm .t { grid-area: n; min-width: 0; align-self: end; line-height: 1.25; } .fr :is(#rows, .rowg) .nm b { display: inline; font-size: 15px; font-weight: 600; white-space: normal; } .fr :is(#rows, .rowg) .nm b { margin-right: 6px; } .fr :is(#rows, .rowg) .nm .tg { display: inline-block; margin-left: 0; font-size: 12px; }
   .fr :is(#rows, .rowg) td:nth-child(2) { grid-area: p; align-self: end; text-align: right; white-space: nowrap; } .fr :is(#rows, .rowg) td:nth-child(2) .num { font-size: 16px; font-weight: 700; } .fr :is(#rows, .rowg) td:nth-child(2) .lgt { display: inline; margin: 0 6px 0 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px/1.6 var(--body); text-transform: none; letter-spacing: 0; }
-  .fr :is(#rows, .rowg) .col-chg { grid-area: c; align-self: start; text-align: right; } .fr :is(#rows, .rowg) .pct { padding: 0; border: 0; background: none; font-size: 13px; min-width: 0; } .fr :is(#rows, .rowg) .col-sales { grid-area: s; align-self: start; text-align: left; } .fr:not(.tx) :is(#rows, .rowg) .col-sales { grid-column: 2 / -1; grid-row: 2; } .fr :is(#rows, .rowg) .cnt { min-width: 0; padding: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500; } .fr :is(#rows, .rowg) .cnt::after { content: " seen sold" var(--sold, " in 7 days"); } .fr :is(#rows, .rowg) tr[data-item] > .col-trend, .fr :is(#rows, .rowg) tr[data-item] > .col-vol, .fr :is(#rows, .rowg) tr[data-item] > .col-src { display: none; }
+  .fr :is(#rows, .rowg) .col-chg { grid-area: c; align-self: start; text-align: right; } .fr :is(#rows, .rowg) .pct { padding: 0; border: 0; background: none; font-size: 13px; min-width: 0; } .fr :is(#rows, .rowg) .col-sales { grid-area: s; align-self: start; text-align: left; } .fr:not(.tx) :is(#rows, .rowg) .col-sales { grid-column: 2 / -1; grid-row: 2; } .fr :is(#rows, .rowg) .cnt { min-width: 0; padding: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 500; } .fr :is(#rows, .rowg) .cnt::after { content: " seen sold"; } .fr :is(#rows, .rowg) tr[data-item] > .col-vol, .fr :is(#rows, .rowg) tr[data-item] > .col-src { display: none; }
 
   /* Sort & filter: a sheet from the bottom, within reach of a thumb */
   .fr body[data-tab="prices"] .fbox { position: fixed; z-index: 90; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: 560px; margin: 0 auto; max-height: min(86vh, 720px) !important; padding: 18px 16px 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0; overflow: auto; overscroll-behavior: contain; box-shadow: 0 0 0 100vmax rgba(8, 4, 16, .55); } .fr .fbox .fchip, .fr .fbox .wbtn, .fr .fbox select, .fr .fbox input[type="number"] { min-height: 44px; } .fr .fbox .presets button { min-height: 40px; padding: 0 12px; font-size: 14px; }
@@ -195,7 +196,7 @@
 }
 /* tablets upright and long phones held sideways: one line per item. With larger text there is no room for that, and the item keeps the phone's two lines */
 @media (min-width: 760px) and (max-width: 859px), (min-width: 760px) and (max-width: 999px) and (orientation: portrait), (min-width: 760px) and (max-width: 999px) and (max-height: 479px) {
-  .fr:not(.tx) :is(#rows, .rowg) tr[data-item] { grid-template-columns: 34px minmax(0, 1fr) 166px 140px 90px; grid-template-areas: "i n s p c"; min-height: 48px; padding: 5px 14px; } .fr:not(.tx) :is(#rows, .rowg) .itc { width: 34px; height: 34px; } .fr:not(.tx) :is(#rows, .rowg) .itc img { max-width: 32px; max-height: 32px; } .fr:not(.tx) :is(#rows, .rowg) .nm .t, .fr:not(.tx) :is(#rows, .rowg) td:nth-child(2), .fr:not(.tx) :is(#rows, .rowg) .col-chg, .fr:not(.tx) :is(#rows, .rowg) .col-sales { align-self: center; } .fr:not(.tx) :is(#rows, .rowg) .col-sales { grid-area: s; text-align: right; } .fr:not(.tx) :is(#rows, .rowg) .pct { min-width: 50px; } .fr:not(.tx) :is(#rows, .rowg) .nm .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fr:not(.tx) :is(#rows, .rowg) tr[data-item] { grid-template-columns: 34px minmax(0, 1fr) 118px 140px 122px; grid-template-areas: "i n s p c"; min-height: 48px; padding: 5px 14px; } .fr:not(.tx) :is(#rows, .rowg) .itc { width: 34px; height: 34px; } .fr:not(.tx) :is(#rows, .rowg) .itc img { max-width: 32px; max-height: 32px; } .fr:not(.tx) :is(#rows, .rowg) .nm .t, .fr:not(.tx) :is(#rows, .rowg) td:nth-child(2), .fr:not(.tx) :is(#rows, .rowg) .col-chg, .fr:not(.tx) :is(#rows, .rowg) .col-sales { align-self: center; } .fr:not(.tx) :is(#rows, .rowg) .col-sales { grid-area: s; text-align: right; } .fr:not(.tx) :is(#rows, .rowg) .pct { min-width: 50px; } .fr:not(.tx) :is(#rows, .rowg) .nm .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Firefox puts no long name on two lines here, so its label (10%, 60%) was cut */
   @supports (-moz-appearance: none) { .fr:not(.tx) :is(#rows, .rowg) .nm .t { white-space: normal; } }
   .fr .fbtn { padding: 0 16px; }
@@ -210,11 +211,10 @@
   .fr body[data-tab="prices"] .tools { padding-top: 4px; } }
 /* 360 px phones: the line under the name and the world buttons give way, so both worlds and the deal's place fit */
 @media (max-width: 379px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand p { font-size: 11px !important; } .fr .worldsw button { width: 44px; } .fr .worldsw button[aria-pressed="true"] { padding: 0 8px !important; } }
-@media (max-width: 359px) { .fr:not(.tx) .fnow i { display: none; } .fr:not(.tx) .fnow b { display: inline; } .fr body[data-tab="prices"]:not(.sheet) .top .brand p { display: none !important; } .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 10px; } .fr .tools { padding-left: 8px; padding-right: 8px; } .fr .cchip .kl, .fr .fbl { font-size: 13px; } .fr .worldsw button { width: 44px; } }
+@media (max-width: 359px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand p { display: none !important; } .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { padding-top: 10px; } .fr .tools { padding-left: 8px; padding-right: 8px; } .fr .cchip .kl, .fr .fbl { font-size: 13px; } .fr .worldsw button { width: 44px; } }
 /* a phone zoomed to 200%: the logo alone, the worlds as pictures, and prices straight after the kinds */
 @media (max-width: 319px) { .fr :is(#rows, .rowg) .cnt { white-space: normal; } }   /* a phone zoomed to 200%: "seen sold in 7 days" takes a second line there */
 /* where the period could run into the change beside it, it takes a second line instead: real dates on a narrow phone, any period on one zoomed further */
-@media (max-width: 374px) { .fr:not(.tx) .dated :is(#rows, .rowg) .col-sales { padding-right: 60px; } .fr .dated :is(#rows, .rowg) .cnt { white-space: normal; text-align: left; } }
 @media (max-width: 279px) { .fr:not(.tx) :is(#rows, .rowg) .col-sales { padding-right: 60px; } .fr :is(#rows, .rowg) .cnt { text-align: left; } }
 @media (max-width: 259px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { font-size: 0; } .fr body[data-tab="prices"]:not(.sheet) .top .brand p { display: none !important; } .fr :is(#rows, .rowg) tr[data-item] { column-gap: 8px; padding: 7px 10px; grid-template-columns: 34px minmax(0, 1fr) auto; } .fr :is(#rows, .rowg) .itc { width: 34px; height: 34px; } .fr :is(#rows, .rowg) .itc img { max-width: 32px; max-height: 32px; } .fr .main .fmega { display: none; } .fr .worldsw button[aria-pressed="true"] { width: 44px; padding: 0 !important; font-size: 0 !important; gap: 0; } }
 /* the names are gone there, so the pictures stay (board.css takes them away on a phone zoomed that far, for pages that keep the names) */
@@ -229,23 +229,16 @@
   .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search { margin: -56px 160px 0 54px; padding: 6px 0; background: none; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search input { height: 44px; padding: 0 8px 0 38px; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search > svg { left: 12px; top: 20px; }
   .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search:focus-within { margin-left: 12px; margin-right: 12px; background: var(--bg); box-shadow: -12px 0 0 var(--bg), 12px 0 0 var(--bg); }
 }
-/* a phone held sideways is so low that the kinds of a chosen kind would push out the last whole price: the popular row makes room meanwhile */
-@media (max-height: 420px) and (max-width: 999px) and (orientation: landscape) {
-  .fr body[data-tab="prices"]:has(#subchips:not([hidden])) .hero.v2 .hrow { display: none; }
-}
 /* an opened phone held sideways (iPhone Duo: 951 x 585, 620 high once the bars shrink): the best deals stand beside the prices and stay
-   while the list scrolls. As high as fits under the popular row, so nothing in it is ever half off the screen */
+   while the list scrolls. As high as the screen, so nothing in it is ever half off the screen */
 @media (min-width: 860px) and (max-width: 999px) and (min-height: 480px) and (orientation: landscape), (min-width: 1000px) and (max-width: 1100px) and (min-height: 480px) and (max-height: 640px) and (orientation: landscape) {
   .fr:not(.tx) body[data-tab="prices"] .main { grid-template-columns: minmax(0, 1fr) 322px; align-items: start; } .fr .fdeals .fd { padding: 7px 11px; gap: 9px; } .fr .fdeals .fd .itc { width: 32px; height: 32px; }
-  .fr:not(.tx) body[data-tab="prices"] .fdeals { display: flex; flex-direction: column; position: sticky; top: 64px; height: calc(100svh - 156px); margin: 0 12px 0 0; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .fr:not(.tx) body[data-tab="prices"] .fdeals { display: flex; flex-direction: column; position: sticky; top: 64px; max-height: calc(100svh - 156px); margin: 0 12px 0 0; box-sizing: border-box; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
   .fr .fdeals h2 { margin: 0; padding: 10px 14px 0; font: 600 16px/1.2 var(--display); } .fr .fdeals > p { margin: 1px 0 0; padding: 0 14px 6px; font: 500 13px var(--body); color: var(--muted); } .fr .fdl { flex: 1; min-height: 0; overflow: hidden; } .fr .fdeals > .fmega { display: none; }
 }
 
 /* the day's totals with the way into the coverage map, then Scan from this tab and Support, sit under everything else, on the page and for the Tab key */
-/* who scanned most in the last 7 days: one line under the list, the ranks have their own page */
-.fr .tscan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 14px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); font-size: 14.5px; } .fr .tscan h2 { margin: 0; font: 700 14.5px/1.4 var(--body); }
-.fr .tscan ol { flex: 1 1 0; min-width: min(100%, 13em); display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; } .fr .tscan li { min-width: 0; overflow-wrap: anywhere; } .fr .tscan a { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 700; text-decoration: none; } .fr .tscan a:hover { background: var(--accent-soft); }
-@media (max-width: 999px) { .fr .tscan { gap: 6px 16px; margin: 0 0 6px; padding: 12px 14px; } } @media (max-width: 599px) { .fr .tscan h2, .fr .tscan ol { flex: 1 1 auto; } .fr .tscan ol { min-width: 0; min-height: 21px; } .fr .tscan a { flex: 1 0 100%; min-height: 44px; } }
+
 .fr .wrap > .life { order: 9; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 14px 12px; padding: 0; border: 0; background: none; font-size: 13.5px; color: var(--muted); text-align: center; } .fr .life > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; } .fr .life b { color: var(--ink); font-weight: 600; } .fr .life .hcov { min-height: 24px; padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .fr body:not([data-tab="prices"]) .life { display: none !important; }
 .fr .wrap > .cards.strip { order: 9; justify-content: center; border-top: 0; padding: 0; margin: 4px 0 20px; gap: 8px 18px; }
 @media (max-width: 760px) { .fr .wrap > .cards.strip { display: grid; grid-template-columns: minmax(0, 1fr); margin: 12px 12px 16px; } .fr body:not([data-tab="prices"]) .wrap > .cards.strip { display: none; } }
@@ -299,10 +292,10 @@
 @media (min-width: 281px) and (max-width: 350px) {   /* a small phone, or one zoomed a little: price and place on one line, the seller on the next, so a name isn't broken apart */
   .fr .ip :is(.lbuy, .lsales) .li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "p w" "s s" "q q" "n a"; row-gap: 4px; } .fr .ip :is(.lbuy, .lsales).nostk .li { grid-template-areas: "p w" "s s" "n a"; } .fr .ip .li .lact { margin-top: 0; }
 }
-/* the computer's layout with larger letters, on a tablet held sideways: the menu slides instead of running under the worlds (all of it is in the menu button too), the popular row grows with its letters, and when the letters are very large the deals stand under the prices */
+/* the computer's layout with larger letters, on a tablet held sideways: the menu slides instead of running under the worlds (all of it is in the menu button too), and when the letters are very large the deals stand under the prices */
 .fr.tx-d .top .sitenav { flex: 1 1 0; min-width: 0; overflow: hidden; } .fr.tx-d .top .sn-links { flex: 1 1 auto; min-width: 0; overflow-x: auto; padding-right: 28px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); } .fr.tx-d .top .hsb { display: none !important; } .fr.tx-d .top-right { flex: none; }
-.fr.tx-d .top .brand p { display: none; } .fr.tx-d .hero.v2 .plbl { height: auto; flex-wrap: wrap; } .fr.tx-d .hero.v2 .flife { margin-left: 0; } .fr.tx-d body[data-tab="prices"] .hero.v2 .hrow { height: auto; margin-bottom: 10px; } .fr.tx-d .hero.v2 .picks, .fr.tx-d .hero.v2 .picks:empty { height: calc(52px * var(--tk)) !important; } .fr.tx-d .hero.v2 .picks .pk { flex: none; width: auto; } .fr.tx-d .hero.v2 .picks .pk .pn { white-space: nowrap; line-height: 1.3; }
-.fr.tx-d body[data-tab="prices"] .main > section.window { height: max(420px, calc(var(--colh) - 62px - 88px * var(--tk))); }
+.fr.tx-d .top .brand p { display: none; }
+.fr.tx-d body[data-tab="prices"] .main > section.window { height: max(420px, calc(var(--colh) - 62px)); }
 .fr.tx-4 body[data-tab="prices"] .wrap { grid-template-columns: minmax(0, 1fr); } .fr.tx-4 body[data-tab="prices"] .fdeals { grid-column: 1; grid-row: auto; order: 5; height: auto; }
 @media (min-width: 641px) {   /* every wider screen with larger letters, tablets and the open Duo first: an item's shops and sales as lines under each other, as on a phone, with Sort by in place of the headings */
   .fr.tx-3 .ip :is(.lbuy, .lsales) .li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "p w" "s s" "q q" "n a"; gap: 6px 10px; } .fr.tx-3 .ip :is(.lbuy, .lsales).nostk .li { grid-template-areas: "p w" "s s" "n a"; }
@@ -314,7 +307,7 @@
   :is(.fr.tx-i body:not([data-tab="prices"]), .fr.tx-i body.sheet, .fr.tx-w body) .worldsw button[aria-pressed="true"] { width: 44px; padding: 0 !important; font-size: 0 !important; gap: 0; }
   .fr.tx .hero.v2 .hsearch .search { right: calc(var(--ww, 142px) + 24px + env(safe-area-inset-right, 0px)); }
   .fr.tx body[data-tab="prices"]:not(.sheet) .hero.v2 .hsearch .search input { height: max(50px, calc(21px * var(--tk))); }
-  .fr.tx body[data-tab="prices"] .tools { gap: 6px; } .fr.tx body[data-tab="prices"] .tools #chips { display: contents; } .fr.tx body[data-tab="prices"] .tools #chips > .cchip { flex: 0 0 auto; padding: 0 10px; } .fr.tx-1 body[data-tab="prices"] .tools #chips > .cchip, .fr.tx-1 .fbtn { height: auto; min-height: 44px; }
+  .fr.tx body[data-tab="prices"] .tools #chips > .cchip { flex: 0 0 auto; height: auto; min-height: 44px; } .fr.tx-1 body[data-tab="prices"] .tools #chips > .cchip, .fr.tx-1 .fbtn { height: auto; min-height: 44px; }
   .fr.tx :is(#rows, .rowg) td:nth-child(2) { padding-left: 8px; } .fr.tx :is(#rows, .rowg) .cnt { white-space: normal; }
   .fr.tx .fnow { gap: 12px; } .fr.tx .fnow > :last-child { text-align: right; }
 
@@ -334,65 +327,14 @@
   .fr.tx-1 :is(#rows, .rowg) tr[data-item] { grid-template-columns: 40px minmax(0, 1fr); grid-template-areas: "i n" "i p" "i c" "i s"; } .fr.tx-1 :is(#rows, .rowg) .itc { align-self: start; } .fr.tx-1 :is(#rows, .rowg) .cnt { white-space: normal; text-align: left; } .fr.tx-1 :is(#rows, .rowg) td:nth-child(2), .fr.tx-1 :is(#rows, .rowg) .col-chg { text-align: left; white-space: normal; } .fr.tx-1 :is(#rows, .rowg) td:nth-child(2) .lgt { margin: 0; display: block; }
 }
 
-/* what visitors open most, and how much has been scanned: one row under the search. The row's place is kept
-   from the start, so nothing below it moves when the items arrive. Five items in one row that can be swiped where they don't all fit */
-.fr .hero.v2 .hrow { display: block; margin: 0; } .fr .hero.v2 .hrow::after { display: none; }
-.fr .hero.v2 .plbl { display: flex; align-items: baseline; justify-content: flex-start; gap: 0 8px; height: 18px; margin: 0 0 6px; } .fr .hero.v2 .plbl .plt { flex: none; margin: 0; padding: 0; font: 600 13px/18px var(--body); letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
-.fr :is(.flife, .pwhy) { font: 500 13px/18px var(--body); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; } .fr .pwhy i { font-style: normal; } .fr .flife { margin-left: auto; } .fr .flife b { font-weight: 600; color: var(--ink); } .fr .flife .hbup { display: none; }
-.fr .hero.v2 .picks, .fr .hero.v2 .picks:empty { display: flex; flex-flow: row nowrap; justify-content: flex-start; align-items: stretch; gap: 8px; width: 100%; height: var(--pkh, 40px) !important; min-height: 0 !important; max-height: none !important; margin: 0; padding: 0; overflow: auto hidden; scrollbar-width: none; scroll-snap-type: x proximity; } .fr .hero.v2 .picks::-webkit-scrollbar { display: none; }
-.fr .hero.v2 .picks .pk { flex: none; height: auto; min-height: 0; padding: 0 10px 0 6px; gap: 7px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); color: var(--ink); transform: none; box-shadow: none; scroll-snap-align: start; } .fr .hero.v2 .picks .pk:hover { border-color: var(--accent); } .fr .hero.v2 .picks .pk:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; } .fr .picks .pk .tip { display: none !important; }
-.fr .hero.v2 .picks .pk img { width: 28px; height: 28px; } .fr .hero.v2 .picks .pk .pn { font: 600 13px/17px var(--body); -webkit-line-clamp: none; } .fr .picks .pt { display: block; min-width: 0; text-align: left; } .fr .picks .pp { display: block; font: 700 13px/17px var(--body); white-space: nowrap; } .fr .picks .pp small { font: 500 12px/17px var(--body); color: var(--muted); }
 .fr .cchip .kx { margin-left: 6px; font: 600 16px/1 var(--body); } .fr body[data-tab="prices"] #chips .cchip.all { display: none; }
-@media not all and (max-width: 999px) {
-  .fr body[data-tab="prices"] .hero.v2 .hrow { grid-column: 1; order: 3; height: var(--hrow); overflow: hidden; } .fr body[data-tab="prices"] .fdeals { grid-row: span 3; } .fr body[data-tab="prices"] .main > section.window { height: calc(var(--colh) - 62px - var(--hrow)); }
-}
-/* a computer: five equal tiles, a long name on two lines */
-@media (min-width: 1280px) { .fr { --hrow: 88px; --pkh: 52px; } .fr .hero.v2 .picks .pk { flex: 1 1 0; width: 0; } .fr .hero.v2 .picks .pk > :first-child { flex: none; } .fr .hero.v2 .picks .pk.two { flex-grow: 1.6; } .fr .hero.v2 .picks .pk .pn { line-height: 15px; white-space: normal; } }
-/* several long names at once: the tiles take the empty space around them for a third line, so nothing below moves. Longer still, and the row slides */
-@media (min-width: 701px) {
-  .fr:not(.tx) .hrow.tall { --pkh: 66px; } .fr:not(.tx) .hero.v2 .hrow.tall .plbl { margin-bottom: 1px; } .fr:not(.tx) .hero.v2 .hrow.tall .picks .pk .pn { font-size: 12px; line-height: 14px; letter-spacing: -.01em; } .fr:not(.tx) .hero.v2 .hrow.tall .picks .pk { gap: 5px; padding-right: 6px; }
-  .fr:not(.tx) .hero.v2 .hrow.wide .picks .pk { flex: none; width: max(18%, 150px); } .fr:not(.tx) .hero.v2 .hrow.wide .picks .pk.two { width: max(24%, 216px); }
-}
-/* between a phone and a wide screen: the picture beside the price */
-@media (min-width: 701px) and (max-width: 1279px) {
-  .fr { --hrow: 88px; --pkh: 52px; } .fr:not(.tx) .hero.v2 .picks .pk { position: relative; display: block; flex: 1 1 0; width: 0; padding: 2px 6px; text-align: left; } .fr:not(.tx) .hero.v2 .picks .pk.two { flex-grow: 1.9; } .fr:not(.tx) .hero.v2 .picks .pk > :first-child { position: absolute; right: 5px; bottom: 3px; width: 20px; height: 20px; }
-  .fr:not(.tx) .hero.v2 .picks .pk .pn { font: 600 12px/14px var(--body); letter-spacing: -.01em; white-space: normal; } .fr:not(.tx) .picks .pt { width: 100%; } .fr:not(.tx) .picks .pp { line-height: 18px; }
-}
-@media (max-width: 1199px) { .fr .pwhy i { display: none; } }
-@media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
-  .fr .hero.v2 .hrow { order: 1; margin: 0 12px 10px; } .fr body.sheet .hero.v2 .hrow { display: none; }
-}
-@media (min-width: 701px) and (max-width: 999px) { .fr:not(.tx) .hero.v2 .hrow.tall { margin-bottom: 1px; } }
-/* a phone: the scan count in its own line, then five pictures with name and price under them; the smallest show two and swipe */
-@media (max-width: 700px) {
-  .fr .hero.v2 .hrow { margin-bottom: 8px; } .fr .hero.v2 .plbl { flex-wrap: wrap; height: 35px; margin-bottom: 3px; align-content: flex-start; gap: 1px 8px; } .fr .hero.v2 .plbl :is(.plt, .pwhy, .flife) { line-height: 17px; } .fr .flife { order: -1; flex: 1 0 100%; height: 17px; margin: 0; font-size: 12px; } .fr .pwhy { margin-left: auto; font-size: 12px; } .fr .pwhy i { display: inline; }
-}
-@media (min-width: 360px) and (max-width: 700px) {
-  .fr { --pkh: 82px; } .fr:not(.tx) .hero.v2 .picks { gap: 6px; } .fr:not(.tx) .hero.v2 .picks .pk { display: flex; flex: 1 0 62px; width: 0; flex-direction: column; justify-content: center; padding: 0; gap: 0; } .fr:not(.tx) .hero.v2 .picks .pk > :first-child { flex: none; width: 21px; height: 21px; } .fr:not(.tx) .hero.v2 .picks .pk.two { flex: 0 0 124px; }
-  .fr:not(.tx) .picks .pt { max-width: 100%; text-align: center; } .fr:not(.tx) .hero.v2 .picks .pk .pn { display: block; max-width: 100%; font: 600 12px/14px var(--body); letter-spacing: -.01em; text-align: center; white-space: normal; overflow: visible; word-break: normal; overflow-wrap: break-word; } .fr:not(.tx) .picks .pp { line-height: 16px; } .fr:not(.tx) .picks .pp small { display: block; line-height: 14px; }
-}
-@media (max-width: 359px) {
-  .fr { --pkh: 50px; } .fr:not(.tx) .hero.v2 .picks .pk { flex: 0 0 calc(50% - 14px); width: 0; padding: 0 4px; gap: 5px; } .fr:not(.tx) .hero.v2 .picks .pk > :first-child { flex: none; width: 21px; height: 21px; } .fr:not(.tx) .hero.v2 .picks .pk.two { flex-basis: calc(100% - 28px); } .fr:not(.tx) .hero.v2 .picks .pk .pn { font: 600 12px/14px var(--body); letter-spacing: -.02em; white-space: normal; } .fr:not(.tx) .picks .pp { line-height: 16px; }
-}
-/* larger text: the row grows with it, two at a time, then one */
-@media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
-  .fr.tx .hero.v2 .plbl { height: auto; flex-wrap: wrap; } .fr.tx .hero.v2 .plbl .plt, .fr.tx :is(.flife, .pwhy) { flex: 0 1 auto; height: auto; min-width: 0; margin: 0; line-height: 1.3; white-space: normal; } .fr.tx .flife { flex-basis: 100%; }
-  .fr.tx { --pkh: auto; } .fr.tx .hero.v2 .picks .pk { flex: 0 0 calc(50% - 14px); width: 0; min-height: 44px; padding-block: 4px; } .fr.tx-2 .hero.v2 .picks .pk { flex-basis: calc(100% - 28px); } .fr.tx .hero.v2 .picks .pk .pn { line-height: 1.2; white-space: normal; overflow-wrap: anywhere; } .fr.tx .picks .pp, .fr.tx .picks .pp small { line-height: 1.25; } .fr.tx .picks .pp { white-space: normal; }
-}
-@media (max-width: 340px) { .fr .pwhy i { display: none; } }
-/* the order, its period and "Partial data": on a phone "Price" is enough beside it, and a very narrow one puts it on two lines */
-@media (max-width: 439px) { .fr:not(.tx) .fnow.ct > :last-child i { display: none; } .fr:not(.tx) .fnow.ct > :last-child b { display: inline; } } @media (max-width: 859px) { .fr .fnow > :first-child { min-width: 0; } }
 .fr .wait { visibility: hidden; } .fr:not(.tx) :is(.fnow > span, .fby) > span { white-space: nowrap; } @media (max-width: 239px) { .fr:not(.tx) .fnow > span > span { white-space: normal; } } .fr.tx :is(.fnow > span, .fby) > span { display: inline-block; } .fr #prices-view th:has(.fby), .fr:is(.tx, .tx-d) #prices-view th small { white-space: normal; }
-@media (max-width: 319px) { .fr .hero.v2 .plbl { height: auto; } .fr .flife { height: auto; white-space: normal; } }
 @media (max-width: 299px) { .fr body[data-tab="prices"]:not(.sheet) .top .brand h1 { font-size: 0; } }   /* a phone zoomed to 150%: the total takes two lines */
-@media (max-width: 259px) { .fr .hero.v2 .plbl { height: auto; } .fr .flife { height: auto; white-space: normal; } .fr .hero.v2 .plbl :is(.plt, .pwhy, .flife, .allitems) { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } .fr .strip :is(a, button).st, .fr .strip .st * { white-space: normal; overflow-wrap: anywhere; min-width: 0; } .fr .strip a.st.kofiline { flex-wrap: wrap; } .fr .strip a.st.kofiline :is(.kl-t, .kl-go, .kl-have, .kl-of) { flex: 0 1 auto; } .fr .clubfoot .sf-cols a { min-width: 0; white-space: normal; overflow-wrap: anywhere; } }
+@media (max-width: 259px) { .fr .strip :is(a, button).st, .fr .strip .st * { white-space: normal; overflow-wrap: anywhere; min-width: 0; } .fr .strip a.st.kofiline { flex-wrap: wrap; } .fr .strip a.st.kofiline :is(.kl-t, .kl-go, .kl-have, .kl-of) { flex: 0 1 auto; } .fr .clubfoot .sf-cols a { min-width: 0; white-space: normal; overflow-wrap: anywhere; } }
 /* larger text: an item's prices by stat have no room side by side, so each value says its prices in lines */
 .fr.tx-2 .b2-phone .b2-th { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); }
 .fr.tx-2 .b2-phone .b2-tr[data-row] { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 8px; } .fr.tx-2 .b2-phone .b2-tr :is(.b2-ask, .b2-sold, .b2-n) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 0 8px; text-align: right; }
 .fr.tx-2 .b2-phone .b2-tr :is(.b2-ask, .b2-sold, .b2-n)::before { margin-right: auto; font: 500 13px/1.3 var(--body); color: var(--muted); } .fr.tx-2 .b2-phone .b2-ask::before { content: "Lowest ask"; } .fr.tx-2 .b2-phone .b2-sold::before { content: "Last sold"; } .fr.tx-2 .b2-phone .b2-n::before { content: "Listed"; }
-@media (max-width: 259px) {
-  .fr .hero.v2 .plbl { height: auto; flex-wrap: wrap; } .fr .hero.v2 .picks, .fr .hero.v2 .picks:empty { height: auto !important; min-height: 50px !important; }
-}
 /* the item window on other pages, on a phone: its two links and four buttons fit beside each other, or on two lines */
 @media (max-width: 520px) {
   .fr.cardonly .side .cbrand, .fr.cardonly .share .sh.cstar .cw { display: none; } .fr.cardonly .share .sh.cstar.cstar { width: 44px; padding: 0; font-size: 18px; }
@@ -413,7 +355,7 @@
 /* ---------- the changes of Dec 26: one column of deals, color on the kinds, the line at the change, the sign beside the worlds */
 .fr #oldline:not(.fail) { display: none; }   /* the sign beside the worlds says it */
 /* only when the newest prices didn't load, and where no deals stand beside the list with their own Try again: a quiet line, not a bar */
-.fr #oldline.fail { margin-block: 0; color: var(--ink); font-weight: 600; text-wrap: wrap; /* balanced, Safari kept the button where a second line would be */ } .fr .plbl:has(#oldline.fail:not([hidden])) #flife { display: none; }
+.fr #oldline.fail { margin-block: 0; color: var(--ink); font-weight: 600; text-wrap: wrap; /* balanced, Safari kept the button where a second line would be */ }
 /* Try again can be pressed well past its own thin line: over the heading below it, never over the search or a card */
 .fr #oldline.fail .fback { position: relative; z-index: 1; padding: 6px 8px 8px; margin: -6px 0 -8px; }
 @media (max-width: 700px) { .fr #oldline.fail .fback { padding-bottom: 18px; margin-bottom: -18px; } }
@@ -425,8 +367,8 @@
 .fr[data-theme="dark"] { --k-scrolls: #3a2d14; --k-scrolls-l: #7a5f2c; --k-weapons: #1b2a45; --k-weapons-l: #41608f; --k-equips: #17342a; --k-equips-l: #357257; --k-use: #402029; --k-use-l: #86485a; --k-etc: #322d29; --k-etc-l: #6b6157; --k-cash: #35204a; --k-cash-l: #704a94; --chl: #83789d; }
 .fr .cchip[data-k="Scrolls"] { --kb: var(--k-scrolls); --kl: var(--k-scrolls-l); } .fr .cchip[data-k="Weapons"] { --kb: var(--k-weapons); --kl: var(--k-weapons-l); } .fr .cchip[data-k="Equips"] { --kb: var(--k-equips); --kl: var(--k-equips-l); } .fr .cchip[data-k="Use"] { --kb: var(--k-use); --kl: var(--k-use-l); } .fr .cchip[data-k="Etc"] { --kb: var(--k-etc); --kl: var(--k-etc-l); } .fr .cchip[data-k="Cash"] { --kb: var(--k-cash); --kl: var(--k-cash-l); }
 .fr .cchip:not(.all) { background: var(--kb); border-color: var(--kl); }
-@media (min-width: 701px) { .fr .cchip:not(.all) { gap: 7px; padding: 0 13px 0 9px; } .fr .cchip:not(.all) img { display: block; width: 24px; height: 24px; object-fit: contain; margin: 0; } }
-.fr :is(#rows, .rowg) .col-chg .chl { display: inline-block; vertical-align: middle; margin-right: 10px; } .fr .col-chg .cha { display: inline-block; vertical-align: middle; width: 56px; margin-right: 10px; text-align: center; font-size: 11px; line-height: 1; } .fr .cha.up { color: var(--up); } .fr .cha.down { color: var(--down); } .fr :is(#rows, .rowg) .col-chg .pct { display: inline-block; min-width: 40px; text-align: right; } .fr #prices-view .col-trend { display: none; }
+.fr .cchip:not(.all) { gap: 7px; padding: 0 13px 0 9px; } .fr .cchip:not(.all) img { display: block; width: 24px; height: 24px; object-fit: contain; margin: 0; }
+.fr :is(#rows, .rowg) .col-chg .chl { display: inline-block; vertical-align: middle; margin-right: 10px; } .fr .col-chg .cha { display: inline-block; vertical-align: middle; width: 56px; margin-right: 10px; text-align: center; font-size: 11px; line-height: 1; } .fr .cha.up { color: var(--up); } .fr .cha.down { color: var(--down); } .fr :is(#rows, .rowg) .col-chg .pct { display: inline-block; min-width: 40px; text-align: right; }
 .fr .fd .fd-2 .good { font-size: 14px; font-weight: 700; } .fr .fd-pr { font-weight: 600; }
 .fr .fp-c { margin: 4px 0 0; font: 500 14px var(--body); color: var(--muted); } .fr .fp-c .pct { padding: 0; min-width: 0; border: 0; background: none; font: 700 15px var(--body); } .fr .fp-g { margin: 14px 0 0; } .fr .fp-g svg.bchart { display: block; width: 100%; height: auto; }
 @media (min-width: 1760px) { .fr body[data-tab="prices"] .wrap { grid-template-columns: minmax(0, 1fr) 420px; } .fr .fdl:not([hidden]) { display: block; } .fr .fd:nth-child(odd) { border-right: 0; } }
@@ -484,3 +426,42 @@
 }
 @media (max-width: 239px) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .brand { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top .top-right { margin-left: auto; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top-right .livew { left: 10px; } }
 @media (max-width: 189px) { .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .wrap { padding-top: 78px !important; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top { height: 76px; align-items: flex-start; } .fr:not(.tx) body[data-tab="prices"]:not(.sheet) .top-right .livew { top: 53px; } }
+
+/* ---------- Prices, January 2027: the change over 1, 3 or 7 days, and a row that opens for both dates and prices */
+.fr .per { display: flex; align-items: center; gap: 10px; } .fr .per-l { font: 500 13.5px var(--body); color: var(--muted); } .fr .per-o { display: none; font: 600 14px var(--body); color: var(--ink); }
+.fr .per-b { display: flex; box-sizing: border-box; padding: 3px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); }
+.fr .per button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 600 13.5px var(--body); white-space: nowrap; cursor: pointer; } .fr .per button:hover { color: var(--ink); } .fr .per button[aria-pressed="true"] { background: var(--fill); color: var(--on-fill); } .fr .per button:focus-visible { outline-offset: -2px; }
+.fr.one-per .per-b { display: none; } .fr.one-per .per-o { display: inline; }
+.fr.no-chg .per, .fr.no-chg #prices-view .col-chg, .fr.no-chg .fn-p i { display: none; }   /* no figure at all (the file didn't come): nothing to choose, and no empty column */
+.fr body:not([data-tab="prices"]) .per { display: none; }
+.fr .ptop { display: none; } .fr.no-chg #fsort [data-s^="chg"] { display: none; } .fr .fnow .coin, .fr .fby .coin, .fr .fchip .coin, .fr .fback .coin { margin: 0 2px; }
+.fr .col-chg .chb { position: relative; display: inline-flex; align-items: center; justify-content: flex-end; min-height: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; } .fr .col-chg .chb:hover .pct, .fr .col-chg .chb[aria-expanded="true"] .pct { text-decoration: underline; text-underline-offset: 3px; } .fr .col-chg .chn { color: var(--muted); font: 500 13px var(--body); white-space: nowrap; }
+.fr :is(#rows, .rowg) tr.xo, .fr :is(#rows, .rowg) tr.xr, .fr :is(#rows, .rowg) tr.xr:hover { background: var(--accent-soft); } .fr :is(#rows, .rowg) tr.xr > td { border-top: 0; cursor: default; }
+.fr .xd { display: flex; align-items: center; gap: 18px; } .fr .xp { display: grid; gap: 1px; } .fr .xp small { font: 500 12.5px/1.3 var(--body); color: var(--muted); } .fr .xp .num, .fr .xp .pct { font: 700 14.5px/1.3 var(--body) !important; } .fr .xp .pct { min-width: 0; padding: 0; border: 0; background: none; text-align: left; } .fr .xt { color: var(--muted); font-size: 18px; line-height: 1; }
+.fr .xopen { margin-left: auto; min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--accent-ink); font: 600 14px var(--body); white-space: nowrap; cursor: pointer; } .fr .xopen:hover { text-decoration: underline; }
+.fr .fd-pl { padding: 1px 8px; border-radius: 7px; background: #fdf1d6; color: #6b4708; font: 600 12.5px/1.5 var(--body); white-space: nowrap; } .fr[data-theme="dark"] .fd-pl { background: #3a2d14; color: #f3d9a4; }
+.fr .fd-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 14px 0; } .fr .fdeals .fd-h h2 { padding: 0; } .fr .fd-h a { color: var(--accent-ink); font: 600 14px var(--body); text-decoration: none; white-space: nowrap; } .fr .fd-h a:hover { text-decoration: underline; }
+.fr .fd-2 { flex-wrap: wrap; row-gap: 2px; } .fr .fd-2 .good { margin-left: auto; }
+.fr .more-row .rowmore { color: var(--accent-ink); }
+@media not all and (max-width: 999px) {
+  .fr .fdeals { height: auto; max-height: var(--colh); } .fr .fdeals:has(.fpeek:not([hidden])) { height: var(--colh); }   /* as high as its deals; an item's facts take the whole column */
+  .fr #prices-view { display: flex; flex-direction: column; } .fr #prices-view .tbox { flex: 1; min-height: 0; height: auto; }
+  .fr .ptop { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; box-sizing: border-box; padding: 8px 14px 8px 16px; border-bottom: 1px solid var(--line); } .fr .ptop h3 { margin: 0; font: 600 17px/1.2 var(--display); }
+  .fr #prices-view :is(th, td):is(.col-chg, .col-sales) { text-align: right; } .fr #prices-view .col-chg { width: 172px; } .fr #prices-view :is(th, td).col-sales { padding-right: 18px; } .fr:not(.tx):not(.tx-d) #prices-view thead th { white-space: nowrap; } .fr #prices-view:has(table.fit5) .per { display: none; } .fr.tx-d #prices-view .nm .t { white-space: normal; }
+  .fr :is(#rows, .rowg) .xd { padding: 8px 10px 8px 56px; }
+}
+.fr .xd { flex-wrap: wrap; } .fr :is(.xd, .xp, .xopen) { min-width: 0; } .fr.tx-1 .col-chg .chn { white-space: normal; }   /* long prices, narrow screens, larger letters: the opened row takes more lines */
+/* room for the price first: the cheapest shop is in the item's window too */
+@media (min-width: 1000px) and (max-width: 1179px) { .fr #prices-view .col-src { display: none; } .fr #prices-view .col-chg { width: 150px; } }
+@media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) {
+  .fr .per-l { display: none; } .fr.one-per .per-l { display: inline; } .fr .per { order: 2; flex: 1 1 auto; min-width: 0; } .fr.one-per .per { gap: 5px; padding-left: 2px; } .fr .per-b { flex: 1 1 auto; } .fr .per button { flex: 1 1 auto; min-height: 36px; padding: 0 6px; } .fr .per button { position: relative; } .fr .per button::after { content: ""; position: absolute; inset: -4px 0; } .fr .tools .fwrap { order: 3; margin-left: auto; }
+  .fr.tx .per { max-width: 100%; } .fr.tx .per-b { flex-wrap: wrap; }
+  .fr .fnow > :is(:first-child, #oldline) { flex: 1 0 100%; min-width: 0; } .fr .fnow:has(> .fail) > :first-child { display: none; }
+  .fr :is(#rows, .rowg) .col-chg { z-index: 1; } .fr :is(#rows, .rowg) .col-chg .chb { min-height: 20px; vertical-align: top; } .fr .col-chg .chb::after { content: ""; position: absolute; inset: -4px -14px -9px -22px; }   /* a thumb's size, clear of the price over it */
+  .fr :is(#rows, .rowg) tr.xr { display: block; } .fr :is(#rows, .rowg) tr.xr > td { display: block; width: auto; height: auto; padding: 0; border: 0; } .fr .xd { gap: 12px; padding: 8px 6px 10px 14px; } .fr .xopen { min-height: 44px; }
+  .fr .foot { padding: 0; } .fr .foot .fsold { margin: 10px 14px 4px; }
+  .fr :is(#rows, .rowg) > tr.justin > td { animation: none; } @media (prefers-reduced-motion: no-preference) { .fr :is(#rows, .rowg) > tr.justin { animation: justin 2.4s ease-out; } }   /* one tint for the row, not a strip behind each figure */
+}
+@media (max-width: 359px) { .fr .xd { gap: 6px 8px; padding-left: 10px; } .fr .xopen { padding: 0 6px; } }
+@media (max-width: 299px) { .fr .col-chg .chb::after { right: -6px; } .fr .col-chg .chn { white-space: normal; } }
+@media (orientation: landscape) and (max-height: 640px) and (min-width: 480px) and (max-width: 1100px) { .fr:not(.tx) .fnow > :is(:first-child, #oldline) { flex: 0 1 auto; } .fr:not(.tx) .fnow > .fn-i { display: none; } .fr:not(.tx) .fnow > .fn-p { margin-left: auto; } }   /* a phone on its side: one line, so one more price fits */

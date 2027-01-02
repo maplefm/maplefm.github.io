@@ -29,7 +29,7 @@ READ = """() => { var s = document.querySelector('svg.bchart'); if (!s) return n
   var t = [].map.call(s.querySelectorAll('text'), function (e) { return { t: e.textContent, y: +e.getAttribute('y'), a: e.getAttribute('text-anchor') }; });
   var k = box && box.querySelector('.ckey');
   return { lines: s.querySelectorAll('polyline').length, item: (document.querySelector('#ip') || { dataset: {} }).dataset.item, key: k ? [k.textContent].concat([].map.call(k.querySelectorAll('circle'), function (e) { return e.getAttribute('fill'); })) : null,
-    ksize: k ? k.getBoundingClientRect().height : 0, trend: [].map.call(document.querySelectorAll('#rows tr'), function (e) { var c = e.querySelector('.col-trend'); return [e.dataset.item, c ? c.textContent : '', !!(c && c.querySelector('svg'))]; }), c: c, t: t, small: box && box.querySelector('small') ? box.querySelector('small').textContent : '' }; }"""
+    ksize: k ? k.getBoundingClientRect().height : 0, trend: [].map.call(document.querySelectorAll('#rows tr'), function (e) { var c = e.querySelector('.col-chg'); return [e.dataset.item, c ? c.textContent : '', !!(c && c.querySelector('svg'))]; }), c: c, t: t, small: box && box.querySelector('small') ? box.querySelector('small').textContent : '' }; }"""
 def num(s):
     m = re.match(r"([\d.]+)\s*([KkMm]?)", s.replace(",", ""));
     return float(m.group(1)) * {"": 1, "k": 1e3, "K": 1e3, "m": 1e6, "M": 1e6}[m.group(2)] if m else None
@@ -83,7 +83,7 @@ with sync_playwright() as p:
             kinds = [x["f"] == "var(--orange)" for x in q["c"] if x["f"] == "var(--orange)" or x["st"] == "var(--ask)"]
             if not want or want[0]: ok(name + " H " + item + ": sales are drawn over asks", kinds == sorted(kinds) and True in kinds and False in kinds, kinds[:20])
             row = [x for x in q["trend"] if x[0] == item]
-            if not mob: ok(name + " G " + item + ": the board's trend " + ("says too few sales" if want else "is drawn"), row and (row[0][1] == "Too few sales" and not row[0][2] if want else row[0][2]), row)
+            if not mob: ok(name + " G " + item + ": without the day file the list shows no change and no line of its own", row and row[0][1] == "" and not row[0][2], row)
         if name == "phone":   # both plain visits are done: from here on visitors get the finished board
             SNAP["text"] = pg.evaluate("window.fmSnap()") or ""; w = json.loads(SNAP["text"] or "{}")
             ok("the finished board carries no list of copies per item", w and not [i["item"] for i in w["D"]["list"] if "_plainL" in i or "_offL" in i])

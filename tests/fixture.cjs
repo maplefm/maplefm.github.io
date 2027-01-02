@@ -36,7 +36,10 @@ const SITE_TYPE = { json: "application/json", js: "text/javascript", css: "text/
 //   hourly-<world>.json: hourly sales behind the price charts of equipment (tools/hourly.py, Dec 27 2026)
 //   summary-zenith-public.json: Zenith's first prices (assets/board.js remotePreview, Dec 25 2026)
 //   hourly-<world>.json: the hourly sales behind the equipment charts (tools/hourly.py, Dec 27 2026)
-const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-zenith-public.json": Date.parse("2026-12-28T00:00:00Z"),
+//   daychange-<world>.json: price changes over full days (tools/daychange.py, Jan 1 2027)
+const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/daychange-windia.json": Date.parse("2027-01-31T00:00:00Z"),
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/daychange-zenith.json": Date.parse("2027-01-31T00:00:00Z"),
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-zenith-public.json": Date.parse("2026-12-28T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json": Date.parse("2026-12-20T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/prices-windia.json": Date.parse("2026-12-27T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/prices-zenith.json": Date.parse("2026-12-27T00:00:00Z"),
