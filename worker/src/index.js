@@ -933,7 +933,7 @@ async function inboxSimple(req, env) {
   const ids = await simpleIds();
   const t = Math.floor(Date.now() / 1000), rows = [], held = [], occ = new Map();
   let blankStats = 0;
-  const TOP = ["source", "world", "channel", "room", "seller", "items", "store_name", "x", "y"], ITEM = ["name", "price", "quantity", "item_id", "stats", "sold"];
+  const TOP = ["source", "world", "channel", "room", "seller", "items", "store_name", "x", "y"], ITEM = ["name", "price", "quantity", "bundle_price", "item_id", "stats", "sold"];
   const unknown = { post: Object.keys(b).filter((k) => !TOP.includes(k)).slice(0, 20), items: {} };
   b.items.forEach((it) => { if (it && typeof it === "object") Object.keys(it).forEach((k) => { if (!ITEM.includes(k)) unknown.items[k] = (unknown.items[k] || 0) + 1; }); });
   b.items.forEach((it, n) => {
@@ -944,6 +944,7 @@ async function inboxSimple(req, env) {
     // filtered on the site against the item's other listings (board.js, spot holders), never refused here
     if (!int(it.price, 1, Number.MAX_SAFE_INTEGER)) why.push("price: a whole number of mesos, 1 or more (got " + JSON.stringify(it.price === undefined ? null : it.price).slice(0, 20) + ")");
     if (it.quantity != null && !int(it.quantity, 1, 32767)) why.push("quantity: 1 to 32,767");
+    if (it.bundle_price != null && !int(it.bundle_price, 1, Number.MAX_SAFE_INTEGER)) why.push("bundle_price: a whole number of mesos, 1 or more");
     if (it.sold != null && typeof it.sold !== "boolean") why.push("sold: true or false");
     if (it.item_id != null) {
       if (!int(it.item_id, 1, 99999999)) why.push("item_id: a game item id");
@@ -967,7 +968,10 @@ async function inboxSimple(req, env) {
     // q how many are in it), so for them price stays as sent.
     const q = it.quantity || 1, gid = it.item_id || (ids && ids.byName ? ids.byName.get(it.name.toLowerCase()) : 0) || 0;
     const set = [207, 233].includes(Math.floor(gid / 10000)) || /throwing stars?$|^wooden top$/i.test(it.name);
-    const p = set ? it.price : it.price * q;
+    // "bundle_price" (optional, Jan 2 2027): the shop's price for the whole bundle of q items, exactly as the game lists it
+    // (core.player_shop price is mesos per bundle). Stored as sent, so a bundle whose price doesn't divide by q (299,999
+    // for 11) keeps its exact price; "price" is then only the sender's rounded each, for older receivers.
+    const p = it.bundle_price != null ? it.bundle_price : set ? it.price : it.price * q;
     if (!set && p > Number.MAX_SAFE_INTEGER) { held.push({ index: n, name: it.name, why: ["price x quantity is too large to store"] }); return; }
     const base = JSON.stringify([b.seller, it.name, p, q, it.sold === true]);
     const o = occ.get(base) || 0; occ.set(base, o + 1);
