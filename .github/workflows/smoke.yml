@@ -225,7 +225,7 @@ jobs:
       - name: Built pages show columns, phone tabs, numbered exits and Directions
         run: node tests/pages-ux.cjs /tmp/ip
       - name: Every weekly recap has the site's search box
-        run: python3 tests/recap-search.py
+        run: python3 tests/recap-search.py && python3 tests/recap-lists.py
       - name: Controls that change nothing are not offered
         run: node tests/dead-controls.cjs
       # Nov 28 to Dec 22 2026: the button opened nothing on ordinary items, and no test pressed it
