@@ -301,6 +301,7 @@ jobs:
           python3 tests/fmwatcher-browser-send.py
           node tests/scan-first-ux.cjs chromium
           node tests/quest-report-ux.cjs chromium
+          node tests/quest-search-tab.cjs chromium
       - name: A browser that never picked a world sends nothing until it does or the game names it
         run: |
           python3 tests/scan-world-pick.py
