@@ -285,6 +285,8 @@ jobs:
         run: python3 tests/npc-floor.py
       - name: Arrows sold one at a time and in bundles name no price until the scans can tell which
         run: python3 tests/arrow-mixed.py
+      - name: "Steady prices: equipment is marked only when one clean price fits most clean sales"
+        run: node tests/steady-clean.cjs
       - name: The last three sales show their middle price, and equipment counts only its clean sales
         run: python3 tests/middle-price.py
       - name: An asking price far over the NPC price shows when 3 different sellers back it, and placeholders stay hidden

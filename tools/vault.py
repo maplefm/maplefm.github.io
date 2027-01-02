@@ -26,7 +26,7 @@ MEMBER = ["watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", 
 
 
 # the public price summary: prices only. Listings, sellers, the cheapest ask and deals stay for signed-in members.
-KEEP = ("last3", "cleanN", "rk", "item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "daily", "salesN",
+KEEP = ("last3", "cleanN", "steady", "rk", "item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "daily", "salesN",
         "vol", "equip", "move", "basis", "typWho", "conf", "capped", "lad", "dailyC", "ub", "stk", "mix")   # ub: an item's usual stack size and its price each (Nov 30 2026); stk: sold price per stack size (Dec 2 2026)
 
 
@@ -69,7 +69,7 @@ def public_summary(j):
 # prices and downloaded the whole public summary for them. This is the same
 # file with only what those pages read. It is cut from the public summary, so it can never hold
 # anything that one doesn't. Same shape on purpose: a page that can't get it reads the big one instead.
-PRICES = ("item", "typ", "lo", "hi", "n", "kind", "check", "conf", "salesN", "vol", "equip", "basis", "v2p", "mix")
+PRICES = ("item", "typ", "lo", "hi", "n", "kind", "check", "conf", "salesN", "vol", "equip", "basis", "steady", "v2p", "mix")
 
 
 def public_prices(pub):
@@ -94,7 +94,7 @@ def public_scan(pub):
 
 # what is left of an item when the board without held deals isn't there: what its sales say, nothing an open listing does
 SALES = ("item", "baseName", "cat", "tier", "kind", "check", "flags", "equip", "last3", "rk", "rt", "hl", "hb", "salesN", "vol", "stk", "ub")
-SALES_TYP = ("typ", "typHead", "lo", "hi", "basis", "typWho", "conf")      # only when the price rests on sales
+SALES_TYP = ("typ", "typHead", "lo", "hi", "basis", "steady", "typWho", "conf")      # only when the price rests on sales
 
 
 def private_summary(j, jp):
