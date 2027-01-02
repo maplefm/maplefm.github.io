@@ -164,7 +164,7 @@ async function still(b, s) {
   // whatever letters the machine has. Failed figures leave no empty box behind
   for (const good of [true, false]) {
     const w = (n) => ({ per1kNX: n, per100: n / 4, cap: n * 25, note: "" }); let answer; const held = new Promise((z) => { answer = z; });
-    const p = await open(b, s, { page: "contribute.html", before: (c) => c.route(/api\.maplefm\.gg\/earn\/rate/, async (r) => { await held; return good ? J(r, { Windia: w(46111), Zenith: w(52000) }) : r.abort(); }) });
+    const p = await open(b, s, { page: "contribute.html", before: async (c) => { await c.clock.setFixedTime("2026-12-30T17:00:00Z"); await c.route(/api\.maplefm\.gg\/earn\/rate/, async (r) => { await held; return good ? J(r, { Windia: w(46111), Zenith: w(52000) }) : r.abort(); }); } });
     await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300); const at = () => p.evaluate(() => Math.round(document.getElementById("setup").getBoundingClientRect().top + scrollY)), a = await at(); answer();
     await p.waitForFunction((g) => g ? /\d/.test(document.getElementById("r100").textContent) : /Not/.test(document.getElementById("r100").textContent), good); await p.waitForTimeout(300);
     const v = await p.evaluate(() => { const e = document.getElementById("ratebox"); return { box: !!e.offsetHeight, seen: getComputedStyle(e).visibility, says: document.getElementById("ratetxt").textContent }; }), z = await at();

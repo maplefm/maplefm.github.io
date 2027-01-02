@@ -537,6 +537,10 @@ MESO = {}                     # pay.json "meso": weeks from "from" are paid in m
 KEPT_UNLOCK = {}              # person -> first day at the unlock line, for people unlocked only by a kept unlock (balances())
 EARNERS = None                # tags of set-up scanners (Worker /public/earners); from meso "earners_from" only they earn
 def meso_week(start): return bool(MESO.get("from")) and str(start) >= str(MESO["from"])
+def pay_over(start):
+    """pay.json meso "to" is the last day whose scans are paid (a Sunday, the last day of its week). A week that starts
+    after it still counts credits and pays nothing. It stays a meso week, so it never falls back to the dollar rate."""
+    return meso_week(start) and bool(MESO.get("to")) and str(start) > str(MESO["to"])
 
 def payout(rows, pool, start=None):
     rate = float(pool.get("rate_per_100") or 0)
@@ -549,6 +553,7 @@ def payout(rows, pool, start=None):
         # The weekly budget (Ko-fi led, the owner Nov 30 2026: at most $250 worth of mesos a week until support grows) is
         # reported here but applied by the Worker at payday, across scanning and crew pay together.
         rate, wcap, dcap = float(MESO.get("rate_per_100") or 0), float(MESO.get("weekly_cap") or 0), 0.0
+        if pay_over(start): rate = 0.0
         gate = MESO.get("earners_from") and str(start) >= str(MESO["earners_from"]) and EARNERS is not None
         for r in rows:
             r["setup"] = (not gate) or str(r.get("tag") or "") in EARNERS or any(str(w)[-4:] in EARNERS for w in r.get("watchers") or [])

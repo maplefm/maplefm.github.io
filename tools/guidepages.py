@@ -121,7 +121,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
     # ---------- guides
     G = [("price-an-item", "How to price an item", "Find what an item really sells for before you list or buy."),
          ("read-the-board", "How to read the board", "What Typical, 24h, Cheapest now, Trend, Sales and Volume mean."),
-         ("scan-and-earn", "How to scan and earn", "Run FM Watcher while you shop and get paid in mesos for the prices you catch."),
+         ("scan-and-earn", "How to scan and earn", "Run FM Watcher while you shop. What you catch sets the prices on Club FM."),
          ("make-mesos", "Ways to make mesos in Classic", "Drops, scrolls and items that sell to players for far more than the NPC pays."),
          ("what-sells-by-level", "What sells by level range", "The most traded equips and weapons in each level range, with prices.")]
 
@@ -190,7 +190,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <p>More on where the numbers come from: <a href="/how-it-works.html">how Club FM works</a>.</p>""")
 
     gpage("scan-and-earn", """
-<p>Every price on Club FM comes from players. FM Watcher reads the shops you open while you play, and you get paid in mesos for what it catches.</p>
+<p>Every price on Club FM comes from players. FM Watcher reads the shops you open while you play, and every sale it catches counts toward your Scanner Rank.</p>
 <h2>How to start</h2>
 <ol>
 <li><b>Download FM Watcher</b> from the <a href="/contribute.html">Earn page</a>. It's free, for Windows, and updates itself.</li>
@@ -198,19 +198,19 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <li><b>Open the Change Channel window once</b> each login, so your scans get a channel.</li>
 <li><b>Keep the minimap in view</b>, so your scans get an FM room.</li>
 <li><b>Open shops and scroll to the bottom.</b> Every sold slot is a sale caught.</li>
-<li><b>Hover equips</b> for about a second to read their stats. This pays the most.</li>
+<li><b>Hover equips</b> for about a second to read their stats. This counts the most.</li>
 </ol>
-<h2>How pay works</h2>
+<h2>Credits, ranks and pay</h2>
 <ul>
-<li><b>Same chance for everyone.</b> Anyone who contributes earns by the same rules.</li>
+<li><b>Same rules for everyone.</b> Anyone who scans gets credits by the same rules.</li>
 <li><b>Credits</b> come from verified sales, equip stats and coverage. Sales another scanner or a stream also saw count in full.</li>
-<li><b>Paid in mesos.</b> Sign in with Discord, get your scanner and confirm your character once. Every Friday the Club FM bot sends your mesos for the week before, claimed in one tap.</li>
-<li><b>Promos change over time.</b> Current rates, bonuses and the pay bar are always on the <a href="/contribute.html">Earn page</a>.</li>
+<li><b>Ranks.</b> Every sale you catch counts toward your <a href="/ranks/">Scanner Rank</a>.</li>
+<li><b>Pay in mesos is ending.</b> Scans through Sunday, January 3, 11:59 PM ET count for pay, and the last payday is Friday, January 8. The 50K mesos minimum still applies then. More on the <a href="/contribute.html#pay">Earn page</a>.</li>
 </ul>
 <h2>Safe to run</h2>
 <ul>
 <li><b>Reads the screen only</b>, like streaming software. It never clicks, types, or touches game files or memory.</li>
-<li><b>Streamers</b> can earn too: stream Classic on Twitch and connect your channel on the Earn page.</li>
+<li><b>Streamers</b> can help too: stream Classic on Twitch and connect your channel on the Earn page.</li>
 </ul>""")
 
     # make mesos: drops and scrolls that sell, from the item guide and the summary
@@ -250,7 +250,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <ul>
 <li><b>Best deals</b> on the <a href="/">board</a> lists listings well under their typical. Check the stats in game before you buy an equip.</li>
 <li><b>Watch the trend.</b> A price that's falling can keep falling. The 7 day trend is on every row.</li>
-<li><b>Scan while you shop.</b> FM Watcher pays you in mesos for the prices you catch. See <a href="/guides/scan-and-earn/">how to scan and earn</a>.</li>
+<li><b>Scan while you shop.</b> Every sale FM Watcher catches makes the prices here better. See <a href="/guides/scan-and-earn/">how to scan and earn</a>.</li>
 </ul>
 <p class="note">Droppers are the monsters players have reported dropping it; others may drop it too.</p>
 <p>Leveling first? The <a href="/training/">training guides</a> show where to train at every level.</p>""",

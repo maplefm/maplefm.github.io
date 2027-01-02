@@ -13,7 +13,8 @@ const WIN = /11\.1K|1\.11M/, ZEN = /13K|1\.3M/;
 (async () => {
   const b = await chromium.launch();
   async function open(rates, o) {   // rates: an object, a body as text, or a number for an error status
-    o = o || {}; const c = await b.newContext({ viewport: { width: o.w || 390, height: 844 } }), p = await c.newPage(); p.wrote = 0; p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
+    o = o || {}; const c = await b.newContext({ viewport: { width: o.w || 390, height: 844 } }), p = await c.newPage(); await p.clock.setFixedTime("2026-12-30T17:00:00Z");   // a day on which scans still earned pay (tests/pay-end.cjs has the days after)
+    p.wrote = 0; p.errs = []; p.on("pageerror", (e) => p.errs.push(e.message));
     await c.addInitScript((w) => { try { if (w) localStorage.setItem("fm-world", w); } catch (e) {} }, o.world);
     await c.route("**/*", async (r) => { const q = r.request(), u = new URL(q.url()), send = (s, x) => r.fulfill({ status: s, headers: H, contentType: "application/json", body: typeof x === "string" ? x : JSON.stringify(x) });
       if (u.host === "maplefm.gg") { const f = path.join(R, decodeURIComponent(u.pathname)); return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ status: 200, contentType: T[path.extname(f).slice(1)] || "text/plain", body: fs.readFileSync(f) }) : r.fulfill({ status: 404, body: "" }); }
