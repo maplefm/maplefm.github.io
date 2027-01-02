@@ -55,7 +55,7 @@ async function checks(site) {
     ok("'Sales recorded' with the note", r.first === "Sales recorded" && r.note, r.first);
     ok("switch on: 'At least' right before the amount", /^At least\s*1\.36B$/.test(r.vol), r.vol);
     ok("switch on: the unknown count said apart", r.nc === "Quantity unknown for 3,158 sales.", r.nc);
-    ok("switch on: Most traded row says 'At least' before its volume", /At least\s*4\.00M/.test(r.ore) && /quantity unknown for 12/.test(r.ore), r.ore);
+    ok("switch on: Most traded row says 'At least' before its volume", /At least\s*4M/.test(r.ore) && /quantity unknown for 12/.test(r.ore), r.ore);
     ok("no script errors", !errs.length, errs.join("; ")); await c.close();
     ({ c, p } = await page(b, site, report(true), D, "#2026-11-20")); r = await read(p);
     ok("a day that hasn't closed can't be opened by its address", !/November 20/.test(r.sub), r.sub); await c.close();
