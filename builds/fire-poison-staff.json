@@ -16,7 +16,7 @@
   ],
   "difficulty": "Easy",
   "level_range": "1 to 70",
-  "game_version": "Classic World v2.1.0 (Nov 24, 2026). Skill numbers: game files MCW 1.2",
+  "game_version": "Classic World v3.1.0 (Dec 17, 2026). Skill numbers: game files MCW 3.1",
   "gear_cost": {
    "to_level_50": {
     "mesos": 194296,
@@ -728,7 +728,7 @@
   "Meditation 20 next, +25 magic attack for 300 seconds, then Poison Breath 30, damage 90 on up to 6 mobs.",
   "MP Eater 20 after that: a 50% chance to drain MP from a mob, once every 5 seconds, so fewer MP potions. Teleport takes the last points: more range and MP 55 down to 15 a cast.",
   "LUK only goes in when your gear needs it: 10 for Emerald Staff at 15, 15 for Old Wooden Staff at 20, 20 for Wizard Staff at 25, 25 for level 35 magician armor, 30 for level 40 magician armor and 40 for Arc Staff at 45. Everything else goes into INT.",
-  "Staffs have no step between Wizard Staff at 25, magic attack 45, and Arc Staff at 45, 73. A wand mage has 55 to 69 over those levels, so a staff mage spends 30 to 44 with 10 to 24 less magic attack, then pulls ahead from 45."
+  "Staffs have no step between Wizard Staff at 25, magic attack 45, and Arc Staff at 45, 73. A wand mage has 55 to 69 over those levels, so a staff mage spends 30 to 44 with 10 to 24 less magic attack. Arc Staff nearly closes the gap at 45, and from 50 a staff hits about 2% harder."
  ],
  "mistakes": [
   "Maxing Magic Claw on top of Energy Bolt. Both are 130 at 20, so that's 20 SP for nothing, and Claw costs 20 MP a cast against 16. Put them in MP Recovery and Max MP.",

@@ -19,7 +19,7 @@
   ],
   "difficulty": "Medium",
   "level_range": "10 to 100",
-  "game_version": "Classic World v2.1.0 (Nov 24, 2026). Skill numbers: game files MCW 1.2 (v2.0.0)",
+  "game_version": "Classic World v3.1.0 (Dec 17, 2026). Skill numbers: game files MCW 3.1",
   "gear_cost": {
    "to_level_50": {
     "mesos": 539069,
@@ -475,26 +475,25 @@
      ]
     },
     {
-     "map": "Northern Top of Construction Site",
+     "map": "The Forest of Wisdom",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Green Mushroom",
+      "Slime",
+      "Snail"
      ]
     },
     {
-     "map": "Caution Falling Down",
+     "map": "Tree Dungeon, Forest Up North IV",
      "monsters": [
-      "Octopus",
-      "Orange Mushroom",
-      "Blue Mushroom"
+      "Green Mushroom",
+      "Slime"
      ]
     }
    ],
    "tip": ""
   },
   {
-   "levels": "20 to 29",
+   "levels": "20 to 24",
    "maps": [
     {
      "map": "Excavation Site III",
@@ -519,10 +518,10 @@
      ]
     }
    ],
-   "tip": "boars and masks: easy hits"
+   "tip": ""
   },
   {
-   "levels": "30 to 34",
+   "levels": "25 to 29",
    "maps": [
     {
      "map": "The Land of Wild Boar II",
@@ -548,23 +547,45 @@
      ]
     }
    ],
+   "tip": ""
+  },
+  {
+   "levels": "30 to 34",
+   "maps": [
+    {
+     "map": "The Land of Wild Boar II",
+     "monsters": [
+      "Wild Boar",
+      "Axe Stump",
+      "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "Dark Cave",
+     "monsters": [
+      "Stirge",
+      "Horny Mushroom",
+      "Zombie Mushroom"
+     ]
+    },
+    {
+     "map": "Excavation Site III",
+     "monsters": [
+      "Rocky Mask",
+      "Wooden Mask"
+     ]
+    }
+   ],
    "tip": "still throwing; Bandit points go to the dagger skills"
   },
   {
-   "levels": "35 to 46",
+   "levels": "35 to 39",
    "maps": [
     {
      "map": "Line 2 (Area 1)",
      "monsters": [
       "Jr. Wraith",
       "Jr. Necki"
-     ]
-    },
-    {
-     "map": "Line 1 (Area 2)",
-     "monsters": [
-      "Jr. Wraith",
-      "Stirge"
      ]
     },
     {
@@ -574,20 +595,20 @@
       "Axe Stump",
       "Dark Axe Stump"
      ]
+    },
+    {
+     "map": "Line 1 (Area 2)",
+     "monsters": [
+      "Jr. Wraith",
+      "Stirge"
+     ]
     }
    ],
-   "tip": "throw to 39, stab from 40"
+   "tip": ""
   },
   {
-   "levels": "47 to 49",
+   "levels": "40 to 44",
    "maps": [
-    {
-     "map": "Remains (Tomb) I",
-     "monsters": [
-      "Skeledog",
-      "Mummydog"
-     ]
-    },
     {
      "map": "Line 2 (Area 1)",
      "monsters": [
@@ -596,18 +617,54 @@
      ]
     },
     {
-     "map": "Hanging Gardens of Rot",
+     "map": "The Burnt Land IV",
      "monsters": [
-      "Aqumander",
-      "Glowshroom",
-      "Rafflesia"
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "Line 1 (Area 2)",
+     "monsters": [
+      "Jr. Wraith",
+      "Stirge"
      ]
     }
    ],
    "tip": ""
   },
   {
-   "levels": "50 to 59",
+   "levels": "45 to 49",
+   "maps": [
+    {
+     "map": "Line 2 (Area 1)",
+     "monsters": [
+      "Jr. Wraith",
+      "Jr. Necki"
+     ]
+    },
+    {
+     "map": "The Burnt Land IV",
+     "monsters": [
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
+     ]
+    },
+    {
+     "map": "The Burnt Land V",
+     "monsters": [
+      "Fire Boar",
+      "Lupin",
+      "Dark Axe Stump"
+     ]
+    }
+   ],
+   "tip": ""
+  },
+  {
+   "levels": "50 to 54",
    "maps": [
     {
      "map": "Line 2 (Area 2)",
@@ -631,7 +688,34 @@
      ]
     }
    ],
-   "tip": "Wraiths and Clangs"
+   "tip": ""
+  },
+  {
+   "levels": "55 to 59",
+   "maps": [
+    {
+     "map": "The Forest of Evil II",
+     "monsters": [
+      "Malady",
+      "Zombie Lupin"
+     ]
+    },
+    {
+     "map": "The Forest of Evil I",
+     "monsters": [
+      "Malady",
+      "Zombie Lupin"
+     ]
+    },
+    {
+     "map": "Hot Sand",
+     "monsters": [
+      "Tortie",
+      "Clang"
+     ]
+    }
+   ],
+   "tip": ""
   },
   {
    "levels": "60 to 64",
@@ -661,7 +745,7 @@
    "tip": ""
   },
   {
-   "levels": "65 to 74",
+   "levels": "65 to 70",
    "maps": [
     {
      "map": "Camp 3",
@@ -681,61 +765,6 @@
      "map": "Camp 1",
      "monsters": [
       "Skeleton Soldier",
-      "Officer Skeleton"
-     ]
-    }
-   ],
-   "tip": "Excavation camps"
-  },
-  {
-   "levels": "75 to 89",
-   "maps": [
-    {
-     "map": "Remains (Cliff)",
-     "monsters": [
-      "Commander Skeleton",
-      "Officer Skeleton"
-     ]
-    },
-    {
-     "map": "Camp 3",
-     "monsters": [
-      "Officer Skeleton",
-      "Skeleton Soldier"
-     ]
-    },
-    {
-     "map": "Remains (Tomb) IV",
-     "monsters": [
-      "Officer Skeleton",
-      "Commander Skeleton"
-     ]
-    }
-   ],
-   "tip": ""
-  },
-  {
-   "levels": "90 to 100",
-   "maps": [
-    {
-     "map": "Sanctuary Entrance IV",
-     "monsters": [
-      "Cold Eye",
-      "Taurospear",
-      "Tauromacis"
-     ]
-    },
-    {
-     "map": "Camp 3",
-     "monsters": [
-      "Officer Skeleton",
-      "Skeleton Soldier"
-     ]
-    },
-    {
-     "map": "Remains (Cliff)",
-     "monsters": [
-      "Commander Skeleton",
       "Officer Skeleton"
      ]
     }
