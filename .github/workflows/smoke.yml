@@ -290,6 +290,8 @@ jobs:
         run: python3 tests/arrow-mixed.py
       - name: The last three sales show their middle price, and equipment counts only its clean sales
         run: python3 tests/middle-price.py
+      - name: An asking price far over the NPC price shows when 3 different sellers back it, and placeholders stay hidden
+        run: python3 tests/placeholder-sellers.py
       - name: An item an NPC buys for as much is never told to be listed
         run: python3 tests/npc-advice.py
       - name: The world pages' biggest sale is the last 24 hours' of an item with a sure price
