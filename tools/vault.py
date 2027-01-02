@@ -26,7 +26,7 @@ MEMBER = ["watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", 
 
 
 # the public price summary: prices only. Listings, sellers, the cheapest ask and deals stay for signed-in members.
-KEEP = ("last3", "rk", "item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "daily", "salesN",
+KEEP = ("last3", "cleanN", "rk", "item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "daily", "salesN",
         "vol", "equip", "move", "basis", "typWho", "conf", "capped", "lad", "dailyC", "ub", "stk", "mix")   # ub: an item's usual stack size and its price each (Nov 30 2026); stk: sold price per stack size (Dec 2 2026)
 
 
@@ -76,6 +76,7 @@ def public_prices(pub):
     rows = []
     for r in pub["rows"]:
         o = {k: r[k] for k in PRICES if r.get(k)}
+        if r.get("cleanN") is not None: o["cleanN"] = r["cleanN"]                           # none at all is said too
         rough = [f for f in (r.get("flags") or []) if str(f).startswith("Rough price")]      # all a page asks of the flags
         if rough: o["flags"] = rough
         day = (r.get("mv") or [None])[0]                                                     # the one-day move

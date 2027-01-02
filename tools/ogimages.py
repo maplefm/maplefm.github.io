@@ -71,17 +71,19 @@ def item_card(name, r, ic):
     d.text((380, y + 14), "Typical price in Windia", font=F("s", 30), fill=(205, 190, 245))
     price = itempages.full(r["typ"]) + " mesos"
     d.text((380, y + 56), price, font=F("b", 84), fill=(255, 211, 77))
-    mv = (r.get("mv") or [None])[0]; sub = f"{r.get('salesN') or 0:,} sales seen"
+    mv = (r.get("mv") or [None])[0]; sub = itempages.seen_n(r)[1]
     if isinstance(mv, (int, float)) and abs(mv) >= 0.01:
         d.text((380, y + 160), ("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 1 day", font=F("b", 34), fill=(90, 230, 160) if mv > 0 else (255, 130, 115))
         sub = "   " + sub; d.text((380 + d.textlength(("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 1 day", font=F("b", 34)), y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
     else:
         d.text((380, y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
     more = []
-    if r.get("last3"): more.append(f"Last 3 sales avg {itempages.meso(r['last3'])}")
+    if r.get("last3") and not r.get("equip"): more.append(f"Last 3 sales: middle price {itempages.meso(r['last3'])}")
     if r.get("hi", 0) > r.get("lo", 0) and itempages.meso(r["lo"]) != itempages.meso(r["hi"]):
         more.append(f"most {itempages.meso(r['lo'])} to {itempages.meso(r['hi'])}" if more else f"Most sales between {itempages.meso(r['lo'])} and {itempages.meso(r['hi'])}")
-    if more: d.text((380, y + 214), " · ".join(more), font=F("s", 32), fill=(205, 190, 245))
+    if more:
+        ln = " · ".join(more); z = next((n for n in range(32, 23, -1) if d.textlength(ln, font=F("s", n)) <= W - 60 - 380), 24)   # long prices: smaller letters, never past the edge
+        d.text((380, y + 214), ln, font=F("s", z), fill=(205, 190, 245))
     footer(im, d)
     return im
 
@@ -187,7 +189,7 @@ def main():
     for r in summ.get("rows") or []:
         if not isinstance(r, dict) or r.get("item") not in ids or (r.get("n") or 0) < 5 or not r.get("typ"): continue
         s = itempages.slug(r["item"]); mv = (r.get("mv") or [None])[0]
-        key = f"Windia|{itempages.full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{r.get('salesN') or 0}" + ("|g" if r.get("r1") else "")   # Jan 1 2027: gear was drawn again without a price by one stat
+        key = f"Windia|{itempages.full(r['typ'])}|{round(mv * 100) if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else 0}|{itempages.seen_n(r)[0]}|m" + ("|g" if r.get("r1") else "")   # Jan 1 2027: gear was drawn again without a price by one stat
         if state.get(s) == key and os.path.exists(os.path.join(out, s + ".png")): continue
         save(item_card(r["item"], r, icon(ids[r["item"]], cache)), os.path.join(out, s + ".png")); state[s] = key; n += 1
     if len(sys.argv) > 3 and os.path.exists(sys.argv[3]):

@@ -2114,7 +2114,7 @@
         it.rolls.forEach(function (r) { if (now - r.l.t <= 14 * DAY && (!hasSl || r.l.x.SLOTS != null)) (gg[r.g] || (gg[r.g] = [])).push(r.l.u); });
         Object.keys(gg).forEach(function (g) { it.gradeMed[g] = { p: median(gg[g]), n: gg[g].length }; });
       }
-      // Last 3 avg follows the typical: on equips the scrolled sales (pricey, or a roll above base) stay out, so a
+      // the middle of the last 3 sales follows the typical: on equips the scrolled sales (pricey, or a roll above base) stay out, so a
       // 15M pair of 10 ATT Work Gloves never lands in the 2,000 average of the plain ones
       var l3 = it.sales.filter(function (x) { return !x.pricey && !(it.equip && x.x && !pxp(x) && rollOf(it.item, x) > 0) && !(it.equip && (!x.x || pxp(x)) && it.typ && x.u > it.typ * 3); });
       if (!l3.length) l3 = it.sales;
@@ -2555,7 +2555,7 @@
     var line = i.hi > i.lo && short(i.lo) !== short(i.hi) ? short(i.lo) + " – " + short(i.hi) : fmt(i.typ);
     if (i.mix) { txt(MIXSAY, 28, 176, 42, "900", "#ffd166"); txt("Sold one at a time and in bundles, and scans can't tell which", 28, 210, 16, "700", "rgba(255,255,255,.85)"); }
     else { txt(line, 28, 180, 52, "900", "#ffd166"); txt("typical " + fmt(i.typ) + " mesos", 28, 210, 16, "700", "rgba(255,255,255,.85)"); }
-    var conf = i.conf ? (CONFTXT[i.conf] || [""])[0] : ""; var sub = [conf, fmt(i.salesN) + " sales", i.typWho && i.typWho.length ? i.typWho.length + (i.typWho.length === 1 ? " scanner" : " scanners") : ""].filter(Boolean).join(" · ");
+    var conf = i.conf ? (CONFTXT[i.conf] || [""])[0] : ""; var sub = [conf, saidSales(i), i.typWho && i.typWho.length ? i.typWho.length + (i.typWho.length === 1 ? " scanner" : " scanners") : ""].filter(Boolean).join(" · ");
     txt(sub, 28, 244, 15, "700", "rgba(255,255,255,.8)");
     if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); txt((r > 0 ? "▲ " : r < 0 ? "▼ " : "") + Math.abs(r) + "% in 1 day", 28, 272, 15, "800", r > 0 ? "#8fe3a8" : r < 0 ? "#ff9b8f" : "#ddd"); }
     txt(new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " · MapleStory Classic Free Market", 28, Hh - 22, 12, "700", "rgba(255,255,255,.6)");
@@ -3999,7 +3999,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
+  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, cleanSold: cleanSold, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
     sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return orderNow(); }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
@@ -5125,6 +5125,16 @@ function holdNote(seen, post, bits, t, open, rec) {
     var sp = scrollSplit(i.item, x); if (sp && !sp.ok) return false;
     return !(dbBase(i.item) || {}).SLOTS || slotsUsed(i.item, x) === 0;
   }
+  // How many sales of clean copies an item of equipment has: what Price by grade calls Clean (a weapon's clean copies go by
+  // their attack number, all of them count). A scrolled or unread copy, or one seen twice, isn't one
+  function cleanSold(i) {
+    if (i.cleanN != null) return i.cleanN;
+    var L = ladderOf(i), n = 0;
+    if (L) (L.views[L.stats[0]] || []).forEach(function (g) { if (L.wep ? /^WC\|/.test(g.id) : /^C\|-?$/.test(g.id)) n += g.use ? g.use.length : 0; });
+    return n;
+  }
+  // the sales an item names beside its price. Equipment counts its clean copies only: the others say nothing about that price
+  function saidSales(i) { if (!i.equip) return fmt(i.salesN) + " sales"; var n = cleanSold(i); return fmt(n) + " clean sale" + (n === 1 ? "" : "s"); }
   function cleanTyp(i) { return !!(i && i.equip && i.basis === "clean" && i.typ > 0); }
   // Cheapest now never rests on a bargain nobody has seen lately (Dec 2 2026): a listing under 90% of what the item
   // sells for goes fast, so one last seen over 3 hours ago is almost surely sold. Armor Crafting Catalyst showed
@@ -5535,7 +5545,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       var rl = el("div", "rl"); rl.appendChild(el("span", "mz", short(mn))); rl.appendChild(el("span", "mz", short(mxv))); s2.appendChild(rl);
     } }
     var kv2 = el("div", "kv");
-    [["Sales seen", fmt(i.salesN)], ["Last 3 avg", i.last3 ? M(i.last3) : "–"], ["Last sold", i.lastSale ? ago(i.lastSale.t) : "never"], ["Asking now", i.bestL ? M(i.best) : "–"]].slice(0, i.mix ? 1 : 4).forEach(function (p) { kv2.appendChild(el("span", null, p[0])); kv2.appendChild(el("b", null, p[1])); });
+    // the middle of the last three sales; equipment leaves it out, where three copies with different stats say nothing
+    [i.equip ? ["Clean sales seen", fmt(cleanSold(i))] : ["Sales seen", fmt(i.salesN)], i.equip ? null : ["Last 3, middle price", i.last3 ? M(i.last3) : "–"], ["Last sold", i.lastSale ? ago(i.lastSale.t) : "never"], ["Asking now", i.bestL ? M(i.best) : "–"]].slice(0, i.mix ? 1 : 4).filter(Boolean).forEach(function (p) { kv2.appendChild(el("span", null, p[0])); kv2.appendChild(el("b", null, p[1])); });
     s2.appendChild(kv2);
     var ups = {}; (i.buy || []).forEach(function (x) { if (x.st !== "gone") ups[x.s] = 1; }); var nu = Object.keys(ups).length;
     var lst = el("div", "stl"); lst.appendChild(el("span", null, "Listed")); lst.appendChild(el("span", "ok", nu ? nu + (nu === 1 ? " shop listing" : " shops listing") : "none up now")); s2.appendChild(lst);
@@ -6444,7 +6455,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var nb = el("div", "nbar"); nb.setAttribute("aria-hidden", "true");
     nb.appendChild(iconBox(i.item)); var t = el("div", "nbt"); t.appendChild(el("b", null, showName(i.item)));
     var NL = i.equip && ladderOf(i), NT = NL && NL.top && NL.top.basis === "sold" ? NL.top : null;
-    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : i.mix ? MIXSAY : "Typical " + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
+    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : i.mix ? MIXSAY : "Typical " + M(i.typ)) + (i.salesN ? " · " + saidSales(i) : ""))); nb.appendChild(t);
     var nbr = el("span", "nbrand"); var nbi = el("img"); nbi.src = "/clubfm-icon-512.png"; nbi.alt = ""; nbr.appendChild(nbi); nbr.appendChild(document.createTextNode("maplefm.gg")); nb.appendChild(nbr);
     w.insertBefore(nb, w.querySelector(".meta"));
     nbIO = new IntersectionObserver(function (es) { var e = es[es.length - 1]; w.classList.toggle("named", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 80); }, { root: $("side"), rootMargin: "-56px 0px 0px 0px" });
@@ -6761,7 +6772,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var ph = el("div", "ih"); ph.appendChild(iconBox(pi.item)); var pt = el("div"); pt.appendChild(name3(showName(pi.item)));
       // a full card's worth of room while the prices load, so the drops and quests underneath don't jump down after
       if (MEMBER !== false) { pt.appendChild(el("p", null, "Loading the latest prices…")); ph.appendChild(pt); ip.appendChild(ph); ip.appendChild(el("div", "ipwait")); return; }
-      pt.appendChild(el("p", null, (CATNAME[pi.cat] || pi.cat || "") + (pi.salesN ? " · " + pi.salesN + " sales" : ""))); ph.appendChild(pt); ip.appendChild(ph);
+      pt.appendChild(el("p", null, (CATNAME[pi.cat] || pi.cat || "") + (pi.salesN ? " · " + (pi.equip && pi.cleanN == null ? pi.salesN + " sales" : saidSales(pi)) : ""))); ph.appendChild(pt); ip.appendChild(ph);
       // signed out: the price, the range and the move are open to everyone; listings and deals are for members
       if (pi.lad && pi.lad.length) ip.appendChild(ladderStatic(pi.lad));
       else ip.appendChild(el("p", "pvbig", pi.mix ? MIXSAY : M(pi.typ)));
@@ -6821,7 +6832,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
     var hd = el("div", "ih"); hd.appendChild(iconBox(i.item)); var ht = el("div"); ht.appendChild(name3(showName(i.item)));
     // the popup card over another page has no world switch in sight: it names its world (Dec 5 2026)
-    ht.appendChild(el("p", null, (CARD ? WORLD + " · " : "") + fmt(i.asksN != null ? i.asksN : i.asks.length) + " listings · " + fmt(i.salesN) + " sales"));
+    ht.appendChild(el("p", null, (CARD ? WORLD + " · " : "") + fmt(i.asksN != null ? i.asksN : i.asks.length) + " listings · " + saidSales(i)));
     var ll = levelLine(i); if (ll) ht.appendChild(el("p", null, ll));
     if (i.equip) { var bt = baseText(i.item); if (bt) { var bl = el("p", "baseln"); bl.appendChild(el("b", null, "Base ")); bl.appendChild(document.createTextNode(bt.t)); bl.title = "The stats this item comes with, before any roll. From the item database" + (bt.from === "hovers" ? "; attack from hovers in the game where the data leaves it out (a ? means only one hover so far)" : "") + "."; ht.appendChild(bl); } }
     var vp = vendor(i.item), nxp = nxOf(i.item);
@@ -6871,7 +6882,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     tnote.appendChild(infoTip(full));
     if (!LD && !i.mix) ip.appendChild(tnote);
     var st = el("div", "stats");
-    [(i.lastSale && short(i.lastSale.u) !== short(i.typ)) ? [i.lastSale.u, "Last sale"] : null, (i.last3 && i.lastSale && short(i.last3) !== short(i.lastSale.u)) ? [i.last3, "Last 3 avg"] : null].filter(Boolean).forEach(function (x) { var d = el("div", "stat"); if (x[0] == null) d.appendChild(el("span", "num", fmt(x[2]))); else if (x[0]) d.appendChild(money(x[0])); else d.appendChild(el("span", "num", "None")); d.appendChild(el("small", null, x[1])); st.appendChild(d); });
+    [(i.lastSale && short(i.lastSale.u) !== short(i.typ)) ? [i.lastSale.u, "Last sale"] : null, (!i.equip && i.last3 && i.lastSale && short(i.last3) !== short(i.lastSale.u)) ? [i.last3, "Last 3, middle price"] : null].filter(Boolean).forEach(function (x) { var d = el("div", "stat"); if (x[0] == null) d.appendChild(el("span", "num", fmt(x[2]))); else if (x[0]) d.appendChild(money(x[0])); else d.appendChild(el("span", "num", "None")); d.appendChild(el("small", null, x[1])); st.appendChild(d); });
     if (!LD && st.childNodes.length) ip.appendChild(st);
     if (i.equip && !LD && (i.bands || i.rolls.length)) ip.appendChild(rollBox(i));   // equips with grades: Price by grade covers it
     var smx = scrollMath(i.item); if (smx) ip.appendChild(smx);
@@ -7932,7 +7943,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function summaryOf() {
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
-    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.mix) { o.mix = 1; o.typ = i.typHead; delete o.typHead; } var SKs = PUMP_BUILD && !i.mix ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item] && !i.mix) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = swho(i.bestL, "?"); o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = swho(cb0, "?"); } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) { o.hl = holdLines(i); if (o.hl.length) o.hb = lineBase(i); } }
+    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.mix) { o.mix = 1; o.typ = i.typHead; delete o.typHead; } var SKs = PUMP_BUILD && !i.mix ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item] && !i.mix) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = swho(i.bestL, "?"); o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = swho(cb0, "?"); } else o.cbN = 1; } if (i.equip) { o.cleanN = cleanSold(i); var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) { o.hl = holdLines(i); if (o.hl.length) o.hb = lineBase(i); } }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }

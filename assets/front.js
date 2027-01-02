@@ -102,7 +102,7 @@
   // ---------- one item's facts in the deals' place while its row is pointed at or reached by keyboard: nothing covers the list
   var peek = $("fpeek"), on = "", pt = 0;
   function facts(i) {
-    peek.textContent = ""; var h = el("div", "fp-h"); h.appendChild(F.icon(i.item)); var t = el("div"); t.appendChild(name(i.item)); t.appendChild(el("small", null, i.salesN + " seen sold" + (span() ? " \u00b7 " + span() : "") + PART)); h.appendChild(t); peek.appendChild(h);
+    peek.textContent = ""; var h = el("div", "fp-h"); h.appendChild(F.icon(i.item)); var t = el("div"); t.appendChild(name(i.item)); t.appendChild(el("small", null, (i.equip ? F.cleanSold(i) + " clean sale" + (F.cleanSold(i) === 1 ? "" : "s") + " seen" : i.salesN + " seen sold") + (span() ? " \u00b7 " + span() : "") + PART)); h.appendChild(t); peek.appendChild(h);
     var p = el("div", "fp-p"); p.appendChild(el("small", null, i.kind === "ask" ? "Asking price, no sales seen yet" : F.clean(i) ? "Typical price, no scrolls used" : "Typical price")); p.appendChild(F.money(i.typ)); peek.appendChild(p);
     if (i.lo && i.hi && i.hi > i.lo) { var g = el("p", "fp-r", "Most sell for "); g.appendChild(F.money(i.lo)); g.appendChild(document.createTextNode(" to ")); g.appendChild(F.money(i.hi)); peek.appendChild(g); }
     var ch = F.chart(i, Math.max(260, peek.clientWidth - 32 || $("fdeals").clientWidth - 34)); if (ch) { var fc = el("div", "fp-g"); fc.appendChild(ch); peek.appendChild(fc); }
