@@ -249,6 +249,8 @@ a.lk.lk:hover,p.foot a:not([class]):hover{border-color:var(--accent,#6d3fd1);tex
     padding:4px max(4px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
   .nb a{flex:1 1 0;min-width:0;max-width:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;color:var(--muted,#6a6184);text-decoration:none;font:600 12px/1.1 Inter,system-ui,sans-serif;text-align:center}
   .nb svg,.nbm svg{width:23px;height:23px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.nb [data-nb="more"] path{stroke-width:3.6}
+  /* larger letters chosen in the browser: navback.js lets the five names grow as far as their places reach (--nbf), each on one line */
+  .nb.nb-big a{font-size:calc(12px*var(--nbf,1))}.nb.nb-one a{white-space:nowrap}
   .nb a[aria-current]{color:var(--accent-ink,var(--accent,#4c22a6));background:var(--accent-soft,rgba(109,63,209,.1));font-weight:700}
   .nb a:focus-visible,.nbm a:focus-visible,.nbm button:focus-visible{outline:3px solid var(--accent,#6d3fd1);outline-offset:-3px}
   .nbm{display:grid;position:fixed;z-index:80;left:8px;right:8px;bottom:calc(var(--bbh) + 8px);max-width:460px;max-height:calc(100vh - var(--bbh) - 16px);overflow:auto;margin:0 auto;box-sizing:border-box;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px;
