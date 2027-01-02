@@ -73,8 +73,8 @@ def item_card(name, r, ic):
     d.text((380, y + 56), price, font=F("b", 84), fill=(255, 211, 77))
     mv = (r.get("mv") or [None])[0]; sub = f"{r.get('salesN') or 0:,} sales seen"
     if isinstance(mv, (int, float)) and abs(mv) >= 0.01:
-        d.text((380, y + 160), ("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 24h", font=F("b", 34), fill=(90, 230, 160) if mv > 0 else (255, 130, 115))
-        sub = "   " + sub; d.text((380 + d.textlength(("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 24h", font=F("b", 34)), y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
+        d.text((380, y + 160), ("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 1 day", font=F("b", 34), fill=(90, 230, 160) if mv > 0 else (255, 130, 115))
+        sub = "   " + sub; d.text((380 + d.textlength(("▲ " if mv > 0 else "▼ ") + f"{abs(round(mv * 100))}% in 1 day", font=F("b", 34)), y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
     else:
         d.text((380, y + 162), sub, font=F("s", 32), fill=(205, 190, 245))
     more = []

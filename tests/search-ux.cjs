@@ -13,7 +13,7 @@ const Q = [["gfa 60", "Gloves Attack Scroll 60%"], ["wg", "Work Gloves"], ["elix
   await ctx.route(/api\.maplefm\.gg\/hit/, (r) => r.fulfill({ status: 204, body: "" }));
   await ctx.route(/^https:\/\/maplefm\.gg\/(\?[^#]*)?$|^https:\/\/maplefm\.gg\/assets\/(board\.min\.js|board\.min\.css|nav\.css|navback\.js|front\.js|front\.css|deals\.js|equip-roll\.js|equip-b1\.js|equip-b1\.css|deals\.css|sitesearch\.js|advsearch\.js|kofigoal\.js)|^https:\/\/maplefm\.gg\/data\/abbr\.json/, (r) => { const u = new URL(r.request().url()); const f = u.pathname === "/" ? "index.html" : u.pathname.slice(1); r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".css") ? "text/css" : "text/html", body: fs.readFileSync(R + f) }); });
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  await p.goto("https://maplefm.gg/"); await p.waitForFunction(() => document.querySelectorAll("#picks .pk").length > 0, null, { timeout: 60000 }); await p.waitForTimeout(1500);
+  await p.goto("https://maplefm.gg/"); await p.waitForFunction(() => window.fmD && fmD() && !fmD().preview && document.querySelectorAll("#rows tr[data-item]").length > 0, null, { timeout: 60000 }); await p.waitForTimeout(1500);
   const log = [];
   for (const [q, want] of Q) {
     await p.fill("#q", ""); await p.type("#q", q, { delay: 30 }); await p.waitForTimeout(1300);
