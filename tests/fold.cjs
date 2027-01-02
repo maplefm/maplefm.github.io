@@ -97,7 +97,7 @@ const PAGES = ["/quests/route/", "/quests.html", "/monsters/", "/how-it-works.ht
     const p = await open("/", CLOSED), head = () => p.evaluate(() => { const e = document.querySelector("#fnow > :last-child"), w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), r = document.createRange(), l = []; let n;
       while ((n = w.nextNode())) for (let i = 0; i < n.length; i++) { r.setStart(n, i); r.setEnd(n, i + 1); const q = r.getBoundingClientRect(); if (q.width) l.push([q.left, n.data[i]]); } return l.sort((a, c) => a[0] - c[0]).map((x) => x[1]).join("").trim() + " / " + (getComputedStyle(e, "::first-letter").textTransform); });
     const saw = []; for (const [w, h] of [[382, 580], [594, 368], [382, 580], [669, 867], [350, 640], [700, 640]]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(400); saw.push(w + " " + (await head())); }
-    ok("the heading over the prices keeps its letters in order after a turn or a fold", saw.every((x) => /^\d+ (Typical price|Price) \/ none$/.test(x)), saw); await p.context().close();
+    ok("the heading over the prices keeps its letters in order after a turn or a fold", saw.every((x) => /^\d+ (Typical price|Price)(, change)? \/ none$/.test(x)), saw); await p.context().close();
   }
   await b.close(); console.log(n - bad + " of " + n + " right"); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

@@ -145,7 +145,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <ol>
 <li><b>Search it.</b> Type the name on the <a href="/">price board</a>. Short names work, like GFA 60 or wg. The full list is on <a href="/shortcuts.html">shortcuts</a>.</li>
 <li><b>Read Typical.</b> It's the middle of real sales from the last 24 hours, or the last 3 days when it's quiet. If the card says "from asks", no sales were caught yet and it's based on asking prices, so treat it as a rough guide.</li>
-<li><b>Check the range and the trend.</b> The range is the low and high of recent sales. The 24h and 7 day moves tell you if the price is climbing or falling.</li>
+<li><b>Check the range and the trend.</b> The range is the low and high of recent sales. The 1 day and 7 day moves tell you if the price is climbing or falling.</li>
 <li><b>Look at what's for sale.</b> Cheapest now and Where to buy show the listings you'd be competing with, with the seller, channel and room.</li>
 <li><b>Set your price.</b> Just under the cheapest listing sells fastest. Never go under the low end of recent sales, and never under what an NPC pays.</li>
 </ol>
@@ -166,7 +166,7 @@ def build(out, rows, ids, dbrow, kinds, guide, vendor, when, h):
 <h2>The columns</h2>
 <ul>
 <li><b>Typical:</b> the middle of recent real sales. Asking prices are used only when no sales were caught yet.</li>
-<li><b>24h:</b> today's typical against the 24 hours before.</li>
+<li><b>1 day change:</b> the middle sale of the last full day against the day before, midnight to midnight Eastern. Each day needs 5 sales. Weapons, armor and arrows show none.</li>
 <li><b>Cheapest now:</b> the lowest listing seen in the last 24 hours that nobody has seen sold or gone since.</li>
 <li><b>Trend:</b> the typical price over the last 7 days.</li>
 <li><b>Sales:</b> how many sales were caught.</li>

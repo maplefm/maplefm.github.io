@@ -421,6 +421,8 @@ jobs:
         run: python3 tests/cut-last-word.py
       - name: "An equip priced from clean copies is doubted only against clean copies; the deal strip keeps its old doubt"
         run: python3 tests/clean-price-check.py
+      - name: "Price changes over 1, 3 and 7 full days: sales only, no figure rather than a doubtful one"
+        run: python3 tests/daychange.py
       - name: "Equipment price charts: the line comes from the copies the price uses, the charts by the hour, and a fault in that step never holds up the prices"
         # Work Gloves showed a clean price of about 2,000 beside a line drawn from scrolled copies up to 1.1M (Dec 2026).
         # Side by side: they share nothing. The last one breaks a file on purpose, so it works in a copy of its own

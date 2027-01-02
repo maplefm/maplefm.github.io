@@ -1434,7 +1434,39 @@
   }
 
   // ---------- data
+  // The price changes over full days, one file per world: {item: [1, 3, 7, 30 days]}, null where there is no fair figure. The
+  // pump hands its build the file; a browser that works the board out itself fetches it, and keeps the finished board's
+  // changes until then. A file whose last day ended over a day and a half ago is not shown as today's change.
+  var DAYS = {}, daysAt = {}, DAYWAS = {};
+  function daysTake(w, j) { if (j && j.world === w && j.items && typeof j.items === "object" && /^\d{4}-\d\d-\d\d$/.test(j.day)) { DAYS[w] = j; return true; } }
+  function daysFresh(j) { return Date.now() - Date.parse(j.day + "T05:00:00Z") < 2.5 * DAY; }   // its day began then, or an hour before
+  function dayMove(n) {
+    var j = DAYS[WORLD], none = [null, null, null], has = function (o) { return o && Object.prototype.hasOwnProperty.call(o, n) && o[n]; };
+    if (!j) { var i = has(DAYWAS[WORLD]); return i && i.mv || none; }
+    var v = daysFresh(j) && has(j.items);
+    return Array.isArray(v) ? none.map(function (x, k) { return typeof v[k] === "number" ? v[k] : null; }) : none;
+  }
+  function daysLoad() {
+    var w = WORLD; if (PUMP_BUILD || Date.now() - (daysAt[w] || 0) < H) return; daysAt[w] = Date.now();
+    fetch(LIVE + "data/daychange-" + w.toLowerCase() + ".json?h=" + Math.floor(Date.now() / H)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      daysSaid[w] = 1; if (daysTake(w, j) && w === WORLD && D) { if (!D.preview) DIRTY = true; afterPress(ownRedraw); } else if (w === WORLD && D && state.tab === "prices") afterPress(ownRedraw);
+    }).catch(function () { daysSaid[w] = 1; if (w === WORLD && D && state.tab === "prices") afterPress(ownRedraw); });
+  }
+  // ---------- the change shown in the front page's list: over 1, 3 or 7 full days, as chosen there. It comes from that file and nowhere
+  // else, so the figure, the two prices behind it and the small line can't disagree. Zenith has sales enough for 7 days only
+  var GAPS = [1, 3, 7], GAP = 2, daysSaid = {}; try { GAP = GAPS.indexOf(+localStorage.getItem("fm-chg")); } catch (e) {} if (GAP < 0) GAP = 2;
+  function gapNow() { return WORLD === "Zenith" ? 2 : GAP; }
+  function daysOk() { var j = DAYS[WORLD]; return !!j && !!j.mids && daysFresh(j); }
+  function orderNow() { return state.sortK === "chg" && !daysOk() ? ["vol", -1] : [state.sortK, state.sortDir]; }   // no changes, no order by them
+  // {v: the change, g: days, a and b: the two middle prices, from and to: their days, line: the prices from one to the other}
+  function dayChange(i) {
+    if (!daysOk() || i.equip || cleanTyp(i)) return null; var j = DAYS[WORLD], k = gapNow(), g = GAPS[k], v = dayMove(i.item)[k], M = Object.prototype.hasOwnProperty.call(j.mids, i.item) && j.mids[i.item];
+    if (!Array.isArray(M) || M.length !== 8) return null; var a = M[7 - g], b = M[7], t = Date.parse(j.day + "T12:00:00Z");
+    if (!(a > 0 && b > 0)) return null; if (v == null) return { v: null };
+    return { v: v, g: g, a: a, b: b, from: t - g * DAY, to: t, line: M.slice(7 - g).filter(function (x) { return x > 0; }) };
+  }
   function build() {
+    if (PUMP_BUILD) daysTake(WORLD, window.FM_DAYS); else { if (D && D.preview) DAYWAS[WORLD] = D.byName; daysLoad(); }
     var winDays = +$("win").value, now = Date.now();
     // a row read in another world (tagged "w") never prices Windia, whichever file brought it: the Worker's fast lane
     // carries every new upload before the pump splits them by world
@@ -2187,12 +2219,8 @@
       it.daily = dk.map(function (d) { return [Date.parse(d), median(days[d])]; });
       it.trend = it.daily.length >= 3 ? (it.daily[it.daily.length - 1][1] / it.daily[0][1] - 1) : -9;
       it.saleDays = it.sales.length ? Math.max(1, Math.ceil((it.sales[0].t - it.sales[it.sales.length - 1].t) / DAY)) : 0;
-      // movement: median of the last 24 hours against the same 24 hours 1, 3 and 7 days earlier
-      // joke listings (a fifth or five times the typical price) are left out, and each window needs 5 sightings
-      var px = it.all.filter(function (x) { return !x.b && (!it.typ || (x.u >= it.typ / 5 && x.u <= it.typ * 5)); });
-      var win = function (a, b) { var v = px.filter(function (x) { return ref - x.t >= a && ref - x.t < b; }).map(function (x) { return x.u; }); return v.length >= 5 ? median(v) : 0; };
-      var cur = win(0, DAY);
-      it.mv = [1, 3, 7].map(function (d) { var old = win(d * DAY, (d + 1) * DAY); return cur && old ? cur / old - 1 : null; });
+      // movement over 1, 3 and 7 full days, from sales only (tools/daychange.py)
+      it.mv = it.equip ? [null, null, null] : dayMove(it.item);
       it.chg = it.mv[0] != null ? it.mv[0] : -9;
       var anyMv = it.mv.filter(function (v) { return v != null; });
       it.move = anyMv.length ? Math.abs(anyMv[0]) : -1;
@@ -2505,7 +2533,7 @@
     txt(line, 28, 180, 52, "900", "#ffd166"); txt("typical " + fmt(i.typ) + " mesos", 28, 210, 16, "700", "rgba(255,255,255,.85)");
     var conf = i.conf ? (CONFTXT[i.conf] || [""])[0] : ""; var sub = [conf, fmt(i.salesN) + " sales", i.typWho && i.typWho.length ? i.typWho.length + (i.typWho.length === 1 ? " scanner" : " scanners") : ""].filter(Boolean).join(" · ");
     txt(sub, 28, 244, 15, "700", "rgba(255,255,255,.8)");
-    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); txt((r > 0 ? "▲ " : r < 0 ? "▼ " : "") + Math.abs(r) + "% in 24h", 28, 272, 15, "800", r > 0 ? "#8fe3a8" : r < 0 ? "#ff9b8f" : "#ddd"); }
+    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); txt((r > 0 ? "▲ " : r < 0 ? "▼ " : "") + Math.abs(r) + "% in 1 day", 28, 272, 15, "800", r > 0 ? "#8fe3a8" : r < 0 ? "#ff9b8f" : "#ddd"); }
     txt(new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " · MapleStory Classic Free Market", 28, Hh - 22, 12, "700", "rgba(255,255,255,.6)");
     // our logo top left, so a shared picture always says where it came from
     var logo = new Image(); logo.src = "/clubfm-icon-512.png";
@@ -2961,7 +2989,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       b.setAttribute("aria-label", pickLabel(n) + (cleanTyp(i) ? " clean " : " ") + short(i.typ) + " mesos" + (pickLabel(n) === showName(n) ? "" : ", " + showName(n))); b.tabIndex = box.children.length ? -1 : 0;   // one Tab stop for the row, as in the lists: arrow keys go through it (assets/front.js)
       var im = iconImg(n); if (im) b.appendChild(im); else b.appendChild(el("span", null, ""));
       var pt = el("span", "pt"), pp = el("span", "pp"); pt.appendChild(el("span", "pn", pickLabel(n))); if (cleanTyp(i)) { pp.appendChild(el("small", null, "clean")); pp.appendChild(document.createTextNode(" ")); } pp.appendChild(money(i.typ)); pt.appendChild(document.createTextNode(" ")); pt.appendChild(pp); b.appendChild(pt);
-      var mv = i.mv[0]; if (mv != null && Math.abs(mv) >= 0.03) { var a = el("i", mv > 0 ? "up" : "dn", mv > 0 ? "▲" : "▼"); a.title = (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in 24h"; b.appendChild(a); }
+      var mv = i.mv[0]; if (mv != null && Math.abs(mv) >= 0.03) { var a = el("i", mv > 0 ? "up" : "dn", mv > 0 ? "▲" : "▼"); a.title = (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in 1 day"; b.appendChild(a); }
       var tip = el("span", "tip"); tip.appendChild(document.createTextNode(showName(n))); tip.appendChild(money(i.typ)); b.appendChild(tip);
       b.addEventListener("click", function () { ev("#pick:" + n); pick(n); jumpToCard(); });
       box.appendChild(b);
@@ -3134,30 +3162,22 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
   }
 
-  function spark(daily) {
-    var w = 64, h = 24, s = "http://www.w3.org/2000/svg", svg = document.createElementNS(s, "svg");
-    svg.setAttribute("viewBox", "0 0 " + w + " " + h); svg.setAttribute("width", w); svg.setAttribute("height", h); svg.setAttribute("class", "spark"); svg.setAttribute("aria-hidden", "true");
-    var ys = daily.map(function (d) { return d[1]; }), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = hi - lo || 1;
-    var P = daily.map(function (d, k) { return [k / (daily.length - 1) * (w - 6) + 2, h - 3 - (d[1] - lo) / sp * (h - 7)]; });
-    var up = ys[ys.length - 1] >= ys[0], col = up ? "var(--up)" : "var(--down)";
-    var area = document.createElementNS(s, "path"); area.setAttribute("d", "M" + P[0][0] + "," + h + " " + P.map(function (p) { return "L" + p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + " L" + P[P.length - 1][0] + "," + h + "Z"); area.setAttribute("fill", up ? "var(--up-soft)" : "var(--down-soft)"); svg.appendChild(area);
-    var pl = document.createElementNS(s, "polyline"); pl.setAttribute("points", P.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", col); pl.setAttribute("stroke-width", "1.8"); pl.setAttribute("stroke-linejoin", "round"); svg.appendChild(pl);
-    var dot = document.createElementNS(s, "circle"); dot.setAttribute("cx", P[P.length - 1][0]); dot.setAttribute("cy", P[P.length - 1][1]); dot.setAttribute("r", "2.2"); dot.setAttribute("fill", col); svg.appendChild(dot);
-    return svg;
-  }
-  // a small line beside the 24 hour change. Its last step IS that change, so the two can never disagree, whatever the change is
-  // worked out from. The days before it come from the item's daily prices; equipment has none, because its price depends on the stats
-  function changeLine(i) {
-    var v = i.mv[0]; if (v == null || v === -9) return null; var now = 1, was = 1 / (1 + v), d = cleanTyp(i) || i.equip ? [] : i.daily.slice(-7, -1), last = d.length && d[d.length - 1][1];
-    var ys = last > 0 ? d.map(function (x) { return x[1] / last * was; }) : [was]; ys.push(now);
-    // a line of two points says nothing the figure doesn't: only an arrow then
-    if (ys.length < 3) { var r = Math.round(v * 100); return r ? el("span", "cha " + (r > 0 ? "up" : "down"), r > 0 ? "▲" : "▼") : null; }
-    var w = 56, h = 22, lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = Math.max(hi - lo, .06), mid = (hi + lo) / 2, n = ys.length, s = "http://www.w3.org/2000/svg", up = Math.round(v * 100);
-    var P = ys.map(function (y, k) { return [(k / (n - 1) * (w - 8) + 3).toFixed(1), (h / 2 - (y - mid) / sp * (h - 8)).toFixed(1)]; }), col = up > 0 ? "var(--up)" : up < 0 ? "var(--down)" : "var(--muted)";
+  // the small line beside a change: each day's middle sale from the one date to the other, so its ends are the two prices of the
+  // opened row. Two points say nothing the figure doesn't: only an arrow then
+  function changeLine(c) {
+    var ys = c.line, r = Math.round(c.v * 100); if (ys.length < 3) return r ? el("span", "cha " + (r > 0 ? "up" : "down"), r > 0 ? "▲" : "▼") : null;
+    var w = 56, h = 22, lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = Math.max(hi - lo, .06 * hi), mid = (hi + lo) / 2, n = ys.length, s = "http://www.w3.org/2000/svg";
+    var P = ys.map(function (y, k) { return [(k / (n - 1) * (w - 8) + 3).toFixed(1), (h / 2 - (y - mid) / sp * (h - 8)).toFixed(1)]; });
     var g = document.createElementNS(s, "svg"); g.setAttribute("viewBox", "0 0 " + w + " " + h); g.setAttribute("width", w); g.setAttribute("height", h); g.setAttribute("class", "chl"); g.setAttribute("aria-hidden", "true");
-    function line(Q, c, wd) { var p = document.createElementNS(s, "polyline"); p.setAttribute("points", Q.map(function (q) { return q.join(","); }).join(" ")); p.setAttribute("fill", "none"); p.setAttribute("stroke", c); p.setAttribute("stroke-width", wd); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-linecap", "round"); g.appendChild(p); }
-    if (n > 2) line(P.slice(0, -1), "var(--chl, #a79cc0)", 1.6); line(P.slice(-2), col, 2.2);
-    var c = document.createElementNS(s, "circle"); c.setAttribute("cx", P[n - 1][0]); c.setAttribute("cy", P[n - 1][1]); c.setAttribute("r", 2.6); c.setAttribute("fill", col); g.appendChild(c); return g;
+    var p = document.createElementNS(s, "polyline"); p.setAttribute("points", P.map(function (q) { return q.join(","); }).join(" ")); p.setAttribute("fill", "none"); p.setAttribute("stroke", "var(--chl, #a79cc0)"); p.setAttribute("stroke-width", 1.7); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-linecap", "round"); g.appendChild(p);
+    var c2 = document.createElementNS(s, "circle"); c2.setAttribute("cx", P[n - 1][0]); c2.setAttribute("cy", P[n - 1][1]); c2.setAttribute("r", 2.6); c2.setAttribute("fill", r > 0 ? "var(--up)" : r < 0 ? "var(--down)" : "var(--muted)"); g.appendChild(c2); return g;
+  }
+  // a figure that can be pressed for its two dates and prices (assets/front.js opens the row), or in words why there is none
+  function changeCell(i) {
+    var td = el("td", "c col-chg"); if (!daysOk()) return td;
+    var c = dayChange(i); if (!c || c.v == null) { td.appendChild(el("span", "chn", i.equip || cleanTyp(i) ? "Depends on stats" : /\bArrows? for |Arrows?$/.test(i.item) ? "Not compared" : c ? "No clear change" : "Too few sales")); return td; }
+    var b = el("button", "chb"); b.type = "button"; b.tabIndex = -1; b.setAttribute("aria-expanded", "false"); var ln = changeLine(c); if (ln) { ln.setAttribute("aria-hidden", "true"); b.appendChild(ln); }
+    b.appendChild(pctPill(c.v)); b.appendChild(el("span", "sr", " in " + c.g + (c.g > 1 ? " days" : " day") + ", show both prices")); td.appendChild(b); return td;
   }
   function pctPill(v) {
     if (v == null || v === -9) return el("span", "pct none", "–");
@@ -3203,7 +3223,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var priceIO = null, BESIDE = false, BESIDES = 0, BUILDING = 0, PRESSES = 0;   // BUILDING: the turn of buildBeside on its way (0: none), PRESSES: how many times anything was pressed
   ["pointerdown", "click"].forEach(function (t) { document.addEventListener(t, function () { PRESSES++; }, true); });
   function renderPrices() {
-    var basel = visible(); renderChips(basel);
+    daysLoad(); var basel = visible(); renderChips(basel);
     var shown = basel.filter(function (i) { return inCat(i) && (!state.wonly || WATCH[i.item]); }); MATCH = shown.length;
     // equips show (and sort by) the price of their busiest grade once it has 3+ sales; the rest keep the typical
     // Working out every equip's grades at once froze the page for most of a second after the board arrived, so a grade
@@ -3215,7 +3235,8 @@ function holdNote(seen, post, bits, t, open, rec) {
       i.ltop = L && L.top && L.top.basis === "sold" ? L.top : null;
     });
     $("wcount").textContent = Object.keys(WATCH).length;
-    var k = state.sortK, dir = state.sortDir;
+    var ord = orderNow(), k = ord[0], dir = ord[1];
+    if (k === "chg") shown.forEach(function (i) { var c = dayChange(i); i.chg = c && c.v != null ? c.v : -9; });
     var hasQ = boardQ().trim() !== "";
     shown.sort(function (a, b) {
       if (hasQ && QHIT[a.item] !== QHIT[b.item] && Math.max(QHIT[a.item], QHIT[b.item]) >= 900) return QHIT[b.item] - QHIT[a.item];
@@ -3247,7 +3268,6 @@ function holdNote(seen, post, bits, t, open, rec) {
       var tc = el("td"), CL = cleanTyp(i);
       if (CL) { var gt = el("small", "lgt", "clean"); gt.title = "What a clean copy (no scroll used) sells for. Open the item for prices by stat."; tc.appendChild(gt); tc.appendChild(document.createTextNode(" ")); }
       tc.appendChild(money(i.typ)); tr.appendChild(tc);
-      var cc = el("td", "c col-chg"), ln = changeLine(i); if (ln) { ln.setAttribute("aria-hidden", "true"); cc.appendChild(ln); } cc.appendChild(pctPill(i.mv[0])); tr.appendChild(cc);
       var bc = el("td", "c col-src clubonly");
       // an equip priced clean: the cheapest clean copy up, tagged Clean (owner's call, Nov 30 2026)
       var CB = CL ? cleanCheap(i) : null;
@@ -3257,7 +3277,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 && !i.equip ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25 && !i.equip) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = sname(i.bestL) + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
       else bc.appendChild(el("span", "srcp none", "None for sale"));
       tr.appendChild(bc);
-      var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", askPriced(i) ? "Too few sales" : "Too few days")); tr.appendChild(trc);
+      tr.appendChild(changeCell(i));
       var sc = el("td", "c col-sales"); sc.appendChild(el("span", "cnt" + (i.salesN ? "" : " zero"), fmt(i.salesN))); tr.appendChild(sc);
       var vc = el("td", "col-vol"); if (i.vol) vc.appendChild(money(i.vol)); tr.appendChild(vc);
       return tr;
@@ -3284,7 +3304,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (tb.__next) { tb.__next = false; if (first) first.focus({ preventScroll: true }); }   // the button is gone: a keyboard goes on from the first new row
       if (state.tab === "prices") $("count").textContent = countLine;
       if (b < shown.length) {
-        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show More Prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
+        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show More"); mb.type = "button"; td.colSpan = 6; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
           if (!more.isConnected || on) return; on = true; tb.__upto = b + PAGE; if (priceIO) priceIO.disconnect();
           if (more.getBoundingClientRect().top < innerHeight) { mb.disabled = true; mb.textContent = "Loading more…"; }   // only where it can be read: a new word in the table is a new layout of the table, and scrolling showed it
@@ -3341,7 +3361,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     else if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : "")); $("empty").appendChild(el("span", null, D.list.length ? "Clear the search, pick another category or class, or open Filters." : "")); if (!D.list.length) noneSay(); }
     if (!shown.length) $("count").textContent = countLine;
     fitBoard();
-    document.querySelectorAll("#prices-view thead [data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === state.sortK) th.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
+    document.querySelectorAll("#prices-view thead [data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === k) th.setAttribute("aria-sort", dir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
     }
   }
 
@@ -3645,6 +3665,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the other world's board was just put on the screen: what is already up there is no news, as when the page opens
     var came = ALERTW !== WORLD; if (came) { ALERTW = WORLD; uArmed = false; $("walert-new").hidden = true; }
     try { checkUnder(); } catch (e) {}
+    $("watch-th").parentNode.hidden = ALTW; $("watch-no").hidden = !ALTW;   // no change over one day there: the setting would do nothing
     var th = Math.max(3, +$("watch-th").value || 15) / 100, day = new Date().toDateString();
     var mkey = function (i) { return (ALTW ? WORLD + "|" : "") + i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); };
     var moved = watched().map(function (n) { return D.byName[n]; }).filter(function (i) { return i && !i.equip && i.mv[0] != null && Math.abs(i.mv[0]) >= th && !WHIDE[mkey(i)]; })
@@ -3949,8 +3970,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: function (i) { return [changeLine(i), pctPill(i.mv[0])]; },
-    sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return [state.sortK, state.sortDir]; }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
+  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
+    sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return orderNow(); }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
   function dealsInto(host, kind, rows, opt) {
@@ -6708,7 +6729,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (pi.lad && pi.lad.length) ip.appendChild(ladderStatic(pi.lad));
       else ip.appendChild(el("p", "pvbig", M(pi.typ)));
       if (pi.hi > pi.lo && short(pi.lo) !== short(pi.hi)) ip.appendChild(el("p", "note", "Typical price. Recent sales ran " + short(pi.lo) + " to " + M(pi.hi) + "."));
-      var mv = pi.mv && pi.mv[0]; if (typeof mv === "number" && Math.abs(mv) >= 0.01) ip.appendChild(el("p", "note", (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in the last 24 hours"));
+      var mv = pi.mv && pi.mv[0]; if (typeof mv === "number" && Math.abs(mv) >= 0.01) ip.appendChild(el("p", "note", (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in 1 day"));
       var gate = el("a", "gate"); gate.href = ACCT + "/login?back=home"; gate.appendChild(el("b", null, "Live listings for this item")); gate.appendChild(el("span", null, "Sellers, prices, rolls and recent sales. A Mega Deals perk.")); gate.appendChild(el("i", null, "Sign in with Discord")); ip.appendChild(gate);
       return;
     }
@@ -6783,7 +6804,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var big = el("div", "big");
     if (i.hi > i.lo) { big.appendChild(el("span", "num", short(i.lo))); big.appendChild(el("span", "dash", "–")); var hiS = money(i.hi); big.appendChild(hiS); }
     else big.appendChild(money(i.typ));
-    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); big.appendChild(el("span", "chg " + (r > 0 ? "up" : r < 0 ? "down" : "flat"), (r > 0 ? "↗ " : r < 0 ? "↘ " : "") + Math.abs(r) + "% in 24h")); }
+    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); big.appendChild(el("span", "chg " + (r > 0 ? "up" : r < 0 ? "down" : "flat"), (r > 0 ? "↗ " : r < 0 ? "↘ " : "") + Math.abs(r) + "% in 1 day")); }
     if (!LD) { ip.appendChild(big); nameBar(i); }
     else if (cleanTyp(i) && !LADHEAD[i.item]) {
       // equips priced clean (owner's call, Nov 30 2026): the clean price up top, tagged Clean; prices by stat sit in Price by stat
@@ -6911,7 +6932,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       pj.addEventListener("click", function () { PBSHOW = shown ? "" : i.item; if (shown) STATSEL[i.item] = null; renderItem(); if (!shown) setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 30); });
       var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd);
     }
-    if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
+    if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("1 day", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
     ip.appendChild(itemBtns(i));
