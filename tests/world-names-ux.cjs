@@ -179,7 +179,9 @@ const WAYS = [["saved choice", { pick: "Zenith" }, ""], ["address", {}, "?w=zeni
   let kills = 0, tables = 0, bad = [];
   for (const f of all("monster").concat(all("map"))) {
     const h = bare(fs.readFileSync(f, "utf8"));
-    if (/<\/span> a kill at /.test(h)) { kills++; if (!/<\/span> a kill at Windia Free Market prices as of /.test(h)) bad.push(f); }
+    // the drops' estimate per kill: at Windia's sale prices by name, or at what an NPC pays
+    const say = (/Estimated average per kill: .*?\)\./.exec(h.replace(/<[^>]+>/g, "")) || [""])[0];
+    if (say) { kills++; if (!/at Windia Free Market sale prices as of |\(at what an NPC pays\)/.test(say)) bad.push(f); }
     if (/Windia price<\/th>/.test(h)) tables++; if (/<th>Sells for<\/th>/.test(h)) bad.push(f);
   }
   ok("monster and map pages: every price column and drop value names Windia (" + kills + " values, " + tables + " tables)", kills > 5 && tables > 100 && !bad.length, bad.slice(0, 3));
