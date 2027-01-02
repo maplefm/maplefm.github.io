@@ -48,9 +48,9 @@ a.lv{font-size:.72rem;font-weight:800;text-decoration:none;background:var(--pane
 .basebox span{display:inline-flex;align-items:center;margin:2px 10px 2px 0;font-weight:700}
 .ms{width:40px;height:40px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:6px}
 .npcpic{width:44px;height:44px;object-fit:contain;image-rendering:pixelated;vertical-align:middle;margin-right:8px;background:var(--panel2);border-radius:10px}
-.nextbar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}.nextbar a{background:var(--accent);color:#fff;text-decoration:none;font-weight:800;padding:9px 14px;border-radius:999px}.nextbar a.alt{background:var(--panel2);color:var(--accent);border:1px solid var(--line2)}
+.nextbar{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}.nextbar a{background:var(--accent);color:var(--onacc,#fff);text-decoration:none;font-weight:800;padding:9px 14px;border-radius:999px}.nextbar a.alt{background:var(--panel2);color:var(--accent);border:1px solid var(--line2)}
 /* Nav here: a real button to the route finder, next to every map a player has to get to */
-.navh{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:3px 11px 3px 9px;border-radius:999px;background:var(--accent,#6a3df0);color:#fff!important;font-size:.78rem;font-weight:800;line-height:1.3;text-decoration:none!important;white-space:nowrap;vertical-align:1px;box-shadow:0 1px 3px rgba(40,20,90,.25)}
+.navh{display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:3px 11px 3px 9px;border-radius:999px;background:var(--accent,#6a3df0);color:var(--onacc,#fff)!important;font-size:.78rem;font-weight:800;line-height:1.3;text-decoration:none!important;white-space:nowrap;vertical-align:1px;box-shadow:0 1px 3px rgba(40,20,90,.25)}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 .navh:hover{filter:brightness(1.1)}
 @media (prefers-color-scheme:dark){.navh{color:#1b1430!important}.navh::before{border-left-color:#1b1430}}
@@ -66,11 +66,12 @@ td .navh{font-size:.7rem;padding:2px 8px 2px 6px;margin-left:2px;box-shadow:none
 .tile.ended{opacity:.7}.tile.ended .lvb{background:#eee;color:#555}
 .qf{margin:10px 0 6px}
 .qf input{width:100%;box-sizing:border-box;font:600 15px Inter,system-ui,sans-serif;padding:11px 14px;border-radius:12px;border:1.5px solid #d9d0f2;margin:0 0 10px;background:#fff;color:#24104d}
-.qf input:focus{outline:none;border-color:#7b4fe0}
+.qf input:focus{outline:none;border-color:#7b4fe0}.qf input::placeholder{color:var(--muted);opacity:1}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{font:700 13px Inter,system-ui,sans-serif;padding:7px 12px;border-radius:999px;border:1.5px solid #d9d0f2;background:#fff;color:#24104d;cursor:pointer;min-height:36px}
 .chips button[aria-pressed="true"]{background:#24104d;color:#fff;border-color:#24104d}
 .qnone{color:#6b5a8c;font-weight:600}
+@media (prefers-color-scheme:dark){.tile{background:var(--panel2);border-color:var(--line);color:var(--ink)}.tile:hover,.tile:focus-visible{border-color:var(--accent);background:var(--line)}.tile small,.qnone{color:var(--muted)}.tile.ended{opacity:.85}.tile.ended .lvb{background:var(--line);color:var(--ink)}.tile img{background:#5d5088;box-shadow:0 0 0 4px #5d5088;border-radius:4px}.qf input,.chips button{background:var(--panel2);border-color:var(--line);color:var(--ink)}.qf input:focus{border-color:var(--accent)}.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onacc)}}
 @media (max-width:560px){.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:10px 11px}.tile b{font-size:14px}}
 @media (max-width:360px){.tiles{grid-template-columns:1fr}}
 .tile[hidden],.qarea[hidden]{display:none}
