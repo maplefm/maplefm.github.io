@@ -18,7 +18,7 @@
   function E(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function btn(c, x, f) { var b = E("button", c, x); b.type = "button"; if (f) b.addEventListener("click", f); return b; }
   function trim(n, d) { return n.toFixed(d).replace(/\.?0+$/, ""); }
-  function M(v) { var a = Math.abs(v), s = v < 0 ? "\u2212" : ""; return s + (a >= 1e9 ? trim(a / 1e9, a >= 1e10 ? 1 : 2) + "B" : a >= 1e6 ? trim(a / 1e6, a >= 1e7 ? 1 : 2) + "M" : a >= 1e4 ? trim(a / 1e3, 1) + "K" : Math.round(a).toLocaleString("en-US")); }
+  function M(v) { var a = Math.abs(v), s = v < 0 ? "\u2212" : ""; return s + (a >= 999.95e6 ? trim(a / 1e9, a >= 1e10 ? 1 : 2) + "B" : a >= 999.95e3 ? trim(a / 1e6, a >= 1e7 ? 1 : 2) + "M" : a >= 1e4 ? trim(a / 1e3, 1) + "K" : Math.round(a).toLocaleString("en-US")); }
   // an estimate is said to three figures: "780K", not "780.1K"
   function M3(v) { var a = Math.abs(v), d = a >= 100 ? Math.pow(10, Math.floor(Math.log(a) / Math.LN10) - 2) : 1; return M(Math.round(v / d) * d); }
   // "500K", "15M", "1.5B", "1,200,000" are amounts; an empty box is no limit; anything else is not a number

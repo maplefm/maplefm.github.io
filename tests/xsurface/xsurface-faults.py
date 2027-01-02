@@ -17,15 +17,15 @@ B, W, CSS = "assets/board.js", "worker/src/index.js", "assets/board.min.css"
 # per line (ATT +4 a used slot) and an unread attack shows "ATT not read" in the row's tag. Price by stat is now the
 # equipment card's value table (assets/equip-view.js), so the dropped-box fault drops a row there.
 FAULTS = [
-    ("short-drops-zeros", B, '(n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2).replace(/(\\.\\d*?)0+$/, "$1")', '(n / 1e6).toFixed(n >= 9.95e6 ? 0 : 2).replace(/0+$/, "")',
+    ("short-drops-zeros", B, 'Math.round(n / 1e4) / 100).toFixed(n >= 9.995e6 ? 1 : 2).replace(/(\\.\\d*?)0+$/, "$1")', 'Math.round(n / 1e4) / 100).toFixed(n >= 9.995e6 ? 0 : 2).replace(/0+$/, "")',
      "x2", "Finding A's formatter bug moved into the live board: 100M shows as 1M"),
     ("card-cheapest-is-typical", B, "var cv = cheap.u;", "var cv = i.typ || cheap.u;",
      "x2", "the card's Cheapest now shows the typical price instead of the cheapest listing"),
-    ("card-typical-off", B, 'hstat("Sells for", i.typ,', 'hstat("Sells for", i.typ * 1.1,',
+    ("card-typical-off", B, ': "Sells for", i.typ, null,', ': "Sells for", i.typ * 1.1, null,',
      "x3", "the card's Sells for is 10% off the engine's typical"),
-    ("card-last-sold-off", B, "if (lastS) hstat(\"Last sold · \" + ago(lastS.t), lastS.u,", "if (lastS) hstat(\"Last sold · \" + ago(lastS.t), lastS.u * 2,",
+    ("card-last-sold-off", B, "var lv = lastS.u, ls1", "var lv = lastS.u * 2, ls1",
      "x4", "Last sold shows another number than the sale"),
-    ("listing-row-wrong-price", B, 'var p = el("div", "p"); if (unread) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole ? x.p : x.u));', 'var p = el("div", "p"); if (unread) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole ? x.p : x.u * 1.5));',
+    ("listing-row-wrong-price", B, 'var p = el("div", "p"); if (blank) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole || guessed ? x.p : x.u));', 'var p = el("div", "p"); if (blank) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole || guessed ? x.p : x.u * 1.5));',
      "x5", "a listing's own row shows a price it was not listed at"),
     ("board-row-wrong-price", B, "tc.appendChild(i.mix ? mixSay() : money(i.typ)); tr.appendChild(tc);\n      var cc", "tc.appendChild(i.mix ? mixSay() : money(i.typ * 3)); tr.appendChild(tc);\n      var cc",
      "x6", "the board's typical column disagrees with the card", [("sp.appendChild(el(\"span\", \"mz\", short(i.best)));", "sp.appendChild(el(\"span\", \"mz\", short(i.best * 3)));")]),

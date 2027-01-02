@@ -1908,7 +1908,7 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
   .ip .lbuy .li, .ip .lsales .li { grid-template-columns: 82px minmax(0, 1fr) auto; grid-template-areas: "p s w" "q s w" "n s a"; row-gap: 0; padding: 8px 10px; }
   .lhead.nostk, .lhead.lhsales.nostk { grid-template-columns: repeat(4, auto); }
   .ip .lbuy.nostk .li, .ip .lsales.nostk .li { grid-template-columns: 82px minmax(0, 1fr) auto; grid-template-areas: "p s w" "n s a"; }
-  .ip .li .p { grid-area: p; } .ip .li .lq { grid-area: q; font-size: .72rem; color: var(--muted); } .ip .li .lq::after { content: " in stock"; }
+  .ip .li .p { grid-area: p; } .ip .li .lq { grid-area: q; font-size: .72rem; color: var(--muted); } .ip .li .lq::after { content: " in stock"; } .ip .li .lq.lqs::after { content: " sold"; } .ip .li .lq.lqn::after { content: none; }
   .ip .li .lshop { grid-area: s; } .ip .li .lwhere { grid-area: w; } .ip .li .lseen { grid-area: n; font-size: .7rem; } .ip .li .lact { grid-area: a; margin-top: 6px; }
   .pin { min-height: 44px; }
   .hstat { gap: 8px 16px; }
@@ -1932,6 +1932,8 @@ body.sheet .advrow, body.sheet .advbox, body.sheet .sres, body.bigcard .advrow, 
 .pinpop:not(.sheet) .ppx { display: none; }
 .pinpop.sheet .ppx { width: 44px; height: 44px; }
 @media (max-width: 640px) { .hstat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .hstat dt { white-space: normal; } }
+/* a two-line label must not push its neighbour's price down: every cell starts at the top */
+@media (max-width: 640px) { .hstat > .hsv { align-self: start; } }
 .histw .bchartw { max-width: 760px; }
 /* Nov 28 2026 fixes: the By stats icon sat on top of its text; the card's numbers fill the header's right side;
    a Sort by menu people can see; every column heading shows it sorts */
@@ -2095,6 +2097,21 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 #alert .alert-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #alert .alert-row.more { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) { #alert .alert-list { height: 186px; } }
+/* The best profit is never cut: it follows the count on the same line, and on a phone it has a line of its own under it, which
+   makes the box 16 px taller and still one size whatever the deals. Under the deals' heading (a computer), which says "before
+   fees" itself, it is "profit"; standing alone (a phone, a tablet) it is "est. profit before fees". */
+#alert #alert-fee { flex: 0 0 auto; white-space: nowrap; margin-left: -6px; }   /* the head's 10 px gap, less a space: reads as one sentence */
+#alert .afs, #alert .afw { white-space: pre; } #alert .afs { display: none; }
+@media (max-width: 999px), (orientation: landscape) and (max-height: 640px) and (max-width: 1100px) { #alert .afs { display: inline; } #alert .afw { display: none; } }
+/* a small computer's deals column has no room for the word "profit" too, and its heading says it */
+@media (min-width: 1000px) and (max-width: 1399px) { #alert .alert-head { gap: 6px; } #alert #alert-fee { margin-left: -3px; } #alert .afw { display: none; } }
+@media (max-width: 640px) {
+  #alert .alert-head { flex-wrap: wrap; height: 2.6rem; row-gap: 0; align-content: flex-start; }
+  #alert.none .alert-head { height: 1.6rem; }
+  #alert #alert-count { flex: 1 1 0; }   /* line 1 shrinks with an ellipsis instead of wrapping the NEW badge down */
+  #alert #alert-fee { order: 5; flex-basis: 100%; margin-left: 0; padding-left: 20px; font-size: .9rem; line-height: 1.2rem; }
+  #alert #alert-fee .sep { display: none; }
+}
 /* Dec 8 2026 (owner): the maintenance pill had the whole label row to itself here (min-width 100% from the older
    layout), which stood "Popular right now" and "Browse all items" on end. It is a pill between the two, on one line. */
 .hero.v2 .plbl { align-items: center; min-height: 20px; }
@@ -2120,6 +2137,8 @@ html.cardonly .wtitle .cgo:hover { background: color-mix(in srgb, var(--accent, 
 
 /* Stage 5: the per-item price beside a stack's total on the card, and the note on lower prices that are not counted */
 .hsv dd small.each { font-size: .72em; font-weight: 600; color: var(--muted); white-space: nowrap; }
+/* a doubted price says so under the numbers */
+.hstat .hdoubt { flex: 1 1 100%; width: 0; min-width: 100%; grid-column: 1 / -1; margin: 2px 0 0; font-size: .8rem; font-weight: 600; line-height: 1.35; color: var(--muted); }
 .list .li.ncnote, .ip .lbuy .li.ncnote { display: block; min-height: 0; font-size: .8rem; color: var(--muted); padding: 6px 10px; white-space: normal; }
 
 /* deals tabs: the list loads on its own (assets/deals.css); until then one quiet line */

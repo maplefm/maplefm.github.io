@@ -55,9 +55,11 @@ def cmeso(n): return "\ue000" + meso(n) + "\ue001"
 
 def meso(n):
     n = float(n or 0)
-    if n >= 999.5e6: return _trim(f"{n / 1e9:.2f}") + "B"
-    if n >= 999.5e3: return _trim(f"{n / 1e6:.1f}" if n >= 9.95e6 else f"{n / 1e6:.2f}") + "M"
-    if n >= 1e4: return _trim(f"{n / 1e3:.0f}" if n >= 99.95e3 else f"{n / 1e3:.1f}") + "K"
+    # rounded half up in whole numbers before printing: "%.1f" % 9.95 is "9.9" in floating point
+    _r = lambda u, d: f"{int(n * 10 ** d / u + 0.5) / 10 ** d:.{d}f}"
+    if n >= 999.5e6: return _trim(_r(1e9, 2)) + "B"
+    if n >= 999.5e3: return _trim(_r(1e6, 1 if n >= 9.995e6 else 2)) + "M"
+    if n >= 1e4: return _trim(_r(1e3, 0 if n >= 99.95e3 else 1)) + "K"
     return f"{n:,.0f}" if n >= 10 else _trim(f"{n:.2f}")
 
 
@@ -912,7 +914,7 @@ def main():
         # Item A (Nov 19 2026): price and its days on the left, how to get it in the middle, stats on the right
         cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else "") + _sec(stk, "", "Stacks") + _sec(days, "", "History"), _sec(guide, "", "How to get"), _sec(eqh, "", "Stats") + _sec(faq + more, "", "More")]
         body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=13" defer onerror="{OTHER_WORLD_ERR}"></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=14" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         ld = '<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Club FM", "item": SITE + "/"},
             {"@type": "ListItem", "position": 2, "name": "Item prices", "item": SITE + "/items/"},
@@ -961,7 +963,7 @@ def main():
 <div class="grid"><div><span>Sales seen</span><b id="sn">{full(mixed[name].get("salesN") or 0)}</b></div>{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp > 1 else ''}</div>"""
             cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else ""), _sec(guide_html(name, g, page_of), "", "How to get"), _sec(equip_html(dbrow.get(name), KINDS), "", "Stats")]
             body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
-<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=13" defer onerror="{OTHER_WORLD_ERR}"></script>"""
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=14" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         d = os.path.join(out, "item", s); os.makedirs(d, exist_ok=True)
         pp = os.path.join(d, "index.html")
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)

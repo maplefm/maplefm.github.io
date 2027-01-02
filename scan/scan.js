@@ -66,7 +66,7 @@
       PRICE[k] = m; PRICE_T[k] = Date.now(); return m;
     }).catch(function () { return PRICE[k] || null; });
   }
-  function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((n / 1e9).toFixed(2)) + "B" : n >= 999.5e3 ? t((n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
+  function short(n) { n = +n || 0; if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100); n = Math.round(n); var t = function (s) { return s.indexOf(".") < 0 ? s : s.replace(/0+$/, "").replace(/\.$/, ""); }; return n >= 999.5e6 ? t((Math.round(n / 1e7) / 100).toFixed(2)) + "B" : n >= 999.5e3 ? t((n >= 9.995e6 ? Math.round(n / 1e5) / 10 : Math.round(n / 1e4) / 100).toFixed(n >= 9.995e6 ? 1 : 2)) + "M" : n >= 1e4 ? t((n >= 99.95e3 ? Math.round(n / 1e3) : Math.round(n / 100) / 10).toFixed(n >= 99.95e3 ? 0 : 1)) + "K" : n.toLocaleString("en-US"); }
   // C("3.5M") marks a meso amount: rich() draws it as the number plus the in-game coin (.mz in nav.css)
   function C(t) { return "\uE000" + t + "\uE001"; }
   function rich(e, t) { String(t).split(/(\uE000[^\uE001]*\uE001)/).forEach(function (p) { if (p.charCodeAt(0) !== 0xE000) { if (p) e.appendChild(document.createTextNode(p)); return; } var z = document.createElement("span"); z.className = "mz"; z.textContent = p.slice(1, -1); e.appendChild(z); }); return e; }

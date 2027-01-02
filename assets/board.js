@@ -147,10 +147,11 @@
   function short(n) {
     if (n > 0 && n < 10 && Math.round(n) !== n) return String(Math.round(n * 100) / 100);
     n = Math.round(n);
-    // a number that would print as 1000K or 10000K rolls up: 999,999 is 1M, not 1000K
-    if (n >= 999.5e6) return (n / 1e9).toFixed(2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "B";
-    if (n >= 999.5e3) return (n / 1e6).toFixed(n >= 9.95e6 ? 1 : 2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "M";
-    if (n >= 1e4) return (n / 1e3).toFixed(n >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
+    // a number that would print as 1000K or 10000K rolls up: 999,999 is 1M, not 1000K. Rounded in whole numbers before
+    // printing: 9.95 is 9.9499... to a computer, so toFixed printed 9,950,000 as 9.9M beside a smaller 9,949,999 as 9.95M
+    if (n >= 999.5e6) return (Math.round(n / 1e7) / 100).toFixed(2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "B";
+    if (n >= 999.5e3) return (n >= 9.995e6 ? Math.round(n / 1e5) / 10 : Math.round(n / 1e4) / 100).toFixed(n >= 9.995e6 ? 1 : 2).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "M";
+    if (n >= 1e4) return (n >= 99.95e3 ? Math.round(n / 1e3) : Math.round(n / 100) / 10).toFixed(n >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
     return n.toLocaleString("en-US");
   }
   function ago(t) {
@@ -185,6 +186,11 @@
   // Each stack size that sells at its own price gets its own Sells for (crates: one at a time vs a stack of 11).
   // Backtest Dec 1 2026: within 10% of the next day's middle sale 80.7% (old typical 77.6%), worst 5% 22.5% (28.6%).
   var V2_LIVE = true;
+  // the price labels that say what a number rests on: asking prices, sales seen by our scanners, a doubted price, profit
+  // before fees; ?labels=0 shows the labels without them
+  var LABELFIX = true; try { if (/[?&]labels=0/.test(location.search)) LABELFIX = false; } catch (e) {}
+  // the same words wherever a line names the typical (the card's top bar, the trade log's hint) as in the card's numbers
+  function typSay(i, f) { return LABELFIX && i.v2 && i.v2.live && !firm(i) && !cleanTyp(i) ? "No sure typical yet" : (askTyp(i) ? "Typical asking price " : "Typical ") + f(i.typ); }
   // 4x-off prices someone has looked at and found the new one right (guard 2 below):
   // Super Megaphone, Dec 2 2026: singles sold at 60K and 66.7K and a stack of 30 at 30K each; the 555K to 1.1M asks the
   // old price followed are stacks read as one megaphone.
@@ -260,6 +266,15 @@
       if (st.length) ub[n] = { n: size, each: sg.length ? median(sg) : median(st) / size, kin: 1 };
     });
   }
+  // Last sold on the card: the newest sale whose count is known, with its own age. A sale whose count wasn't read (the main
+  // feed sends none), or is only guessed from the item's usual stack (qg 1), may be one or several sold together, so it is
+  // never shown there, and a card with no other sale has no Last sold. One at a time by nature, so always known: equipment,
+  // chairs (ids 3,010,000 to 3,019,999) and throwing stars and knives, which sell as one set. Ornaments and the like go up to
+  // 100 in a slot, and for furniture, chests and crafting stations the game data names no limit, so those aren't known.
+  function countUnread(x) { return !!OFF_LADDER_WHO[x.who || ""] && (x.q || 1) === 1 && x.qg !== 2; }
+  function saleStacks(i) { var id = idOf(i.item); return !i.equip && !(id >= 1000000 && id < 2000000) && !(id >= 3010000 && id < 3020000) && subKind(i.item) !== "Thrown"; }
+  function countKnown(i, x) { return x.n > 1 || !saleStacks(i) || !(countUnread(x) || ((x.q || 1) > 1 && x.qg === 1)); }
+  function knownSale(i) { return (i.sales || []).reduce(function (m, x) { return countKnown(i, x) && (!m || x.t > m.t) ? x : m; }, null); }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
     it.asks.forEach(function (x) { if (x.chat) return; var k = String(x.s).toLowerCase() + "|" + x.u; if (!(back[k] >= x.t)) back[k] = x.t; });
@@ -1536,7 +1551,7 @@
         // The other way round for real bundles: arrows read once as 975 and once as 1 at the same price are the bundle.
         // A bundle of 50 or more is never a misread 1; only small counts ("4 for") fall back to 1.
         // qg: where the count came from when this row didn't carry it. 2 = read for the same listing by another look,
-        // 1 = guessed from the item's usual stack.
+        // 1 = only guessed from the item's usual stack. A guess is never shown as a read count
         var qg = 0;
         if (qty === 1 && bundleSeen[sl + "|" + name + "|" + r.p] && canStack(name, cat0)) { qty = bundleSeen[sl + "|" + name + "|" + r.p]; qg = 2; }
         else if (qty === 1 && noCount(s) && !oneSeen[sl + "|" + name + "|" + r.p] && smallCount(sl + "|" + name + "|" + r.p) && canStack(name, cat0)) { qty = smallCount(sl + "|" + name + "|" + r.p); qg = 2; }
@@ -3965,7 +3980,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     return ask * 0.99 < back ? "Another shop is asking " + M(ask).replace(/[\ue000\ue001]/g, "") + ", well under typical, so there is no profit estimate." : low < back ? "Recent sales are well under typical, so there is no profit estimate." : "";
   }
   // the deals list loads the first time a deals tab opens, like the stat search and the equipment card
-  var DLV = "3d4520a7", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
+  var DLV = "154ca075", DL_P = null, DL_ON = null;   // DL_ON only once init has run: the script can be there before its load event is
   function dlLoad() {
     if (DL_P) return DL_P;
     DL_P = Promise.all([new Promise(function (ok, no) { var lk = document.createElement("link"); lk.rel = "stylesheet"; lk.href = "/assets/deals.css?v=" + DLV; lk.onload = ok; lk.onerror = no; document.head.appendChild(lk); }),
@@ -5172,7 +5187,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // the sales an item names beside its price. Equipment counts its clean copies only: the others say nothing about that price
   function saidSales(i) { if (!i.equip) return fmt(i.salesN) + " sales"; var n = cleanSold(i); return fmt(n) + " clean sale" + (n === 1 ? "" : "s"); }
   // a typical made of asking prices, for an item with under 3 known sales: always called that, never just "Typical"
-  function askTyp(i) { return !!i && i.kind === "ask" && !i.mix && (i.n || 0) > (i.salesN || 0); }
+  function askTyp(i) { return !!i && !i.mix && (i.kind === "ask" ? (i.n || 0) > (i.salesN || 0) : LABELFIX && i.basis === "asknow" && !(i.v2 && i.v2.live)); }
   // and one made of the 1 or 2 sales seen, with no listing up: 0 for every other price
   function fewSales(i) { return i && i.kind === "ask" && !i.mix && !askTyp(i) ? i.salesN || 0 : 0; }
   function cleanTyp(i) { return !!(i && i.equip && i.basis === "clean" && i.typ > 0); }
@@ -6496,7 +6511,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var nb = el("div", "nbar"); nb.setAttribute("aria-hidden", "true");
     nb.appendChild(iconBox(i.item)); var t = el("div", "nbt"); t.appendChild(el("b", null, showName(i.item)));
     var NL = i.equip && ladderOf(i), NT = NL && NL.top && NL.top.basis === "sold" ? NL.top : null;
-    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : i.mix ? MIXSAY : (askTyp(i) ? "Asking price " : "Typical ") + M(i.typ)) + (i.salesN ? " · " + saidSales(i) : ""))); nb.appendChild(t);
+    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : i.mix ? MIXSAY : typSay(i, M)) + (i.salesN ? " · " + saidSales(i) : ""))); nb.appendChild(t);
     var nbr = el("span", "nbrand"); var nbi = el("img"); nbi.src = "/clubfm-icon-512.png"; nbi.alt = ""; nbr.appendChild(nbi); nbr.appendChild(document.createTextNode("maplefm.gg")); nb.appendChild(nbr);
     w.insertBefore(nb, w.querySelector(".meta"));
     nbIO = new IntersectionObserver(function (es) { var e = es[es.length - 1]; w.classList.toggle("named", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 80); }, { root: $("side"), rootMargin: "-56px 0px 0px 0px" });
@@ -6607,12 +6622,14 @@ function holdNote(seen, post, bits, t, open, rec) {
   var SALESORT = "seen";
   var SORTS = { price: ["Price", 1], stock: ["Stock", -1], shop: ["Shop", 1], where: ["Where", 1], seen: ["Seen", -1] };
   function roomNo(l) { var m = /^FM(\d+)$/.exec(l.r || ""); return m ? +m[1] : l.r === "FM Entrance" ? 0 : 99; }
-  function sortRows(rows, key, buy) {
+  function sortRows(i, rows, key, buy) {
     var desc = key.charAt(0) === "-", k = desc ? key.slice(1) : key, dir = (SORTS[k] ? SORTS[k][1] : 1) * (desc ? -1 : 1);
     var val = function (x) { return k === "price" ? x.u : k === "stock" ? (x.n > 1 ? x.n : x.q || 1) : k === "shop" ? String(sname(x)).toLowerCase() : k === "where" ? (x.c ? x.c * 100 + roomNo(x) : 1e9) : buy ? pubT(x) : x.t; };
     return rows.map(function (x, ix) { return [x, ix]; }).sort(function (a, b) {
       // Price, cheapest first: shops whose channel and room were read come first, as before (listRank)
       if (buy && k === "price" && !desc) { var r = listRank(a[0]) - listRank(b[0]); if (r) return r; }
+      // Stock: a row whose count isn't known shows none, so it comes after the others, whichever way the list runs
+      if (k === "stock") { var ka = countKnown(i, a[0]), kb = countKnown(i, b[0]); if (ka !== kb) return ka ? -1 : 1; if (!ka) return b[0].t - a[0].t || a[1] - b[1]; }
       var va = val(a[0]), vb = val(b[0]);
       if (va < vb) return -dir; if (va > vb) return dir;
       return a[0].u - b[0].u || a[1] - b[1];
@@ -6623,7 +6640,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var SALEMENU = [["seen", "Last sold"], ["-seen", "Oldest sale"], ["price", "Lowest price"], ["-price", "Highest price"], ["stock", "Most in stock"], ["where", "Channel and room"], ["shop", "Seller name"]];   // phones: the five headings don't fit there
   // Stock says something only when a row shows more than 1 there: shops of one each, and sets (a set shows 1, its size stands
   // under the price), get no column of 1s to sort by
-  function stocked(rows) { return rows.some(function (x) { return !(x.n > 1) && x.q > 1; }); }
+  function stocked(i, rows) { return rows.some(function (x) { return !(x.n > 1) && x.q > 1 && countKnown(i, x); }); }
   function sortKey(key, stk, home) { return !stk && key.replace(/^-/, "") === "stock" ? home : key; }
   function sortMenu(stk, sales) {
     var menu = sales ? SALEMENU : SORTMENU, now = sales ? SALESORT : BUYSORT, lab = el("label", "lsortm" + (sales ? " lsortsold" : "")); lab.appendChild(el("span", null, "Sort by"));
@@ -6656,9 +6673,14 @@ function holdNote(seen, post, bits, t, open, rec) {
     var st = x.st === "sold" && x.sold < GONE.need ? x.st0 : x.st;
     var li = el("div", "li" + (buy && (st === "gone" || st === "sold") ? " gone" : buy && st === "old" ? " stale" : ""));
     // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
-    var whole = !(x.n > 1) && x.q > 1 && x.q < 50, mixed = !!i.mix, unread = mixed && !(x.n > 1) && !(x.q > 1);
-    var p = el("div", "p"); if (unread) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole ? x.p : x.u)); if (!mixed && (x.n > 1 || x.q > 1)) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
-    li.appendChild(el("span", "lq", whole ? "1 stack" : unread ? "?" : fmt(x.n > 1 ? 1 : x.q || 1)));
+    var whole = !(x.n > 1) && x.q > 1 && x.q < 50, mixed = !!i.mix;
+    // a count that wasn't read, or is only guessed from the item's usual stack (qg 1), is left out: the row shows the
+    // price that was read, and no count, no size and no price each
+    var guessed = !(x.n > 1) && x.q > 1 && x.qg === 1 && saleStacks(i);
+    var blank = mixed && !(x.n > 1) && (!(x.q > 1) || guessed);
+    var p = el("div", "p"); if (blank) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole || guessed ? x.p : x.u)); if (!mixed && !guessed && (x.n > 1 || x.q > 1)) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
+    var unread = blank || !countKnown(i, x);
+    var lq = el("span", "lq" + (unread ? " lqn" : "") + (buy ? "" : " lqs"), unread ? null : whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)); li.appendChild(lq);
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (buy && came(i, x)) { li.className += " came"; shop.appendChild(el("small", "camet", "This deal")); }
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
@@ -6952,11 +6974,11 @@ function holdNote(seen, post, bits, t, open, rec) {
       tabs.appendChild(b);
     });
     wt.appendChild(tabs);
-    var stk = stocked(buyRows), stkS = stocked(sales); BUYSORT = sortKey(BUYSORT, stk, "seen"); SALESORT = sortKey(SALESORT, stkS, "seen");
-    if (i.mix) buyRows = sortRows(buyRows, "seen", true);   // newest first, never by price
+    var stk = stocked(i, buyRows), stkS = stocked(i, sales); BUYSORT = sortKey(BUYSORT, stk, "seen"); SALESORT = sortKey(SALESORT, stkS, "seen");
+    if (i.mix) buyRows = sortRows(i, buyRows, "seen", true);   // newest first, never by price
     else if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu(stk)); if (!i.mix && soldView && sales.length > 1) wt.appendChild(sortMenu(stkS, true));
     ip.appendChild(wt);
-    buyRows = linkFirst(i, i.mix ? buyRows : sortRows(buyRows, BUYSORT, true), false);
+    buyRows = linkFirst(i, i.mix ? buyRows : sortRows(i, buyRows, BUYSORT, true), false);
     // the shop of the deal that was pressed comes first, until the visitor picks another order
     if (CAME && BUYSORT === "price") buyRows = buyRows.filter(function (x) { return came(i, x); }).concat(buyRows.filter(function (x) { return !came(i, x); }));
     ip.appendChild(listHead("buy", stk, i.mix));
@@ -6982,12 +7004,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     // Recent sales, in the same place as Where to buy when its tab is picked
     var sw = { box: el("section", "salesw ltab-sales"), open: soldView }; sw.body = sw.box; if (!soldView) sw.box.hidden = true;
     if (sw.open) {
-      if (sales.length) { var stk2 = stocked(sales); SALESORT = sortKey(SALESORT, stk2, "seen"); sw.body.appendChild(listHead("sales", stk2, i.mix)); var sl = el("div", "list lsales" + (stk2 ? "" : " nostk")); var srt = linkFirst(i, sortRows(sales, i.mix ? "seen" : SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
+      if (sales.length) { var stk2 = stocked(i, sales); SALESORT = sortKey(SALESORT, stk2, "seen"); sw.body.appendChild(listHead("sales", stk2, i.mix)); var sl = el("div", "list lsales" + (stk2 ? "" : " nostk")); var srt = linkFirst(i, sortRows(i, sales, i.mix ? "seen" : SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
       else sw.body.appendChild(el("p", "note", "No sales seen yet."));
     }
     ip.appendChild(sw.box);
     // the header's few numbers: cheapest up now, typical (for an equip, its busiest grade), last sale, 24h move
-    var hs = el("dl", "hstat");
+    var hs = el("dl", "hstat"), doubt = "";
     var hstat = function (lbl, val, cls, tip) { var d = el("div", "hsv" + (cls ? " " + cls : "")); d.appendChild(el("dt", null, lbl)); var dd = el("dd"); if (typeof val === "number") dd.appendChild(money(val)); else dd.appendChild(val); d.appendChild(dd); if (tip) d.title = tip; hs.appendChild(d); };
     // Dec 15 2026: the same pick as the board and the guides (freshFirst): the lowest price seen in the last 2 hours, and
     // only when nothing is that fresh, the lowest of the day. A plain minimum showed a 3 hour old listing here while the
@@ -7013,21 +7035,38 @@ function holdNote(seen, post, bits, t, open, rec) {
         var nsr = el("span"); if (i.hi > i.lo && short(i.lo) !== short(i.hi)) { nsr.appendChild(el("span", "num", short(i.lo))); nsr.appendChild(document.createTextNode(" to ")); nsr.appendChild(money(i.hi)); } else nsr.appendChild(money(i.typ));
         hstat("No sure typical yet", nsr, null, "The range is what was seen. " + full);
       } else if (i.v2 && i.v2.live && i.typ) {
-        hstat("Sells for", i.typ, null, "Recent sales, the newest counting most. " + full);
+        // thin or old evidence says so on the label itself: a phone shows no tooltip, and a price from 3 sales two days old
+        // read like a busy market's. "seen sold": our scanners saw the listing go as sold, which is not a confirmed trade
+        var thinS = i.basis === "old" || (i.typN || 0) <= 3, newestS = i.sales.reduce(function (m, x) { return Math.max(m, x.t); }, 0);
+        hstat(thinS && LABELFIX ? "Sells for · seen sold " + ((i.typN || 0) === 1 ? "once" : (i.typN || 0) + " times") + (newestS ? ", newest " + ago(newestS) : "") : "Sells for", i.typ, null, "Recent sales, the newest counting most. Sales are listings our scanners saw go as sold. " + full);
         if (i.v2.npc) hstat("Sell to an NPC", i.v2.npc, null, "An NPC pays this for one, as much as List at would be or more, so don't list it for less.");
         else if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals if reselling should still make a profit.");
-      } else if (i.typ) hstat(askTyp(i) ? "Typical asking price" : "Typical", i.typ, null, full);
+      } else if (i.typ) {
+        hstat(askTyp(i) ? "Typical asking price" : "Typical", i.typ, null, full);
+        // the board's own doubt about this price, in one plain line under the numbers. Never on "No sure typical yet": that
+        // already says the price isn't sure, and it states no price that could be out of date
+        doubt = LABELFIX && !i.equip && (i.flags || []).filter(function (f) { return /under what it was last week|x what it was last week|may be out of date/.test(f); })[0];
+      }
     }
-    var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
+    var lastS = knownSale(i);
     if (i.mix) hstat("Price", el("span", "hnone", MIXSAY), null, MIXWHY);
-    else if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
+    else if (lastS) {
+      var lv = lastS.u, ls1 = (lastS.q || 1) > 1 && lastS.q < 50 && !(lastS.n > 1);      // a small stack sells whole: its price leads, as on Cheapest now
+      if (ls1) { lv = el("span"); lv.appendChild(money(lastS.p)); lv.appendChild(el("small", "each", " " + M(lastS.u) + " each")); }
+      hstat("Last sold" + (ls1 ? " · stack of " + lastS.q : "") + " · " + ago(lastS.t), lv, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
+    }
     if (LD && i.equip && !EQNEW) {
       var shown = PBSHOW === i.item, pj = el("button", "pbjump" + (shown ? " on" : ""), shown ? "Hide price by stat" : "Price by stat"); pj.type = "button"; pj.setAttribute("aria-expanded", shown);
       pj.addEventListener("click", function () { PBSHOW = shown ? "" : i.item; if (shown) STATSEL[i.item] = null; renderItem(); if (!shown) setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 30); });
       var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd);
     }
     if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("1 day", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
+    // inside the numbers' box, so it moves with them into the card's header
+    if (doubt) {
+      var dm1 = /ask a median (\S+), well under/.exec(doubt), dm2 = /(\d+)% under what it was last week \((\S+)\)/.exec(doubt), dm3 = /([\d.]+)x what it was last week \((\S+)\)/.exec(doubt);
+      hs.appendChild(el("div", "hdoubt", "⚠ May be out of date: " + (dm1 ? "shops today ask about " + dm1[1] + "." : dm2 ? Math.min(99, +dm2[1]) + "% under last week's " + dm2[2] + "." : dm3 ? dm3[1].replace(/\.0$/, "") + " times last week's " + dm3[2] + "." : doubt + ".")));
+    }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
     ip.appendChild(itemBtns(i));
@@ -7817,6 +7856,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   })();
   function renderAlert() {
     if (!DEALS_ON) { $("alert").hidden = true; return; }
+    if ($("alert-fee")) $("alert-fee").hidden = true;   // shown again below only beside a profit
     // A deal is a listing from the last 10 minutes you can flip for real money:
     // 1. profit = (typical less 5%, so the relist sells) minus their price, times how many are in the row; at least MINPROF;
     // 2. and at least 25% under typical, the Mega Deals line, so normal price swings on pricey items don't set it off;
@@ -7874,8 +7914,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the title says what's actually in the list (Nov 29 2026): it used to promise "50K+ profit" while an NPC flip of
     // 2,160 sat under it, since NPC flips count from 1K whatever the minimum. Now the count, what kind, and the best one.
     var goods = hot.filter(function (r) { return !r.check; }), npcOnly = goods.length && goods.every(function (r) { return /^NPC/.test(r.why); }), best = goods.reduce(function (m0, r) { return Math.max(m0, r.profit); }, 0);
-    rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready · " + (good === 1 ? "+" : "best +") + M(best) + " profit" : "👀 Too good to be true? Double check these");
-    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical.";
+    rich($("alert-count"), good ? "💰 " + good + (npcOnly ? (good === 1 ? " NPC flip" : " NPC flips") : (good === 1 ? " flip" : " flips")) + " ready" : "👀 Too good to be true? Double check these");
+    // the best profit is a piece of its own, so it is never cut off. On a phone it stands alone and says "est. profit before
+    // fees"; on a computer the box is under the deals' heading, which says that already, so there it stays "profit"
+    var afee = $("alert-fee"), prof = (good === 1 ? "+" : "best +") + M(best);
+    if (afee) { afee.textContent = ""; afee.hidden = !good; if (good) { afee.appendChild(el("span", "sep", "· ")); var ap = el("span"); rich(ap, prof); afee.appendChild(ap); if (LABELFIX) { afee.appendChild(el("span", "afs", " est. profit before fees")); afee.appendChild(el("span", "afw", " profit")); } else afee.appendChild(el("span", null, " profit")); } }
+    $("alert-count").title = "Listed in the last 10 minutes, biggest profit first. Profit assumes you relist " + FASTPCT + "% under typical." + (LABELFIX ? " Selling fees are not taken off." : "");
     var ul = $("alert-list"); ul.textContent = "";
     var ALERTN = window.matchMedia && matchMedia("(max-width: 640px)").matches ? 2 : 3;
     hot.slice(0, ALERTN).forEach(function (r) {
@@ -8453,7 +8497,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
-    if (i && i.equip) bits.push(GEARSAY); else if (i && i.mix) bits.push(MIXSAY + ": one arrow or a bundle"); else if (i && i.typ) bits.push((askTyp(i) ? "Typical asking price " : "Typical ") + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? (askTyp(i) ? " (most asks " : " (most sales ") + short(i.lo) + " to " + M(i.hi) + ")" : ""));
+    if (i && i.equip) bits.push(GEARSAY); else if (i && i.mix) bits.push(MIXSAY + ": one arrow or a bundle"); else if (i && i.typ) bits.push(typSay(i, MF) + (i.lo && i.hi && i.hi > i.lo ? " (most " + (askTyp(i) ? "asks " : "sales ") + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item && x.w === WORLD; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : noWorldBuy({ i: i.item }) ? "The buy has no world saved, so this sale won't count toward profit yet" : "Not logged as bought in " + WORLD + ", so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
@@ -9481,7 +9525,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "7338177e", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "0f4eca30", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "f39a6b23", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

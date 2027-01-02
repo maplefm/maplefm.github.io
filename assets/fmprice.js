@@ -28,9 +28,9 @@
   window.addEventListener("storage", function (e) { if (e.key === "fm-world") again(); });
   function meso(n) {
     var f = function (x, d) { return x.toFixed(d).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""); };
-    if (n >= 999.5e6) return f(n / 1e9, 2) + "B";
-    if (n >= 999.5e3) return f(n / 1e6, n >= 9.95e6 ? 1 : 2) + "M";
-    if (n >= 1e4) return f(n / 1e3, n >= 99.95e3 ? 0 : 1) + "K";
+    if (n >= 999.5e6) return f(Math.round(n / 1e7) / 100, 2) + "B";
+    if (n >= 999.5e3) return f(n >= 9.995e6 ? Math.round(n / 1e5) / 10 : Math.round(n / 1e4) / 100, n >= 9.995e6 ? 1 : 2) + "M";
+    if (n >= 1e4) return f(n >= 99.95e3 ? Math.round(n / 1e3) : Math.round(n / 100) / 10, n >= 99.95e3 ? 0 : 1) + "K";
     return n >= 10 ? Math.round(n).toLocaleString("en-US") : f(n, 2);
   }
   // one rule for every list: the price each, then the total when there's more than one

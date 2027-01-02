@@ -19,13 +19,13 @@
     // a number that would round up to 1000 of a unit is said in the next one: 999,999 is 1M, never 1000K (the board's
     // short() does the same)
     var a = Math.abs(n), s;
-    if (a >= 999.5e6) s = (n / 1e9).toFixed(a >= 9.995e9 ? 1 : 2).replace(/\.?0+$/, "") + "B";
-    else if (a >= 999.5e3) s = (n / 1e6).toFixed(a >= 9.995e6 ? 1 : 2).replace(/\.?0+$/, "") + "M";
-    else if (a >= 1e3) s = (n / 1e3).toFixed(a >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
+    if (a >= 999.5e6) s = (a >= 9.995e9 ? Math.round(n / 1e8) / 10 : Math.round(n / 1e7) / 100).toFixed(a >= 9.995e9 ? 1 : 2).replace(/\.?0+$/, "") + "B";
+    else if (a >= 999.5e3) s = (a >= 9.995e6 ? Math.round(n / 1e5) / 10 : Math.round(n / 1e4) / 100).toFixed(a >= 9.995e6 ? 1 : 2).replace(/\.?0+$/, "") + "M";
+    else if (a >= 1e3) s = (a >= 99.95e3 ? Math.round(n / 1e3) : Math.round(n / 100) / 10).toFixed(a >= 99.95e3 ? 0 : 1).replace(/\.0$/, "") + "K";
     else s = String(Math.round(n));
     return s;
   }
-  var spoken = function (n) { return n == null ? "none" : (n >= 1e6 ? (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + " million" : n >= 1e3 ? Math.round(n / 1e3) + " thousand" : String(n)) + " mesos"; };
+  var spoken = function (n) { return n == null ? "none" : (n >= 1e6 ? (Math.round(n / 1e4) / 100).toFixed(2).replace(/\.?0+$/, "") + " million" : n >= 1e3 ? Math.round(n / 1e3) + " thousand" : String(n)) + " mesos"; };
   // a meso amount: the number with the in-game coin after it (.mz in nav.css, which also says "mesos" to a screen reader)
   var mz = function (n) { return n == null || isNaN(n) ? "\u2014" : '<span class="mz">' + fmt(n) + "</span>"; };
   // "2.5m", "2.5mil", "800k", "1,200,000" -> mesos; anything else -> null. The same reading as parseMesos in board.js
