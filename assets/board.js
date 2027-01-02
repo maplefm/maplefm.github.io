@@ -6152,7 +6152,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     var bar = side.querySelector(".wtitle"), named = !!bar && bar.classList.contains("named");
     // new prices draw the card again: a wrong-price report being written stays open, with its words and the cursor
     var rep = ip && was && was === state.sel && ip.querySelector(".wrongf"), at = rep && rep.contains(fo) ? fo : null, cut = at && at.selectionStart;
+    // so does a Max price being typed: taking its box off the page would count as having finished typing
+    var mx = fo && fo.id === "b2-max" && side.contains(fo) ? fo : null, mr = mx && mx.closest(".eqb1"), mc = mr && mr.onchange, ms = mx && [mx.selectionStart, mx.selectionEnd];
+    if (mr) { mr.onchange = null; mx.blur(); }
     REFOC = true; try { renderItem1(); } finally { RIW = 0; REFOC = false; }
+    if (mr) { mr.onchange = mc; if (mx.isConnected) { REFOC = true; mx.focus({ preventScroll: true }); REFOC = false; mx.setSelectionRange(ms[0], ms[1]); } }
     if (rep) { var rb = ip.querySelector(".wrongl"), rf = rb && rb.closest(".ifoot"); if (rf) { rf.parentNode.insertBefore(rep, rf); if (at) { REFOC = true; at.focus({ preventScroll: true }); REFOC = false; if (cut != null) at.setSelectionRange(cut, cut); } } }
     if (was === state.sel) {
       if (named && bar.querySelector(".nbar")) bar.classList.add("named");   // scrolled down, the bar keeps the item's name instead of changing twice
@@ -9386,7 +9390,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "7338177e", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "38739044", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "0f4eca30", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {

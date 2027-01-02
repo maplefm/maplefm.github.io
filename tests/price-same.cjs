@@ -71,6 +71,13 @@ async function part2() {
     await p.click('#ip .eqb1 [data-act="filters"]'); await p.waitForSelector("#b2-max", { state: "visible", timeout: 10000 });
     await type("#b2-max", "1.5mil"); say("Max price takes 1.5mil", (await most()) === 1500000, await most());
     say("and no listing over it stays", (await dear()) <= 1500000 && before > 1500000, { before, after: await dear() });
+    // new prices draw the whole item window again: what is being typed at that moment stays, with the cursor where it was
+    { const b = p.locator("#b2-max"), again = () => p.evaluate(async () => { const old = document.getElementById("b2-max"), t = performance.now(); document.getElementById("win").dispatchEvent(new Event("change", { bubbles: true })); while (old.isConnected && performance.now() - t < 5000) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r, 200)); return (old.isConnected ? "not drawn again " : "") + document.getElementById("b2-max").value; });
+      await type("#b2-max", ""); const all = await most(); await b.click(); await b.pressSequentially("2"); const one = await again(), kept = await most(); await p.keyboard.type(".5mil"); await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); const two = await again(); await p.keyboard.type("0"); const three = await b.inputValue();
+      say("new prices while a Max price is being typed: the words stay, and no half price filters the list", all === null && one === "2" && kept === null && two === "2.5mil", { all, one, kept, two }); say("and the cursor stays where it was", three === "2.50mil", three);
+      await b.press("Enter"); await p.waitForTimeout(250); say("Enter then takes the whole price", (await most()) === 2500000 && /^2\.5m$|^2\.5M$|^2,500,000$/.test(await b.inputValue()), [await most(), await b.inputValue()]);
+      for (const how of ["Enter", "leaving the box"]) { await type("#b2-max", ""); await b.click(); await b.pressSequentially("1.5mil"); const v = await again(), no = await most(); how === "Enter" ? await b.press("Enter") : await b.blur(); await p.waitForTimeout(250);
+        say("a whole price, then new prices, then " + how + ": it filters the list", v === "1.5mil" && no === null && (await most()) === 1500000 && (await dear()) <= 1500000, [v, no, await most()]); } }
     await type("#b2-max", "1,5m"); say("Max price never turns 1,5m into 15 million", (await most()) !== 15000000, await most());
     say("no page error", !errs.length, errs); await ctx.close();
   }
