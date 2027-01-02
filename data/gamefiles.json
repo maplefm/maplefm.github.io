@@ -160,7 +160,7 @@
  "fail_since": null,
  "fails": 0,
  "last_good": {
-  "at": "2027-01-02T10:30:35Z",
+  "at": "2027-01-02T12:32:18Z",
   "obs": {
    "newest": "3.1",
    "patch": "3.1.0",
@@ -173,42 +173,8 @@
    ]
   }
  },
- "rev": 220,
+ "rev": 221,
  "runs": [
-  {
-   "attempt": 1,
-   "commit": "512e19989b57",
-   "duration_ms": 92,
-   "error": null,
-   "events": [],
-   "evidence": {
-    "changes": [],
-    "found": [],
-    "newest": "3.1",
-    "patch": "3.1.0",
-    "probes": 0,
-    "requests": 2,
-    "unknown": [],
-    "versions": [
-     "1",
-     "1.2",
-     "3.0",
-     "3.1"
-    ]
-   },
-   "finished": "2026-12-28T05:45:50Z",
-   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
-   "intervention": false,
-   "job": "gamefiles",
-   "partial": false,
-   "retries": 0,
-   "run_id": "gamefiles:2026-12-28T04:1",
-   "shadow": true,
-   "slot": "2026-12-28T04",
-   "started": "2026-12-28T05:45:50Z",
-   "status": "succeeded",
-   "verified": "version list and every probe read"
-  },
   {
    "attempt": 1,
    "commit": "512e19989b57",
@@ -2214,8 +2180,42 @@
    "started": "2027-01-02T10:30:35Z",
    "status": "succeeded",
    "verified": "version list and every probe read"
+  },
+  {
+   "attempt": 1,
+   "commit": "312b5f50f52c",
+   "duration_ms": 115,
+   "error": null,
+   "events": [],
+   "evidence": {
+    "changes": [],
+    "found": [],
+    "newest": "3.1",
+    "patch": "3.1.0",
+    "probes": 0,
+    "requests": 2,
+    "unknown": [],
+    "versions": [
+     "1",
+     "1.2",
+     "3.0",
+     "3.1"
+    ]
+   },
+   "finished": "2027-01-02T12:32:18Z",
+   "intended": "read the Classic World version list and the newest patch's probes from maplestory.io",
+   "intervention": false,
+   "job": "gamefiles",
+   "partial": false,
+   "retries": 0,
+   "run_id": "gamefiles:2027-01-02T12:1",
+   "shadow": true,
+   "slot": "2027-01-02T12",
+   "started": "2027-01-02T12:32:18Z",
+   "status": "succeeded",
+   "verified": "version list and every probe read"
   }
  ],
  "schema": 1,
- "updated": "2027-01-02T10:30:35Z"
+ "updated": "2027-01-02T12:32:18Z"
 }
