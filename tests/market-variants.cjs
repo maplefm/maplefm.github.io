@@ -71,7 +71,7 @@ const card = async (p, name) => {
   // empty
   ok("empty: an equip nobody lists opens its card with base stats and the vendor price, and no price claims", !E.has && /Base W\.DEF 190/.test(E.txt) && /Vendor price/.test(E.txt) && !/Cheapest now|Typical|Where to buy/.test(E.txt), E.txt.replace(/\n+/g, " | ").slice(0, 120));
   // single
-  ok("single: one listing is counted once and is the cheapest now", S.asks === 1 && S.buy === 1 && S.cheap === "500K" && S.where === "1" && /1 listings · 0 sales/.test(S.txt), S.cheap + " / " + S.where);
+  ok("single: one listing is counted once and is the cheapest now", S.asks === 1 && S.buy === 1 && S.cheap === "500K" && S.where === "1" && /1 listings · 0 clean sales/.test(S.txt), S.cheap + " / " + S.where);
   ok("single: its seller, shop sign, room and clean state are shown", /FxSolo/.test(S.txt) && /one shield/.test(S.txt) && /Ch 7 · FM 3/.test(S.txt) && /clean, 7 slots/.test(S.txt));
   ok("single: with nothing sold, recent sales says none", /Recent sales\n+none/.test(S.txt));
   // multiple, different prices and stats
