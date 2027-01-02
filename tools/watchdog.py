@@ -199,6 +199,53 @@ def price_data(get, now, pumping, base="https://raw.githubusercontent.com/maplef
     return not bad, "; ".join(bad or said), total
 
 
+# A trouble is told once, when it begins. In the last days of 2026 the item pages were not rebuilt for five days: told on the
+# first day, then silence. So a trouble that is still there after a day gets a check of its own, and so does one after a week.
+# The Worker tells each new name once (wdWorth in worker/src/index.js), so a trouble brings two more messages at most.
+OPEN_STEPS = ((7, "A week later still broken, "), (1, "A day later still broken, "))   # "A " sorts first, so the message starts with it
+OPEN_GRACE = 21600   # back within this time = the same trouble (a job that is running again isn't late for an hour or two)
+OPEN_HOURS = (8, 21)    # Eastern: a new step waits for the day
+# scanner flags are for the player who scans, the backup has a reminder of its own, a refused post stays listed for a day anyway,
+# and a first failure is only for 3 hours (a job that keeps failing is in the two checks below)
+OPEN_NOT = {"Scanner health", "Accounts backup", "Scheduled jobs"}
+
+
+def open_now(checks):
+    """{what is broken: what its check says}. Jobs one by one: one that fails for weeks must not hide the next."""
+    out = {}
+    for c in checks:
+        n, d = c["name"], str(c.get("detail") or "")
+        if c["ok"] or n in OPEN_NOT or n.startswith(("Discord feeds: ", "Accounts backup")): continue
+        if n == "Jobs still failing":
+            for j in d.split(", "): out[j + " job"] = "Its last run failed"
+        elif n == "Jobs on schedule":
+            for j, t in re.findall(r"(?:late: |; )(.+?) \((last success [^)]*)\)", d): out.setdefault(j + " job", t)
+        else: out[n] = d
+    return out
+
+
+def still_open(checks, kept, now, hour=None):
+    """(names and details of the extra checks, what to keep for the next run). kept: {what: {since, seen, step}}"""
+    if hour is None:
+        import datetime, zoneinfo
+        hour = datetime.datetime.fromtimestamp(now, zoneinfo.ZoneInfo("America/New_York")).hour
+    red, extra, keep = open_now(checks), [], {}
+    for k, v in (kept if isinstance(kept, dict) else {}).items():
+        try: v = {"since": int(v["since"]), "seen": int(v["seen"]), "step": int(v.get("step") or 0), "told": int(v.get("told") or 0)}
+        except (KeyError, TypeError, ValueError, OverflowError): continue
+        if k not in red: v["told"] = v["step"]   # its line goes at once, and doesn't come back when the trouble does: every return would be a new message
+        if k in red or now - v["seen"] <= OPEN_GRACE: keep[k] = v
+    for k, d in red.items():
+        v = keep.setdefault(k, {"since": int(now), "seen": int(now), "step": 0, "told": 0}); v["seen"] = int(now)
+        due = next((n for n, _ in OPEN_STEPS if now - v["since"] >= n * 86400), 0)
+        if due > v["step"] and OPEN_HOURS[0] <= hour < OPEN_HOURS[1]: v["step"] = due
+        for n, words in OPEN_STEPS:
+            if v["step"] == n and v["told"] < n:
+                days = int((now - v["since"]) / 86400)
+                extra.append((words + k.replace(":", ""), "%d day%s, and nothing repaired it by itself. Somebody has to look.%s" % (days, "" if days == 1 else "s", " " + d if k.endswith(" job") else "")))   # any other check says itself what is wrong, right below; the message ends after 1,000 characters
+    return extra, keep
+
+
 checks, repairs = [], []
 
 
@@ -296,7 +343,7 @@ for name, base in (("!price (api.maplefm.gg)", "https://api.maplefm.gg"),):
     check(name, ok, body[:90] if ok else f"status {st} {body[:60]}", ms)
 
 # 2b. The server-built board first visits load: uploaded by the pump within the last half hour
-st, body, ms = get("https://api.maplefm.gg/data/snap-status")
+st, body, ms = get("https://api.maplefm.gg/data/snap-status?w=windia")
 try:
     sj = json.loads(body); sage = (NOW * 1000 - sj.get("at", 0)) / 60000
     ok = bool(sj.get("ok")) and sage < 60
@@ -553,6 +600,57 @@ if TOKEN:
     except Exception as e:
         print("failed posts: could not look, " + type(e).__name__)
 
+# 4e2. What used to be looked at by hand a day after a release (tools/aftercheck.py, Jan 2027)
+after = old.get("after") if isinstance(old.get("after"), dict) else {}
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import aftercheck
+except ImportError:
+    aftercheck = None    # not copied next to this file (older workflow)
+def side(path):
+    try: r = json.load(open(path)); return r if NOW - r["at"] < 3600 else {}
+    except Exception: return {}
+def part(name, run):
+    """One part that stops never takes the others, or this job, with it. A part that returns None has no verdict this time."""
+    try: r = run()
+    except Exception as e: r = (False, "the check itself stopped: " + type(e).__name__)
+    if r: check(name, *r)
+if aftercheck:
+    down = sum(not c["ok"] for c in checks if c["name"] in [p[0] for p in PAGES]) > 2      # said already; asking on would take this job past its 14 minutes
+    def _same(again=True):
+        if down: return None
+        main, moved = aftercheck.main_reader()
+        urls = re.findall(r"<loc>([^<]+)</loc>", (main("sitemap.xml") or b"").decode("utf-8", "replace"))
+        r = aftercheck.same_site(aftercheck.live_reader(SITE, int(NOW)), main, aftercheck.ALWAYS + aftercheck.picks(urls, NOW), moved, time.time())
+        if r[0] or not again: return r
+        # main was read when this job began: a release since then makes the site newer than that copy, not older
+        aftercheck.subprocess.run(["git", "fetch", "-q", "origin", "main"], timeout=60)
+        return _same(False)
+    def _fill():
+        if not PW or down: return None    # "Board in a browser" and the page checks say so
+        with sync_playwright() as pw:
+            try: b = pw.chromium.launch(channel="chrome")
+            except Exception: b = pw.chromium.launch()
+            bad = aftercheck.browser_pages(b, SITE); b.close()
+        return not bad, "; ".join(bad) or "%d pages fill, no script error" % len(aftercheck.BROWSER)
+    def _count():
+        r = aftercheck.item_count(next(c["detail"] for c in checks if c["name"] == "Price data"), after.get("items"), NOW); after["items"] = r[2]; return r[:2]
+    def _posts():
+        day = ask(get, "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/report.json?t=" + str(int(NOW)), lambda b: str(json.loads(b)["day"]))[0]
+        return aftercheck.reports(day, side("/tmp/private_archive.json").get("posts"), NOW)
+    def _private():
+        r = aftercheck.private_record(side("/tmp/private_archive.json").get("private"), side("/tmp/private_jobs.json") or None, after.get("private"), NOW); after["private"] = r[2]; return r[:2]
+    part("Newest site version", _same)
+    part("Pages in a browser", _fill)
+    if TOKEN: part("Item pages rebuilt", lambda: aftercheck.pages_built(gh, NOW))
+    part("Item count", _count)
+    part("Reports and posts", _posts)
+    part("Private record", _private)
+
+# 4f. What has been broken for a day or a week (Jan 2027)
+still, still_kept = still_open(checks, old.get("open"), NOW)
+for _name, _detail in still: check(_name, False, _detail)
+
 # 5. Status, plus a short incident history so the Worker and the daily check-up can see what happened
 failing = sorted(c["name"] for c in checks if not c["ok"])
 hist = old.get("history", [])
@@ -563,7 +661,7 @@ beat = old.get("beat", 0)
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
 changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or bool(posts_new) or (bool(posts) and not old.get("posts")) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read)}
+       "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read), "open": still_kept, "after": after}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")

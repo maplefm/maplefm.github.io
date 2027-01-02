@@ -19,7 +19,7 @@ const HEAD = { "content-type": "application/json", "access-control-allow-origin"
 // "blind": as "deaf", and after it nothing can be read either. The made-up server refuses a repeat the way the real one does.
 async function open(st, url) {
   const c = await b.newContext({ viewport: phone ? { width: PW, height: PH } : { width: 1280, height: 900 }, hasTouch: phone, isMobile: phone && engine !== "firefox" }), p = await c.newPage();
-  p.setDefaultTimeout(6000); await p.clock.install();
+  p.setDefaultTimeout(6000); await p.clock.install(/^contribute/.test(url) ? { time: "2026-12-30T17:00:00Z" } : undefined);   // the Earn page on a day with pay and crews (tests/pay-end.cjs has the days after)
   await c.route(/.*/, (r) => r.abort());
   await c.route(/^https:\/\/maplefm\.gg\//, (r) => { const u = new URL(r.request().url()), f = path.join(SITE, u.pathname); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: "" }); r.fulfill({ status: 200, contentType: TYPE[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });
   await c.route(/live\/data\/(summary-public|prices-windia)\.json/, (r) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ rows: [{ item: "Work Gloves", typ: 1e6, kind: "sale" }] }) }));

@@ -638,7 +638,7 @@
       Object.keys(l).forEach(function (k) { put(k, l[k]); });
       idx.set(l, n); return n++;
     }
-    var keep = function (l) { return full || l.x || T - l.t <= 3 * DAY; };
+    var keep = function (l) { return full || l.x || T - l.t <= 3 * DAY || (l.b && T - l.t <= OFFER_KEEP); };
     // a fresh deal stays out of the public copy for its first 10 minutes, the same hold the page applies
     var held = function (l) { return !full && heldL(l, now); };
     function enc(v, top) {
@@ -852,7 +852,7 @@
     });
   }
   // each world has its own finished board on the server (Zenith's since Nov 28 2026); a world without one builds here
-  function snapUrl(w) { if (CARD) return (window.FM_CARD_API || "https://api.maplefm.gg") + "/data/card?item=" + encodeURIComponent(CARD) + (w === "Zenith" ? "&w=zenith" : ""); return "https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""); }
+  function snapUrl(w) { if (CARD) return (window.FM_CARD_API || "https://api.maplefm.gg") + "/data/card?item=" + encodeURIComponent(CARD) + "&w=" + w.toLowerCase(); return "https://api.maplefm.gg/data/snap?w=" + w.toLowerCase(); }
   // First prices first (Dec 25 2026). The small public price file draws the list while the finished board is still
   // coming; the page's head asks for it before this file is even here (index.html). On a slow line the board, the
   // item guide and the spellings then wait for it, four seconds at most, instead of sharing the line with it. How
@@ -1434,7 +1434,39 @@
   }
 
   // ---------- data
+  // The price changes over full days, one file per world: {item: [1, 3, 7, 30 days]}, null where there is no fair figure. The
+  // pump hands its build the file; a browser that works the board out itself fetches it, and keeps the finished board's
+  // changes until then. A file whose last day ended over a day and a half ago is not shown as today's change.
+  var DAYS = {}, daysAt = {}, DAYWAS = {};
+  function daysTake(w, j) { if (j && j.world === w && j.items && typeof j.items === "object" && /^\d{4}-\d\d-\d\d$/.test(j.day)) { DAYS[w] = j; return true; } }
+  function daysFresh(j) { return Date.now() - Date.parse(j.day + "T05:00:00Z") < 2.5 * DAY; }   // its day began then, or an hour before
+  function dayMove(n) {
+    var j = DAYS[WORLD], none = [null, null, null], has = function (o) { return o && Object.prototype.hasOwnProperty.call(o, n) && o[n]; };
+    if (!j) { var i = has(DAYWAS[WORLD]); return i && i.mv || none; }
+    var v = daysFresh(j) && has(j.items);
+    return Array.isArray(v) ? none.map(function (x, k) { return typeof v[k] === "number" ? v[k] : null; }) : none;
+  }
+  function daysLoad() {
+    var w = WORLD; if (PUMP_BUILD || Date.now() - (daysAt[w] || 0) < H) return; daysAt[w] = Date.now();
+    fetch(LIVE + "data/daychange-" + w.toLowerCase() + ".json?h=" + Math.floor(Date.now() / H)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      daysSaid[w] = 1; if (daysTake(w, j) && w === WORLD && D) { if (!D.preview) DIRTY = true; afterPress(ownRedraw); } else if (w === WORLD && D && state.tab === "prices") afterPress(ownRedraw);
+    }).catch(function () { daysSaid[w] = 1; if (w === WORLD && D && state.tab === "prices") afterPress(ownRedraw); });
+  }
+  // ---------- the change shown in the front page's list: over 1, 3 or 7 full days, as chosen there. It comes from that file and nowhere
+  // else, so the figure, the two prices behind it and the small line can't disagree. Zenith has sales enough for 7 days only
+  var GAPS = [1, 3, 7], GAP = 2, daysSaid = {}; try { GAP = GAPS.indexOf(+localStorage.getItem("fm-chg")); } catch (e) {} if (GAP < 0) GAP = 2;
+  function gapNow() { return WORLD === "Zenith" ? 2 : GAP; }
+  function daysOk() { var j = DAYS[WORLD]; return !!j && !!j.mids && daysFresh(j); }
+  function orderNow() { return state.sortK === "chg" && !daysOk() ? ["vol", -1] : [state.sortK, state.sortDir]; }   // no changes, no order by them
+  // {v: the change, g: days, a and b: the two middle prices, from and to: their days, line: the prices from one to the other}
+  function dayChange(i) {
+    if (!daysOk() || i.equip || cleanTyp(i)) return null; var j = DAYS[WORLD], k = gapNow(), g = GAPS[k], v = dayMove(i.item)[k], M = Object.prototype.hasOwnProperty.call(j.mids, i.item) && j.mids[i.item];
+    if (!Array.isArray(M) || M.length !== 8) return null; var a = M[7 - g], b = M[7], t = Date.parse(j.day + "T12:00:00Z");
+    if (!(a > 0 && b > 0)) return null; if (v == null) return { v: null };
+    return { v: v, g: g, a: a, b: b, from: t - g * DAY, to: t, line: M.slice(7 - g).filter(function (x) { return x > 0; }) };
+  }
   function build() {
+    if (PUMP_BUILD) daysTake(WORLD, window.FM_DAYS); else { if (D && D.preview) DAYWAS[WORLD] = D.byName; daysLoad(); }
     var winDays = +$("win").value, now = Date.now();
     // a row read in another world (tagged "w") never prices Windia, whichever file brought it: the Worker's fast lane
     // carries every new upload before the pump splits them by world
@@ -1871,6 +1903,9 @@
       else if (!l.so && npc && (cat === "Use" || cat === "Etc" || cat === "Other") && l.u >= 10000 && l.u > npc * 500 && !nxOf(l.i) && !(smed[l.i] && l.u <= smed[l.i] * 3)) l.spot = true;
       if (l.spot) spotN++;
     });
+    // the arrow sales as read, before the line above drops the ones far over the median: where most sales are single
+    // arrows, the bundles are exactly the sales it drops, and the self check (rule 7) has to see them to know of the mix
+    ARROW_SALES = {}; L.forEach(function (l) { if (l.so && !l.b && ARROWS.test(l.i)) (ARROW_SALES[l.i] || (ARROW_SALES[l.i] = [])).push(l); });
     if (!showSpot) L = L.filter(function (l) { return !l.spot; });
     // An asking price of a billion mesos or more is a shop's "not for sale" sign (99,999,999,999 for an Undershirt,
     // 12,345,678,910 for a Razor): no sale has come near one (the biggest seen is 55M), so it never prices an
@@ -2086,7 +2121,6 @@
       it.last3 = l3.length ? median(l3.slice(0, 3).map(function (x) { return x.u; })) : 0;
       it.lastSale = it.sales[0] || null;
       it.vol = it.sales.reduce(function (a, x) { return a + x.p; }, 0);
-      it.bid = it.bids.length ? Math.max.apply(null, it.bids.map(function (x) { return x.u; })) : 0;
       // every listing of the last day, cheapest first
       var live = it.asks.filter(function (x) { return (latest - x.t <= DAY || now - x.t <= DAY) && !(x.chat && it.typ && x.u < it.typ * 0.3) && !(it.typ >= 2000 && x.u < it.typ * 0.03); })   // "1 for 1 mesos" on a 20K item is a misread
         .sort(function (a, b) { return a.u - b.u || b.t - a.t; });
@@ -2188,12 +2222,8 @@
       it.daily = dk.map(function (d) { return [Date.parse(d), median(days[d])]; });
       it.trend = it.daily.length >= 3 ? (it.daily[it.daily.length - 1][1] / it.daily[0][1] - 1) : -9;
       it.saleDays = it.sales.length ? Math.max(1, Math.ceil((it.sales[0].t - it.sales[it.sales.length - 1].t) / DAY)) : 0;
-      // movement: median of the last 24 hours against the same 24 hours 1, 3 and 7 days earlier
-      // joke listings (a fifth or five times the typical price) are left out, and each window needs 5 sightings
-      var px = it.all.filter(function (x) { return !x.b && (!it.typ || (x.u >= it.typ / 5 && x.u <= it.typ * 5)); });
-      var win = function (a, b) { var v = px.filter(function (x) { return ref - x.t >= a && ref - x.t < b; }).map(function (x) { return x.u; }); return v.length >= 5 ? median(v) : 0; };
-      var cur = win(0, DAY);
-      it.mv = [1, 3, 7].map(function (d) { var old = win(d * DAY, (d + 1) * DAY); return cur && old ? cur / old - 1 : null; });
+      // movement over 1, 3 and 7 full days, from sales only (tools/daychange.py)
+      it.mv = it.equip ? [null, null, null] : dayMove(it.item);
       it.chg = it.mv[0] != null ? it.mv[0] : -9;
       var anyMv = it.mv.filter(function (v) { return v != null; });
       it.move = anyMv.length ? Math.abs(anyMv[0]) : -1;
@@ -2209,6 +2239,17 @@
   // ---------- self check: before anyone trusts a price, it has to hold up against the rest of the data.
   // Each failed check adds a flag to the item. A flagged item shows "Check" in the lists and its panel says why,
   // and its deals are shown greyed with no ping, so nobody acts on a number that might be a misread.
+  var ARROWS = /\bArrows for (Bows|Crossbows)$/i, ARROW_SALES = {};
+  // Windia's arrows sold both ways: no price, advice, range, change, last or cheapest price is shown on these five until the
+  // size of each bundle can be told. By name, because a quiet week can look as if the sales agree. Other arrows, and Zenith's,
+  // only get the doubt of rule 7 below while their sales don't agree
+  var MIXED = { "Arrows for Bows": 1, "Arrows for Crossbows": 1, "Bronze Arrows for Bows": 1, "Iron Arrows for Bows": 1, "Iron Arrows for Crossbows": 1 };
+  var MIXSAY = "No clear price", MIXWHY = "These arrows are sold one at a time and in bundles, and most scans can't tell which. A price could be for one arrow or for a whole bundle, so none is shown until we can tell.";
+  // typHead keeps the worked out price for the members' head start and for the summary's own row; nothing shows it
+  function noUnit(i) {
+    i.mix = true; i.typHead = Math.max(i.typ || 0, i.typHead || 0); i.typ = i.lo = i.hi = i.best = i.last3 = 0; i.bestL = i.lastSale = null; i.deal = i.move = -1; i.chg = i.trend = -9;
+    i.mv = [null, null, null]; i.daily = []; i.flags = [MIXWHY]; i.check = true; i.capped = i.moved = false; delete i.v2; delete i.typOld; delete i.typSales;
+  }
   function selfCheck(list, byName, now) {
     list.forEach(function (i) {
       i.flags = [];
@@ -2267,7 +2308,16 @@
       if (i.unreadTyp) i.flags.push("Rough price: the sales behind it weren't hovered, so their stats aren't known");
       // 6. an item sold in known stacks whose prices don't say which listings are stacks (BUNDLE_KIN)
       if (KIN_UNCLEAR[i.item]) i.flags.push("Sold in stacks of " + KIN_SIZE[i.item] + ", and these prices don't show which listings are one and which are a stack");
+      // 7. arrows and crossbow bolts sell one at a time and in bundles, and a sale whose count wasn't read can be either. When
+      // the last 7 days' sales as read (3 or more, also those the price leaves out as far off) don't agree, the dearest tenth 10 times the cheapest tenth or more, the price
+      // could be per arrow or per bundle, so it isn't stated as a fact (no Sells for, deals or bot price). Arrows whose
+      // sales agree keep their price.
+      if (ARROWS.test(i.item)) {
+        var w7 = (ARROW_SALES[i.item] || []).filter(function (x) { return now - x.t <= 7 * DAY; }).map(function (x) { return x.u; }).sort(function (a, b) { return a - b; });
+        if (w7.length >= 3) { var lo7 = w7[Math.floor(w7.length * 0.1)], hi7 = w7[Math.min(w7.length - 1, Math.floor(w7.length * 0.9))]; if (hi7 >= 10 * lo7) i.flags.push("Sold one at a time and in bundles, and these sales (" + short(lo7) + " to " + short(hi7) + ") don't say which is which"); }
+      }
       i.check = i.flags.filter(function (f) { return !/^Rough price/.test(f); }).length > 0;
+      if (!ALTW && MIXED[i.item]) noUnit(i);
       if (dealDoubt && !i.check) i.checkDeals = true;
     });
   }
@@ -2503,10 +2553,11 @@
     txt("CLUB FM", 62, 40, 15, "900", "#f5c542"); txt("maplefm.gg", 140, 40, 15, "800", "#fff"); txt("Priced by watched sales", 236, 40, 13, "700", "rgba(255,255,255,.7)");
     txt(showName(i.item), 28, 118, 34, "800", "#fff");
     var line = i.hi > i.lo && short(i.lo) !== short(i.hi) ? short(i.lo) + " – " + short(i.hi) : fmt(i.typ);
-    txt(line, 28, 180, 52, "900", "#ffd166"); txt("typical " + fmt(i.typ) + " mesos", 28, 210, 16, "700", "rgba(255,255,255,.85)");
+    if (i.mix) { txt(MIXSAY, 28, 176, 42, "900", "#ffd166"); txt("Sold one at a time and in bundles, and scans can't tell which", 28, 210, 16, "700", "rgba(255,255,255,.85)"); }
+    else { txt(line, 28, 180, 52, "900", "#ffd166"); txt("typical " + fmt(i.typ) + " mesos", 28, 210, 16, "700", "rgba(255,255,255,.85)"); }
     var conf = i.conf ? (CONFTXT[i.conf] || [""])[0] : ""; var sub = [conf, fmt(i.salesN) + " sales", i.typWho && i.typWho.length ? i.typWho.length + (i.typWho.length === 1 ? " scanner" : " scanners") : ""].filter(Boolean).join(" · ");
     txt(sub, 28, 244, 15, "700", "rgba(255,255,255,.8)");
-    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); txt((r > 0 ? "▲ " : r < 0 ? "▼ " : "") + Math.abs(r) + "% in 24h", 28, 272, 15, "800", r > 0 ? "#8fe3a8" : r < 0 ? "#ff9b8f" : "#ddd"); }
+    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); txt((r > 0 ? "▲ " : r < 0 ? "▼ " : "") + Math.abs(r) + "% in 1 day", 28, 272, 15, "800", r > 0 ? "#8fe3a8" : r < 0 ? "#ff9b8f" : "#ddd"); }
     txt(new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " · MapleStory Classic Free Market", 28, Hh - 22, 12, "700", "rgba(255,255,255,.6)");
     // our logo top left, so a shared picture always says where it came from
     var logo = new Image(); logo.src = "/clubfm-icon-512.png";
@@ -2619,13 +2670,13 @@
     // Scan now: starts the browser scanner right here (assets/scannow.js); without it, the Earn page
     var liveN = liveScanners(), help;
     if (window.openScanNow) {
-      help = el("button", "st scannow"); help.type = "button"; help.setAttribute("data-scannow", ""); help.title = "Scan shops from this tab while you browse the Free Market and earn from them. No download.";
+      help = el("button", "st scannow"); help.type = "button"; help.setAttribute("data-scannow", ""); help.title = "Scan shops from this tab while you browse the Free Market. No download.";
       var ss = el("img"); ss.src = "/assets/superstar@4x.png"; ss.alt = ""; help.appendChild(ss);
       help.appendChild(el("b", null, "Scan from this tab"));
       if (liveN > 2) { var lv = el("span", "scn live"); lv.appendChild(el("i")); lv.appendChild(document.createTextNode(liveN + " scanning now")); help.appendChild(lv); }
-      else help.appendChild(el("span", "scn", "earn, no download"));
+      else help.appendChild(el("span", "scn", "no download"));
     } else {
-      help = el("a", "st"); help.href = "contribute.html"; help.title = "Run FM Watcher while you shop and get paid for the shops you browse";
+      help = el("a", "st"); help.href = "contribute.html"; help.title = "Run FM Watcher while you shop. What you catch sets the prices here";
       help.appendChild(el("span", "heart", "♥"));
       if (liveN >= 2) { help.appendChild(el("b", null, liveN + " scanning now")); help.appendChild(document.createTextNode(" · Earn by scanning")); }
       else help.appendChild(el("b", null, "Earn by scanning"));
@@ -2785,6 +2836,11 @@ function holdNote(seen, post, bits, t, open, rec) {
   // The time a listing is shown with. Club and Mega Deals members see deals 20%+ under typical as soon as they're seen;
   // everyone else gets them 10 minutes later, and for them the listing is new when it reaches them, so its clock starts
   // then. Sales, members and everything that wasn't held show the time it was seen.
+  // Buy offers read in chat count for OFFER_KEEP, counted when they are shown: a board left open lets them go too.
+  // offers() is what every place shows and counts; topOffer() is the highest one, the newest when two are the same.
+  var OFFER_KEEP = DAY;
+  function offers(i) { var now = Date.now(); return (i.bids || []).filter(function (x) { return x && x.u > 0 && now - x.t <= OFFER_KEEP; }); }
+  function topOffer(a) { return a.reduce(function (m, x) { return !m || x.u > m.u || (x.u === m.u && x.t > m.t) ? x : m; }, null); }
   function pubT(l) {
     if (!l || DEALS_ON || l.so || !(l.u > 0) || !D || !D.byName) return l ? l.t : 0;
     var it = D.byName[l.i];
@@ -2957,7 +3013,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       b.setAttribute("aria-label", pickLabel(n) + (cleanTyp(i) ? " clean " : " ") + short(i.typ) + " mesos" + (pickLabel(n) === showName(n) ? "" : ", " + showName(n))); b.tabIndex = box.children.length ? -1 : 0;   // one Tab stop for the row, as in the lists: arrow keys go through it (assets/front.js)
       var im = iconImg(n); if (im) b.appendChild(im); else b.appendChild(el("span", null, ""));
       var pt = el("span", "pt"), pp = el("span", "pp"); pt.appendChild(el("span", "pn", pickLabel(n))); if (cleanTyp(i)) { pp.appendChild(el("small", null, "clean")); pp.appendChild(document.createTextNode(" ")); } pp.appendChild(money(i.typ)); pt.appendChild(document.createTextNode(" ")); pt.appendChild(pp); b.appendChild(pt);
-      var mv = i.mv[0]; if (mv != null && Math.abs(mv) >= 0.03) { var a = el("i", mv > 0 ? "up" : "dn", mv > 0 ? "▲" : "▼"); a.title = (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in 24h"; b.appendChild(a); }
+      var mv = i.mv[0]; if (mv != null && Math.abs(mv) >= 0.03) { var a = el("i", mv > 0 ? "up" : "dn", mv > 0 ? "▲" : "▼"); a.title = (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in 1 day"; b.appendChild(a); }
       var tip = el("span", "tip"); tip.appendChild(document.createTextNode(showName(n))); tip.appendChild(money(i.typ)); b.appendChild(tip);
       b.addEventListener("click", function () { ev("#pick:" + n); pick(n); jumpToCard(); });
       box.appendChild(b);
@@ -3121,7 +3177,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     QHIT = {};
     if (q) searchItems(q).forEach(function (r) { QHIT[r.n] = r.score; });
     return D.list.filter(function (i) {
-      if (!(i.n > 0) || !(low || i.n >= MIN) || (onlySold && !i.salesN) || (onlyBids && !i.bid) || (!cash && i.cat === "Cash")) return false;
+      if (!(i.n > 0) || !(low || i.n >= MIN) || (onlySold && !i.salesN) || (onlyBids && !offers(i).length) || (!cash && i.cat === "Cash")) return false;
       if (q && !(i.item in QHIT)) return false;
       if (/\u2026$/.test(i.item) || /^Scroll: /.test(i.item)) return false;   // too cut off to tell which item it is
       if (cls) { var m = classMask(i.item); if (m < 0) return false; if (m === 0 && !(i.cat === "Equips" || i.cat === "Scrolls")) return false; if (m > 0 && !(m & cls)) return false; }
@@ -3130,30 +3186,22 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
   }
 
-  function spark(daily) {
-    var w = 64, h = 24, s = "http://www.w3.org/2000/svg", svg = document.createElementNS(s, "svg");
-    svg.setAttribute("viewBox", "0 0 " + w + " " + h); svg.setAttribute("width", w); svg.setAttribute("height", h); svg.setAttribute("class", "spark"); svg.setAttribute("aria-hidden", "true");
-    var ys = daily.map(function (d) { return d[1]; }), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = hi - lo || 1;
-    var P = daily.map(function (d, k) { return [k / (daily.length - 1) * (w - 6) + 2, h - 3 - (d[1] - lo) / sp * (h - 7)]; });
-    var up = ys[ys.length - 1] >= ys[0], col = up ? "var(--up)" : "var(--down)";
-    var area = document.createElementNS(s, "path"); area.setAttribute("d", "M" + P[0][0] + "," + h + " " + P.map(function (p) { return "L" + p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + " L" + P[P.length - 1][0] + "," + h + "Z"); area.setAttribute("fill", up ? "var(--up-soft)" : "var(--down-soft)"); svg.appendChild(area);
-    var pl = document.createElementNS(s, "polyline"); pl.setAttribute("points", P.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", col); pl.setAttribute("stroke-width", "1.8"); pl.setAttribute("stroke-linejoin", "round"); svg.appendChild(pl);
-    var dot = document.createElementNS(s, "circle"); dot.setAttribute("cx", P[P.length - 1][0]); dot.setAttribute("cy", P[P.length - 1][1]); dot.setAttribute("r", "2.2"); dot.setAttribute("fill", col); svg.appendChild(dot);
-    return svg;
-  }
-  // a small line beside the 24 hour change. Its last step IS that change, so the two can never disagree, whatever the change is
-  // worked out from. The days before it come from the item's daily prices; equipment has none, because its price depends on the stats
-  function changeLine(i) {
-    var v = i.mv[0]; if (v == null || v === -9) return null; var now = 1, was = 1 / (1 + v), d = cleanTyp(i) || i.equip ? [] : i.daily.slice(-7, -1), last = d.length && d[d.length - 1][1];
-    var ys = last > 0 ? d.map(function (x) { return x[1] / last * was; }) : [was]; ys.push(now);
-    // a line of two points says nothing the figure doesn't: only an arrow then
-    if (ys.length < 3) { var r = Math.round(v * 100); return r ? el("span", "cha " + (r > 0 ? "up" : "down"), r > 0 ? "▲" : "▼") : null; }
-    var w = 56, h = 22, lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = Math.max(hi - lo, .06), mid = (hi + lo) / 2, n = ys.length, s = "http://www.w3.org/2000/svg", up = Math.round(v * 100);
-    var P = ys.map(function (y, k) { return [(k / (n - 1) * (w - 8) + 3).toFixed(1), (h / 2 - (y - mid) / sp * (h - 8)).toFixed(1)]; }), col = up > 0 ? "var(--up)" : up < 0 ? "var(--down)" : "var(--muted)";
+  // the small line beside a change: each day's middle sale from the one date to the other, so its ends are the two prices of the
+  // opened row. Two points say nothing the figure doesn't: only an arrow then
+  function changeLine(c) {
+    var ys = c.line, r = Math.round(c.v * 100); if (ys.length < 3) return r ? el("span", "cha " + (r > 0 ? "up" : "down"), r > 0 ? "▲" : "▼") : null;
+    var w = 56, h = 22, lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys), sp = Math.max(hi - lo, .06 * hi), mid = (hi + lo) / 2, n = ys.length, s = "http://www.w3.org/2000/svg";
+    var P = ys.map(function (y, k) { return [(k / (n - 1) * (w - 8) + 3).toFixed(1), (h / 2 - (y - mid) / sp * (h - 8)).toFixed(1)]; });
     var g = document.createElementNS(s, "svg"); g.setAttribute("viewBox", "0 0 " + w + " " + h); g.setAttribute("width", w); g.setAttribute("height", h); g.setAttribute("class", "chl"); g.setAttribute("aria-hidden", "true");
-    function line(Q, c, wd) { var p = document.createElementNS(s, "polyline"); p.setAttribute("points", Q.map(function (q) { return q.join(","); }).join(" ")); p.setAttribute("fill", "none"); p.setAttribute("stroke", c); p.setAttribute("stroke-width", wd); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-linecap", "round"); g.appendChild(p); }
-    if (n > 2) line(P.slice(0, -1), "var(--chl, #a79cc0)", 1.6); line(P.slice(-2), col, 2.2);
-    var c = document.createElementNS(s, "circle"); c.setAttribute("cx", P[n - 1][0]); c.setAttribute("cy", P[n - 1][1]); c.setAttribute("r", 2.6); c.setAttribute("fill", col); g.appendChild(c); return g;
+    var p = document.createElementNS(s, "polyline"); p.setAttribute("points", P.map(function (q) { return q.join(","); }).join(" ")); p.setAttribute("fill", "none"); p.setAttribute("stroke", "var(--chl, #a79cc0)"); p.setAttribute("stroke-width", 1.7); p.setAttribute("stroke-linejoin", "round"); p.setAttribute("stroke-linecap", "round"); g.appendChild(p);
+    var c2 = document.createElementNS(s, "circle"); c2.setAttribute("cx", P[n - 1][0]); c2.setAttribute("cy", P[n - 1][1]); c2.setAttribute("r", 2.6); c2.setAttribute("fill", r > 0 ? "var(--up)" : r < 0 ? "var(--down)" : "var(--muted)"); g.appendChild(c2); return g;
+  }
+  // a figure that can be pressed for its two dates and prices (assets/front.js opens the row), or in words why there is none
+  function changeCell(i) {
+    var td = el("td", "c col-chg"); if (!daysOk()) return td;
+    var c = dayChange(i); if (!c || c.v == null) { td.appendChild(el("span", "chn", i.equip || cleanTyp(i) ? "Depends on stats" : /\bArrows? for |Arrows?$/.test(i.item) ? "Not compared" : c ? "No clear change" : "Too few sales")); return td; }
+    var b = el("button", "chb"); b.type = "button"; b.tabIndex = -1; b.setAttribute("aria-expanded", "false"); var ln = changeLine(c); if (ln) { ln.setAttribute("aria-hidden", "true"); b.appendChild(ln); }
+    b.appendChild(pctPill(c.v)); b.appendChild(el("span", "sr", " in " + c.g + (c.g > 1 ? " days" : " day") + ", show both prices")); td.appendChild(b); return td;
   }
   function pctPill(v) {
     if (v == null || v === -9) return el("span", "pct none", "–");
@@ -3175,11 +3223,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     return b;
   }
   function confBadge(i, long) {
-    if (!i.conf || i.kind !== "sale") return null;
+    if (!i.conf || i.kind !== "sale" || i.mix) return null;
     var b = el("span", "conf " + i.conf + (long ? "" : " mini")); var im = el("img"); im.alt = CONFTXT[i.conf][0]; im.src = "assets/emoji/" + (i.conf === "verified" ? "verified" : i.conf === "watched" ? "scanner" : "witness") + ".png"; b.appendChild(im);
     if (long) b.appendChild(document.createTextNode(CONFTXT[i.conf][0] + (i.typWho.length ? " · " + i.typWho.length + (i.typWho.length === 1 ? " scanner" : " scanners") : "")));
     b.title = CONFTXT[i.conf][0] + ": " + CONFTXT[i.conf][1]; return b;
   }
+  function mixSay() { var m = el("span", "tfd", MIXSAY); m.title = MIXWHY; return m; }
   function nameCell(i, extraTag, bare) {
     var td = el("td"), w = el("div", "nm"); w.appendChild(iconBox(i.item, null, true));
     var t = el("div", "t"); var tw = !i.tier && /^(.*Scroll): (Chaos|Superior)$/.exec(i.baseName), b = el("b", null, tw ? tw[1] : i.baseName); b.title = i.item; t.appendChild(b); if (tw) t.appendChild(el("span", "tg tier", tw[2]));
@@ -3187,6 +3236,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (i.tier) { var tt = el("span", "tg tier", tierLabel(i.tier)); tt.title = i.tier + (TIERLBL[i.tier] && i.tier !== "Chaos" ? ": " + TIERLBL[i.tier] + " success" : ""); t.appendChild(tt); }
     if (bare) { w.appendChild(t); td.appendChild(w); return td; }   // the name alone, without what is said about its price
     if (i.n < MIN) t.appendChild(el("span", "tg low", "Low data")); else if (i.kind === "ask") t.appendChild(el("span", "tg ask", "asking price"));
+    else if (i.mix) { var mx = el("span", "tg ask", "one or a bundle?"); mx.title = MIXWHY; t.appendChild(mx); }
     else if (i.conf === "lead" || i.unreadTyp) { var rg = el("span", "tg ask", "rough price"); rg.title = CONFTXT.lead[1]; t.appendChild(rg); }   // in words: it was a small picture with its meaning on hover only
     var cb0 = i.n >= MIN ? confBadge(i) : null; if (cb0) t.appendChild(cb0);
     if (i.moved) { var mv = el("span", "tg ask", "Rising"); mv.title = "Recent sales are thin and today's asking prices are well above them, so typical follows today's asks"; t.appendChild(mv); }
@@ -3199,7 +3249,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var priceIO = null, BESIDE = false, BESIDES = 0, BUILDING = 0, PRESSES = 0;   // BUILDING: the turn of buildBeside on its way (0: none), PRESSES: how many times anything was pressed
   ["pointerdown", "click"].forEach(function (t) { document.addEventListener(t, function () { PRESSES++; }, true); });
   function renderPrices() {
-    var basel = visible(); renderChips(basel);
+    daysLoad(); var basel = visible(); renderChips(basel);
     var shown = basel.filter(function (i) { return inCat(i) && (!state.wonly || WATCH[i.item]); }); MATCH = shown.length;
     // equips show (and sort by) the price of their busiest grade once it has 3+ sales; the rest keep the typical
     // Working out every equip's grades at once froze the page for most of a second after the board arrived, so a grade
@@ -3211,11 +3261,13 @@ function holdNote(seen, post, bits, t, open, rec) {
       i.ltop = L && L.top && L.top.basis === "sold" ? L.top : null;
     });
     $("wcount").textContent = Object.keys(WATCH).length;
-    var k = state.sortK, dir = state.sortDir;
+    var ord = orderNow(), k = ord[0], dir = ord[1];
+    if (k === "chg") shown.forEach(function (i) { var c = dayChange(i); i.chg = c && c.v != null ? c.v : -9; });
     var hasQ = boardQ().trim() !== "";
     shown.sort(function (a, b) {
       if (hasQ && QHIT[a.item] !== QHIT[b.item] && Math.max(QHIT[a.item], QHIT[b.item]) >= 900) return QHIT[b.item] - QHIT[a.item];
       if (k === "item") return dir * a.item.localeCompare(b.item);
+      if (k !== "salesN" && k !== "n" && !a.mix !== !b.mix) return a.mix ? 1 : -1;   // no clear price: after everything that has one, either way
       var x = a[k] || 0, y = b[k] || 0; if (k === "best") { x = shownU(a) || (dir > 0 ? 1e15 : -1); y = shownU(b) || (dir > 0 ? 1e15 : -1); }
       if (k === "chg" || k === "trend") { var ax = x === -9, bx = y === -9; if (ax !== bx) return ax ? 1 : -1; }   // rows with no data sit last either way
       return dir * (x - y) || b.n - a.n || a.item.localeCompare(b.item);
@@ -3242,8 +3294,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       tr.appendChild(ncell);
       var tc = el("td"), CL = cleanTyp(i);
       if (CL) { var gt = el("small", "lgt", "clean"); gt.title = "What a clean copy (no scroll used) sells for. Open the item for prices by stat."; tc.appendChild(gt); tc.appendChild(document.createTextNode(" ")); }
-      tc.appendChild(money(i.typ)); tr.appendChild(tc);
-      var cc = el("td", "c col-chg"), ln = changeLine(i); if (ln) { ln.setAttribute("aria-hidden", "true"); cc.appendChild(ln); } cc.appendChild(pctPill(i.mv[0])); tr.appendChild(cc);
+      tc.appendChild(i.mix ? mixSay() : money(i.typ)); tr.appendChild(tc);
       var bc = el("td", "c col-src clubonly");
       // an equip priced clean: the cheapest clean copy up, tagged Clean (owner's call, Nov 30 2026)
       var CB = CL ? cleanCheap(i) : null;
@@ -3251,9 +3302,9 @@ function holdNote(seen, post, bits, t, open, rec) {
       else if (CL && i.buy) bc.appendChild(el("span", "srcp none", "None clean"));
       else if (CL && i._cb === undefined && i.bestL) { var psp = el("span", "srcp"); psp.appendChild(el("span", "mz", "…")); bc.appendChild(psp); }
       else if (i.bestL) { var sp = el("span", "srcp" + (i.deal >= 0.25 && !i.equip ? " deal" : "")); sp.appendChild(el("span", "mz", short(i.best))); if (i.deal >= 0.25 && !i.equip) sp.insertBefore(el("small", null, Math.round(i.deal * 100) + "% under"), sp.firstChild); sp.title = sname(i.bestL) + (where(i.bestL) ? ", " + where(i.bestL) : "") + ", " + ago(pubT(i.bestL)); bc.appendChild(sp); }
-      else bc.appendChild(el("span", "srcp none", "None for sale"));
+      else bc.appendChild(el("span", "srcp none", i.mix ? "–" : "None for sale"));
       tr.appendChild(bc);
-      var trc = el("td", "c col-trend"); if (CL) { var tq = el("span", "tfd", "–"); tq.title = "Its price depends on the stats, so one line for every copy would mislead. Open the item for prices by stat."; trc.appendChild(tq); } else if (i.daily.length >= 3) trc.appendChild(spark(i.daily)); else trc.appendChild(el("span", "tfd", askPriced(i) ? "Too few sales" : "Too few days")); tr.appendChild(trc);
+      tr.appendChild(changeCell(i));
       var sc = el("td", "c col-sales"); sc.appendChild(el("span", "cnt" + (i.salesN ? "" : " zero"), fmt(i.salesN))); tr.appendChild(sc);
       var vc = el("td", "col-vol"); if (i.vol) vc.appendChild(money(i.vol)); tr.appendChild(vc);
       return tr;
@@ -3280,7 +3331,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (tb.__next) { tb.__next = false; if (first) first.focus({ preventScroll: true }); }   // the button is gone: a keyboard goes on from the first new row
       if (state.tab === "prices") $("count").textContent = countLine;
       if (b < shown.length) {
-        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show More Prices"); mb.type = "button"; td.colSpan = 7; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
+        var more = el("tr", "more-row"), td = el("td"), mb = el("button", "rowmore", "Show More"); mb.type = "button"; td.colSpan = 6; td.appendChild(mb); more.appendChild(td); last.appendChild(more);
         var on = false, go = function () {
           if (!more.isConnected || on) return; on = true; tb.__upto = b + PAGE; if (priceIO) priceIO.disconnect();
           if (more.getBoundingClientRect().top < innerHeight) { mb.disabled = true; mb.textContent = "Loading more…"; }   // only where it can be read: a new word in the table is a new layout of the table, and scrolling showed it
@@ -3337,7 +3388,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     else if (!shown.length) { $("empty").textContent = ""; $("empty").appendChild(el("strong", null, D.list.length ? "No items match" : "")); $("empty").appendChild(el("span", null, D.list.length ? "Clear the search, pick another category or class, or open Filters." : "")); if (!D.list.length) noneSay(); }
     if (!shown.length) $("count").textContent = countLine;
     fitBoard();
-    document.querySelectorAll("#prices-view thead [data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === state.sortK) th.setAttribute("aria-sort", state.sortDir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
+    document.querySelectorAll("#prices-view thead [data-k]").forEach(function (b) { var th = b.closest("th"); if (b.dataset.k === k) th.setAttribute("aria-sort", dir < 0 ? "descending" : "ascending"); else th.removeAttribute("aria-sort"); });
     }
   }
 
@@ -3517,7 +3568,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (i) tr.appendChild(nameCell(i, null, gear)); else tr.appendChild(el("td", null, h.i));
       tr.appendChild(el("td", null, fmt(h.q)));
       var pc = el("td"); pc.appendChild(money(Math.round(h.paid))); tr.appendChild(pc);
-      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", !h.w ? "World not saved" : gear ? GEARSAY : "no price yet")); tr.appendChild(nc);
+      var nc = el("td"); if (now) nc.appendChild(money(now)); else nc.appendChild(el("span", "tfd", !h.w ? "World not saved" : gear ? GEARSAY : i && i.mix ? MIXSAY : "no price yet")); tr.appendChild(nc);
       var mc = el("td"); if (!h.w || gear) mc.textContent = ""; else if (i && i.mv[0] != null) mc.appendChild(moveTag(i.mv[0], "1d")); else if (i && i.mv[1] != null) mc.appendChild(moveTag(i.mv[1], "3d")); tr.appendChild(mc);
       var uc = el("td"); if (now) { uc.appendChild(plSpan(pl)); uc.appendChild(el("small", null, " " + (pl >= 0 ? "+" : "") + Math.round(pl / h.cost * 100) + "%")); } tr.appendChild(uc);
       if (gear && h.w) unpriced++;
@@ -3562,11 +3613,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     watched().forEach(function (name) {
       var i = D.byName[name], tr = el("tr"), gear = !!(i && i.equip); tr.dataset.item = name;
       if (i) tr.appendChild(nameCell(i, null, gear)); else tr.appendChild(el("td", null, name));
-      var tc = el("td"); if (gear) tc.appendChild(el("span", "tfd", GEARSAY)); else if (i) tc.appendChild(money(i.typ)); tr.appendChild(tc);
+      var tc = el("td"); if (gear) tc.appendChild(el("span", "tfd", GEARSAY)); else if (i) tc.appendChild(i.mix ? mixSay() : money(i.typ)); tr.appendChild(tc);
       [0, 1, 2].forEach(function (d) { var td = el("td"); if (i && !gear && i.mv[d] != null) td.appendChild(moveTag(i.mv[d])); else td.appendChild(el("span", "tfd", "n/a")); tr.appendChild(td); });
       var cc = el("td", "clubonly"); if (gear) cc.appendChild(el("span", "tfd", "n/a")); else if (i && i.bestL) cc.appendChild(money(i.best)); tr.appendChild(cc);
       var ac = el("td");
-      if (WATCH[name]) {
+      if (WATCH[name] && i && i.mix) { var nou = el("span", "tfd", "–"); nou.title = "No alert by price: " + MIXWHY; ac.appendChild(nou); }
+      else if (WATCH[name]) {
         var ai = el("input"); ai.type = "text"; ai.inputMode = "text"; ai.className = "under-in"; ai.placeholder = "price"; ai.title = "Notify me when it's listed at or under this many mesos (100k and 1.5m work)";
         // the box shows what was typed (Cycle 6: it used to rewrite "1,234,567" as "1.23M"); the exact amount is in its title
         ai.value = UNDERBAD[name] != null ? UNDERBAD[name] : WATCH[name].underT != null && parseMesos(WATCH[name].underT) === WATCH[name].under ? WATCH[name].underT : WATCH[name].under ? fmt(WATCH[name].under) : "";
@@ -3615,7 +3667,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (!D) return;
     var hits = [];
     Object.keys(WATCH).forEach(function (name) {
-      var w = WATCH[name], i = D.byName[name]; if (!w || !w.under || !i || (alertWorld(w) || WORLD) !== WORLD) return;
+      var w = WATCH[name], i = D.byName[name]; if (!w || !w.under || !i || i.mix || (alertWorld(w) || WORLD) !== WORLD) return;
       (i.buy || []).forEach(function (x) {
         if (x.st === "gone" || x.st === "sold" || x.u > w.under || Date.now() - x.t > 2 * H) return;
         var k = name + "|" + String(x.s).toLowerCase() + "|" + x.u + (ALTW ? "|" + WORLD : ""); if (USEEN[k]) return;
@@ -3641,6 +3693,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // the other world's board was just put on the screen: what is already up there is no news, as when the page opens
     var came = ALERTW !== WORLD; if (came) { ALERTW = WORLD; uArmed = false; $("walert-new").hidden = true; }
     try { checkUnder(); } catch (e) {}
+    $("watch-th").parentNode.hidden = ALTW; $("watch-no").hidden = !ALTW;   // no change over one day there: the setting would do nothing
     var th = Math.max(3, +$("watch-th").value || 15) / 100, day = new Date().toDateString();
     var mkey = function (i) { return (ALTW ? WORLD + "|" : "") + i.item + "|" + day + "|" + (i.mv[0] > 0 ? "up" : "down"); };
     var moved = watched().map(function (n) { return D.byName[n]; }).filter(function (i) { return i && !i.equip && i.mv[0] != null && Math.abs(i.mv[0]) >= th && !WHIDE[mkey(i)]; })
@@ -3696,6 +3749,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // starts from the middle of it, which is the price the page has for such an item. That can rest on a price more than the
   // ones this page still holds, and says so
   function seenOnly(i) {
+    if (i.mix) return { from: "", say: "it's sold one at a time and in bundles, and most scans can't tell which" };
     var set = i.typSet || [], shops = set.filter(function (x) { return !x.so && !x.chat; }), posts = set.filter(function (x) { return !x.so && x.chat; }), n = i.salesN || 0, more = (i.typN || 0) - set.length;
     var range = function (a, one, many) { var v = a.map(function (x) { return x.u; }), who = {}, lo = M(Math.min.apply(null, v)), hi = M(Math.max.apply(null, v)); a.forEach(function (x) { who[String(x.s).toLowerCase()] = 1; }); return (Object.keys(who).length > 1 ? many : one) + " " + lo + (hi !== lo ? " to " + hi : ""); };
     var sold = n ? n + (n > 1 ? " sales" : " sale") + " seen" : "no sales seen", near = Math.abs(median(set.map(function (x) { return x.u; })) - i.typ) <= 1;
@@ -3711,8 +3765,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   function advice(i) {
     var vp = vendor(i.item), low = i.bestL ? i.bestL.u : 0, sellers = {}, mid = i.typ;
     (i.buy || []).forEach(function (x) { sellers[x.s] = 1; });
-    var bids = i.bids.map(function (x) { return x.u; }).filter(function (v) { return !mid || v <= mid * 2.5; });
-    var a = { quick: 0, fair: 0, patient: 0, base: mid, low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, vp: vp };
+    var bid = topOffer(offers(i).filter(function (x) { return !mid || x.u <= mid * 2.5; }));
+    var a = { quick: 0, fair: 0, patient: 0, base: mid, low: low, ups: Object.keys(sellers).length, bid: bid, vp: vp };
     if (!threeSales(i) || !firm(i)) { var u = seenOnly(i); a.unsure = true; a.from = ", " + u.from; a.say = "No sure price yet: " + u.say; return a; }
     // Fair is the typical price every other page shows, and the range beside it is the one that belongs to it. Worked out again
     // here from the sales this page still holds, it stood up to twice as high or low as the typical named in the same row
@@ -3773,7 +3827,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         tr.appendChild(nc);
         tr.appendChild(el("td", null, fmt(s.q)));
         [[fast, a.unsure ? "" : "pick", ""], [a.quick, "", "col-opt"], [a.fair, "", "col-opt"]].forEach(function (v) { var td = el("td", v[2]); if (v[0]) td.appendChild(money(v[0], "rec " + v[1])); else td.textContent = a.unsure ? "Not sure" : "None"; tr.appendChild(td); });
-        var up = el("td", "col-opt"); if (a.low) { up.appendChild(money(a.low)); up.appendChild(el("small", null, " " + a.ups + (a.ups === 1 ? " seller" : " sellers"))); } else up.textContent = "None"; tr.appendChild(up);
+        var up = el("td", "col-opt"); if (a.low) { up.appendChild(money(a.low)); up.appendChild(el("small", null, " " + a.ups + (a.ups === 1 ? " seller" : " sellers"))); } else up.textContent = i.mix ? "–" : "None"; tr.appendChild(up);
         var tot = el("td"); if (fast) tot.appendChild(money(fast * s.q)); else tot.textContent = "None"; tr.appendChild(tot); total += fast * s.q; if (a.unsure) { notSure++; notSureSum += fast * s.q; }
       }
       onRemove("sell", rm, function () { if (s.g) { HIDE[gameKey(s.g)] = Math.max(s.g.t || 0, Math.floor(Date.now() / 1000)); saveLS("fm-sell-hide", HIDE); } else { SELL.splice(s.k, 1); saveSell(); } render(); }); 
@@ -3785,7 +3839,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (ad.patient) why.push("Patient price " + M(ad.patient));
         if (ad.low) why.push("Cheapest now: " + M(ad.low) + ", " + sname(i.bestL) + (ad.low < fast && short(ad.low) !== short(fast) ? ", less than your Sell fast" : ""));
         if (ad.opt) why.push([ad.opt]);
-        if (ad.bid) why.push("A buyer offered " + M(ad.bid) + " in chat");
+        if (ad.bid) why.push("A buyer offered " + M(ad.bid.u) + " in chat " + ago(ad.bid.t));
         if (ad.vp) why.push("An NPC pays " + M(ad.vp) + (held ? ", so your Sell fast is " + M(ad.vp) + " instead of " + sum : "") + (ad.npc ? (held ? ", and" : ", so") + " nothing here goes lower" : ""));
         var wr = el("tr", "whyrow"); var wd = el("td", "why"), wl = el("div", "wl"); wd.colSpan = 8; wd.appendChild(wl);
         // a part in brackets is about a column phones don't have
@@ -3810,9 +3864,9 @@ function holdNote(seen, post, bits, t, open, rec) {
 
   // ---------- Mega Deals tab (Dec 1 2026): the deals posted to #mega-deals in the last day, from the Worker
   // (/deals/mega, holders only), with whether each listing is still up on the board right now
-  var MEGA = null, MEGA_AT = 0, MEGA_ERR = "", MEGA_AGAIN = false, MEGA_N = 0;
+  var MEGA = null, MEGA_AT = 0, MEGA_ERR = "", MEGA_AGAIN = false, MEGA_SHUT = false, MEGA_N = 0;
   // the deals are of one world: a switch empties the list, and an answer to an older question is dropped
-  function megaClear() { MEGA = null; MEGA_AT = 0; MEGA_ERR = ""; MEGA_AGAIN = false; MEGA_N++; }
+  function megaClear() { MEGA = null; MEGA_AT = 0; MEGA_ERR = ""; MEGA_AGAIN = false; MEGA_SHUT = false; MEGA_N++; }
   function openMega() { state.tab = "mega"; try { history.replaceState(null, "", "#mega"); } catch (e) {} render(); }
   function loadMega(force) {
     if (!force && Date.now() - MEGA_AT < 3e4) return;
@@ -3823,6 +3877,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (n !== MEGA_N) return;
       // a passing server fault keeps the list that is there; only a lost sign-in or role empties it
       MEGA = x.st === 200 ? (x.j.deals || []) : x.st === 401 || x.st === 403 ? null : MEGA;
+      if (x.st < 500) MEGA_SHUT = x.st === 200 && x.j.dmClosed === true;      // Discord turned away the last message to them
       MEGA_AGAIN = x.st !== 200 && x.st !== 401 && x.st !== 403;
       MEGA_ERR = x.st === 401 ? "Sign in with Discord to see your Mega Deals here." : x.st === 403 ? "Mega Deals are for the Club and Mega Deals roles." : x.st === 200 ? "" : "Mega Deals couldn't load";
       afterPress(megaIn);
@@ -3944,8 +3999,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: function (i) { return [changeLine(i), pctPill(i.mv[0])]; },
-    sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return [state.sortK, state.sortDir]; }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
+  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
+    sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return orderNow(); }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
   function dealsInto(host, kind, rows, opt) {
@@ -3972,7 +4027,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function megaIn() { if (state.tab === "mega") renderMega(true); }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
-    $("count").textContent = "";
+    $("count").textContent = ""; $("mega-shut").hidden = !MEGA_SHUT; if (MEGA_SHUT) shutSay($("mega-shut"), "watchlist messages");
     var wait = dealsWait(), find = !wait && MEGA && MEGA.length && boardQ().trim(); RSMEMO = null;
     dealsInto($("mega-list"), "mega", function () { return wait ? [] : megaFind(MEGA || []).map(megaRow); }, { look: find ? [lookWord(), lookAll, boardQ().trim()] : null, msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
@@ -4026,7 +4081,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         also.appendChild(el("span", "dah", "Also matches, not under typical right now:"));
         rest.forEach(function (i) {
           var b = el("button", "dai"); b.type = "button"; b.appendChild(iconBox(i.item)); b.appendChild(el("span", null, i.item));
-          var t = el("small"); t.appendChild(document.createTextNode("typical ")); t.appendChild(money(i.typ)); b.appendChild(t);
+          var t = el("small"); if (i.mix) t.textContent = MIXSAY; else { t.appendChild(document.createTextNode("typical ")); t.appendChild(money(i.typ)); } b.appendChild(t);
           b.addEventListener("click", function () { pick(i.item); }); also.appendChild(b);
         });
         also.hidden = false;
@@ -5104,6 +5159,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // of order. Sorting it every time cost the first world switch about a fifth more on a slow machine: a switch makes
   // the page read the whole live lane again, and that touched several hundred items at once.
   function nowEligible(i, now, S) {
+    if (i.mix) return [];   // one arrow or a bundle: the lowest number isn't the cheapest
     var floorU = floorOf(i), b = i.buy || [], out = [], inOrder = true, prev = -Infinity;
     for (var k = 0; k < b.length; k++) {
       var x = b[k];
@@ -5469,16 +5525,17 @@ function holdNote(seen, post, bits, t, open, rec) {
       h.appendChild(s1);
     }
     var s2 = el("div", "sec"); s2.appendChild(el("h5", null, "Free Market"));
-    var bp = el("div", "bigp"); bp.appendChild(el("span", "mz", fmt(i.typ))); bp.appendChild(el("small", null, i.kind === "sale" ? "typical" : "typical asking")); s2.appendChild(bp); var vph = vendor(i.item); if (vph) s2.appendChild(el("div", "cred", "Vendor price " + MF(vph) + " each"));
+    if (i.mix) s2.appendChild(el("div", "cred", MIXSAY + ". " + MIXWHY));
+    else { var bp = el("div", "bigp"); bp.appendChild(el("span", "mz", fmt(i.typ))); bp.appendChild(el("small", null, i.kind === "sale" ? "typical" : "typical asking")); s2.appendChild(bp); var vph = vendor(i.item); if (vph) s2.appendChild(el("div", "cred", "Vendor price " + MF(vph) + " each"));
     var all = i.sales.concat(i.asks).map(function (x) { return x.u; }), mn = quant(all, .03), mxv = quant(all, .97);
     if (mxv > mn) {
       var P = function (v) { return Math.max(0, Math.min(100, (v - mn) / (mxv - mn) * 100)); };
       var rg = el("div", "rng"), band = el("i"); band.style.left = P(i.lo) + "%"; band.style.width = Math.max(2, P(i.hi) - P(i.lo)) + "%"; rg.appendChild(band);
       var tk = el("em"); tk.style.left = P(i.typ) + "%"; rg.appendChild(tk); s2.appendChild(rg);
       var rl = el("div", "rl"); rl.appendChild(el("span", "mz", short(mn))); rl.appendChild(el("span", "mz", short(mxv))); s2.appendChild(rl);
-    }
+    } }
     var kv2 = el("div", "kv");
-    [["Sales seen", fmt(i.salesN)], ["Last 3 avg", i.last3 ? M(i.last3) : "–"], ["Last sold", i.lastSale ? ago(i.lastSale.t) : "never"], ["Asking now", i.bestL ? M(i.best) : "–"]].forEach(function (p) { kv2.appendChild(el("span", null, p[0])); kv2.appendChild(el("b", null, p[1])); });
+    [["Sales seen", fmt(i.salesN)], ["Last 3 avg", i.last3 ? M(i.last3) : "–"], ["Last sold", i.lastSale ? ago(i.lastSale.t) : "never"], ["Asking now", i.bestL ? M(i.best) : "–"]].slice(0, i.mix ? 1 : 4).forEach(function (p) { kv2.appendChild(el("span", null, p[0])); kv2.appendChild(el("b", null, p[1])); });
     s2.appendChild(kv2);
     var ups = {}; (i.buy || []).forEach(function (x) { if (x.st !== "gone") ups[x.s] = 1; }); var nu = Object.keys(ups).length;
     var lst = el("div", "stl"); lst.appendChild(el("span", null, "Listed")); lst.appendChild(el("span", "ok", nu ? nu + (nu === 1 ? " shop listing" : " shops listing") : "none up now")); s2.appendChild(lst);
@@ -6126,7 +6183,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     var bar = side.querySelector(".wtitle"), named = !!bar && bar.classList.contains("named");
     // new prices draw the card again: a wrong-price report being written stays open, with its words and the cursor
     var rep = ip && was && was === state.sel && ip.querySelector(".wrongf"), at = rep && rep.contains(fo) ? fo : null, cut = at && at.selectionStart;
+    // so does a Max price being typed: taking its box off the page would count as having finished typing
+    var mx = fo && fo.id === "b2-max" && side.contains(fo) ? fo : null, mr = mx && mx.closest(".eqb1"), mc = mr && mr.onchange, ms = mx && [mx.selectionStart, mx.selectionEnd];
+    if (mr) { mr.onchange = null; mx.blur(); }
     REFOC = true; try { renderItem1(); } finally { RIW = 0; REFOC = false; }
+    if (mr) { mr.onchange = mc; if (mx.isConnected) { REFOC = true; mx.focus({ preventScroll: true }); REFOC = false; mx.setSelectionRange(ms[0], ms[1]); } }
     if (rep) { var rb = ip.querySelector(".wrongl"), rf = rb && rb.closest(".ifoot"); if (rf) { rf.parentNode.insertBefore(rep, rf); if (at) { REFOC = true; at.focus({ preventScroll: true }); REFOC = false; if (cut != null) at.setSelectionRange(cut, cut); } } }
     if (was === state.sel) {
       if (named && bar.querySelector(".nbar")) bar.classList.add("named");   // scrolled down, the bar keeps the item's name instead of changing twice
@@ -6218,7 +6279,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   // the card, listings first (owner's pick, Nov 28 2026, option A): the item and a few numbers, Where to buy, then
   // Recent sales, Price history and More stats as folds underneath. Everything else the card makes (grades, rolls,
   // scroll math, buyers in chat, the buttons, other ways to get it) goes in More stats, in its usual order.
-  var V2TOP = ["ih", "eqv", "pbstat", "pbstack", "wtb", "lhead", "lbuy", "minebox", "salesw", "mkt", "panelbtns"], V2HIST = ["big", "tline", "mvs"];
+  var V2TOP = ["ih", "mixwhy", "eqv", "pbstat", "pbstack", "wtb", "lhead", "lbuy", "minebox", "salesw", "mkt", "panelbtns"], V2HIST = ["big", "tline", "mvs"];
   function cardV2(ip) {
     var i = D && D.byName && D.byName[state.sel];
     var kids = [].slice.call(ip.children), has = function (k, list) { return list.some(function (c) { return k.classList.contains(c); }); };
@@ -6231,8 +6292,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     var ih0 = ip.querySelector(":scope > .ih");
     if (ih0 && hs0) { ih0.classList.add("ihv2"); ih0.appendChild(hs0); }
     var ph = foldBox("histw", "Price history", i && i.mv[1] != null ? "3 days " + (i.mv[1] > 0 ? "▲ " : i.mv[1] < 0 ? "▼ " : "") + Math.abs(Math.round(i.mv[1] * 100)) + "%" : "", "hist");
-    if (ph.open) { var ch = i && !D.preview && bigChart(i); if (ch) ph.body.appendChild(ch); hist.forEach(function (k) { ph.body.appendChild(k); }); if (!ch && !hist.length) ph.body.appendChild(el("p", "note", "Not enough sales yet for a chart.")); }
-    if (i && ITEMPAGES[i.item] && idOf(i.item)) { var fl = el("a", "fullh", "Full price history, quests and drops →"); fl.href = "/item/" + itemSlug(i.item) + "/"; ph.box.querySelector(".cfb").after(fl); }
+    if (ph.open) { var ch = i && !D.preview && bigChart(i); if (ch) ph.body.appendChild(ch); hist.forEach(function (k) { ph.body.appendChild(k); }); if (!ch && !hist.length) ph.body.appendChild(el("p", "note", i && i.mix ? "No chart: a price could be for one arrow or for a whole bundle." : "Not enough sales yet for a chart.")); }
+    if (i && ITEMPAGES[i.item] && idOf(i.item)) { var fl = el("a", "fullh", i.mix ? "Quests, drops and crafting →" : "Full price history, quests and drops →"); fl.href = "/item/" + itemSlug(i.item) + "/"; ph.box.querySelector(".cfb").after(fl); }
     ip.appendChild(ph.box);
     if (rest.length) {
       var ms = foldBox("morew", "More stats", "grades, drops, buyers in chat", "more");
@@ -6282,6 +6343,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // the card's price chart: every sale and asking price we saw, with the daily typical price as a line
   function bigChart(i, wide) {
+    if (i.mix) return null;
     hoursLoad(i);
     var hrs = hoursOf(i);
     // An equip's line is on the headline's copies (clean ones when the headline is Clean).
@@ -6382,7 +6444,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var nb = el("div", "nbar"); nb.setAttribute("aria-hidden", "true");
     nb.appendChild(iconBox(i.item)); var t = el("div", "nbt"); t.appendChild(el("b", null, showName(i.item)));
     var NL = i.equip && ladderOf(i), NT = NL && NL.top && NL.top.basis === "sold" ? NL.top : null;
-    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : "Typical " + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
+    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : i.mix ? MIXSAY : "Typical " + M(i.typ)) + (i.salesN ? " · " + fmt(i.salesN) + " sales" : ""))); nb.appendChild(t);
     var nbr = el("span", "nbrand"); var nbi = el("img"); nbi.src = "/clubfm-icon-512.png"; nbi.alt = ""; nbr.appendChild(nbi); nbr.appendChild(document.createTextNode("maplefm.gg")); nb.appendChild(nbr);
     w.insertBefore(nb, w.querySelector(".meta"));
     nbIO = new IntersectionObserver(function (es) { var e = es[es.length - 1]; w.classList.toggle("named", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 80); }, { root: $("side"), rootMargin: "-56px 0px 0px 0px" });
@@ -6519,10 +6581,11 @@ function holdNote(seen, post, bits, t, open, rec) {
     sel.addEventListener("change", function () { if (sales) SALESORT = sel.value; else BUYSORT = sel.value; renderItem(); });
     lab.appendChild(sel); return lab;
   }
-  function listHead(mode, stk) {
+  function listHead(mode, stk, plain) {   // plain: the names of the columns, nothing to sort by
     var cur = mode === "buy" ? BUYSORT : SALESORT, h = el("div", "lhead " + (mode === "buy" ? "lhbuy" : "lhsales") + (stk ? "" : " nostk"));
     ["price", "stock", "shop", "where", "seen"].forEach(function (k) {
       if (k === "stock" && !stk) return;
+      if (plain) { h.appendChild(el("span", "lsort", mode === "sales" && k === "seen" ? "Sold" : mode === "sales" && k === "shop" ? "Seller" : SORTS[k][0])); return; }
       var on = cur.replace(/^-/, "") === k, desc = cur.charAt(0) === "-", nat = SORTS[k][1];
       var b = el("button", "lsort" + (on ? " on" : ""), mode === "sales" && k === "seen" ? "Sold" : mode === "sales" && k === "shop" ? "Seller" : SORTS[k][0]); b.type = "button";
       if (on) { var up = (nat > 0) !== desc; b.appendChild(el("span", "lsarr", up ? "▲" : "▼")); b.setAttribute("aria-pressed", "true"); }
@@ -6541,9 +6604,9 @@ function holdNote(seen, post, bits, t, open, rec) {
     var st = x.st === "sold" && x.sold < GONE.need ? x.st0 : x.st;
     var li = el("div", "li" + (buy && (st === "gone" || st === "sold") ? " gone" : buy && st === "old" ? " stale" : ""));
     // a small stack (crates in 11s) sells whole: its price leads, with the price each under it (owner, Nov 30 2026)
-    var whole = !(x.n > 1) && x.q > 1 && x.q < 50;
-    var p = el("div", "p"); p.appendChild(money(whole ? x.p : x.u)); if (x.n > 1 || x.q > 1) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
-    li.appendChild(el("span", "lq", whole ? "1 stack" : fmt(x.n > 1 ? 1 : x.q || 1)));
+    var whole = !(x.n > 1) && x.q > 1 && x.q < 50, mixed = !!i.mix, unread = mixed && !(x.n > 1) && !(x.q > 1);
+    var p = el("div", "p"); if (unread) { p.appendChild(el("small", "unk", "one or a bundle?")); p.title = MIXWHY; } else if (mixed && !(x.n > 1)) { p.appendChild(money(x.p)); p.appendChild(el("small", null, "for " + fmt(x.q))); } else p.appendChild(money(whole ? x.p : x.u)); if (!mixed && (x.n > 1 || x.q > 1)) p.appendChild(el("small", null, x.n > 1 ? "set of " + fmt(x.n) : whole ? "stack of " + x.q + " · " + short(x.u) + " each" : x.q + " for " + M(x.p))); li.appendChild(p);
+    li.appendChild(el("span", "lq", whole ? "1 stack" : unread ? "?" : fmt(x.n > 1 ? 1 : x.q || 1)));
     var shop = el("div", "lshop"), nb = sellerEl(x); shop.appendChild(nb);
     if (buy && came(i, x)) { li.className += " came"; shop.appendChild(el("small", "camet", "This deal")); }
     if (x.sh) shop.appendChild(el("small", "lsh", "“" + x.sh + "”"));
@@ -6701,9 +6764,10 @@ function holdNote(seen, post, bits, t, open, rec) {
       pt.appendChild(el("p", null, (CATNAME[pi.cat] || pi.cat || "") + (pi.salesN ? " · " + pi.salesN + " sales" : ""))); ph.appendChild(pt); ip.appendChild(ph);
       // signed out: the price, the range and the move are open to everyone; listings and deals are for members
       if (pi.lad && pi.lad.length) ip.appendChild(ladderStatic(pi.lad));
-      else ip.appendChild(el("p", "pvbig", M(pi.typ)));
+      else ip.appendChild(el("p", "pvbig", pi.mix ? MIXSAY : M(pi.typ)));
+      if (pi.mix) ip.appendChild(el("p", "note", MIXWHY));
       if (pi.hi > pi.lo && short(pi.lo) !== short(pi.hi)) ip.appendChild(el("p", "note", "Typical price. Recent sales ran " + short(pi.lo) + " to " + M(pi.hi) + "."));
-      var mv = pi.mv && pi.mv[0]; if (typeof mv === "number" && Math.abs(mv) >= 0.01) ip.appendChild(el("p", "note", (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in the last 24 hours"));
+      var mv = pi.mv && pi.mv[0]; if (typeof mv === "number" && Math.abs(mv) >= 0.01) ip.appendChild(el("p", "note", (mv > 0 ? "Up " : "Down ") + Math.round(Math.abs(mv) * 100) + "% in 1 day"));
       var gate = el("a", "gate"); gate.href = ACCT + "/login?back=home"; gate.appendChild(el("b", null, "Live listings for this item")); gate.appendChild(el("span", null, "Sellers, prices, rolls and recent sales. A Mega Deals perk.")); gate.appendChild(el("i", null, "Sign in with Discord")); ip.appendChild(gate);
       return;
     }
@@ -6773,13 +6837,15 @@ function holdNote(seen, post, bits, t, open, rec) {
     if (i.equip && EQNEW) { var eqh = el("div", "eqv"); eqh.appendChild(el("p", "note", "Loading the equipment view…")); ip.appendChild(eqh); eqLoad().then(function (E) { if (E && eqh.isConnected) E.render(i, eqh, EQV); else if (!E) eqh.remove(); }); }
     else document.body.classList.remove("eqon");
     if (LD && i.equip && PBSHOW === i.item && !EQNEW) ip.appendChild(statBox(i, LD));
-    if (!i.equip) { var skb = stackBox(i); if (skb) ip.appendChild(skb); }
+    if (!i.equip && !i.mix) { var skb = stackBox(i); if (skb) ip.appendChild(skb); }
+    if (i.mix) ip.appendChild(el("p", "note mixwhy", MIXWHY));
     if (LD) nameBar(i);
     var big = el("div", "big");
     if (i.hi > i.lo) { big.appendChild(el("span", "num", short(i.lo))); big.appendChild(el("span", "dash", "–")); var hiS = money(i.hi); big.appendChild(hiS); }
     else big.appendChild(money(i.typ));
-    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); big.appendChild(el("span", "chg " + (r > 0 ? "up" : r < 0 ? "down" : "flat"), (r > 0 ? "↗ " : r < 0 ? "↘ " : "") + Math.abs(r) + "% in 24h")); }
-    if (!LD) { ip.appendChild(big); nameBar(i); }
+    if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); big.appendChild(el("span", "chg " + (r > 0 ? "up" : r < 0 ? "down" : "flat"), (r > 0 ? "↗ " : r < 0 ? "↘ " : "") + Math.abs(r) + "% in 1 day")); }
+    if (i.mix) nameBar(i);
+    else if (!LD) { ip.appendChild(big); nameBar(i); }
     else if (cleanTyp(i) && !LADHEAD[i.item]) {
       // equips priced clean (owner's call, Nov 30 2026): the clean price up top, tagged Clean; prices by stat sit in Price by stat
       var ceb = el("div", "big"); ceb.appendChild(money(i.typ)); ip.appendChild(ceb);
@@ -6803,7 +6869,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     tnote.appendChild(el("span", "tsep", (oneNum ? "from " : " · ") + (SHORTWHY[i.basis] || "recent sales")));
     var cb1 = confBadge(i, false); if (cb1) tnote.appendChild(cb1);
     tnote.appendChild(infoTip(full));
-    if (!LD) ip.appendChild(tnote);
+    if (!LD && !i.mix) ip.appendChild(tnote);
     var st = el("div", "stats");
     [(i.lastSale && short(i.lastSale.u) !== short(i.typ)) ? [i.lastSale.u, "Last sale"] : null, (i.last3 && i.lastSale && short(i.last3) !== short(i.lastSale.u)) ? [i.last3, "Last 3 avg"] : null].filter(Boolean).forEach(function (x) { var d = el("div", "stat"); if (x[0] == null) d.appendChild(el("span", "num", fmt(x[2]))); else if (x[0]) d.appendChild(money(x[0])); else d.appendChild(el("span", "num", "None")); d.appendChild(el("small", null, x[1])); st.appendChild(d); });
     if (!LD && st.childNodes.length) ip.appendChild(st);
@@ -6834,18 +6900,19 @@ function holdNote(seen, post, bits, t, open, rec) {
     });
     wt.appendChild(tabs);
     var stk = stocked(buyRows), stkS = stocked(sales); BUYSORT = sortKey(BUYSORT, stk, "seen"); SALESORT = sortKey(SALESORT, stkS, "seen");
-    if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu(stk)); if (soldView && sales.length > 1) wt.appendChild(sortMenu(stkS, true));
+    if (i.mix) buyRows = sortRows(buyRows, "seen", true);   // newest first, never by price
+    else if (!soldView && buyRows.length > 1) wt.appendChild(sortMenu(stk)); if (!i.mix && soldView && sales.length > 1) wt.appendChild(sortMenu(stkS, true));
     ip.appendChild(wt);
-    buyRows = linkFirst(i, sortRows(buyRows, BUYSORT, true), false);
+    buyRows = linkFirst(i, i.mix ? buyRows : sortRows(buyRows, BUYSORT, true), false);
     // the shop of the deal that was pressed comes first, until the visitor picks another order
     if (CAME && BUYSORT === "price") buyRows = buyRows.filter(function (x) { return came(i, x); }).concat(buyRows.filter(function (x) { return !came(i, x); }));
-    ip.appendChild(listHead("buy", stk));
+    ip.appendChild(listHead("buy", stk, i.mix));
     var ls = el("div", "list lbuy" + (stk ? "" : " nostk"));
     if (soldView) { ip.lastChild.hidden = true; ls.hidden = true; }
     var cheapest = buyRows.filter(function (x) { return !x.chat && x.st !== "sold"; }).reduce(function (m, x) { return !m || x.u < m.u ? x : m; }, null);
     // the highlighted row is the one the headline shows, when it is in the list (Stage 5); an equip priced clean keeps its own
     if (!cleanTyp(i) && cheap && buyRows.indexOf(cheap) >= 0) cheapest = cheap;
-    buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
+    buyRows.slice(0, 40).forEach(function (x) { var r0 = listRow(i, x, "buy", LD); if (x === cheapest && !i.mix) r0.classList.add("cheap"); linkMark(i, x, r0, false); ls.appendChild(r0); });
     linkNote(i, ls, buyRows, false);
     // sold or gone since the list was drawn: said, never another shop passed off as the deal. It names no shop and no price
     if (CAME && CAME.item === i.item && !buyRows.some(function (x) { return came(i, x); })) { var cg = el("div", "li dealgone camegone"); cg.appendChild(el("small", null, CAME_GONE + (buyRows.length ? CAME_REST : ""))); ls.insertBefore(cg, ls.firstChild); }
@@ -6862,7 +6929,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // Recent sales, in the same place as Where to buy when its tab is picked
     var sw = { box: el("section", "salesw ltab-sales"), open: soldView }; sw.body = sw.box; if (!soldView) sw.box.hidden = true;
     if (sw.open) {
-      if (sales.length) { var stk2 = stocked(sales); SALESORT = sortKey(SALESORT, stk2, "seen"); sw.body.appendChild(listHead("sales", stk2)); var sl = el("div", "list lsales" + (stk2 ? "" : " nostk")); var srt = linkFirst(i, sortRows(sales, SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
+      if (sales.length) { var stk2 = stocked(sales); SALESORT = sortKey(SALESORT, stk2, "seen"); sw.body.appendChild(listHead("sales", stk2, i.mix)); var sl = el("div", "list lsales" + (stk2 ? "" : " nostk")); var srt = linkFirst(i, sortRows(sales, i.mix ? "seen" : SALESORT, false), true); srt.slice(0, 40).forEach(function (x) { var r1 = listRow(i, x, "sales", LD); linkMark(i, x, r1, true); sl.appendChild(r1); }); linkNote(i, sl, srt, true); sw.body.appendChild(sl); }
       else sw.body.appendChild(el("p", "note", "No sales seen yet."));
     }
     ip.appendChild(sw.box);
@@ -6900,19 +6967,21 @@ function holdNote(seen, post, bits, t, open, rec) {
       } else if (i.typ) hstat("Typical", i.typ, null, full);
     }
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
-    if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
+    if (i.mix) hstat("Price", el("span", "hnone", MIXSAY), null, MIXWHY);
+    else if (lastS) hstat("Last sold · " + ago(lastS.t), lastS.u, null, sname(lastS) + (where(lastS) ? ", " + where(lastS) : ""));
     if (LD && i.equip && !EQNEW) {
       var shown = PBSHOW === i.item, pj = el("button", "pbjump" + (shown ? " on" : ""), shown ? "Hide price by stat" : "Price by stat"); pj.type = "button"; pj.setAttribute("aria-expanded", shown);
       pj.addEventListener("click", function () { PBSHOW = shown ? "" : i.item; if (shown) STATSEL[i.item] = null; renderItem(); if (!shown) setTimeout(function () { var t = document.querySelector("#ip .pbstat"); if (t) t.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 30); });
       var pjd = el("div", "hsv hsjump"); pjd.appendChild(pj); hs.appendChild(pjd);
     }
-    if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("24h", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
+    if (i.mv[0] != null) { var r24 = Math.round(i.mv[0] * 100); hstat("1 day", el("span", "num chg " + (r24 > 0 ? "up" : r24 < 0 ? "down" : "flat"), (r24 > 0 ? "▲ " : r24 < 0 ? "▼ " : "") + Math.abs(r24) + "%")); }
     ip.appendChild(hs);
     // our extras: watch, sell, positions, moves, offers, base stats, price by roll
     ip.appendChild(itemBtns(i));
     var mvs = el("div", "mvs"); [["3 days", 1], ["7 days", 2]].forEach(function (x) { if (i.mv[x[1]] == null) return; var s = el("span"); s.appendChild(el("span", "lbl", x[0] + " ")); s.appendChild(moveTag(i.mv[x[1]])); mvs.appendChild(s); });
     if (!LD && mvs.childNodes.length) ip.appendChild(mvs);
-    if (i.bid) { var bd = el("div", "bids"); bd.appendChild(document.createTextNode("Buyers in chat: top offer ")); bd.appendChild(money(i.bid)); bd.appendChild(document.createTextNode(" from " + i.bids.length + (i.bids.length === 1 ? " offer" : " offers"))); ip.appendChild(bd); }
+    var of = offers(i), top = topOffer(of);
+    if (top && !i.mix) { var bd = el("div", "bids"); bd.appendChild(document.createTextNode("Buyers in chat: " + (of.length === 1 ? "1 offer, " : of.length + " offers, top "))); bd.appendChild(money(top.u)); bd.appendChild(document.createTextNode(" · " + ago(top.t))); ip.appendChild(bd); }
     // listings with stats actually read (a trade chat "clean" tag alone has none)
     var withX = i.all.filter(function (x) { return x.x && !x.b && Object.keys(x.x).some(function (k) { return /^[A-Z]+$/.test(k) && k !== "SLOTS"; }); });
     if (withX.length && !(i.equip && (i.bands || i.rolls.length))) {   // equips have Price by roll above, which covers this
@@ -6966,7 +7035,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       b: "Your watchlist, in Discord", t: "A free DM once a day with your watched items' prices.", go: function () { return ME_ACCT ? "Turn on Daily DM" : "Sign in with Discord"; },
       act: function () { if (!ME_ACCT) { toLogin(); return; } saveLS("fm-digest", true); try { digestBtn(); } catch (e) {} tipHit("dm", "on"); } },
     { id: "earn", when: function () { return (NUDGE.s >= 3 || NUDGE.v >= 2) && !(ME_ACCT && ME_ACCT.watchers && ME_ACCT.watchers.length); },
-      b: "Get paid in mesos for the shops you already browse", t: "Claimed in one tap every Friday. Free, never touches your game.", go: "Earn by scanning", href: "contribute.html" },
+      b: "Put the shops you browse on Club FM", t: "Every sale you catch counts toward your Scanner Rank. Free, never touches your game.", go: "Earn by scanning", href: "contribute.html" },
     { id: "discord", when: function () { return NUDGE.v >= 3 && !ME_ACCT; },
       b: "Club FM on Discord", t: "Price of the day, the market close and big sales as they happen.", go: "Join the Discord", href: "https://discord.gg/cXnVBTUUPk" }
   ];
@@ -7075,7 +7144,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var f = el("div", "ifoot");
     var fb = el("div", "ifbtns");
     var fbtn = function (href, ico, big, small, cls) { var x = el("a", "ifb" + (cls ? " " + cls : "")); x.href = href; x.appendChild(el("span", "ifi", ico)); var tx = el("span", "ift"); tx.appendChild(el("b", null, big)); tx.appendChild(el("small", null, small)); x.appendChild(tx); x.appendChild(el("span", "ifa", "→")); return x; };
-    if (ITEMPAGES[n] && idOf(n)) fb.appendChild(fbtn("/item/" + itemSlug(n) + "/", "📈", "Full price history", "Charts, quests and drops"));
+    if (ITEMPAGES[n] && idOf(n)) fb.appendChild(fbtn("/item/" + itemSlug(n) + "/", "📈", D.byName[n] && D.byName[n].mix ? "Full page" : "Full price history", D.byName[n] && D.byName[n].mix ? "Quests, drops and crafting" : "Charts, quests and drops"));
     fb.appendChild(fbtn("/market.html#new=" + encodeURIComponent(n), "🏷️", "Sell yours", "List it on maplefm.gg", "isell"));
     f.appendChild(fb);
     var e = el("p", "iearn");
@@ -7863,7 +7932,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function summaryOf() {
     // fm-summary is Windia's quick start; another world's goes under its own key, which only the server's
     // snapshot (tools/snapshot.py, ZENITH mode) reads, so a page never shows one world's prices as another's
-    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); var SKs = PUMP_BUILD ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item]) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = swho(i.bestL, "?"); o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = swho(cb0, "?"); } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) { o.hl = holdLines(i); if (o.hl.length) o.hb = lineBase(i); } }
+    var rows = D.list.map(function (i) { var o = {}; if (PUMP_BUILD) { try { equipHeadFix(i); } catch (e) {} } SUMK.forEach(function (k) { if (i[k] !== undefined) o[k] = i[k]; }); if (i.mix) { o.mix = 1; o.typ = i.typHead; delete o.typHead; } var SKs = PUMP_BUILD && !i.mix ? stackSummary(i) : null; if (SKs) o.stk = SKs; if (PUMP_BUILD && i.equip && i.v2k) { var EV; try { EV = equipV2(i, ladderOf(i)); } catch (e) { EV = null; } if (EV) o.v2e = EV; } if (UB[i.item] && !i.mix) o.ub = [UB[i.item].n, Math.round(UB[i.item].each)]; if (i.bestL) { o.bestS = swho(i.bestL, "?"); o.bestT = i.bestL.t; var bw = where(i.bestL); if (bw) o.bestW = bw; } if (cleanTyp(i) && i.buy) { var cb0 = cleanCheap(i); if (cb0) { o.cbU = cb0.u; o.cbS = swho(cb0, "?"); } else o.cbN = 1; } if (i.equip) { var rkk = rollKeyName(i); if (rkk) o.rk = rkk; var LDs = ladderOf(i); if (LDs && LDs.top && LDs.top.basis === "sold" && LDs.top.use && LDs.top.use.length >= 2) { var cby = {}; LDs.top.use.forEach(function (l) { var dd = new Date(l.t).toDateString(); (cby[dd] || (cby[dd] = [])).push(l.u); }); o.dailyC = Object.keys(cby).map(function (dd) { return [Date.parse(dd), Math.round(median(cby[dd])), cby[dd].length]; }).sort(function (a, b) { return a[0] - b[0]; }).slice(-14); } if (LDs && LDs.top) o.lad = [LDs.pick].concat(LDs.stats.filter(function (k) { return k !== LDs.pick; })).map(function (k) { return [ladName(k), LDs.views[k].map(function (g) { return [g.name, g.basis, Math.round(g.lo || 0), Math.round(g.hi || 0), Math.round(g.mid || 0), g.use ? g.use.length : 0, g.asks.length, g === LDs.top ? 1 : 0]; })]; }); } if (i.rollTyp) { var rt = {}, rn = 0; Object.keys(i.rollTyp).forEach(function (g) { var rv = i.rollTyp[g], ga = g.split("|"); if (rn++ < 60) rt[rv.g + "|" + ga[0] + "|" + (rv.k || "") + "|" + ga.slice(2).join("|") + "|" + ga[1]] = [Math.round(rv.typ), rv.n]; }); if (rn) o.rt = rt; if (PUMP_BUILD) { o.hl = holdLines(i); if (o.hl.length) o.hb = lineBase(i); } }
       // rt: sold typical per "roll|slots used|stat|every stat that moved|scrolls passed" ("1|0|CRIT|CRIT+1|0": a clean pair with +1 crit rate), lines only (3 sales, 2 sellers);
       // the cheapest open listing for each roll, from the last 2 days, per "roll|stat|moves|slots used": what the chat bot quotes for "7 att wg"
       if (i.rolls && i.rolls.length) { var ra = {}, cut = Date.now() - 2 * DAY; i.rolls.forEach(function (r) { var l = r.l; if (!l || l.so || !(l.u > 0) || (l.t && l.t < cut) || heldL(l, Date.now())) return;   /* a deal inside the members' head start is not quoted by /price either */ var ak = r.g + "|" + (r.k || "") + "|" + (r.combo || "") + "|" + (function (su) { return su == null ? "" : su; })(slotsUsed(i.item, l)); if (ra[ak] == null || l.u < ra[ak]) ra[ak] = l.u; }); if (Object.keys(ra).length) o.ra = ra; }
@@ -7890,7 +7959,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function previewFrom(sm) {
     if (!sm || !sm.rows || !(Date.now() - sm.at <= 3 * 864e5)) return null;   // too old, or nobody knows how old
     var byName = {};
-    sm.rows.forEach(function (i) { i.mv = i.mv || [null, null, null]; i.daily = i.daily || []; i.flags = i.flags || []; if (i.bestS) i.bestL = { s: i.bestS, t: sm.at }; if (i.cbU) i._cb = { u: i.cbU, s: i.cbS, t: sm.at }; else if (i.cbN) i._cb = null; i.asks = []; i.sales = []; i.bids = []; i.all = []; i.rolls = []; byName[i.item] = i; });
+    sm.rows.forEach(function (i) { if (i.mix) noUnit(i); i.mv = i.mv || [null, null, null]; i.daily = i.daily || []; i.flags = i.flags || []; if (i.bestS) i.bestL = { s: i.bestS, t: sm.at }; if (i.cbU) i._cb = { u: i.cbU, s: i.cbS, t: sm.at }; else if (i.cbN) i._cb = null; i.asks = []; i.sales = []; i.bids = []; i.all = []; i.rolls = []; byName[i.item] = i; });
     var who = (sm.who || []).map(function (w) { w.sales = w.sales || 0; w.week = w.week || 0; return w; });
     return { list: sm.rows, byName: byName, L: [], sales: [], active: [], latest: sm.at, who: who.slice(0, 10), whoAll: who, spotN: 0, preview: true, at: sm.at, kpi: sm.kpi || null };
   }
@@ -7902,7 +7971,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var local = ALTW ? null : loadLS("fm-summary", null), lat = local && local.at || 0;   // only Windia's is kept in the browser
     return asked.then(function (sm) {
       if (sm && (sm.world || "Windia") !== w0 || WORLD !== w0) return;   // one world's prices are never shown as another's
-      if (!ALTW && sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && r.typ && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
+      if (!ALTW && sm && sm.rows) sm.rows.forEach(function (r) { if (r && r.item && (r.typ || r.mix) && (r.n || 0) >= 5) ITEMPAGES[r.item] = 1; });
       mark("sumIn"); if (!sm || !sm.rows || !(sm.at > lat)) return;   // also a file that doesn't say when it was made
       if (!ALTW) { saveLS("fm-summary", sm); SUMUB = null; }
       if (scans.length || (D && D.snap)) return;   // the real build (or the server's) already landed
@@ -8072,10 +8141,35 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- stat alerts (Mega Deals): set on an equip's card or from the watchlist, a Discord DM when a listing
   // with those stats is read. The Worker checks access on every save and every DM; this only draws the form.
   var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic Attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
+  // Discord turned away our last message to them: said where they turn messages on, by the server's own word only
+  var DM_SHUT = false, DM_ASKED = 0;
+  function shutSay(n, what) {
+    if (n.firstChild) return; n.appendChild(el("b", null, "Your " + what + " can't reach you."));
+    n.appendChild(document.createTextNode(" In Discord, open Club FM, choose the server's name, then Privacy Settings, and allow direct messages. This note goes away when the next message arrives."));
+  }
+  // asked once, as soon as the page knows the member, so the note is there when the watchlist opens and never pushes it down
+  function watchShut() {
+    var n = $("watch-shut"), dm = !!(ME_ACCT && loadLS("fm-digest", false)); if (!n) return;
+    n.hidden = !(dm && state.wonly && DM_SHUT); if (!n.hidden) shutSay(n, "watchlist messages");
+    if (!dm || DM_ASKED) return; dmAsk();      // its own question: the alerts themselves are read when their window opens
+  }
+  function dmAsk() {
+    DM_ASKED = Date.now(); var out = OUTS;
+    answer(ACCT + "/me/alerts", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) {
+      if (out !== OUTS) return;   // signed out since it was asked
+      DM_SHUT = j.dmClosed === true; if (!DM_SHUT) { var w = document.querySelector("#alertdlg .megashut"); if (w) w.remove(); } watchShut();
+    }).catch(function () {});
+  }
+  // signed out: it said something about the member, so no word of it stays on the page (the stat alert window goes whole, memberOut)
+  function shutOut() {
+    DM_SHUT = false; DM_ASKED = 0; ["watch-shut", "mega-shut"].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; n.textContent = ""; } });
+  }
+  // back from Discord with the note still up: asked again, so it goes once a message got through
+  document.addEventListener("visibilitychange", function () { if (document.hidden || !ME_ACCT) return; if (DM_SHUT && Date.now() - DM_ASKED > 30000) dmAsk(); if (MEGA_SHUT && state.tab === "mega") loadMega(); });
   // out: an answer to what one player asked is dropped once that player signed out
   function alertsLoad(ms) {
     if (ALERTS) return Promise.resolve(ALERTS); var out = OUTS;
-    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { if (out !== OUTS) return []; ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { if (out === OUTS) ALERTS_OK = null; return []; });
+    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { if (out !== OUTS) return []; ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; DM_SHUT = j.dmClosed === true; DM_ASKED = Date.now(); return ALERTS; }).catch(function () { if (out === OUTS) ALERTS_OK = null; return []; });
   }
   // a request that always ends: no answer in 30 seconds is a failure like any other
   function answer(url, o, ms) {
@@ -8147,6 +8241,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         body.appendChild(el("p", null, "Stat alerts come with Mega Deals. Unlock them any of three ways:"));
         body.appendChild(megaWays()); return;
       }
+      if (DM_SHUT) { var sh = el("p", "note megashut"); sh.setAttribute("role", "status"); shutSay(sh, "stat alerts"); body.appendChild(sh); }
       if (item) body.appendChild(alertForm(item, list, function () { alertDlg(item); }));
       var mine = item ? list.filter(function (a) { return a.item === item; }) : list;
       body.appendChild(el("h4", null, item ? "On this item" : list.length + " of " + ALERT_MAX + " alerts"));
@@ -8218,7 +8313,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // off → daily → weekly (Mondays) → off; fm-digest is true for daily, "week" for weekly
     b.hidden = !state.wonly; var v = ME_ACCT ? loadLS("fm-digest", false) : false, on = !!v;
     b.setAttribute("aria-pressed", on); b.textContent = v === "week" ? "📬 Weekly DM on" : on ? "📬 Daily DM on" : "📬 Daily DM";
-    b.title = !ME_ACCT ? "Sign in with Discord to get your watchlist by DM" : v === "week" ? "On: your watchlist and its week's moves arrive by Discord DM Mondays at 10 AM Eastern. Click to turn off." : on ? "On: your watchlist arrives by Discord DM daily at 10 AM Eastern. Click for weekly instead." : "A Discord DM with your watched items' prices and how they moved: daily, or click again for weekly";
+    b.title = !ME_ACCT ? "Sign in with Discord to get your watchlist by DM" : v === "week" ? "On: your watchlist and its week's moves arrive by Discord DM Mondays at 10 AM Eastern. Click to turn off." : on ? "On: your watchlist arrives by Discord DM daily at 10 AM Eastern. Click for weekly instead." : "A Discord DM with your watched items' prices and how they moved: daily, or click again for weekly"; watchShut();
   }
   if ($("walerts")) $("walerts").addEventListener("click", function () { alertDlg(null); });
   $("wdm").addEventListener("click", function () {
@@ -8305,7 +8400,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
-    if (i && i.equip) bits.push(GEARSAY); else if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
+    if (i && i.equip) bits.push(GEARSAY); else if (i && i.mix) bits.push(MIXSAY + ": one arrow or a bundle"); else if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item && x.w === WORLD; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : noWorldBuy({ i: i.item }) ? "The buy has no world saved, so this sale won't count toward profit yet" : "Not logged as bought in " + WORLD + ", so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
@@ -8412,7 +8507,7 @@ function holdNote(seen, post, bits, t, open, rec) {
           if (r.kind) { o.classList.add("kind"); o.appendChild(el("span", "sn", kindLabel(r.kind))); o.appendChild(el("span", "sp", "Show them →")); o.addEventListener("mousedown", function (e) { e.preventDefault(); }); o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); choose(k); }); box.appendChild(o); return; }
           o.appendChild(iconBox(r.n));
           var nm = el("span", "sn", showName(r.n)); if (!r.it) { nm.appendChild(document.createTextNode(" ")); nm.appendChild(el("small", null, "not seen yet")); } o.appendChild(nm);
-          if (r.it && r.it.typ) { var sp = el("span", "sp"); sp.appendChild(money(r.it.typ)); o.appendChild(sp); } else o.appendChild(el("span", "sp none", "no price yet"));
+          if (r.it && r.it.typ) { var sp = el("span", "sp"); sp.appendChild(money(r.it.typ)); o.appendChild(sp); } else o.appendChild(el("span", "sp none", r.it && r.it.mix ? MIXSAY : "no price yet"));
           o.addEventListener("mousedown", function (e) { e.preventDefault(); });
           o.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); choose(k); });
           box.appendChild(o);
@@ -9333,7 +9428,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var EQV = "7338177e", EQ_P = null, EQNEW = !/[?&]equip=old/.test(location.search);
   // Equipment card B1 (Cycle 8): the owner-approved design, OFF until the owner's final visual yes. ?equip=b1 turns it
   // on for checks; it loads the shared roll model, Game Data's visitor-safe roll file and the card itself on demand.
-  var B1V = "38739044", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
+  var B1V = "0f4eca30", B1_P = null, EQB1 = !/[?&]equip=(cur|old)\b/.test(location.search);   // ?equip=cur: the card before B1; ?equip=old: the one before that
   // the B1 header's picture through the board's loader: icon sources in turn, a shop-window crop, else none
   function b1Icon(im, name) { im.addEventListener("load", function () { im.classList.add("b2-ic"); }); loadIcon(im, name); }
   function b1Load() {
@@ -9453,7 +9548,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // is the same 1 KB check snapRefresh makes. It only counts when it describes the board just downloaded: stamped
       // no earlier than the board and at most a minute after it (the server stamps it when the upload lands). Anything
       // else leaves things as they were, and the first refresh downloads again.
-      var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status?w=" + w.toLowerCase(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
       snapFetch(snapUrl(w)).then(function (j) { return j && (clock() || Date.now()) - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
         // Stage 6: the time rule is a guess. It is wrong if two boards for one world are built within a minute (a pump
         // restart) and the status read here is the second one's: the page would then hold the older board and believe it
@@ -9516,9 +9611,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   // a newer copy of the server's board replaces this one, unless this browser has moved on to the raw listings
   function snapRefresh() {
     if (!SNAP_OK || hasRaw() || document.hidden) return;
-    var w = WORLD, q = w === "Zenith" ? "?w=zenith" : "";
+    var w = WORLD;
     // a 1 KB check first: the board itself (about 3 MB sent, 24 MB unpacked) only downloads when the server has a newer one
-    fetch("https://api.maplefm.gg/data/snap-status" + q, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+    fetch("https://api.maplefm.gg/data/snap-status?w=" + w.toLowerCase(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
       // a status adopted on the time rule alone is checked by one real download once it is two minutes old
       var check = SNAP_GUESS[w] && Date.now() - SNAP_GUESS[w] > 120e3 && !(st && st.board);
       if (st && st.board && D && D.snap && st.board === D.snapAt && w === WORLD) { SNAP_SEEN[w] = st.at; SNAP_GUESS[w] = 0; return null; }   // exact: this is the board on screen
@@ -9657,7 +9752,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     ["fm-summary-zenith"].concat(own(D) || own(WBOARD.Windia) ? ["fm-summary"] : []).forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
   }
   function memberOut() {
-    memberNotes(); armed = false; ALERTHOT = []; OUTS++;
+    memberNotes(); armed = false; ALERTHOT = []; OUTS++; shutOut();
     // the stat alerts are this player's own: the list goes, and so does the window that shows it
     ALERTS = ALERTS_OK = null; UNSAVED = []; var ad = $("alertdlg"); if (ad && ad.dataset.own) { ad.textContent = ""; ad.removeAttribute("data-own"); if (ad.open) ad.close(); }
     if (titleTimer) { clearInterval(titleTimer); document.title = baseTitle; }
@@ -9698,7 +9793,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (!document.hidden) outHeard(); });
   setInterval(freshPoll, 5000);   // a cheap check; freshPoll itself waits 15 seconds (members) or 20 (everyone) between asks
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
-  (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st) lastUp(w, st.error ? -1 : st.at || 0); if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
+  (function (w) { fetch("https://api.maplefm.gg/data/snap-status?w=" + w.toLowerCase(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st) lastUp(w, st.error ? -1 : st.at || 0); if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
     SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed

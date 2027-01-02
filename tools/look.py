@@ -6,7 +6,7 @@ At most once in 55 minutes, and after three requests in a row only every 6 hours
 request is 6 hours old. The count is one price job's own: the next one, about 5.5 hours later, starts at zero.
 Being turned away (any other answer than a server error) isn't silence. Without the key LOOK_KEY it does nothing.
 
-  LOOK_KEY=... python3 tools/look.py STATE.json        the key may start jobs in that one repository and nothing else
+  LOOK_KEY=... python3 tools/look.py STATE.json        the key may start jobs in that one repository and read how they ended, nothing else
 Tests, no network: python3 tests/look.py
 """
 import json, os, sys, time, urllib.error, urllib.request

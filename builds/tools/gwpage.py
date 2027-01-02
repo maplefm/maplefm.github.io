@@ -74,7 +74,7 @@ MOBLV = _moblv()
 def ways(guide, name):
     g = guide.get(name) or {}
     out = []
-    for npc, town, price in sorted({(s[0], s[1], s[2]) for s in g.get("s", []) if s[2]}, key=lambda s: s[2])[:2]:
+    for npc, town, price in sorted({(s[0], s[1], s[2]) for s in g.get("s", []) if s[2]}, key=lambda s: (s[2], s[0], s[1]))[:2]:
         ts = W.slug(town)
         out.append({"k": "npc", "t": npc, "s": town, "p": price, "u": npc_link(npc) or (f"/map/{ts}/" if exists("map", ts) else "")})
     # the monster's own level from world.json; the drop list's level can be a job quest's copy of the monster

@@ -78,14 +78,14 @@ h2{font:700 1.2rem Outfit,sans-serif;margin:0 0 6px}ol{padding-left:20px;margin:
 <section id="who"><h2>Who runs it</h2>
 <ol>
 <li>Built by one player, run for the community, not for profit. Costs paid out of pocket. No investors, ads or outside owners.</li>
-<li><a class="lk" href="https://ko-fi.com/maplefm">Ko-fi</a> donations go to the players who scan, through <a class="lk" href="/contribute.html">Earn by scanning</a>.</li>
+<li><a class="lk" href="https://ko-fi.com/maplefm">Ko-fi</a> donations keep Club FM free for everyone.</li>
 <li>Some streamers are sponsored, and sponsored streams say so.</li>
 <li>Run by Maya, a MapleStory Classic player. Questions, wrong prices or ideas: find me in the <a class="lk" href="https://discord.gg/cXnVBTUUPk">Club FM Discord</a>.</li>
 </ol>
 </section>
 </main><script>
 // when the Windia price list was last rebuilt, as the server recorded it; says nothing when that can't be read
-fetch("https://api.maplefm.gg/data/snap-status", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+fetch("https://api.maplefm.gg/data/snap-status?w=windia", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
   if (!s || !s.ok || !(s.at > 0)) return;
   var m = Math.max(0, Math.round((Date.now() - s.at) / 6e4)), h = Math.round(m / 60), n = m < 60 ? m : h, u = m < 60 ? "minute" : "hour";
   document.getElementById("lastup").textContent = " Last update: " + (m < 1 ? "just now" : n + " " + u + (n === 1 ? "" : "s") + " ago") + (m > 30 ? ", later than usual." : ".");

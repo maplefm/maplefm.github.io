@@ -30,14 +30,13 @@
   // desc: the plain line under the build picker. stat: the "Typical:" stat note when it differs from the job's.
   var BUILDS = {
     pure: { name: "Standard", jobs: null, desc: "The usual build for the job." },
-    assassin: { name: "Assassin (claw)", jobs: ["Thief", "Assassin"], w: "Claw", desc: "Claw and Lucky Seven. LUK with 25 DEX." },
-    bandit: { name: "Pure Bandit (dagger)", jobs: ["Thief", "Bandit"], w: "Dagger", desc: "Dagger from the start: Double Stab, then Savage Blow. LUK with 25 DEX." },
+    assassin: { name: "Assassin (claw)", jobs: ["Thief", "Assassin"], w: "Claw", desc: "Claw and Lucky Seven. LUK, and what the weapon needs." },
+    bandit: { name: "Pure Bandit (dagger)", jobs: ["Thief", "Bandit"], w: "Dagger", desc: "Dagger from the start: Double Stab, then Savage Blow. LUK, and what the weapon needs." },
     sindit: { name: "Sindit (claw, then dagger)", jobs: ["Thief", "Bandit"], w: "Claw", w2: "Dagger", desc: "Bandit who kept Lucky Seven and throws until a dagger and Savage Blow hit harder, then swaps." },
     sindit36: { name: "Sindit (dagger at 36)", base: "sindit", jobs: ["Thief", "Bandit"], w: "Claw", w2: "Dagger", swap: 36, desc: "Sindit who swaps to a dagger and Savage Blow at level 36." },
     sinditreset: { name: "Sindit (reset at 40)", base: "sindit", jobs: ["Thief", "Bandit"], w: "Claw", w2: "Dagger", swap: 40, reset: true, desc: "Throws Lucky Seven to 40, then resets those points into Savage Blow and plays as a Bandit." },
-    dexassassin: { name: "Dexless Assassin (claw)", base: "assassin", jobs: ["Thief", "Assassin"], w: "Claw", stats: "dexless", desc: "Assassin with no DEX past the base 4: all LUK. Hits harder, misses more.", stat: "all LUK, DEX 4" },
-    dexbandit: { name: "Dexless Bandit (dagger)", base: "bandit", jobs: ["Thief", "Bandit"], w: "Dagger", stats: "dexless", desc: "Bandit with no DEX past the base 4: all LUK. Hits harder, misses more.", stat: "all LUK, DEX 4" },
-    dexless: { name: "Dexless warrior", base: "pure", jobs: ["Warrior", "Fighter", "Page", "Spearman"], stats: "dexless", desc: "Warrior with DEX left at 4: all STR. Hits harder, misses more.", stat: "all STR, DEX 4" },
+    dexassassin: { name: "Dexless Assassin (claw)", base: "assassin", jobs: ["Thief", "Assassin"], w: "Claw", stats: "dexless", desc: "Assassin with no DEX past the base 4: all LUK. Only claws without a DEX need, so less damage and more misses.", stat: "all LUK, DEX 4" },
+    dexless: { name: "Dexless warrior", base: "pure", jobs: ["Warrior", "Fighter", "Page", "Spearman"], stats: "dexless", desc: "Warrior with DEX left at 4: all STR. Only weapons without a DEX need, so usually less damage and more misses.", stat: "all STR, DEX 4" },
     lukmage: { name: "LUK mage", base: "pure", jobs: ["Magician", "Fire Poison Wizard", "Ice Lightning Wizard", "Cleric"], stats: "luk", desc: "Mage who raises LUK with the level (for thief gear): less INT, a little more accuracy.", stat: "LUK = level, rest INT" }
   };
   // the build types a job can pick, in picker order (Standard first for non-thieves)
@@ -126,11 +125,12 @@
     if (cls !== "Claw") return a[Math.min(a.length - 1, 1)];
     return a[Math.min(a.length - 1, L < 20 ? 0 : L < 30 ? 1 : L < 40 ? 2 : L < 50 ? 3 : L < 60 ? 4 : 5)];
   }
-  // the best clean weapon for the level: the most attack (magic attack for mages), the faster one on a tie
-  function typicalWeapon(D, cls, L, mage) {
+  // the best clean weapon for the level: the most attack (magic attack for mages), the faster one on a tie. Only weapons
+  // players can get (w[6], tools/weaponsource.py), and with can given only those whose needs (w[5]) pass it
+  function typicalWeapon(D, cls, L, mage, can) {
     var best = null;
     (D.weapons[cls] || []).forEach(function (w) {
-      if (w[1] > L) return; var v = mage ? w[3] : w[2], b = best && (mage ? best[3] : best[2]);
+      if (w[1] > L || w[6] === 0 || (can && w[5] && !can(w[5]))) return; var v = mage ? w[3] : w[2], b = best && (mage ? best[3] : best[2]);
       if (!best || v > b || (v === b && w[4] < best[4])) best = w;
     });
     return best;
@@ -156,18 +156,60 @@
       else if (fam === "Magician") { b.str = 4; b.dex = 4; b.luk = bt.stats === "luk" ? Math.max(4, Math.min(L, total - 12)) : 4; b.int = total - 8 - b.luk; }
       else if (fam === "Bowman") { b.str = 4; b.int = 4; b.luk = 4; b.dex = total - 12; }
       else if (fam === "Thief" && bt.stats === "str") { b.luk = 4; b.int = 4; b.dex = Math.min(25, total - 8); b.str = total - b.dex - 8; }
-      else if (fam === "Thief") { b.str = 4; b.int = 4; b.dex = bt.stats === "dexless" ? 4 : Math.min(25, total - 8); b.luk = total - b.dex - 8; }
+      else if (fam === "Thief") { b.str = 4; b.int = 4; b.dex = 4; b.luk = total - b.dex - 8; }
       else { b.str = Math.max(4, total - 12); b.dex = 4; b.int = 4; b.luk = 4; }
-      // gear for each weapon the build will hold
+      // from level 10 on, points and weapon follow one plan the character can really play (see plan)
       b.gear = {};
-      [b.w, b.w2].forEach(function (c) {
-        if (!c) return; var w = typicalWeapon(D, c, L, fam === "Magician"), a = typicalAmmo(D, c, L);
-        b.gear[c] = { name: w ? w[0] : "no weapon", watk: w ? w[2] : 0, matk: w ? w[3] : 0, spd: w ? w[4] : 6, ammo: a[0], ammoAtk: a[1] || 0 };
-      });
+      if (fam !== "Beginner" && L >= 10) { var pl = plan(b, L); ST.forEach(function (k) { b[k] = pl.stats[k]; }); }
+      function can(n) { return ST.every(function (k, i) { return b[k] >= n[i]; }); }
+      // gear for each weapon the build will hold
+      [b.w, b.w2].forEach(function (c) { if (c) b.gear[c] = pl && pl.held[c] ? gearOf(pl.held[c], c, L) : gearOf(typicalWeapon(D, c, L, fam === "Magician", can), c, L); });
+      // the other weapons it has for a map where they kill faster; a sindit who swaps when the dagger is better keeps the claw too
+      b.bag = pl ? pl.bag.filter(function (x) { return x[1] !== pl.held[x[0]] || (b.type === "sindit" && x[0] !== weaponAt(b, L)); }).filter(function (x) { return x[0] === weaponAt(b, L) || b.type === "sindit" && x[0] === "Claw"; }).map(function (x) { return [x[0], gearOf(x[1], x[0], L)]; }) : [];
       b.skills = typicalSkills(b, L);
-      if (bt.w2 && !b.swap) b.swap = swapLevel(b);
+      if (bt.w2 && !b.swap) { var sw = SWAPS || (SWAPS = swapLevel()); if (L >= sw) return typical(job, L, type, sw); b.swap = sw; }
       return b;
     }
+    var ST = ["str", "dex", "int", "luk"], MAINS = { Warrior: "str", Magician: "int", Bowman: "dex", Thief: "luk" }, plans = {}, SWAPS = 0;
+    function gearOf(w, c, L) { var a = typicalAmmo(D, c, L); return { name: w ? w[0] : "no weapon", watk: w ? w[2] : 0, matk: w ? w[3] : 0, spd: w ? w[4] : 6, ammo: a[0], ammoAtk: a[1] || 0, ammoCost: a[2] || 0 }; }
+    // Level by level from 10: which weapon the build is after (the one that hits hardest once its needs are paid for, out of
+    // those players can get), where the 5 points of the level go (its needs first, the rest into the main stat) and what
+    // it wears by then. Points once spent stay spent and a weapon is only changed for one that hits harder, so nobody gets
+    // weaker by a level. Dexless builds and LUK mages keep their split and hold the best they can wear.
+    function plan(b, L) {
+      var bt = BUILDS[b.type] || {}, J = JOBS[b.job], fam = J.fam, main = MAINS[fam], key = [b.job, b.type, b.swap || 0].join("|"), P = plans[key] || (plans[key] = []);
+      if (P[L]) return P[L];
+      for (var l = Math.max(10, P.length); l <= L; l++) {
+        var early = l < 30 && J.base ? Object.keys(JOBS).filter(function (n) { return JOBS[n].base === J.base && !JOBS[n].job; })[0] : b.job, was = P[l - 1];
+        var c = { lv: l, job: early, type: b.type, w: bt.w || JOBS[early].w[0], w2: bt.w2, swap: b.swap || (bt.w2 ? 999 : null), gearAcc: 0, gear: {} }, cls = weaponAt(c, l), total = 25 + 5 * (l - 1);
+        c.skills = typicalSkills(c, l);
+        var st = { str: 4, dex: 4, int: 4, luk: 4 }, held = {}; if (was) { ST.forEach(function (k) { st[k] = was.stats[k]; }); Object.keys(was.held).forEach(function (k) { held[k] = was.held[k]; }); }
+        if (bt.stats === "luk") st.luk = Math.max(4, Math.min(l, total - 12));
+        function rest(o) { var x = total; ST.forEach(function (k) { if (k !== main) x -= o[k]; }); return x; }
+        function power(w, o) { ST.forEach(function (k) { c[k] = o[k]; }); c.gear[cls] = gearOf(w, cls, l); var t = 0; attacks(c).forEach(function (a) { if (!a.undeadOnly) t = Math.max(t, a.avgHit * a.lines / a.ms); }); return t; }
+        function wears(w, o) { return !w[5] || ST.every(function (k, i) { return o[k] >= w[5][i]; }); }
+        st[main] = rest(st); var goal = null, V = fam === "Magician" ? 3 : 2, list = (D.weapons[cls] || []).filter(function (w) { return w[1] <= l && w[6] !== 0; });
+        // of some weapons, the one with the most attack out of those that hit about as hard as the hardest (a faster one
+        // with less attack can come out a hair ahead on paper; it stays in the bag)
+        function pick(c0) { var hi = 0, b0 = null; c0.forEach(function (x) { hi = Math.max(hi, x.v); }); c0.forEach(function (x) { if (x.v >= hi * 0.95 && (!b0 || x.w[V] > b0.w[V] || (x.w[V] === b0.w[V] && x.w[4] < b0.w[4]))) b0 = x; }); return b0; }
+        if (!bt.stats) {
+          var can = list.map(function (w) { var o = {}; ST.forEach(function (k, i) { o[k] = k === main ? 0 : Math.max(st[k], w[5] ? w[5][i] : 0); }); o[main] = rest(o); return { w: w, o: o, v: wears(w, o) ? power(w, o) : -1 }; }).filter(function (x) { return x.v >= 0; });
+          goal = (pick(can) || {}).o;
+        }
+        // at level 10 every point is free, later only the level's own 5
+        if (goal) { var left = was ? st[main] - was.stats[main] : 1e9; ST.forEach(function (k) { if (k === main) return; var n = Math.max(0, Math.min(left, goal[k] - st[k])); st[k] += n; left -= n; }); st[main] = rest(st); }
+        var hold = (pick(list.filter(function (w) { return wears(w, st); }).map(function (w) { return { w: w, v: power(w, st) }; })) || {}).w || null;
+        held[cls] = hold;
+        // what it wore before and is still better at something (more attack, or faster) stays in the bag
+        var bag = (was ? was.bag : []).slice();
+        if (hold && !bag.some(function (x) { return x[1] === hold; })) bag.push([cls, hold]);
+        bag = bag.filter(function (x) { return !bag.some(function (y) { return y !== x && y[0] === x[0] && y[1][V] >= x[1][V] && y[1][4] <= x[1][4] && (y[1][V] > x[1][V] || y[1][4] < x[1][4]); }); });
+        P[l] = { stats: st, held: held, bag: bag };
+      }
+      return P[L];
+    }
+    // a monster of about this level: the middle of those on the maps; hp: that many times the middle
+    function usual(L, hp) { return { lv: L, hp: Math.round((hp || 1) * 0.225 * Math.pow(L, 2.4)), wdef: 15, mdef: 15, eva: 0 }; }
     // where skill points go: the job's usual order, at the level given
     function typicalSkills(b, L) {
       var out = {}, J = JOBS[b.job];
@@ -220,7 +262,8 @@
     function tier(b, w, g) { var t = g.spd || 6; (BOOSTER[w] || []).forEach(function (id) { if (b.skills[id]) t -= 2; }); return t; }
 
     // every attack this build can use at its level with the weapon it holds then
-    function attacks(b) {
+    // all: with the other weapons in its bag as well (b.bag)
+    function attacks(b, all) {
       var L = b.lv, w = weaponAt(b, L), g = (b.gear || {})[w] || {}, out = [], fam = (JOBS[b.job] || JOBS.Beginner).fam;
       Object.keys(b.skills).forEach(function (id) {
         var A = ATTACKS[id], s = sk(id), lv = b.skills[id]; if (!A || !s || !lv) return;
@@ -228,6 +271,10 @@
         out.push(attack(b, id, lv, w, g));
       });
       if (fam !== "Magician") out.push(attack(b, "basic", 1, w, g));
+      (all ? b.bag || [] : []).forEach(function (x) {
+        Object.keys(b.skills).forEach(function (id) { var A = ATTACKS[id]; if (A && sk(id) && b.skills[id] && (!A.w || A.w.indexOf(x[0]) >= 0)) out.push(attack(b, id, b.skills[id], x[0], x[1])); });
+        if (fam !== "Magician") out.push(attack(b, "basic", 1, x[0], x[1]));
+      });
       return out.filter(Boolean);
     }
     function attack(b, id, lv, w, g) {
@@ -236,6 +283,9 @@
       var hits = lvOf(s, "h", lv) || 1, proj = lvOf(s, "b", lv) || 1;
       o.lines = hits * (proj > 1 ? proj : 1);   // damage lines per cast: Lucky Seven throws 2 stars
       o.targets = lvOf(s, "t", lv) || A.targets || 1;
+      o.mp = id === "basic" ? 0 : lvOf(s, "mp", lv) || 0;   // MP a cast, hit or miss
+      // stars or arrows a cast, less those Claw Mastery gives back
+      o.shots = RANGED[w] ? proj * (1 - (w === "Claw" && b.skills[4100000] ? (lvOf(sk(4100000), "p", b.skills[4100000]) || 0) / 100 : 0)) : 0; o.shotCost = g.ammoCost || 0;
       if (A.kind === "p") {
         var P, Sec;
         if (w === "Claw" || w === "Dagger") { P = b.luk; Sec = b.str + b.dex; }
@@ -298,89 +348,154 @@
       return q <= 1 - f ? 1 : q >= 1 + f ? 0 : (1 + f - q) / (2 * f);
     }
     function accNeeded(L, mob) { for (var a = 1; a < 500; a++) if (hitChance(a, L, mob) >= 1) return a; return 500; }
+    // how likely n damage lines of an attack add up to at least x, before defense: every line rolls evenly from min to max
+    // and crits on its own. One line is exact; up to ROLLN lines are added up on a grid once for each attack; more than
+    // that follow the bell curve. tests/training-sum.cjs compares it with rolled dice.
+    var ROLLN = 12, GRID = 120, rolls = {};
+    function rollSums(o) {
+      var key = [o.min, o.max, o.crit.rate, o.crit.dmg].join("|"); if (rolls[key]) return rolls[key];
+      var top = o.max * (1 + o.crit.dmg), st = top / GRID, one = [], out = [], k, n, i, j;
+      // mass of one line in each step of the grid, kept at the step's middle
+      function upTo(x) { function u(m) { var a = o.min * m, z = o.max * m; return x <= a ? 0 : x >= z ? 1 : (x - a) / (z - a); } return (1 - o.crit.rate) * u(1) + o.crit.rate * u(1 + o.crit.dmg); }
+      for (k = 0; k < GRID; k++) one.push(upTo((k + 1) * st) - upTo(k * st));
+      out[1] = one;
+      for (n = 2; n <= ROLLN; n++) { var a = out[n - 1], c = []; for (i = 0; i < n * (GRID - 1) + 1; i++) c.push(0); for (i = 0; i < a.length; i++) if (a[i]) for (j = 0; j < GRID; j++) if (one[j]) c[i + j] += a[i] * one[j]; out[n] = c; }
+      var tail = out.map(function (c) { var t = [], sum = 0; for (var q = c.length - 1; q >= 0; q--) { sum += c[q]; t[q] = Math.min(1, sum); } return t; });
+      var m1 = (o.min + o.max) / 2, c1 = o.crit.rate, d1 = 1 + o.crit.dmg, sq = (o.min * o.min + o.min * o.max + o.max * o.max) / 3, mu = m1 * (1 - c1 + c1 * d1);
+      return (rolls[key] = { tail: tail, st: st, top: top, upTo: upTo, mu: mu, sd: Math.sqrt(Math.max(1e-9, sq * (1 - c1 + c1 * d1 * d1) - mu * mu)) });
+    }
+    function sumReaches(o, n, x) {
+      if (o.min * n >= x) return 1;
+      if (o.max * (1 + o.crit.dmg) * n < x) return 0;
+      var R = rollSums(o); if (n === 1) return 1 - R.upTo(x);
+      if (n > ROLLN) { var z = (x - n * R.mu) / (R.sd * Math.sqrt(n)), t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), e = (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z / 2) / 2; return z >= 0 ? e : 1 - e; }
+      // n lines kept at n middles: the sum sits at (i + n / 2) steps
+      var T = R.tail[n], at = x / R.st - n / 2 + 0.5, lo = Math.floor(at), f = at - lo; function g(i) { return i <= 0 ? 1 : i >= T.length ? 0 : T[i]; }
+      return g(lo) * (1 - f) + g(lo + 1) * f;
+    }
+    // chance that one cast kills (misses not counted), and the casts that must land on average
+    function castsToKill(o, k, hp) {
+      var x = hp / k, n = 0, e = 0, one = 0, p = 0;
+      while (p < 0.9999 && n < 400) { e += 1 - p; n++; p = sumReaches(o, n * o.lines, x); if (n === 1) one = p; }
+      return { one: one, avg: e };
+    }
     // one attack on one monster: damage that lands, casts to kill, seconds to kill
     function onMob(b, o, mob) {
       if (o.undeadOnly && !mob.undead) return null;
       var r = { atk: o, defMult: 100 / ((mob[o.def] || 0) + 100), gap: gapMult(mob, b.lv), el: elemMult(mob, o.el) };
       // Spear Mastery: a chance to ignore weapon defense entirely
-      if (o.kind === "p" && o.w === "Spear" && b.skills[1300000]) { var gi = lvOf(sk(1300000), "p", b.skills[1300000]) / 100; r.defMult = (1 - gi) * r.defMult + gi; }
+      if (o.kind === "p" && o.w === "Spear" && b.skills[1300000]) { var gi = lvOf(sk(1300000), "p", b.skills[1300000]) / 100; var bare = gi, full = r.defMult; r.defMult = (1 - gi) * r.defMult + gi; }
       r.line = Math.max(1, o.avgHit * r.defMult * r.gap * r.el);
       r.lineMin = Math.max(1, o.min * r.defMult * r.gap * r.el); r.lineMax = Math.max(1, o.max * (1 + o.crit.dmg) * r.defMult * r.gap * r.el);
       if (r.el === 0) { r.line = 0; r.lineMin = 0; r.lineMax = 0; }
       r.hc = hitChance(acc(b), b.lv, mob, o.kind);
       r.perCast = r.line * o.lines;
       r.casts = r.perCast > 0 ? Math.ceil(mob.hp / r.perCast) : Infinity;
-      r.kill = r.hc > 0 && isFinite(r.casts) ? r.casts * o.ms / 1000 / r.hc : Infinity;
+      // the real number of casts: low rolls need one more, lucky ones one less. one: one cast lands and kills
+      var ck = isFinite(r.casts) ? r.casts > 60 ? { one: 0, avg: r.casts } : castsToKill(o, r.defMult * r.gap * r.el, mob.hp) : { one: 0, avg: Infinity };
+      r.expCasts = ck.avg; r.one = (bare ? (1 - bare) * sumReaches(o, o.lines, mob.hp / (full * r.gap * r.el)) + bare * sumReaches(o, o.lines, mob.hp / (r.gap * r.el)) : ck.one) * r.hc;
+      r.kill = r.hc > 0 && isFinite(r.casts) ? r.expCasts * o.ms / 1000 / r.hc : Infinity;
       return r;
     }
     // the attack that kills this monster fastest, single target
-    function best(b, mob) {
+    function best(b, mob, cls, list) {
       var top = null;
-      attacks(b).forEach(function (o) { var r = onMob(b, o, mob); if (r && (!top || r.kill < top.kill)) top = r; });
+      (list || attacks(b, true)).forEach(function (o) { if (cls && o.w !== cls) return; var r = onMob(b, o, mob); if (r && (!top || r.kill < top.kill)) top = r; });
       return top;
     }
-    // the level a sindit's dagger and Savage Blow start beating a claw and Lucky Seven on a plain monster
-    function swapLevel(b0) {
-      var dummy = { lv: 1, hp: 1e6, wdef: 0, mdef: 0, eva: 0 };
-      for (var L = 31; L <= 100; L++) {
-        var b = typical("Bandit", L, "sindit", 999), c = best(b, dummy);   // the swap only exists with the Bandit book
-        var d = typical("Bandit", L, "sindit", L), e = best(d, dummy);
-        if (c && e && e.atk.w === "Dagger" && e.perCast / e.atk.ms > c.perCast / c.atk.ms) return L;
-      }
+    // the level a sindit's dagger and Savage Blow start killing faster than a claw and Lucky Seven, over monsters with less
+    // and more HP than the usual one of that level
+    function swapLevel() {
+      function time(b, L) { var t = 0; [0.5, 0.7, 0.85, 1, 1.2, 1.5, 2].forEach(function (hp) { var m = usual(L, hp), r = best(b, m); t += r ? r.kill / Math.sqrt(hp) : 99; }); return t; }
+      for (var L = 31; L <= 100; L++) { var c = typical("Bandit", L, "sindit", 999), d = typical("Bandit", L, "sindit", L); if (weaponAt(d, L) === "Dagger" && time(d, L) < time(c, L)) return L; }
       return 100;
     }
 
     // ---------------------------------------------------------------- an hour on one map
-    // Every monster type that makes up a tenth or more of the spawns must pass the bar, or the map isn't ranked:
-    // land at least HIT_BAR of attacks and kill one in KILL_BAR seconds or less. A rarer monster can't simply be walked
-    // past: it stands in front of single-target attacks and soaks them (Nov 19: two Jr. Boogies in the Cave of Evil Eye,
-    // 0% hit for most level 25 to 28 builds, ranked the cave first). So a rare monster under the bar counts in the hour:
-    // each one costs its kill time, or BLOCK seconds of stepping around it when killing it takes longer, and gives its
-    // EXP only when it dies within that. The map's entry names it (h.slow) so players know what's in the way.
-    var HIT_BAR = 0.8, KILL_BAR = 8, BLOCK = 12;
-    // walking, checked against the owner's real runs (data/trainruns.json, set by the training page): each run's real time
-    // between kills over a whole session, town trips for potions included, over what the model said. Ranged and melee
-    // are calibrated apart, since a ranged class reaches the next monster sooner. 1 (the simulator as is) until a run
-    // of that kind exists.
-    // EXP a kill gets the same check: the real EXP a kill over what the map's spawn mix says (a player doesn't reach
-    // every spawn point equally, and the game may give less EXP for monsters far under you).
-    var WALKCAL = { far: 1, near: 1, expFar: 1, expNear: 1 };
-    // from data/trainruns.json's runs: the middle run of each kind sets walking (ranged, melee) and EXP a kill
+    // A player kills what pays and leaves the rest: the kinds of monster are taken in the order of the EXP they give for
+    // their time, for as long as one more kind raises the EXP an hour, but never fewer than MIN_SHARE of the map's monsters. A kind counts only if the build lands HIT_BAR of its
+    // attacks and kills one in KILL_BAR seconds. The map is ranked when no common monster (COMMON of its spawns or more)
+    // fails that bar; rare ones that do are named (h.slow), because they stand in the way. Else h.fail names what fails.
+    var HIT_BAR = 0.8, KILL_BAR = 8, BLOCK = 12, MIN_SHARE = 1 / 3, COMMON = 0.1;
+    // Seconds from one kill to the next attack. base: reaching the next monster on a map players like. walk: that share of
+    // the map simulator's walk, more when part of the map is left alone. low: added below level LOW_TO, all of it 15 levels
+    // under. An estimate, for somebody who keeps hunting: no town trips, no breaks.
+    var PACE = { base: 0.85, walk: 0.07, low: 1.06 }, LOW_TO = 30, TICK = 7.56, UP = 0.75, REACH = 0.8;
+    // The share of a map's mesos that is picked up
+    var PICKED = 0.82;
+    // Our own players' runs (data/trainruns.json) move the pace only when there are at least MIN_RUNS of a kind: one run
+    // says nothing about everybody else. A run's model.walk_s is this model's time between kills on its map (h.walk)
+    var WALKCAL = { far: 1, near: 1 }, MIN_RUNS = 3;
     function calFromRuns(runs) {
-      var cal = { far: [], near: [], expFar: [], expNear: [] }, mid = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; };
-      (runs || []).forEach(function (r) { var md = r.model || {}, k = r.per_hour && r.per_hour.kills, ek = r.per_kill && r.per_kill.exp; if (k > 0 && md.walk_s > 0 && md.kill_s >= 0) cal[r.ranged ? "far" : "near"].push((3600 / k - md.kill_s) / md.walk_s); if (ek > 0 && md.exp_kill > 0) cal[r.ranged ? "expFar" : "expNear"].push(ek / md.exp_kill); });
-      return setWalkCal({ far: mid(cal.far), near: mid(cal.near), expFar: mid(cal.expFar), expNear: mid(cal.expNear) });
+      var cal = { far: [], near: [] }, mid = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length >= MIN_RUNS ? a[Math.floor((a.length - 1) / 2)] : 0; };
+      (runs || []).forEach(function (r) { var md = r.model || {}, k = r.per_hour && r.per_hour.kills; if (r.hunting && k > 0 && md.walk_s > 0 && md.kill_s >= 0) cal[r.ranged ? "far" : "near"].push((3600 / k - md.kill_s) / md.walk_s); });
+      return setWalkCal({ far: mid(cal.far), near: mid(cal.near) });
     }
-    function setWalkCal(c) { ["far", "near", "expFar", "expNear"].forEach(function (k) { var v = c && +c[k]; if (v > 0) WALKCAL[k] = Math.min(1.5, Math.max(0.5, v)); }); return WALKCAL; }
-    function mapHour(b, m, mobs) {
-      var rows = [], all = 0;
-      (m.mobs || []).forEach(function (x) { var mb = mobs[x[0]]; if (!mb || mb.boss || !mb.hp) return; all += x[1]; rows.push({ name: x[0], n: x[1], mob: mb, r: best(b, mb) }); });
-      if (!all) return null;
-      var tot = 0, exp = 0, ks = 0, fit = true, why = [];
-      rows.forEach(function (row) {
-        var r = row.r; row.ok = !!r && r.hc >= HIT_BAR && r.kill <= KILL_BAR;
-        row.count = row.ok || row.n / all < 0.1;
-        if (!row.count) { fit = false; why.push(row); return; }
-        if (!row.ok) { var kt = r && isFinite(r.kill) ? r.kill : Infinity; tot += row.n; ks += Math.min(kt, BLOCK) * row.n; if (kt <= BLOCK) exp += row.mob.exp * row.n; return; }
-        tot += row.n; exp += row.mob.exp * row.n; ks += r.kill * row.n;
-      });
-      var out = { rows: rows, all: all, fit: fit && tot > 0, fail: why, slow: rows.filter(function (row) { return row.count && !row.ok; }) };
-      if (!tot) return out;
-      exp /= tot; ks /= tot;
-      // walking between monsters: shorter on busy maps (an estimate). Refill: most maps every 7.5 s with 3 of 4 spawn
-      // points reachable solo; monsters with their own timer in the wiki refill no faster than it.
-      // a map whose monster rate a patch cut (spawnf, world.json) keeps that share of its monsters up: fewer to reach, farther apart
-      var sf = m.spawnf > 0 && m.spawnf < 1.5 ? m.spawnf : 1;
-      // walking between kills: from the map simulator (tools/trainsim.cjs, world.json m.walk = [melee, ranged] s) where it
-      // read the whole map; otherwise the old estimate, shorter on busy maps
-      var main = null; rows.forEach(function (row) { if (row.ok && (!main || row.n > main.n)) main = row; });
-      var far = !!(main && main.r && main.r.atk && (main.r.atk.kind === "m" || /^(Bow|Crossbow|Claw)$/.test(main.r.atk.w || "")));
-      exp *= WALKCAL[far ? "expFar" : "expNear"];   // each kind tuned from its own runs
-      var walk = (m.walk && m.walk.length === 2 ? m.walk[far ? 1 : 0] : 0.8 + 12 / Math.sqrt(all * sf)) * WALKCAL[far ? "far" : "near"], cap = 0;
-      rows.forEach(function (row) { if (!row.count) return; var rt = m.respawn && typeof m.respawn === "object" ? m.respawn[row.name] : 0; cap += (rt ? row.n * 3600 / Math.max(rt, 7.56) : row.n * 0.75 * 3600 / 7.56) * sf; });
-      var kph = Math.min(3600 / (ks + walk), cap * 0.8);
-      out.exp = exp; out.ks = ks; out.walk = walk; out.walkSim = !!(m.walk && m.walk.length === 2); out.far = far; out.cap = cap * 0.8; out.capped = 3600 / (ks + walk) > cap * 0.8; out.kph = kph; out.eph = kph * exp; out.reach = tot;
+    function setWalkCal(c) { ["far", "near"].forEach(function (k) { var v = c && +c[k]; if (v > 0) WALKCAL[k] = Math.min(1.5, Math.max(0.5, v)); }); return WALKCAL; }
+    // kills an hour when these kinds are hunted: in the map's mix, but never more of a kind than comes back in an hour
+    function hunt(kept, all, walk, pace, sf, cal) {
+      var n = 0; kept.forEach(function (r) { n += r.n; }); var gap = (pace + PACE.walk * walk * Math.sqrt(all / n)) * cal, left = kept.slice(), T = 3600, out = { kph: 0, eph: 0, gap: gap, capped: false, rows: [] };
+      while (left.length && T > 0) {
+        var m = 0, t = 0; left.forEach(function (r) { m += r.n; t += r.n * (r.r.kill + gap); }); var K = T * m / t, full = left.filter(function (r) { return K * r.n / m > r.back * sf; });
+        (full.length ? full : left).forEach(function (r) { var k = full.length ? r.back * sf : K * r.n / m; k = Math.min(k, T / (r.r.kill + gap)); out.rows.push([r, k]); out.kph += k; out.eph += k * r.mob.exp; if (full.length) { T -= k * (r.r.kill + gap); out.capped = true; } });
+        if (!full.length) break;
+        left = left.filter(function (r) { return full.indexOf(r) < 0; });
+      }
       return out;
+    }
+    // a sindit with both weapons hunts a map with the one that earns more there: thrown stars save walking
+    function mapHour(b, m, mobs, memo) {
+      memo = memo || {};   // one build's attacks and its best one on each monster, kept while many maps are worked out
+      var w = weaponAt(b, b.lv), h = hourWith(b, m, mobs, w, memo), two = (b.bag || []).some(function (x) { return x[0] !== w; }) ? hourWith(b, m, mobs, "Claw", memo) : null;
+      return two && two.kph && (!h.kph || (two.fit && !h.fit) || (two.fit === h.fit && two.eph > h.eph)) ? two : h;
+    }
+    function hourWith(b, m, mobs, cls, memo) {
+      var list = memo.list || (memo.list = attacks(b, true)), known = memo[cls] || (memo[cls] = {});
+      var rows = [], all = 0, sf = m.spawnf > 0 && m.spawnf < 1.5 ? m.spawnf : 1;
+      (m.mobs || []).forEach(function (x) { var mb = mobs[x[0]]; if (!mb || mb.boss || !mb.hp) return; all += x[1]; rows.push({ name: x[0], n: x[1], mob: mb, r: known[x[0]] !== undefined ? known[x[0]] : (known[x[0]] = best(b, mb, cls, list)) }); });
+      if (!all) return null;
+      var good = [], n = 0;
+      rows.forEach(function (row) {
+        // what comes back in an hour: every TICK seconds to UP of the spawn points, or the kind's own timer
+        var rt = m.respawn && typeof m.respawn === "object" ? m.respawn[row.name] : 0;
+        row.back = (rt ? row.n * 3600 / Math.max(rt, TICK) : row.n * UP * 3600 / TICK) * REACH;
+        row.ok = !!row.r && row.r.hc >= HIT_BAR && row.r.kill <= KILL_BAR; row.count = false; row.kph = 0;
+        if (row.ok) { good.push(row); n += row.n; }
+      });
+      var bad = rows.filter(function (row) { return !row.ok; }), out = { rows: rows, all: all, fit: n / all >= MIN_SHARE && !bad.some(function (row) { return row.n / all >= COMMON; }), fail: [], slow: [] };
+      if (!out.fit) { out.fail = bad; } else out.slow = bad;
+      if (!n) return out;
+      var main = null; good.forEach(function (row) { if (!main || row.n > main.n) main = row; });
+      var a = main.r.atk, far = a.kind === "m" || a.kind === "heal" || /^(Bow|Crossbow|Claw)$/.test(a.w || "");
+      // the simulator's walk (tools/trainsim.cjs, world.json m.walk = [melee, ranged] s) where it read the map, else shorter
+      // on busy maps
+      var walk = (m.walk && m.walk.length === 2 ? m.walk[far ? 1 : 0] : 0.8 + 12 / Math.sqrt(all * sf));
+      var pace = PACE.base + PACE.low * Math.max(0, (LOW_TO - b.lv) / 15), top = null;
+      good.sort(function (x, y) { return y.mob.exp / (y.r.kill + pace) - x.mob.exp / (x.r.kill + pace) || y.n - x.n || (x.name < y.name ? -1 : 1); });
+      // up to ten kinds: every choice of them is tried; more: the best-paying first, one more at a time
+      function trial(list) { var n1 = 0; list.forEach(function (row) { n1 += row.n; }); if (n1 < all * MIN_SHARE && list.length < good.length) return; var h = hunt(list, all, walk, pace, sf, WALKCAL[far ? "far" : "near"]); if (!top || h.eph > top.eph) top = h; }
+      if (good.length <= 10) for (var c = 1; c < 1 << good.length; c++) trial(good.filter(function (row, i) { return c >> i & 1; }));
+      else for (var k = 1; k <= good.length; k++) trial(good.slice(0, k));
+      var ks = 0, cap = 0; top.rows.forEach(function (x) { x[0].count = true; x[0].kph = x[1]; ks += x[0].r.kill * x[1]; cap += x[0].back * sf; });
+      out.left = good.filter(function (row) { return !row.count; });   // could be killed, but isn't worth the time
+      out.kph = top.kph; out.eph = top.eph; out.exp = top.eph / top.kph; out.ks = ks / top.kph; out.walk = top.gap; out.walkSim = !!(m.walk && m.walk.length === 2); out.far = far; out.cap = cap; out.capped = top.capped; out.reach = n;
+      return out;
+    }
+
+    // ---------------------------------------------------------------- the mesos of that hour
+    // h: a map's hour. p: what the page knows: mesos(name, mob) and drops(name) a kill, touch(mob) = { dmg, hit } and how
+    // often a kill costs a touch, hp and mp = mesos for one point of the cheapest potion (0 when no price is known).
+    // Every line is whole mesos, and what is kept is what was picked up less the lines shown, at both ends of the range.
+    function mapMoney(h, p) {
+      var got = 0, drops = 0, hp = 0, mp = 0, ammo = 0, rep = 0;
+      h.rows.forEach(function (x) {
+        if (!x.kph) return; var m = p.mesos(x.name, x.mob), t = p.touch(x.mob), casts = x.kph * x.r.expCasts / x.r.hc, a = x.r.atk;
+        got += x.kph * m.v * PICKED; if (m.rep) rep += x.kph; drops += x.kph * (p.drops ? p.drops(x.name) : 0);
+        hp += x.kph * p.touches * t.hit * t.dmg; mp += casts * a.mp; ammo += casts * a.shots * a.shotCost;
+      });
+      var o = { mesos: Math.round(got), drops: Math.round(drops), hpUsed: hp, mpUsed: mp, hp: Math.round(hp * p.hp), mp: Math.round(mp * p.mp), ammo: Math.round(ammo), rep: rep / h.kph };
+      o.cost = o.hp + o.mp + o.ammo; o.picked = o.mesos + o.drops; o.kept = o.picked - o.cost;
+      return o;
     }
 
     // Maple Island, the starting island. In world.json one boat leaves it (Southperry to Lith Harbor, "boats"), no portal
@@ -399,24 +514,26 @@
     // o.island: true for a Beginner still on Maple Island (ranks only the island's maps, at any level), else the island's
     // maps never enter the ranking. The result says which it did (island) and how many island maps it left out (offIsland).
     function rankMaps(b, W, o) {
-      o = o || {}; var L = b.lv, fit = [], skip = [], where = islandState(b, o), off = 0;
+      o = o || {}; var L = b.lv, fit = [], skip = [], where = islandState(b, o), off = 0, memo = {};
       // maps no portal leads to are only reached through an NPC (party quest stages, quest rooms): not training spots
       if (!W.__inc) { W.__inc = {}; Object.keys(W.maps).forEach(function (p) { (W.maps[p].portals || []).forEach(function (x) { if (x[0] !== p) W.__inc[x[0]] = 1; }); }); }
       Object.keys(W.maps).forEach(function (pg) {
         var m = W.maps[pg]; if (m.type === "Town" || !m.mobs || !m.mobs.length || !W.__inc[pg]) return;
         // reachability comes before any EXP, meso or potion number: the island's maps for an island Beginner, none for anyone else
         var isl = onMapleIsland(m); if (isl !== (where === "island")) { if (isl) off++; return; }
-        // a map with no way out (the Subway Depots past the Kerning jump quests) isn't a place to train: no potions, no leaving
-        if (m.portals && !m.portals.some(function (x) { return x[0] !== pg; })) return;
+        // our data shows no way out of some maps (the Subway Depots past the Kerning jump quests), yet players train there:
+        // they are ranked and carry h.noExit, so a page can say it
+        var noExit = !!m.portals && !m.portals.some(function (x) { return x[0] !== pg; });
         if (m.mobs.some(function (x) { var mb = W.mobs[x[0]]; return !mb || mb.boss || mb.lv >= 150 || !mb.hp; })) return;
         var n = 0, lv = 0; m.mobs.forEach(function (x) { var mb = W.mobs[x[0]]; n += x[1]; lv += mb.lv * x[1]; }); lv /= n;
-        if (where !== "island" && (lv < L - (o.below || 15) || lv > L + (o.above || 10))) return;   // the island has only 15 maps: all of them
-        var h = mapHour(b, m, W.mobs); if (!h) return; h.pg = pg; h.m = m; h.lv = lv;
+        if (where !== "island" && (lv < L - (o.below || 40) || lv > L + (o.above || 10))) return;   // the island has only 15 maps: all of them
+        var h = mapHour(b, m, W.mobs, memo); if (!h) return; h.pg = pg; h.m = m; h.lv = lv; h.noExit = noExit; h.under = lv < L - 15;   // under: far below the player, where the game may give less EXP (not confirmed)
+       
         (h.fit ? fit : skip).push(h);
       });
       fit.sort(function (a, c) { return c.eph - a.eph; });
       // past the highest maps in the game, look further down rather than show nothing
-      if (!fit.length && !o.below && where !== "island") return rankMaps(b, W, { below: 35, above: o.above, island: o.island });
+      if (!fit.length && !o.below && where !== "island") return rankMaps(b, W, { below: 60, above: o.above, island: o.island });
       return { fit: fit, skip: skip, island: where, offIsland: off };
     }
     // a few words on why a map suits this build
@@ -429,7 +546,7 @@
       return a + el + (r.hc < 1 ? " · " + Math.round(r.hc * 100) + "% hit" : "") + " · " + h.all + " spawns" + (h.capped ? " · respawn-limited" : "") + (slow ? " · watch for " + slow : "");
     }
 
-    return { calFromRuns: calFromRuns, setWalkCal: setWalkCal, WALKCAL: WALKCAL, BLOCK: BLOCK, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, typical: typical, mapHour: mapHour, rankMaps: rankMaps, onMapleIsland: onMapleIsland, islandState: islandState, why: why, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, typicalSkills: typicalSkills, acc: acc, attacks: attacks, onMob: onMob, best: best,
+    return { calFromRuns: calFromRuns, setWalkCal: setWalkCal, WALKCAL: WALKCAL, PACE: PACE, PICKED: PICKED, mapMoney: mapMoney, sumReaches: sumReaches, BLOCK: BLOCK, JOBS: JOBS, BUILDS: BUILDS, buildTypes: buildTypes, isSwap: isSwap, baseType: baseType, jobName: jobName, typical: typical, mapHour: mapHour, rankMaps: rankMaps, onMapleIsland: onMapleIsland, islandState: islandState, why: why, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, HIT_BAR: HIT_BAR, KILL_BAR: KILL_BAR, typicalSkills: typicalSkills, acc: acc, attacks: attacks, onMob: onMob, best: best,
       hitChance: hitChance, accNeeded: accNeeded, elemMult: elemMult, gapMult: gapMult, actionMs: actionMs, FRAMES: FRAMES, weaponAt: weaponAt, swapLevel: swapLevel, skill: sk };
   }
 

@@ -1,6 +1,7 @@
 """Earn in mesos (Nov 30 2026), through tools/credits.py on made-up scans:
 1. Weeks from pay.json meso.from use the meso rate and weekly most (in dollar terms, turned into mesos on the server).
 2. Those weeks never add to the dollar balance; the week before still does, at the old rate.
+4. meso.to is the last paid day: a week after it keeps its credits and pays 0, never the dollar rate; its own week still pays.
 3. From meso.earners_from, only scanners on the Worker's /public/earners list (EARNERS_JSON) earn; the rest earn 0.
 Run: python3 tests/meso-credits.py"""
 import datetime, json, os, subprocess, sys, tempfile
@@ -47,4 +48,15 @@ ok("meso week pay is credits x 0.25 per 100, at most 25", abs((a.get("A") or {})
 b = {x["name"]: x for x in c["balances"]}
 oa = {x["name"]: x for x in old["rows"]}.get("A") or {}
 ok("the dollar balance counts only the week before", abs((b.get("A") or {}).get("earned", 0) - oa.get("pays", -1)) < 0.05, ((b.get("A") or {}).get("earned"), oa.get("pays")))
+# the last paid day: the same scans, run again with the day set to last week's Sunday, then to this week's
+def again(**m):
+    p2 = json.loads(json.dumps(pay)); p2["meso"].update(m); json.dump(p2, open(os.path.join(d, "pay.json"), "w")); json.dump({}, open(os.path.join(d, "ledger.json"), "w"))
+    q = subprocess.run(r.args, capture_output=True, text=True, env=env); ok("credits.py runs with " + str(m), q.returncode == 0, q.stderr[-500:]); return json.load(open(out))
+DAY = datetime.timedelta(days=1); iso = lambda x: x.date().isoformat()
+def rows(c, now_): return {x["name"].upper(): x for w in c["weeks"] if bool(w["current"]) == now_ for x in w["rows"]}
+z = again(**{"from": iso(last_wk), "earners_from": iso(last_wk), "to": iso(this_wk - DAY)}); zc, zo = rows(z, True)["A"], rows(z, False)["A"]
+ok("a week after the last paid day keeps its credits and pays nothing", zc["credits"] == cr and cr > 0 and zc["pays"] == 0 and zc["uncapped"] == 0 and not zc["capped"], zc)
+ok("... it stays a meso week, at rate 0, and adds nothing to the dollar balance", all(w["math"]["mesos"] and w["math"]["paying"] == 0 and w["math"]["rate_per_100"] == 0 for w in z["weeks"] if w["current"]) and not {x["name"]: x for x in z["balances"]}.get("A", {}).get("earned"), z["balances"])
+ok("... and the last paid week itself still pays in full", zo["pays"] > 0 and abs(zo["pays"] - min(25, zo["credits"] / 100 * 0.25)) < 0.02, zo)
+y = again(to=iso(this_wk + 6 * DAY)); ok("a last day this Sunday changes nothing this week", y["weeks"] == c["weeks"] and y["balances"] == c["balances"])
 sys.exit(1 if fails else 0)

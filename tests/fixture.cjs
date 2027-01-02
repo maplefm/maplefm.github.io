@@ -36,7 +36,10 @@ const SITE_TYPE = { json: "application/json", js: "text/javascript", css: "text/
 //   hourly-<world>.json: hourly sales behind the price charts of equipment (tools/hourly.py, Dec 27 2026)
 //   summary-zenith-public.json: Zenith's first prices (assets/board.js remotePreview, Dec 25 2026)
 //   hourly-<world>.json: the hourly sales behind the equipment charts (tools/hourly.py, Dec 27 2026)
-const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-zenith-public.json": Date.parse("2026-12-28T00:00:00Z"),
+//   daychange-<world>.json: price changes over full days (tools/daychange.py, Jan 1 2027)
+const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/daychange-windia.json": Date.parse("2027-01-31T00:00:00Z"),
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/daychange-zenith.json": Date.parse("2027-01-31T00:00:00Z"),
+  "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/summary-zenith-public.json": Date.parse("2026-12-28T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/stream-worlds-public.json": Date.parse("2026-12-20T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/prices-windia.json": Date.parse("2026-12-27T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/prices-zenith.json": Date.parse("2026-12-27T00:00:00Z"),
@@ -44,7 +47,8 @@ const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/liv
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/hourly-zenith.json": Date.parse("2026-12-31T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/scan-windia.json": Date.parse("2026-12-31T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/scan-zenith.json": Date.parse("2026-12-31T00:00:00Z") };
-function norm(u) { const x = new URL(u); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
+// the page names its world in every ask for the finished board (Jan 1 2027); packs made before hold Windia's without one
+function norm(u) { const x = new URL(u); if (/^\/data\/(snap|snap-status|card)$/.test(x.pathname) && x.searchParams.get("w") === "windia") x.searchParams.delete("w"); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
 function load(pack) {
   const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");
   return fs.existsSync(f) ? Object.assign(JSON.parse(fs.readFileSync(f, "utf8")), { dir }) : { dir, at: 0, entries: {} };

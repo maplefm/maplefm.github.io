@@ -129,11 +129,11 @@ CONF = {"verified": ("Verified", "fresh sales caught by two or more trusted scan
         "lead": ("Lead", "older sales or asking prices; treat as a guide")}
 
 CSS = """:root{--bg:#f7f1ff;--panel:#fff8e7;--panel2:#f3ecff;--ink:#2a1c4a;--muted:#6b5a8c;--line:#e0c08a;--line2:#d9cdf2;--accent:#6d3fd1;--wood:#7a3b0c;--up:#12895f;--down:#d0402f}
-@media (prefers-color-scheme:dark){:root{--bg:#1b1430;--panel:#2a2140;--panel2:#352a52;--ink:#f1e9ff;--muted:#b6a7d6;--line:#4a3a6a;--line2:#4a3a6a;--accent:#b89bff;--wood:#c58a4d;--up:#3ccf91;--down:#ff7a6b}}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1430;--panel:#2a2140;--panel2:#352a52;--ink:#f1e9ff;--muted:#b6a7d6;--line:#4a3a6a;--line2:#4a3a6a;--accent:#b89bff;--onacc:#1b1430;--hov:#3f3260;--oldp:#fbbf24;--wood:#c58a4d;--up:#3ccf91;--down:#ff7a6b}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
 main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
 a{color:var(--accent)} .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
-.top a.brand{font-weight:900;text-decoration:none;font-size:1.1rem}.top a.go{background:var(--accent);color:#fff;padding:8px 14px;border-radius:999px;text-decoration:none;font-weight:800}
+.top a.brand{font-weight:900;text-decoration:none;font-size:1.1rem}.top a.go{background:var(--accent);color:var(--onacc,#fff);padding:8px 14px;border-radius:999px;text-decoration:none;font-weight:800}
 .card{background:var(--panel);border:3px solid var(--wood);border-radius:16px;padding:20px 22px}
 .hd{display:flex;gap:14px;align-items:center}.hd img{width:56px;height:56px;image-rendering:auto;background:var(--panel2);border-radius:12px;padding:6px;object-fit:contain}
 h1{margin:0;font-size:1.6rem;line-height:1.15}.sub{color:var(--muted);font-weight:700;font-size:.9rem;margin:2px 0 0}
@@ -149,7 +149,7 @@ h2{font-size:1.05rem;margin:22px 0 4px}.rel{display:flex;flex-wrap:wrap;gap:8px}
 @media (max-width:520px){.grid{grid-template-columns:1fr 1fr}.big{font-size:1.8rem}}
 td.n{text-align:right;white-space:nowrap;font-weight:800}@media (min-width:600px){th{white-space:nowrap}}.navh{white-space:nowrap}td small{color:var(--muted)}.rc{margin:6px 0;font-size:.92rem}.src{font-size:.75rem}
 .craft{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:8px 12px;margin:8px 0}.craft table{margin:2px 0 0}.craft td{border-bottom:0;padding:3px 4px}
-.ch{margin:0;font-size:.95rem}.tag{display:inline-block;background:var(--accent);color:#fff;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:1px 7px;vertical-align:1px}
+.ch{margin:0;font-size:.95rem}.tag{display:inline-block;background:var(--accent);color:var(--onacc,#fff);font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:1px 7px;vertical-align:1px}
 .gi{display:inline-block;width:24px;height:24px;vertical-align:middle;object-fit:contain;margin-right:4px}
 h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;left:0;top:.2em;bottom:.2em;width:4px;border-radius:4px;background:var(--accent)}
 .days{display:flex;flex-direction:column;gap:6px;margin-top:8px}
@@ -158,19 +158,19 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 .dr .track{height:10px;background:var(--panel2);border-radius:999px;overflow:hidden}.dr .track i{display:block;height:100%;background:var(--line2);border-radius:999px}
 .dr.today .track i{background:var(--accent)}.dr b{font-size:1rem;font-weight:900;text-align:right}
 .dc{font-size:.78rem;font-weight:800;text-align:right;color:var(--muted)}.dc.up{color:var(--up)}.dc.down{color:var(--down)}
-.eqhead{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pill{background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:3px 12px;font-weight:800;font-size:.85rem}.pill.lv{background:var(--accent);border-color:var(--accent);color:#fff}
+.eqhead{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pill{background:var(--panel2);border:1px solid var(--line2);border-radius:999px;padding:3px 12px;font-weight:800;font-size:.85rem}.pill.lv{background:var(--accent);border-color:var(--accent);color:var(--onacc,#fff)}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .sg{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px}.sg b{display:block;font-size:1.35rem;font-weight:900;line-height:1.1}.sg span{color:var(--muted);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 .sg.key{border-color:var(--accent);background:linear-gradient(0deg,rgba(109,63,209,.10),rgba(109,63,209,.10)),var(--panel2)}.sg.key b{color:var(--accent)}
 .ctaw{margin:18px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ctaw .watchnote{flex-basis:100%;font-size:.85rem;color:var(--muted)}.ctaw .watchnote:empty{display:none}
-.watchbtn{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:800;font-size:1rem;line-height:1.2;color:var(--accent);background:transparent;border:2px solid var(--accent);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}.watchbtn:hover{background:var(--soft,rgba(109,63,209,.12))}.watchbtn[aria-pressed="true"]{background:var(--accent);color:#fff}.cta{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:#fff;font-weight:800;text-decoration:none;padding:10px 18px;border-radius:999px}
+.watchbtn{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:800;font-size:1rem;line-height:1.2;color:var(--accent);background:transparent;border:2px solid var(--accent);padding:8px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}.watchbtn:hover{background:var(--soft,rgba(109,63,209,.12))}.watchbtn[aria-pressed="true"]{background:var(--accent);color:var(--onacc,#fff)}.cta{display:inline-flex;align-items:center;gap:8px;background:var(--accent);color:var(--onacc,#fff);font-weight:800;text-decoration:none;padding:10px 18px;border-radius:999px}
 @media (prefers-color-scheme:dark){.cta{color:#1b1430}}.cta span{font-size:1.1rem}
 .cta.alt{background:transparent;color:var(--accent);border:2px solid var(--accent);padding:8px 16px}.ctaw:has(.cta+.cta){display:flex;flex-wrap:wrap;gap:8px}.wh td:first-child{width:62%;max-width:0}.wh td:first-child a{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wh td.n{white-space:nowrap}@media (max-width:560px){table.wh td .chg,table.wh td small{display:none!important}}.grid div{min-width:0}.grid small{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:break-word}
 .mobrow{display:flex;align-items:center;gap:10px}.mobpic{width:40px;height:40px;object-fit:contain;flex:none}
 @media (max-width:520px){.dr{grid-template-columns:78px 1fr auto 54px;gap:8px;font-size:.85rem}}
-#q{width:100%;box-sizing:border-box;font:600 1.05rem Inter,system-ui,sans-serif;padding:12px 14px;margin:14px 0 8px;border:3px solid var(--accent);border-radius:14px;background:var(--bg);color:var(--ink)}
+#q{width:100%;box-sizing:border-box;font:600 1.05rem Inter,system-ui,sans-serif;padding:12px 14px;margin:14px 0 8px;border:3px solid var(--accent);border-radius:14px;background:var(--bg);color:var(--ink)}#q::placeholder{color:var(--muted);opacity:1}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.chips{display:flex;gap:6px;flex-wrap:wrap}
-.cc{font:700 .82rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}.cc.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cc{font:700 .82rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}.cc.on{background:var(--accent);border-color:var(--accent);color:var(--onacc,#fff)}
 .srt{font-size:.82rem;font-weight:700;color:var(--muted)}.srt select{font:700 .85rem Inter,system-ui,sans-serif;border:1px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:8px;padding:4px 6px}
 .cat h2 small{color:var(--muted);font-size:.8rem}.its{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}@media (max-width:600px){.its{grid-template-columns:1fr}}
 .it{display:grid;grid-template-columns:28px minmax(0,1fr) auto 46px;gap:8px;align-items:center;padding:5px 6px;border-radius:10px;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line2)}.it:hover{background:var(--panel2)}.it[hidden]{display:none}
@@ -186,7 +186,7 @@ h2{position:relative;padding-left:12px}h2::before{content:"";position:absolute;l
 /* links in text are buttons, not underlined web links (owner, Dec 3 2026) */
 main .card a:not([class]){text-decoration:none}
 main .card a:not([class]):not(:has(div,b,small,img,span)){display:inline-block;max-width:100%;text-decoration:none;font-weight:700;color:var(--accent);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:0 9px 1px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-main .card a:not([class]):not(:has(div,b,small,img,span)):hover{border-color:var(--accent);background:#fff}
+main .card a:not([class]):not(:has(div,b,small,img,span)):hover{border-color:var(--accent);background:var(--hov,#fff)}
 main .card table a:not([class]){background:none;border:0;border-radius:0;padding:0;color:var(--ink,#22183d)}
 main .card table a:not([class]):hover{color:var(--accent);background:none}
 main .card table small a:not([class]){color:var(--accent);font-weight:600}
@@ -207,7 +207,7 @@ main .card h1 a:not([class]),main .card h2 a:not([class]),main .card h3 a:not([c
 main .card .mchip>a:first-child{background:none;border:0;border-radius:0;color:var(--ink);padding:4px 10px}
 main .card .mchip>a:first-child:hover{text-decoration:none;background:var(--panel2,#f3ecff)}
 main .card a.see{display:inline-block;margin-top:4px;text-decoration:none;font-weight:700;font-size:.85rem;color:var(--accent);background:var(--panel2,#f3ecff);border:1px solid var(--line2,#e3d6f7);border-radius:999px;padding:2px 11px}
-main .card a.see:hover{border-color:var(--accent);background:#fff}
+main .card a.see:hover{border-color:var(--accent);background:var(--hov,#fff)}
 """
 
 
@@ -597,6 +597,8 @@ def questions(nm, r, top, vp, g, rng):
     return '<details class="faq"><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{coins(html.escape(b))}</p>" for a, b in qa) + "</details>"
 
 
+# the board's own words (assets/board.js MIXWHY)
+MIXWHY = "No clear price. These arrows are sold one at a time and in bundles, and most scans can't tell which. A price could be for one arrow or for a whole bundle, so none is shown until we can tell."
 ZEN = {}   # Zenith rows by item name (data/summary-zenith-public.json), for the Zenith line on each item page
 
 
@@ -636,7 +638,7 @@ def zen_sentence(name):
     return f"Zenith: about {meso(wp[2])}." if wp and wp[2] else ""
 
 
-# The world pages go out without "Rising today" and "Falling today" for now. WORLD_MOVERS=1 brings them back.
+# The world pages go out without "Rising over 1 day" and "Falling over 1 day" for now. WORLD_MOVERS=1 brings them back.
 WORLD_MOVERS = os.environ.get("WORLD_MOVERS") == "1"
 
 def world_hub(out, wname, summ, ids, page_of, when, hubs):
@@ -679,8 +681,8 @@ def world_hub(out, wname, summ, ids, page_of, when, hubs):
     grid = (f'<div class="grid"><div><span>Items priced</span><b>{full(len(sure))}</b></div><div><span>Sales seen</span><b>{full(kpi.get("sales") or 0)}</b></div>'
             + bigcell + '</div>')
     movers = ""
-    if up: movers += f'<h2>Rising today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in up)}</table>'
-    if dn: movers += f'<h2>Falling today in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in dn)}</table>'
+    if up: movers += f'<h2>Rising over 1 day in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in up)}</table>'
+    if dn: movers += f'<h2>Falling over 1 day in {wname}</h2><table class="rows wh">{head}{"".join(trow(r) for r in dn)}</table>'
     cats = ""
     t3 = ", ".join(shown(r["item"]) for r in sure[:3])
     qa = [(f"What sells most in {wname} right now?", f"By mesos traded: {t3}." if t3 else "Not enough sales seen yet."),
@@ -783,6 +785,9 @@ def main():
     for n in ids: by_slug.setdefault(slug(n), n)
     quiet = {by_slug[sl] for sl in EVER if sl in by_slug and by_slug[sl] not in page_of and by_slug[sl] not in extra}
     extra = extra + sorted(quiet)
+    # sold one at a time and in bundles, and the scans can't tell which (the board's "mix"): the page says so and names no price
+    mixed = {r["item"]: r for r in (summ.get("rows") or []) if isinstance(r, dict) and r.get("mix")}
+    extra += sorted(n for n in mixed if n in ids and n not in page_of and n not in extra)
     for n in extra: page_of[n] = slug(n)
     for r in rows:
         name, s = r["item"], slug(r["item"])
@@ -793,7 +798,7 @@ def main():
         top = card_top(r)
         if top: rng = f"{meso(top[2])} to {meso(top[3])}" if meso(top[2]) != meso(top[3]) else meso(top[4])
         mv = (r.get("mv") or [None])[0] if (top or firm(r)) else None
-        chg = f'<span class="chg {"up" if mv > 0 else "down"}">{"▲" if mv > 0 else "▼"} {abs(round(mv * 100))}% in 24h</span>' if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else ""
+        chg = f'<span class="chg {"up" if mv > 0 else "down"}">{"▲" if mv > 0 else "▼"} {abs(round(mv * 100))}% in 1 day</span>' if isinstance(mv, (int, float)) and abs(mv) >= 0.01 else ""
         conf = CONF.get(r.get("conf") or "", None) if (top or firm(r)) else None
         basis = "from asking prices; few sales seen yet" if r.get("kind") != "sale" else "from today's asking prices, above older sales" if asked(r) else "from sales players watched happen"
         icon = f"https://maplefm.gg/i/{ids[name]}.png"
@@ -926,23 +931,38 @@ def main():
         if name in quiet and not g:
             desc = f"{nm} in MapleStory Classic: not enough recent Free Market sales for a price. Open the live card for current listings."
             ptitle = fit_title(nm, "MapleStory Classic", "Club FM")
+        why = "Not enough recent Free Market sales for a price right now."
+        if name in mixed:
+            desc = fit_desc([f"{nm} in MapleStory Classic: no clear Free Market price.", "They are sold one at a time and in bundles, and most scans can't tell which."])
+            if not g: ptitle = fit_title(nm, "MapleStory Classic", "Club FM")
         body = f"""<div class="card"><div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)}</h1><p class="sub">MapleStory Classic{" · quests, drops and crafting" if g else ""}</p></div></div>
-<p class="note">Not enough recent Free Market sales for a price right now.</p>
+<p class="note">{why}</p>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
 {equip_html(dbrow.get(name), KINDS)}
 {guide_html(name, g, page_of)}</div>"""
+        if name in mixed:
+            # laid out like a priced page, so a Zenith player still gets Zenith's price (item/live.js puts it in the first part)
+            cat = CATS.get(mixed[name].get("cat") or "Other", mixed[name].get("cat") or "Other"); vp = vendor.get(name) or 0
+            head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}</p></div></div>
+{OTHER_WORLD}<p class="big">No clear price</p>
+<p class="note">{MIXWHY.replace("No clear price. ", "")} <a href="/how-it-works.html#grades">How prices work</a></p>
+<p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
+<div class="grid"><div><span>Sales seen</span><b id="sn">{full(mixed[name].get("salesN") or 0)}</b></div>{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp > 1 else ''}</div>"""
+            cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else ""), _sec(guide_html(name, g, page_of), "", "How to get"), _sec(equip_html(dbrow.get(name), KINDS), "", "Stats")]
+            body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=12" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         d = os.path.join(out, "item", s); os.makedirs(d, exist_ok=True)
         pp = os.path.join(d, "index.html")
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)
         open(os.path.join(out, "c", s, "index.html"), "w", encoding="utf-8").write(short_page(s, name, ptitle, desc, ""))
-        pdate[s], txt = stamp(pp, page(ptitle, desc, f"{SITE}/item/{s}/", body, f'<meta name="fm-date" content="{D_ISO}">' + card_jump(name), crumbs=[("Prices", "/"), ("All Items", "/items/"), (nm, "")], robots=None if s in SEO_KEEP else "noindex,follow"), today)
-        sig[s] = sigof(None, g, s not in SEO_KEEP)
+        pdate[s], txt = stamp(pp, page(ptitle, desc, f"{SITE}/item/{s}/", body, f'<meta name="fm-date" content="{D_ISO}">' + card_jump(name), crumbs=[("Prices", "/"), ("All Items", "/items/"), (nm, "")], robots=None if s in SEO_KEEP or name in mixed else "noindex,follow"), today)
+        sig[s] = sigof(None, g, s not in SEO_KEEP and name not in mixed)
         open(pp, "w", encoding="utf-8").write(txt)
         made.append((s, nm, None))
     # the index: a searchable list, every item by category, biggest markets first; plain links so search engines read it
     secs = ""
     order = sorted(bycat, key=lambda c: -sum(x.get("vol") or 0 for x in bycat[c]))
-    chips = '<button type="button" class="cc on" data-c="">All</button>' + "".join(f'<button type="button" class="cc" data-c="{html.escape(c)}">{html.escape(CATS.get(c, c))}</button>' for c in order)
+    chips = '<button type="button" class="cc on" data-c="" aria-pressed="true">All</button>' + "".join(f'<button type="button" class="cc" data-c="{html.escape(c)}" aria-pressed="false">{html.escape(CATS.get(c, c))}</button>' for c in order)
     for cat in order:
         li = ""
         for x in bycat[cat]:
@@ -955,7 +975,7 @@ def main():
            f'<input id="q" type="search" placeholder="Find an item: work gloves, GFA 60, white label ring" data-ph="Find an item: work gloves, GFA 60, white label ring|Find an item: work gloves, GFA 60|Find an item" autocomplete="off" aria-label="Find an item">'
            f'<div class="bar"><div class="chips">{chips}</div><label class="srt">Sort <select id="sort"><option value="v">Most traded</option><option value="m">Biggest movers</option><option value="p">Highest price</option><option value="a">A to Z</option></select></label></div>'
            f'<p class="note" id="none" hidden>No priced item matches that. <a id="board" href="/">Search the live board</a> for listings.</p>{secs}</div>'
-           '<script src="/items/index.js?v=2" defer></script>')
+           '<script src="/items/index.js?v=3" defer></script>')
     # one page per category, so "maplestory classic scroll prices" has a page that is about exactly that
     HUB = {"Scrolls": ("scrolls", "scroll prices", "Every scroll players trade, 10% to 100%, with today's typical price and how many sales back it up."),
            "Equips": ("equipment", "equipment prices", "Hats, tops, gloves, earrings, capes and shoes: what clean and scrolled gear sells for."),
@@ -1031,7 +1051,7 @@ def main():
             try: os.rmdir(os.path.join(croot, s))
             except OSError: pass
     open(os.path.join(out, "item", "item.css"), "w").write(CSS + "\n")
-    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/ranks/", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/help/", f"{SITE}/terms.html", f"{SITE}/scan/help.html", f"{SITE}/quests/route/", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
+    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/ranks/", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/help/", f"{SITE}/terms.html", f"{SITE}/scan/help.html", f"{SITE}/quests/route/", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and (s in SEO_KEEP or s in {slug(n) for n in mixed}))] + [SITE + p for p in world_paths]
     # lastmod only moves when a page's content does: item prices daily, world pages when the game data changed
     wbuilt = (WBUILT[0] or today)[:10]
     world = {SITE + p for p in world_paths}

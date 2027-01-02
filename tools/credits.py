@@ -376,8 +376,12 @@ def unpaid(who): return bool(UNPAID) and TAGS.get(who) in UNPAID
 KOFI = {}                    # /public/kofi-income from the Worker: {"total": dollars over 28 days}
 STRICT = False   # pay only for sales the scanner watched happen (saw it open first, or someone else saw it sold too)
 
-def tally(kept, obs, start, end, life=None):
+def tally(kept, obs, start, end, life=None, own=None):
+    """own: a dict to fill with every install's own credits, {tag: {day: credits}}."""
     life = life or {}
+    def mine(who, day, v):
+        tag = who.lower() if who.startswith("stream:") else TAGS.get(who)
+        if own is not None and tag and v: own.setdefault(tag, collections.Counter())[day] += v
     by = collections.defaultdict(lambda: {"verified": 0, "self": 0, "dropped": 0, "hovers": 0, "witnessed": 0, "cold": 0, "credits": 0.0, "days": collections.Counter(), "sellers": collections.Counter(), "witnesses": collections.Counter(), "hours": set(), "volume": 0, "names": set()})
     # the first scanner to hover an equip and capture its stats: the work behind every roll price on the board
     hov_day = collections.Counter()
@@ -391,7 +395,7 @@ def tally(kept, obs, start, end, life=None):
         if hov_day[(key[0], day)] >= SHOP_CAP: continue
         hov_day[(key[0], day)] += 1
         hv = HOVER_RATE * (GAP_MULT if GAP_MULT != 1 and is_gap(key, t) else 1)
-        c = by[person(who)]; c["names"].add(who); c["hovers"] += 1; c["credits"] += hv; c["days"][day] += hv
+        c = by[person(who)]; c["names"].add(who); c["hovers"] += 1; c["credits"] += hv; c["days"][day] += hv; mine(who, day, hv)
         if hv != HOVER_RATE: c["gap"] = c.get("gap", 0) + 1
     for t, who, seller, price, others, consistent, wit, cold in kept:
         c = by[person(who)]; c["names"].add(who); day = datetime.datetime.fromtimestamp(t, ET).date().isoformat()
@@ -399,16 +403,19 @@ def tally(kept, obs, start, end, life=None):
             c["dropped"] += 1
             continue
         if cold & 1 and consistent:                      # the cold-room bounty: a watched sale from a spot nobody else reads
-            c["cold"] += 1; c["credits"] += COLD_BONUS; c["days"][day] += COLD_BONUS
+            c["cold"] += 1; c["credits"] += COLD_BONUS; c["days"][day] += COLD_BONUS; mine(who, day, COLD_BONUS)
         gm = GAP_MULT if cold & 2 else 1                 # the gap-hour multiplier: a spot and hour the map usually misses
         if gm != 1: c["gap"] = c.get("gap", 0) + 1
         for w in wit:                                   # the people whose watcher confirmed this sale
             wc = by[w]; wc["names"].add(w); wc["witnessed"] += 1; wc["credits"] += WITNESS_RATE; wc["days"][day] += WITNESS_RATE
+            if own is not None:                         # wit names people; the credit goes to the install that saw it
+                it = sorted(o for o in others if person(o) == w and not o.startswith("stream:") and not unpaid(o))
+                if it: mine(it[0], day, WITNESS_RATE)
         if others:
-            c["verified"] += 1; c["credits"] += gm; c["days"][day] += gm; c["volume"] += price; c["sellers"][seller] += 1
+            c["verified"] += 1; c["credits"] += gm; c["days"][day] += gm; mine(who, day, gm); c["volume"] += price; c["sellers"][seller] += 1
             for o in others: c["witnesses"][o] += 1
         else:
-            c["self"] += 1; c["credits"] += SELF_RATE * gm; c["days"][day] += SELF_RATE * gm; c["volume"] += price; c["sellers"][seller] += 1
+            c["self"] += 1; c["credits"] += SELF_RATE * gm; c["days"][day] += SELF_RATE * gm; mine(who, day, SELF_RATE * gm); c["volume"] += price; c["sellers"][seller] += 1
     seen_by = collections.defaultdict(set)
     for key, looks in obs.items():
         for t, who, sld, u in looks:
@@ -448,6 +455,15 @@ def cap_on(pool):
     """The weekly cap holds until Ko-fi support reaches uncap_kofi_month (dollars over the last 28 days)."""
     line = float(pool.get("uncap_kofi_month") or 0)
     return not (line and KOFI.get("total") is not None and float(KOFI.get("total") or 0) >= line)
+
+def keep_own(own, ledger, window_start):
+    """What each scanner earned itself, by Eastern day, kept in the private ledger as "own". A day the inbox still holds is counted again; older days stay as they were."""
+    cut = datetime.datetime.fromtimestamp(window_start, ET).date().isoformat(); start = ledger.setdefault("own_from", cut)
+    days = {t: {d: round(float(v), 2) for d, v in dd.items() if d >= start} for t, dd in own.items()}   # the day before the first one is only seen in part
+    for t, old in (ledger.get("own") or {}).items():
+        for d, v in old.items():
+            if d < cut: days.setdefault(t, {})[d] = max(days.get(t, {}).get(d, 0), float(v))
+    ledger["own"] = {t: dd for t, dd in days.items() if dd}
 
 def balances(all_rows, ledger, window_start, pool, life, payouts):
     """What each person is owed: every credit they've earned, all time, at the posted rate (weekly cap while it
@@ -537,6 +553,10 @@ MESO = {}                     # pay.json "meso": weeks from "from" are paid in m
 KEPT_UNLOCK = {}              # person -> first day at the unlock line, for people unlocked only by a kept unlock (balances())
 EARNERS = None                # tags of set-up scanners (Worker /public/earners); from meso "earners_from" only they earn
 def meso_week(start): return bool(MESO.get("from")) and str(start) >= str(MESO["from"])
+def pay_over(start):
+    """pay.json meso "to" is the last day whose scans are paid (a Sunday, the last day of its week). A week that starts
+    after it still counts credits and pays nothing. It stays a meso week, so it never falls back to the dollar rate."""
+    return meso_week(start) and bool(MESO.get("to")) and str(start) > str(MESO["to"])
 
 def payout(rows, pool, start=None):
     rate = float(pool.get("rate_per_100") or 0)
@@ -549,6 +569,7 @@ def payout(rows, pool, start=None):
         # The weekly budget (Ko-fi led, the owner Nov 30 2026: at most $250 worth of mesos a week until support grows) is
         # reported here but applied by the Worker at payday, across scanning and crew pay together.
         rate, wcap, dcap = float(MESO.get("rate_per_100") or 0), float(MESO.get("weekly_cap") or 0), 0.0
+        if pay_over(start): rate = 0.0
         gate = MESO.get("earners_from") and str(start) >= str(MESO["earners_from"]) and EARNERS is not None
         for r in rows:
             r["setup"] = (not gate) or str(r.get("tag") or "") in EARNERS or any(str(w)[-4:] in EARNERS for w in r.get("watchers") or [])
@@ -641,9 +662,11 @@ if __name__ == "__main__":
     life = lifetime_verified(kept_all, ledger, window_start)
     # what has been paid out, per person: data/payouts.json next to pay.json, {"Name": [{"date": "2026-11-02", "amount": 12.5}]}
     payouts = load(sys.argv[8] if len(sys.argv) > 8 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "payouts.json"), {})
-    bal = balances(tally(kept_all, obs, 0, end_all, life), ledger, window_start, pool, life, payouts)
+    own = {} if pool.get("own_from") and now.astimezone(ET).date().isoformat() >= str(pool["own_from"]) else None      # from that day on, see keep_own
+    bal = balances(tally(kept_all, obs, 0, end_all, life, own), ledger, window_start, pool, life, payouts)
     life = collections.Counter({b["person"]: b["bar"] for b in bal})   # weekly rows show the same all-time credit bar
     KEPT_UNLOCK.update({b["person"]: b["unlock_kept"] for b in bal if b.get("unlock_kept")})
+    if own is not None: keep_own(own, ledger, window_start)
     if ledger_path:
         if PROOF_FROM: ledger["proven"] = {k: v for k, v in PROVEN.items() if v}
         ledger["updated"] = now.isoformat()

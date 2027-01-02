@@ -394,7 +394,11 @@
     var left = '<div class="b2-main">' + header(m, opt) + (CAME && CAME.item === m.name && CAME.gone && CAME.gone() ? '<div class="b2-empty b2-gone" role="status">' + esc(CAME.gone()) + "</div>" : "") + '<div class="b2-bar">' + famSeg + condSeg + "</div>" + table(m, s, R, opt) + "</div>";
     var html = opt.view === "phone" ? left + (s.sel == null ? shops(m, s, R, opt) : "") : '<div class="b2-split">' + left + '<div class="b2-side">' + shops(m, s, R, opt) + "</div></div>";
     var fake = m.copies.some(function (c) { return c.fake; }) ? '<div class="b2-fake">\u25c7 made-up example copies for this review (values the recorded market did not have).</div>' : "";
-    var focus = document.activeElement && root.contains(document.activeElement) ? focusKey(document.activeElement) : null;
+    var was = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null, focus = was ? focusKey(was) : null;
+    // new prices draw the open card again while someone types a Max price: taking that box away would count as having finished
+    // typing, so half a price would filter the list. The words and the cursor go over to the new box
+    var half = was && was.id === "b2-max" && was.value !== was.defaultValue, typed = half && draw.of === m.name ? [was.value, was.selectionStart, was.selectionEnd] : null, done = root.onchange; draw.of = m.name;   // another item's card starts empty
+    if (half) { root.onchange = null; was.blur(); }
     root.innerHTML = '<div class="b2 b2-' + opt.view + " b2-" + (opt.sort || "B1") + '">' + html + fake + "</div>";
     // the board's own report button, so a report works the same on every item
     if (opt.sold) [].forEach.call(root.querySelectorAll("[data-rep]"), function (h) { var c = m.copies[+h.getAttribute("data-rep")]; if (c && c.rep) { var b = opt.sold(c.l); b.setAttribute("data-k", "data-rep" + c.ck); h.appendChild(b); } });
@@ -405,7 +409,11 @@
     if (opt.pin) put("data-pinof", function (c) { var b = opt.pin(c.l); if (b.lastChild) b.lastChild.data = where(c); return b; });
     if (opt.tip) [].forEach.call(root.querySelectorAll("[data-tip]"), function (li) { var c = m.copies.filter(function (x) { return String(x.id) === li.getAttribute("data-tip"); })[0]; opt.tip(li, c.l, gameView(m, c)); });
     if (opt.tv) put("data-tvof", function (c) { return opt.tv(c.l); });
-    if (focus) { var el = root.querySelector(focus); if (el) el.focus({ preventScroll: true }); }
+    if (focus) { var el = root.querySelector(focus); if (el) el.focus({ preventScroll: true }); if (el && typed) { el.value = typed[0]; el.setSelectionRange(typed[1], typed[2]);
+      // the browser only reports what was typed into this box itself, so a price finished before the change of boxes is reported here
+      var end = function () { if (el.isConnected && el.value !== el.defaultValue) el.dispatchEvent(new Event("change", { bubbles: true })); };
+      el.addEventListener("blur", end); el.addEventListener("keydown", function (e) { if (e.key === "Enter") setTimeout(end, 0); }); } }
+    if (half) root.onchange = done;
   }
   function focusKey(el) {
     var a = ["data-row", "data-sort", "data-pk", "data-cond", "data-fresh", "data-fmode", "data-act", "data-unset", "data-sortsel", "data-listed", "data-tab2", "data-pick", "data-k"];
@@ -463,7 +471,7 @@
     root.onchange = function (e) {
       var t = e.target;
       if (t.hasAttribute("data-sortsel")) return setSort(t.value);
-      if (t.id === "b2-max") { s.f.max = parsePrice(t.value); return redraw(); }
+      if (t.id === "b2-max") { s.f.max = parsePrice(t.value); t.defaultValue = t.value; return redraw(); }
       if (t.hasAttribute("data-listed")) { s.f.listed = t.checked; return redraw(); }
       if (t.hasAttribute("data-pick")) { var pk = t.getAttribute("data-pick"); s.pick = s.pick.filter(function (k) { return k !== pk; }); if (t.checked) s.pick.push(pk); return redraw(); }
     };

@@ -145,7 +145,7 @@ jobs:
             save_deals
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
             # contributor credits for the Earn board, from the rules in tools/credits.py and the rate in data/pay.json
-            if [ $(( n % 15 )) -eq 0 ] && [ "$LINKS_OK" = 1 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
+            if [ $(( n % 15 )) -eq 0 ] && [ "$LINKS_OK" = 1 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; python3 $T/creditcheck.py data/credits.json data/credits_ledger.json data/private-check.json || true; fi
             # the board's item list: the public copy is the one the item build keeps current
             git -C "$PUB" show origin/live:data/itemdb.json > /tmp/itemdb.json 2>/dev/null && [ -s /tmp/itemdb.json ] && ! cmp -s /tmp/itemdb.json data/itemdb.json && cp /tmp/itemdb.json data/itemdb.json || true
             # scanner health (room read rate, late rows, watcher version, dropped uploads) for the watchdog's alert
@@ -231,7 +231,7 @@ jobs:
             [ -f $T/hunt.py ] && { python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary.json /tmp/arch/data/hunt.json || true; python3 $T/hunt.py /tmp/arch/data /tmp/arch/data/summary-zenith.json /tmp/arch/data/hunt-zenith.json Zenith || true; }
             # credits.json stays private in the archive (Nov 30 2026): only signed-in scanners see earnings, through the Worker
             rm -f data/credits.json
-            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith prices-windia prices-zenith scan-windia scan-zenith hourly-windia hourly-zenith stream-worlds-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
+            for f in hunt hunt-zenith summary-public summary-zenith-public ranks report names covhours health lifetime-public cheap-windia cheap-zenith prices-windia prices-zenith scan-windia scan-zenith hourly-windia hourly-zenith daychange-windia daychange-zenith stream-worlds-public; do [ -f /tmp/arch/data/$f.json ] && cp /tmp/arch/data/$f.json data/; done
             for f in /tmp/arch/data/*-icons.json; do [ -f "$f" ] && cp "$f" data/; done
             # quest needs read off streams: the public copy carries how many channels agree, never which ones
             [ -f $T/streamquests.py ] && [ -f /tmp/arch/data/stream-quests.json ] && { python3 $T/streamquests.py public /tmp/arch/data/stream-quests.json data/stream-quests.json || true; }
@@ -244,6 +244,7 @@ jobs:
             git add -f data/prices-windia.json 2>/dev/null || true; git add -f data/prices-zenith.json 2>/dev/null || true
             git add -f data/scan-windia.json 2>/dev/null || true; git add -f data/scan-zenith.json 2>/dev/null || true
             git add -f data/hourly-windia.json 2>/dev/null || true; git add -f data/hourly-zenith.json 2>/dev/null || true
+            git add -f data/daychange-windia.json 2>/dev/null || true; git add -f data/daychange-zenith.json 2>/dev/null || true
             for f in /tmp/arch/data/records-*.json; do [ -f "$f" ] && cp "$f" data/ && git add -f "data/$(basename "$f")"; done; true   # ignored by the live branch's .gitignore otherwise
             if ! git diff --cached --quiet; then
               git commit -q -m "Live pump: prices and ranks"

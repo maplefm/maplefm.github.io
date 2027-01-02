@@ -10,8 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--bg:#f4effc;--card:#fff;--ink:#22183d;--muted:#6c6188;--line:#e6ddf6;--accent:#6d3fd1;--accent2:#8b5cf6;--soft:#efe8ff;--gold:#e0a91c;--gold-soft:#fff3d1;--ok:#12895f;--ok-soft:#dcf5ea;--warn:#b0570a;--bad:#c0392b;--shadow:0 1px 0 rgba(60,30,120,.05),0 6px 18px rgba(60,30,120,.07)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35)}}
-:root[data-theme="dark"]{--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--onacc:#1b1430;--oldp:#fbbf24;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35)}}
+:root[data-theme="dark"]{--bg:#140f22;--card:#1e1733;--ink:#efe9ff;--muted:#a79cc4;--line:#30264d;--accent:#a78bfa;--onacc:#1b1430;--oldp:#fbbf24;--accent2:#c4b5fd;--soft:#2a2045;--gold:#f6c94a;--gold-soft:#3a2f12;--ok:#4ade80;--ok-soft:#173326;--warn:#fbbf24;--bad:#f87171;--shadow:0 1px 0 rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.35)}
 [hidden]{display:none!important}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif}
 a{color:var(--accent)}
@@ -30,6 +30,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .me{display:grid;gap:6px;min-width:0}
 .me .lvrow{display:flex;align-items:center;gap:6px;font-weight:700;flex-wrap:wrap}
 .me input,.me select{font:700 .95rem Inter,sans-serif;border:0;border-radius:10px;padding:7px 9px;background:rgba(255,255,255,.95);color:#2b2140}
+input::placeholder{color:var(--muted);opacity:1}.me input::placeholder{color:#5f5873}
 .me #lv{width:64px;text-align:center;font:800 1.05rem Outfit,sans-serif}
 .me #ign{width:9em}
 .me small{display:block;opacity:.88;font-size:.76rem}
@@ -40,7 +41,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .tabs{display:flex;gap:6px;margin:12px 0 8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;min-height:35px;box-sizing:border-box}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;font:700 .88rem Inter;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer;display:flex;gap:6px;align-items:center;white-space:nowrap}
 .tabs button em{font-style:normal;color:var(--muted);font-size:.78rem}
-.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}.tabs button[aria-pressed="true"] em{color:rgba(255,255,255,.85)}
+.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onacc,#fff)}.tabs button[aria-pressed="true"] em{color:var(--onacc,rgba(255,255,255,.85))}
 .ctl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .ctl input,.ctl select{font:inherit;font-size:.92rem;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-width:0}
 .ctl input[type=search]{flex:1 1 100%}
@@ -74,7 +75,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .qbody{padding:2px 12px 12px;border-top:1px solid var(--line)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .acts button,.acts a{font:700 .82rem Inter;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 11px;border-radius:10px;cursor:pointer;text-decoration:none}
-.acts button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.acts button.on{background:var(--accent);color:var(--onacc,#fff);border-color:var(--accent)}
 .acts button.ok.on{background:var(--ok);border-color:var(--ok)}
 .sec{margin-top:12px}
 .sec h4{margin:0 0 6px;font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
@@ -86,7 +87,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .row a{text-decoration:none;font-weight:700}
 .row.got .ic,.row.got a,.row.got b{opacity:.55}
 .qty{text-align:right;font-weight:800;white-space:nowrap}.qty small{display:block;font-weight:600;color:var(--muted);font-size:.74rem}
-.tag{display:inline-block;margin-left:6px;background:var(--accent);color:#fff;font-weight:800;font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;border-radius:6px;padding:1px 6px;vertical-align:2px}
+.tag{display:inline-block;margin-left:6px;background:var(--accent);color:var(--onacc,#fff);font-weight:800;font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;border-radius:6px;padding:1px 6px;vertical-align:2px}
 .src{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
 .src span,.src a{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;color:var(--muted);background:var(--bg);border-radius:8px;padding:2px 7px;text-decoration:none;font-weight:600}
 .src img{height:20px;max-width:28px}
@@ -128,7 +129,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .fill{margin:0 0 10px;font-size:.86rem;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;color:var(--muted)}
 .fill button{font:inherit;font-weight:700;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
 .fill input{font:inherit;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);min-width:0;flex:1 1 12em;background:var(--card);color:inherit}
-.fill button.yes{background:var(--accent);border-color:var(--accent);color:#fff}
+.fill button.yes{background:var(--accent);border-color:var(--accent);color:var(--onacc,#fff)}
 .side{position:sticky;top:calc(64px + var(--hd2,0px));transition:top .2s;display:grid;gap:12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:12px 14px}
 .panel h2{margin:0 0 8px;font:700 1rem Outfit,sans-serif}
@@ -143,7 +144,7 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .wh-b button.yes{background:#6d3fd1;border-color:#6d3fd1;color:#fff}.wh-b button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .empty{text-align:center;padding:30px 10px;color:var(--muted)}
 .foot{color:var(--muted);font-size:.78rem;margin-top:20px}
-.ph{width:26px;height:26px;border-radius:8px;background:var(--line);display:grid;place-items:center;color:var(--muted);font:800 .8rem Outfit,sans-serif}
+.ph{width:26px;height:26px;border-radius:8px;background:var(--line);display:grid;place-items:center;color:var(--ink);font:800 .8rem Outfit,sans-serif}
 .npc .ph{width:40px;height:40px;font-size:1.1rem}
 .more{display:block;width:100%;font:700 .95rem Inter;padding:12px;border-radius:14px;border:1px dashed var(--accent);background:var(--card);color:var(--accent);cursor:pointer;margin-top:4px}
 #qs{min-height:70vh}
@@ -160,10 +161,11 @@ img.px{image-rendering:pixelated;object-fit:contain}
 .srsay{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);margin:0}
 body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar,0px))}
 @media (max-width:700px){.savebar{align-items:flex-end;justify-content:flex-start;font-size:.92rem}.savebar.ok{align-items:center}.savebar p{flex:1 1 180px;min-width:0}.savebar b{display:block;padding-bottom:2px}}
-.navh{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 9px 1px 7px;border-radius:999px;background:var(--accent);color:#fff!important;font-size:.72rem;font-weight:800;text-decoration:none!important;white-space:nowrap;vertical-align:1px}
+.navh{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 9px 1px 7px;border-radius:999px;background:var(--accent);color:var(--onacc,#fff)!important;font-size:.72rem;font-weight:800;text-decoration:none!important;white-space:nowrap;vertical-align:1px}
 .navh::before{content:"";width:0;height:0;border-left:7px solid #fff;border-top:4px solid transparent;border-bottom:4px solid transparent}
 /* one menu row from 1000 px, as the finished page always is: a font arriving late used to wrap it for a moment */
 @media (min-width:1000px){nav.sitenav{flex-wrap:nowrap}}
+:where(a,button,input,select,summary,textarea,[tabindex]):where(:focus-visible){outline:3px solid var(--accent,#6d3fd1);outline-offset:2px}/* a row that scrolls sideways cuts off what stands outside its buttons */.hsf :focus-visible,.sn-one .hsf :is(a,button):focus-visible,#tabs :focus-visible,.mchip :focus-visible{outline-offset:-3px}.playbar.hsf a:focus-visible{outline-offset:-5px}:is(.hsf,#tabs,.seg,.chips) [aria-pressed="true"]:focus-visible{outline-color:currentColor;outline-offset:-6px}.mchip .navh:focus-visible{outline-color:var(--onacc,#fff);outline-offset:-6px}.sn-one .sn-links a[aria-current="page"]:focus-visible{outline-color:var(--h-acc)}.hero :where(a,button,input,select):focus-visible{outline:3px solid #fff}
 </style><link rel="stylesheet" href="/assets/nav.css?v=16"></head><body><div class="savebar" id="savebar" role="region" aria-label="Saving" hidden></div><p class="srsay" id="savesay" role="alert"></p><main>
 <!--nav--><nav class="sitenav sn-nb sn-pin sn-one" aria-label="Club FM"><a class="sn-brand" href="/"><i><img src="/assets/superstar@4x.png" alt=""></i><svg class="hd-word" viewBox="0 0 80.5 24" aria-hidden="true"><defs><linearGradient id="hdg" x1="0" x2="1"><stop stop-color="#7b4fd6"/><stop offset="1" stop-color="#c07f3a"/></linearGradient></defs><path fill="currentColor" d="M8.55 17.23Q6.85 17.23 5.4 16.65Q3.95 16.08 2.87 15.04Q1.79 14 1.19 12.59Q0.59 11.18 0.59 9.54Q0.59 7.89 1.19 6.49Q1.79 5.09 2.87 4.06Q3.95 3.03 5.39 2.45Q6.83 1.86 8.51 1.86Q10.27 1.86 11.68 2.42Q13.08 2.97 14.15 3.96L11.63 6.48Q11.11 5.89 10.33 5.55Q9.55 5.22 8.51 5.22Q7.6 5.22 6.86 5.51Q6.11 5.81 5.57 6.38Q5.02 6.96 4.71 7.76Q4.41 8.56 4.41 9.54Q4.41 10.53 4.71 11.33Q5.02 12.13 5.57 12.71Q6.11 13.28 6.86 13.59Q7.6 13.89 8.51 13.89Q9.55 13.89 10.35 13.57Q11.15 13.24 11.72 12.63L14.24 15.15Q13.15 16.14 11.77 16.69Q10.4 17.23 8.55 17.23ZM14.97 17V1.69H18.63V17ZM24.84 17.23Q23.39 17.23 22.27 16.65Q21.15 16.08 20.51 15.04Q19.87 14 19.87 12.67V6.73H23.52V12.67Q23.52 13.09 23.69 13.41Q23.86 13.72 24.15 13.89Q24.44 14.06 24.84 14.06Q25.43 14.06 25.8 13.68Q26.17 13.3 26.17 12.67V6.73H29.82V12.67Q29.82 14.02 29.19 15.05Q28.56 16.08 27.44 16.65Q26.31 17.23 24.84 17.23ZM37.17 17.21Q36.18 17.21 35.34 16.82Q34.5 16.43 33.96 15.76Q33.41 15.09 33.28 14.29V9.27Q33.41 8.47 33.97 7.84Q34.52 7.21 35.36 6.87Q36.2 6.52 37.17 6.52Q38.66 6.52 39.8 7.2Q40.93 7.89 41.57 9.1Q42.21 10.32 42.21 11.88Q42.21 13.41 41.57 14.62Q40.93 15.82 39.8 16.52Q38.66 17.21 37.17 17.21ZM31.06 17V1.69H34.71V9.25L34.1 11.73L34.63 14.25V17ZM36.52 13.96Q37.11 13.96 37.56 13.68Q38.01 13.41 38.26 12.94Q38.51 12.46 38.51 11.86Q38.51 11.27 38.26 10.79Q38.01 10.32 37.55 10.05Q37.09 9.78 36.5 9.78Q35.91 9.78 35.46 10.05Q35.01 10.32 34.75 10.78Q34.5 11.25 34.5 11.86Q34.5 12.48 34.75 12.96Q35.01 13.43 35.47 13.69Q35.93 13.96 36.52 13.96Z"/><path fill="url(#hdg)" transform="translate(5.7)" d="M46.6 17V2.11H50.36V17ZM49.58 11.43V8.26H56.95V11.43ZM49.58 5.28V2.11H57.29V5.28ZM58.61 17V2.11H61.32L67.03 10.74H65.75L71.44 2.11H74.15V17H70.43V8.33L71.02 8.49L67.6 13.64H65.16L61.76 8.49L62.35 8.33V17Z"/></svg><span class="hd-name">Club FM</span><small>MapleStory Classic prices</small></a><form class="sn-search hd-s1" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form><div class="sn-links"><a href="/" data-nb="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Prices</span></a><a href="/#deals" data-nb="deals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/></svg><span>Deals</span></a><a href="/#sell" data-nb="items"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4zM9 8a3 3 0 016 0"/></svg><span>My Items</span></a><a href="/market.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1-6h14l1 6M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Trade</span></a><a href="/quests.html" class="sn-rest" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Quests</span></a><a href="/map.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-7 4 4 7-10"/></svg><span>Training</span></a><a href="/contribute.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M8 7h6a2.5 2.5 0 010 5h-4a2.5 2.5 0 000 5h6"/></svg><span>Earn</span></a><a href="/help/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17h.01M9 9a3 3 0 116 0c0 2-3 2-3 4M12 21a9 9 0 100-18 9 9 0 000 18z"/></svg><span>Help</span></a></div><div class="hd-r"><span class="hd-lw"><button type="button" class="hd-live" id="hdlive" data-s="wait" aria-expanded="false" aria-controls="hdtip"><i></i><span>Loading</span></button><span class="hd-tip" id="hdtip" role="status" hidden></span></span><div class="hd-w" role="group" aria-label="Server. Each one has its own Free Market and its own prices"><button type="button" data-hw="Windia" aria-pressed="false"><img src="/assets/world-windia.png" alt="" width="24" height="24"><span>Windia</span></button><button type="button" data-hw="Zenith" aria-pressed="false"><img src="/assets/world-zenith.png" alt="" width="24" height="24"><span>Zenith</span></button></div><a class="hd-me" id="hdme" href="https://api.maplefm.gg/login?back=home"><span>Sign in<span class="hd-long"> with Discord</span></span></a><button type="button" class="hd-m" id="hdmenu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/></svg></button></div></nav><script>(function(d){var w="",n=d.querySelector(".sn-one");try{var p=d.querySelector('meta[name="fm-world"]'),m=/[?&]w=([a-z]+)/i.exec(location.search);w=(p?p.content:m?m[1]:localStorage.getItem("fm-world"))||"";}catch(e){}w=/^zenith$/i.test(w)?"Zenith":"Windia";n.querySelector('[data-hw="'+w+'"]').setAttribute("aria-pressed","true")})(document)</script><nav class="nb" aria-label="Main"><a href="/" data-nb="prices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg><span>Prices</span></a><a href="/#deals" data-nb="deals"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/></svg><span>Deals</span></a><a href="/#sell" data-nb="items"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4zM9 8a3 3 0 016 0"/></svg><span>My Items</span></a><a href="/market.html" data-nb="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1-6h14l1 6M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Trade</span></a><a href="#clubfoot" data-nb="more" aria-current="true" role="button" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>More</span></a></nav><script>(function(){var n=document.querySelector(".sitenav.sn-pin");if(!n)return;var y=scrollY,t=0,h=0,u=function(){t=Date.now()};["wheel","touchmove","keydown"].forEach(function(e){addEventListener(e,u,{passive:true})});addEventListener("scroll",function(){var d=scrollY-y,H=document.documentElement.scrollHeight;if(H!==h){h=H;y=scrollY;return}if(scrollY<=120||d<-6){n.classList.remove("sn-hide");y=scrollY;return}if(d>30){if(innerWidth<=700&&Date.now()-t<500&&!n.contains(document.activeElement))n.classList.add("sn-hide");y=scrollY}},{passive:true});})();</script><div class="hd-2"><nav class="playbar" aria-label="Quests"><a href="/quests.html" aria-current="page">Quest Log</a><a href="/quests/route/">Quest Route</a><a href="/quests/">All Quests</a><a href="/crafting/">Crafting</a></nav><form class="sn-search hd-s2" data-ssform role="search" action="/" onsubmit="return false"><label><span class="sn-sr">Search items, quests, maps and monsters</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><input type="search" data-ssin placeholder="Search items, quests, maps, monsters" data-ph="Search items, quests, maps, monsters|Search items, quests, maps|Search items and quests|Search" aria-label="Search items, quests, maps and monsters" autocomplete="off" enterkeyhint="search" maxlength="60"></label></form></div><script src="/assets/hscroll.js?v=7" defer></script><script src="/assets/sitesearch.js?v=2" defer></script><script src="/assets/navback.js?v=3" defer></script><script src="/assets/head.js?v=1" defer></script><!--/nav-->
 <section class="hero">
@@ -664,16 +666,26 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     else if (q.src !== "game" && !q.need.length && !q.kill.length) b.appendChild(el("p", "talk", "Talk and deliver: nothing to bring and nothing to hunt."));
     return b;
   }
+  var MARKED = "open";
+  // how far the row of lists must move until the marked button is in sight; 0 when it is, null without one
+  function markedOut() {
+    var T = $("tabs"), e = T.querySelector('[aria-pressed="true"]'); if (!e) return null;
+    var b = e.getBoundingClientRect(), row = T.getBoundingClientRect();
+    return b.left >= row.left - 1 && b.right <= row.right + 1 ? 0 : b.left + b.width / 2 - row.left - row.width / 2;
+  }
   function render() {
     var s = $("s").value.trim().toLowerCase(), rg = $("rg").value, rw = $("rw").value, sort = $("sort").value, lv = LOG.level || 0;
     var counts = { open: 0, doing: 0, next: 0, done: 0, all: Q.length }, buckets = {};
     Q.forEach(function (q) { var b = bucket(q); buckets[q.id] = b; if (b === "locked") b = "open"; counts[b] = (counts[b] || 0) + 1; });
-    var T = $("tabs"); T.textContent = "";
+    var T = $("tabs"), at = s ? "all" : TAB, left = T.scrollLeft, kept = markedOut() === 0; T.textContent = "";   // a search looks through every quest, so that is what is marked while there is one
     [["open", lv ? "Open at Lv " + lv : "Open"], ["doing", "Started"], ["next", "Coming Up"], ["done", "Done"], ["all", "All Quests"]].forEach(function (t) {
-      var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", TAB === t[0]); b.appendChild(document.createTextNode(t[1])); b.appendChild(el("em", null, counts[t[0]] || 0));
-      b.addEventListener("click", function () { TAB = t[0]; SHOWN = 40; try { localStorage.setItem("fm-qtab", TAB); } catch (e) {} render(); }); T.appendChild(b);
+      var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", at === t[0]); b.appendChild(document.createTextNode(t[1])); b.appendChild(el("em", null, counts[t[0]] || 0));
+      b.addEventListener("click", function () { if (t[0] !== "all") { clearTimeout(tmr); $("s").value = ""; } TAB = t[0]; SHOWN = 40; try { localStorage.setItem("fm-qtab", TAB); } catch (e) {} render(); }); T.appendChild(b);
     });
-    fillBar(false); $("addq").hidden = TAB !== "doing";
+    if (left) T.scrollLeft = left;   // drawn anew, the row would start at its left end again
+    // on a phone the row is wider than the screen: a newly marked button comes into sight, and one that was in sight stays there, once the arrows of assets/hscroll.js stand
+    if (at !== MARKED || kept) { MARKED = at; setTimeout(function () { T.scrollLeft += markedOut(); }, 180); }
+    fillBar(false); $("addq").hidden = at !== "doing";
     var inRange = Q.filter(function (q) { return (!lv || q.lv <= lv) && buckets[q.id] !== "other"; }), doneIn = inRange.filter(function (q) { return LOG.done[q.n]; }).length;
     $("pbar").style.width = inRange.length ? Math.round(doneIn / inRange.length * 100) + "%" : "0";
     $("ptxt").textContent = lv ? doneIn + " of " + inRange.length + " quests up to level " + lv + " done." : "Set your level to see what's open.";
@@ -702,7 +714,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
       wins = list.filter(function (q) { return buckets[q.id] === "open" && q.exp > 0 && !q.custom; }).sort(function (a, b) { return value(b) - value(a); }).slice(0, 3);
       if (wins.length) { box.appendChild(el("p", "lbl", "Quick wins for you")); wins.forEach(function (q) { box.appendChild(card(q, true)); }); box.appendChild(el("p", "lbl", "Everything open")); list = list.filter(function (q) { return wins.indexOf(q) < 0; }); }
     }
-    if (!list.length) box.appendChild(el("p", "empty", TAB === "doing" ? "Nothing started yet. Tap a quest, then Start, to track it here." : TAB === "done" ? "No quests marked done yet." : "No quests match."));
+    if (!list.length) box.appendChild(el("p", "empty", at === "doing" ? "Nothing started yet. Tap a quest, then Start, to track it here." : at === "done" ? "No quests marked done yet." : "No quests match."));
     list.slice(0, SHOWN).forEach(function (q) { box.appendChild(card(q)); });
     if (list.length > SHOWN) { var mb = el("button", "more", "Show " + Math.min(40, list.length - SHOWN) + " more of " + list.length); mb.type = "button"; mb.addEventListener("click", function () { SHOWN += 40; render(); }); box.appendChild(mb); }
     // shopping list for started quests
@@ -720,7 +732,7 @@ body{padding-bottom:var(--savebar,0px)}.sn-top{translate:0 calc(-1*var(--savebar
     var h = location.hash, m = /^#q-(\d+)$/.exec(h), m2 = /[?&#]q=([^&]+)/.exec(location.href);
     FOCUS = 0;
     if (m && BYID[+m[1]]) { FOCUS = +m[1]; TAB = "all"; $("s").value = ""; $("rg").value = ""; }
-    else if (m2) { $("s").value = decodeURIComponent(m2[1]); TAB = "all"; }
+    else if (m2) $("s").value = decodeURIComponent(m2[1]);
     render();
     if (FOCUS) { var c = document.getElementById("q-" + FOCUS); if (c) setTimeout(function () { c.scrollIntoView({ behavior: first ? "auto" : "smooth", block: "start" }); }, 30); }
   }

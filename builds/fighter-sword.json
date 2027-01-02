@@ -16,7 +16,7 @@
   ],
   "difficulty": "Medium",
   "level_range": "1 to 70",
-  "game_version": "Classic World v2.1.0 (Nov 24, 2026). Skill numbers: game files MCW 1.2",
+  "game_version": "Classic World v3.1.0 (Dec 17, 2026). Skill numbers: game files MCW 3.1",
   "gear_cost": {
    "to_level_50": {
     "mesos": 86175,
@@ -782,13 +782,14 @@
   "Final Attack: Sword 1 goes in early: when you use an attack skill there's a 25% chance it unlocks Final Attack for 60 seconds, and while it's lit you can use it on up to 3 mobs for 140%. Points 2 to 30 raise that to 200%.",
   "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come last.",
   "DEX only goes in when your gear needs it: 20 for Two-Handed Sword at 20, 25 for Broadsword at 25, 35 for Lionheart at 35, 40 for Zard at 40 and 45 for Blade of Harmony at 45. Everything else goes into STR.",
-  "Lion's Fang at 50 is 73 attack, 5 more than Blade of Harmony, about 7% more damage, but it sells for many times the price on the FM, so this guide keeps Blade of Harmony."
+  "Lion's Fang at 50 is 73 attack, 5 more than Blade of Harmony, about 4% more damage with the skills this guide has at 50. It needs 50 DEX instead of 45, so 5 more AP go into DEX. Take it if its price on the FM suits you: this guide keeps Blade of Harmony."
  ],
  "mistakes": [
-  "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 3 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
+  "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 4 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
   "Maxing Sword Booster early. Points 2 to 20 only stretch it from 100 to 300 seconds. That's 19 SP, over 6 levels, that should be in Mastery and Rage.",
   "Forgetting DEX before 20. Two-Handed Sword needs 20 DEX at 20, so put your AP from 18 to 20 into DEX, or you stay on the Wooden Baseball Bat's 35 attack instead of 40.",
-  "Leaving Rage at 0 until later. Its first point is +10 attack power, for 1 SP."
+  "Leaving Rage at 0 until later. Its first point is +10 attack power, for 1 SP.",
+  "Walking up to the Iron Hog in L Forest I. It's level 28: at 10 you can't hit it, and it hits hard. Stay with the pigs and Shrooms."
  ],
  "compare": [
   {

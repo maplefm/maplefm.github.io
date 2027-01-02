@@ -122,7 +122,7 @@ def report(slugs=None):
 # ------------------------------------------------------------------------------------------------ the words
 W1 = ["Power Strike 20 hits one mob for 260% and Slash Blast 20 hits up to 6 for 130%. Max both first and by 23 you have a hit for one mob and a hit for groups.",
       "Precise Strikes 15 is +20 accuracy and +5% critical rate. The last 6 points of 1st job go into HP: Improved HP Recovery 5, then Max HP Increase 1, which needs it at 3 and is +10% max HP from its first point."]
-IRONBODY = "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 3 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds."
+IRONBODY = "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 4 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds."
 MASTERY_VS = ("{m} Mastery 20 comes before the rest of {other}. At 40 those 15 points raise your average hit about 30%, because mastery lifts your lowest hits; "
               "{other_why}")
 BOOST = "{w} Mastery 5 opens {w} Booster, and Booster 1 already gives the full attack speed boost. Points 2 to 20 only make it last 300 seconds instead of 100 and cut its HP and MP cost from 30 to 10, so they wait."
@@ -161,7 +161,7 @@ TEXT3 = {
         "weak": ["No accuracy from Axe Mastery, unlike Sword Mastery", "Rage also lowers weapon defense, by 40 at 30"],
         "why": W1 + [BOOST.format(w="Axe"),
                      "Rage 1 goes in at 32: it's already +10 attack power for 1 SP, for you and your party.",
-                     MASTERY_VS.format(m="Axe", other="Rage", other_why="the other 29 points of Rage add 30 attack power. Per point Mastery is worth more, and at 20 your hits have a 25% chance to make the mob bleed."),
+                     MASTERY_VS.format(m="Axe", other="Rage", other_why="the other 29 points of Rage add 30 attack power. Per point Mastery is worth more, and at 20 your hits have a 40% chance to make the mob bleed."),
                      "Final Attack: Axe 1 goes in early: when you use an attack skill there's a 25% chance it unlocks Final Attack for 60 seconds, and while it's lit you can use it on up to 3 mobs for 140%. Points 2 to 30 raise that to 200%.",
                      "Rush 1 at 33 is for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80%, so they come last.",
                      DEX2H.format(w="axe", first="Iron Axe", lv=20, skip="")],
