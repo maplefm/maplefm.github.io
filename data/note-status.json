@@ -1,24 +1,24 @@
 {
- "checked": "2027-01-02T01:29:18Z",
+ "checked": "2027-01-02T02:42:11Z",
  "runs_on_record": 40,
  "collect": {
-  "finished": "2027-01-02T01:29:15Z",
+  "finished": "2027-01-02T02:41:39Z",
   "status": "collected",
   "day": "2027-01-02",
   "attempt": 1,
   "needs_a_person": false
  },
  "note": {
-  "finished": "2027-01-01T02:44:09Z",
-  "status": "skipped",
-  "day": "2026-12-31",
+  "finished": "2027-01-02T02:42:09Z",
+  "status": "delivered",
+  "day": "2027-01-01",
   "attempt": 1,
   "needs_a_person": false
  },
  "last_delivered": {
-  "finished": "2026-12-29T04:14:22Z",
-  "day": "2026-12-28"
+  "finished": "2027-01-02T02:42:09Z",
+  "day": "2027-01-01"
  },
- "waiting": 22,
+ "waiting": 0,
  "held": 40
 }
