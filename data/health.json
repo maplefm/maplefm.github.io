@@ -1,5 +1,5 @@
 {
- "at": 1798875995688,
+ "at": 1798880033564,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 59827,
-   "room24": 59827,
-   "ch24": 59827,
-   "rows7": 148591,
-   "room7": 148591,
+   "rows24": 60230,
+   "room24": 60230,
+   "ch24": 60230,
+   "rows7": 149144,
+   "room7": 149144,
    "late7": 0,
    "chat24": 0,
-   "last": 1798875965,
+   "last": 1798879988,
    "ver": "",
-   "eq24": 22793,
+   "eq24": 23087,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -266,28 +266,19 @@
    "unread_rate24": null
   },
   "physia": {
-   "rows24": 33,
-   "room24": 33,
-   "ch24": 33,
+   "rows24": 6,
+   "room24": 6,
+   "ch24": 6,
    "rows7": 1548,
    "room7": 700,
    "late7": 0,
    "chat24": 2,
    "last": 1798845058,
    "ver": "2026.12.24.5",
-   "eq24": 9,
-   "equnread24": 9,
-   "equnread_items": {
-    "Blue Arten": 1,
-    "Blue Fairy Top": 1,
-    "Korean Fan": 1,
-    "Black Amoria Skirt": 1,
-    "Dark Shadow Pants": 1,
-    "Golden Pride": 1,
-    "Green Knucklevest": 1,
-    "Kaiser": 1
-   },
-   "equnread_elsewhere24": 2,
+   "eq24": 0,
+   "equnread24": 0,
+   "equnread_items": {},
+   "equnread_elsewhere24": 0,
    "hover": {
     "brief": 2,
     "nopanel": 1,
@@ -298,33 +289,28 @@
     "unread": 1,
     "day": "2027-01-01"
    },
-   "lag_median_min": 0.5,
+   "lag_median_min": null,
    "room_rate24": 1.0,
    "room_rate7": 0.452,
    "late_share7": 0.0,
    "behind": null,
-   "unread_rate24": 1.0
+   "unread_rate24": null
   }
  },
  "stream": {
-  "age_h": 1.0,
+  "age_h": 0.0,
   "service": "active",
   "watching": 10,
-  "live_classic": 60,
-  "shops_last_hour": 698
+  "live_classic": 48,
+  "shops_last_hour": 783
  },
  "unread": {
-  "eq24": 22802,
-  "equnread24": 9,
+  "eq24": 23087,
+  "equnread24": 0,
   "rate24": 0.0,
   "tools": {
-   "FM Watcher 2026.12.24.5": {
-    "eq24": 9,
-    "equnread24": 9,
-    "unread_rate24": 1.0
-   },
    "partner tool": {
-    "eq24": 22793,
+    "eq24": 23087,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
@@ -350,7 +336,7 @@
    "bad row: 7dae (p range)": 5353
   },
   "2027-01-02": {
-   "bad row: 7dae (p range)": 1584
+   "bad row: 7dae (p range)": 1805
   }
  },
  "rejects": {},
