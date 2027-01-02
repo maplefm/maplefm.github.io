@@ -278,6 +278,16 @@
   function countGuessed(i, x) { return !(x.n > 1) && x.q > 1 && x.qg === 1 && saleStacks(i); }
   // the middle of the newest three sales whose count is known, and nothing when there aren't three
   function lastThree(i, list) { var k = list.filter(function (x) { return countKnown(i, x); }).slice(0, 3); return k.length === 3 ? median(k.map(function (x) { return x.u; })) : 0; }
+  // A price each can only be a deal beside a price each. i.nc: the item's typical isn't borne out by sales whose count was read
+  // (3 or more, their middle within a quarter of it), so it may be a whole stack's. A listing with a read count is then no
+  // deal, however far under it looks
+  function eachUnsure(i) {
+    if (!i.typ || !saleStacks(i)) return 0;
+    var u = (i.sales || []).filter(function (x) { return !x.chat && !x.pricey && countKnown(i, x); }).map(function (x) { return x.u; });
+    return u.length >= 3 && median(u) <= i.typ * 1.25 && median(u) >= i.typ / 1.25 ? 0 : 1;
+  }
+  function unitDoubt(i, l) { return !!(i.nc && l && (l.q || 1) > 1 && l.qg !== 1); }
+  function cutNow(i, l) { var solid = i.basis === "24h" || i.basis === "3d"; return solid && l && i.typ && !unitDoubt(i, l) ? 1 - l.u / i.typ : -1; }
   function knownSale(i) { return (i.sales || []).reduce(function (m, x) { return countKnown(i, x) && (!m || x.t > m.t) ? x : m; }, null); }
   function priceV2(it, now, sellerLast, itemLast) {
     var H = 36e5, DAYms = 24 * H, back = {};
@@ -2217,8 +2227,8 @@
       it.bestAt = now; it.bestL = freshFirst(still, now);
       it.best = it.bestL ? it.bestL.u : 0;
       // A deal needs a typical that rests on sales: 3+ in the last 3 days. Asking prices and a lone old sale don't count.
-      var solid = it.basis === "24h" || it.basis === "3d";
-      it.deal = solid && it.bestL && it.typ ? 1 - it.bestL.u / it.typ : -1;
+      if (eachUnsure(it)) it.nc = 1;
+      it.deal = cutNow(it, it.bestL);
       if (it.equip) {
         // Equips: only listings with their stats read, priced against their own roll's sales
         it.rd = [];
@@ -4082,7 +4092,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     basel.forEach(function (i) {
       // an item whose last listing was reported sold has no deal left, only that one to show as sold
       var gone = !i.equip && !i.bestL && i.soldL && i.soldL.st === "sold" && i.buy.indexOf(i.soldL) >= 0 && (i.basis === "24h" || i.basis === "3d") && i.typ ? i.soldL : null;
-      if ((!all && !inCat(i)) || i.n < MIN || (gone ? 1 - gone.u / i.typ : i.deal) < 0.15 || (all && (i.kind === "ask" || /\u2026$|^Scroll: /.test(i.item)))) return;
+      if ((!all && !inCat(i)) || i.n < MIN || (gone ? cutNow(i, gone) : i.deal) < 0.15 || (all && (i.kind === "ask" || /\u2026$|^Scroll: /.test(i.item)))) return;
       if (!i.equip && i.bestL && i.typ - i.best >= 100) out.push(row(i, i.bestL, i.best, i.typ, null));
       else if (gone && i.typ - gone.u >= 100) out.push(row(i, gone, gone.u, i.typ, null));
     });
@@ -5245,7 +5255,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function heldPick(i, at) {
     var p = cheapestNow(i, at); if (!p) return;
     i.bestAt = at; i.bestL = p; i.best = p.u;
-    if (i.equip) i.deal = -1; else { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = solid && i.typ ? 1 - p.u / i.typ : -1; }
+    i.deal = i.equip ? -1 : cutNow(i, p);
   }
   function cheapestNow(i, now, S) { now = now || Date.now(); return freshFirst(nowEligible(i, now, S), now); }
   // why a listing that is up and priced under the pick is not the pick, in counts: for the note under the card's headline
@@ -7891,7 +7901,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       var off = ref ? 1 - l.u / ref : 0;
       var r = { l: l, typ: ref, off: off, profit: 0, why: "", check: false, roll: g };
       if (npcGain >= 1000 && npcGain >= flip) { r.profit = npcGain; r.why = "NPC buys at " + M(vp); }
-      else if (i.typ && i.kind === "sale" && sold7 >= 3 && off >= 0.25 && flip >= MINPROF && (g != null || firmDeals(i))) {   // a flagged, rough or thin price is never a deal
+      else if (i.typ && i.kind === "sale" && sold7 >= 3 && off >= 0.25 && flip >= MINPROF && (g != null || firmDeals(i) && !unitDoubt(i, l))) {   // a flagged, rough or thin price is never a deal
         if (i.equip && g == null) r.lowFlip = i.bands ? (i.bands.lo * (1 - FASTPCT / 100) - l.u) * q : null;
         r.profit = flip; r.why = Math.round(off * 100) + "% under " + M(ref) + (i.equip ? (g == null ? " if average roll" : g === 0 ? " for an average roll" : " for a " + (g > 0 ? "+" : "") + g + " roll") : ""); r.check = off > 0.85 || (l.chat && off > 0.7) || i.check || i.checkDeals || (i.equip && g == null && i.unreadTyp);
         // the going rate, not a deal: 3 or more other sellers in the last day ask within 25% of this price
@@ -7989,7 +7999,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   var DIRTY = true, lastBuild = 0, PAGE = 80, keepRows = 0, MATCH = null;   // MATCH = how many items the kinds and filters leave, on the page or not
   // The table from the last visit is kept in this browser, so it shows the moment the page opens; the live
   // prices take over as soon as they arrive, and rows move to their new places.
-  var SUMK = ["item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "best", "deal", "daily", "salesN", "vol", "equip", "move", "basis", "typWho", "conf", "last3", "v2", "typOld", "typHead"];
+  var SUMK = ["item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "best", "deal", "daily", "salesN", "vol", "equip", "move", "basis", "typWho", "conf", "last3", "v2", "typOld", "typHead", "nc"];
   // Equips (every price) whose open listings mostly have no hover yet: the watcher tells scanners to rest the mouse on
   // these first. Item names only, never sellers or spots.
   function hoverWanted() {
@@ -9750,7 +9760,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     if ((pickF || less) && pickF !== i.bestL) {
       i.bestL = pickF; i.best = pickF ? pickF.u : 0;
       // equips: deals are judged per roll, which the next board works out; everything else against typical, as the build does
-      if (!i.equip) { var solid = i.basis === "24h" || i.basis === "3d"; i.deal = pickF && solid && i.typ ? 1 - pickF.u / i.typ : -1; }
+      if (!i.equip) i.deal = cutNow(i, pickF);
     }
     i._cb = undefined;   // the cheapest clean copy is worked out again from the new list
     i._lad = null;   // equips: the roll ladder and its Where to buy work themselves out again from the new list

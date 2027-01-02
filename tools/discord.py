@@ -1263,6 +1263,18 @@ PING_FLIP_MIN = 10000
 ITEM_CAP = 3    # Mega Deals posts one item can get per day, all sellers together
 ITEM_BEAT = 2   # ... and after those, only one with this many times the profit of the item's best post that day
 EXTRA_DAYS = 35 # ... how long the record of those extra posts is kept
+ONE_SET = re.compile(r"(throwing stars?|throwing knives|^wooden top)$", re.I)
+
+def each_price(docs):
+    """The scans with the price of one in "p", as the board's prices are: a shop row holds what the whole bundle costs, which
+    stays in "ask". A set of stars or knives is one thing, however many are in it."""
+    def one(r):
+        q, p = int(r.get("q") or 1), int(r.get("p") or 0)
+        if q <= 1: return r
+        return dict(r, q=1, ask=p) if ONE_SET.search(str(r.get("i") or "")) else dict(r, p=max(1, round(p / q)), ask=p)
+    return [(who, dict(d, rows=[one(r) for r in d["rows"]])) for who, d in docs]
+
+
 def who_caught(docs, d):
     """The scanner whose watcher saw this exact listing, for the Caught by field."""
     s, p = str(d.get("s") or "").lower(), int(d.get("p") or 0)
@@ -1457,7 +1469,7 @@ def job_deals(data_dir, summary_path, state_path):
     # everyone asking for each item in the last day: a price 3+ other sellers also ask is the going rate, not a deal
     asks, docs, chats, fresh, sold = {}, [], [], {}, {}
     others = Others(now)
-    for who, d in scan_docs(data_dir):
+    for who, d in each_price(scan_docs(data_dir)):
         src = str(d.get("src", ""))
         # megaphones read off a stream count like a scanner's chat read: one more reader of the same post
         if src in ("watcher-chat", "stream-chat"): chats.append((who, d)); continue
@@ -1492,6 +1504,7 @@ def job_deals(data_dir, summary_path, state_path):
             it = rows.get(r.get("i"))
             if not firm(it): continue
             if it.get("equip"): continue                                   # equips are judged by roll below, never by name
+            if it.get("nc") and int(r.get("q") or 1) > 1: continue         # the board's price may be a whole bundle's, this one is one piece's
             if it.get("basis") not in ("24h", "3d"): continue              # a typical that rests on 3+ sales in 3 days
             tw = [str(w).lower() for w in (it.get("typWho") or [])]
             if not tw or not may_ping(who): continue                       # a trusted price and a trusted caller

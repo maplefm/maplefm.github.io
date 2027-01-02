@@ -14,7 +14,7 @@ def ok(n, c, note=""):
 D1 = datetime.timedelta(days=1)
 
 # ---- A: the sum
-d = C.day_of
+d = lambda v, q=1: C.day_of([(u, q) for u in v])
 ok("A1 the middle of a day's sales", d([1, 2, 3, 4, 90])[0] == 2.5 and d([1, 2, 3, 4, 90])[1] == 4, d([1, 2, 3, 4, 90]))
 ok("A2 up 30%", C.change(d([100] * 5), d([130] * 5)) == .3)
 ok("A3 four sales on either day: no figure", C.change(d([100] * 4), d([130] * 9)) is None and C.change(d([100] * 9), d([130] * 4)) is None)
@@ -23,6 +23,8 @@ ok("A5 under half a percent is no change", C.change(d([1000] * 5), d([1004] * 5)
 ok("A6 the middle tips between two usual prices: no figure", C.change(d([100] * 6 + [200] * 5), d([100] * 5 + [200] * 6)) is None)
 ok("A7 both prices moved: a figure", C.change(d([100] * 6 + [200] * 5), d([120] * 6 + [240] * 5)) == .2)
 ok("A8 over four times up or down: no figure", C.change(d([100] * 5), d([410] * 5)) is None and C.change(d([410] * 5), d([100] * 5)) is None)
+ok("A9 one day's sales say how many were sold, the other's don't: no figure", C.change(d([300] * 9), d([100] * 9, 3)) is None and C.change(d([100] * 9, 3), d([300] * 9)) is None and C.change(d([300] * 9, 3), d([330] * 9, 3)) == .1)
+ok("A10 a few sales with a count don't hide a change", C.change(d([300] * 9), C.day_of([(330, 1)] * 8 + [(330, 3)] * 2)) == .1)
 ET = __import__("zoneinfo").ZoneInfo("America/New_York")   # its own, never the tool's
 T = lambda *a: datetime.datetime(*a, tzinfo=ET).timestamp()
 ok("A9 the last full day ended 30 minutes ago or more", str(C.last_day(T(2027, 1, 2, 0, 29))) == "2026-12-31" and str(C.last_day(T(2027, 1, 2, 0, 31))) == "2027-01-01")
@@ -48,7 +50,7 @@ def sell(i, p, ago, n=6, q=1, sold=True, x=None, at=None):
 for a, p in ((0, 1300), (1, 1000), (3, 650), (7, 2600)): sell("Pure Water", p, a)
 sell("Mana Elixir", 1000, 1); sell("Mana Elixir", 1000, 0); sell("Mana Elixir", 2000, 0, 9, sold=False)          # asks double
 sell("Elixir", 1000, 1, 4); sell("Elixir", 1000, 1, 9, sold=False); sell("Elixir", 1300, 0)                      # four sales and nine asks
-sell("Orange Potion", 3000, 1, q=100); sell("Orange Potion", 36, 0)                                             # a pile of 100 at 30 each
+sell("Orange Potion", 3000, 1, q=100); sell("Orange Potion", 3600, 0, q=100)                                             # a pile of 100 at 30 each
 for a in (0, 1): sell("Work Gloves", 2000 + 900 * (1 - a), a, 10, x={"WDEF": 2, "SLOTS": 5, "UP": 0}); sell("Arrows for Bows", 2 - a, a, 9); sell("Steely Throwing Knives", 9000000 + 900000 * (1 - a), a, q=800)
 sell("Unagi", 10, 1); sell("Unagi", 100, 0)                                                                       # ten times up: no fair figure
 sell("Wh1te Potion", 100, 1); sell("White Potion", 120, 0)                                                       # a misread name
@@ -80,9 +82,9 @@ ok("B10 no seller or shop in either file", not [1 for r in rows if r["s"] in tex
 ok("B11 made once for the day", C.build(lroot, "Windia", clean, skip, out, now + 60).startswith("day changes: made"))
 later = now + C.AGAIN + 60
 if C.last_day(later) == day: C.build(lroot, "Windia", clean, skip, out, later); ok("B12 and again hours later, with what came in late", json.load(open(f))["items"].get("Blue Potion", [9])[0] == .1, json.load(open(f))["items"].get("Blue Potion"))
-m = json.load(open(out + "/daymid-windia.json")); m["at"] = 0; old = str(day - 5 * D1); m["days"][old] = {"Kept": [1, 5, 1, 1]}; m["days"][str(day - 40 * D1)] = {"Old": [1, 5, 1, 1]}; json.dump(m, open(out + "/daymid-windia.json", "w"))
+m = json.load(open(out + "/daymid-windia.json")); m["at"] = 0; old = str(day - 5 * D1); m["days"][old] = {"Kept": [1, 5, 1, 1, 0]}; m["days"][str(day - 40 * D1)] = {"Old": [1, 5, 1, 1]}; json.dump(m, open(out + "/daymid-windia.json", "w"))
 C.build(lroot, "Windia", clean, skip, out, now); m = json.load(open(out + "/daymid-windia.json"))["days"]
-ok("B13 a finished day is kept as it was worked out, one over a month old goes", m.get(old) == {"Kept": [1, 5, 1, 1]} and str(day - 40 * D1) not in m)
+ok("B13 a finished day is kept as it was worked out, one over a month old goes", m.get(old) == {"Kept": [1, 5, 1, 1, 0]} and str(day - 40 * D1) not in m)
 open(out + "/daymid-windia.json", "w").write("{"); C.build(lroot, "Windia", clean, skip, out, now); ok("B14 a damaged record of days is made again", json.load(open(f))["items"].get("Pure Water") == [.3, 1.0, -.5, None])
 
 # ---- C: the board

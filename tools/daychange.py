@@ -12,6 +12,7 @@ No figure, never a guess, when:
   - it is arrows: most of their sales arrive without saying whether one arrow or a bundle was sold;
   - the middle moved but the prices just beside it didn't move the same way: the item sells at two usual prices and the middle
     tipped from one to the other (half of those "moves" are gone again in the other half of the same day's sales);
+  - on one day the sales say how many were sold and on the other they don't: a stack's price beside one piece's is no change;
   - the price would be four times up or down: more likely a misread or a changed bundle size than a market.
 
 tools/snapshot.py calls build() with the finished public board open, after the prices are written. The board of the next pass
@@ -24,6 +25,7 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
 LEAST, SAME, FAR = 5, 0.005, 4    # sales on each day; a smaller change is none; times up or down
+COUNTED = 0.25                    # how far two days' shares of sales with a count above 1 may lie apart
 GAPS, KEEP, LINE = (1, 3, 7, 30), 31, 8   # LINE: a day and the 7 before it
 TOO_FEW = {"Zenith": (1, 3)}      # Zenith sells too little: a move over 1 or 3 days is undone the next day 3 to 4 times in 10
 FIRST = 9                         # days read the first time: the pump's time is short. Older days fill up by themselves
@@ -44,13 +46,15 @@ def median(v):
 
 
 def day_of(prices):
-    """[middle, sales, a price a little below the middle, one a little above] of a day's sales; joke prices left out"""
-    m = median(prices); v = sorted(p for p in prices if m / 5 <= p <= m * 5); at = lambda f: v[int(f * (len(v) - 1))]
-    return [round(median(v), 2), len(v), round(at(.35), 2), round(at(.65), 2)]
+    """[middle, sales, a price a little below the middle, one a little above, the share sold as more than one] of a day's
+    sales, each (price of one, pieces); joke prices left out"""
+    m = median([p for p, _ in prices]); v = sorted(x for x in prices if m / 5 <= x[0] <= m * 5); at = lambda f: v[int(f * (len(v) - 1))][0]
+    return [round(median([p for p, _ in v]), 2), len(v), round(at(.35), 2), round(at(.65), 2), round(sum(q > 1 for _, q in v) / len(v), 2)]
 
 
 def change(was, now):
     if not was or not now or min(was[1], now[1]) < LEAST or was[0] <= 0: return None
+    if abs(now[4] - was[4]) > COUNTED: return None
     c = now[0] / was[0] - 1
     if abs(c) < SAME: return 0
     if not 1 / FAR <= 1 + c <= FAR: return None
@@ -64,7 +68,7 @@ def days_from(sales, skip):
     for t, i, p, q in sales:
         if not i or not p or i in skip: continue
         # stars and knives are sold as one set whatever the count says, as on the board
-        each = p if i.endswith(("Throwing Stars", "Throwing Knives")) else p / max(1, q or 1)
+        each = (p, 1) if i.endswith(("Throwing Stars", "Throwing Knives")) else (p / max(1, q or 1), q or 1)
         by[datetime.datetime.fromtimestamp(t, ET).date().isoformat()][i].append(each)
     return {d: {i: day_of(v) for i, v in x.items()} for d, x in by.items()}
 
@@ -105,6 +109,7 @@ def build(root, world, clean, skip, folder, now=None):
     now = now or time.time(); day = last_day(now); w = world.lower()
     out, kept = os.path.join(folder, "daychange-%s.json" % w), os.path.join(folder, "daymid-%s.json" % w)
     old = load(kept); mids = old.get("days") if isinstance(old.get("days"), dict) else {}
+    mids = {d: x for d, x in mids.items() if all(len(v) == 5 for v in x.values())}      # days kept before the share was: read again
     if load(out).get("day") == day.isoformat() and now - (old.get("at") or 0) < AGAIN: return "day changes: made for %s" % day
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from salesledger import ledger

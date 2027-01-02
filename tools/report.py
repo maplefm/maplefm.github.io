@@ -186,7 +186,9 @@ SALES_RANGES = {"3d", "week"}
 pieces = {}        # item -> [(Eastern day, price a piece)] of the newest 9 days
 sold = {}          # Eastern day -> item -> [middle price a piece, sales, a price a little below the middle, one a little above]
 def middle(u):
-    u = sorted(u); return [round(statistics.median(u), 2), len(u), u[int(.35 * (len(u) - 1))], u[int(.65 * (len(u) - 1))]]
+    """of sales, each (price of one, pieces). The last figure: the share sold as more than one"""
+    n = sum(q > 1 for _, q in u) / len(u); u = sorted(p for p, _ in u)
+    return [round(statistics.median(u), 2), len(u), u[int(.35 * (len(u) - 1))], u[int(.65 * (len(u) - 1))], n]
 def read_sales():
     """the days of the week's range. The day lists need only the newest and the day before them: an older day is kept as
     saved, or has no lists"""
@@ -203,14 +205,14 @@ def read_sales():
         name = (r["i"] or "").strip(); cat = category(name)
         if not cat or not r["p"]: continue
         d = datetime.datetime.fromtimestamp(r["fs"], ET).date().isoformat()
-        if d >= first: by.setdefault(name, []).append((d, r["p"] / (1 if cat == "Stars" else max(1, r["q"] or 1))))
+        if d >= first: by.setdefault(name, []).append((d, (r["p"], 1) if cat == "Stars" else (r["p"] / max(1, r["q"] or 1), r["q"] or 1)))
     pieces.update(by)
     for name, v in by.items():
         v = [x for x in v if x[0] >= near]
         if not v: continue
-        med = statistics.median(u for _, u in v); at = {}
+        med = statistics.median(u[0] for _, u in v); at = {}
         for d, u in v:
-            if med / 5 <= u <= med * 5: at.setdefault(d, []).append(u)
+            if med / 5 <= u[0] <= med * 5: at.setdefault(d, []).append(u)
         for d, u in at.items():
             sold.setdefault(d, {})[name] = middle(u)
 
@@ -227,7 +229,7 @@ def range_by_sales(start, end):
     for name, v in pieces.items():
         v = [x for x in v if start <= x[0] <= end]
         if not v: continue
-        med = statistics.median(u for _, u in v); v = [x for x in v if med / 5 <= x[1] <= med * 5]
+        med = statistics.median(u[0] for _, u in v); v = [x for x in v if med / 5 <= x[1][0] <= med * 5]
         for at, lo, hi in ((a, start, nxt), (b, bef, end)):
             u = [p for d, p in v if lo <= d <= hi]
             if u: at[name] = middle(u)
@@ -236,9 +238,10 @@ def range_by_sales(start, end):
 def compare(a, b):
     if not a or not b: return None
     out = []
-    for name, (u, n, low, high) in b.items():
+    for name, (u, n, low, high, counted) in b.items():
         was = a.get(name)
         if not was or min(n, was[1]) < SALES_MIN or not was[0] or not firm(name) or category(name) in MOVER_SKIP: continue
+        if abs(counted - was[4]) > 0.25: continue      # one day's sales say how many were sold, the other's don't: no change
         c = u / was[0] - 1
         # sales at two usual prices can tip the middle from one to the other: the prices beside it must have moved that way too
         if (low - was[2]) * c <= 0 or (high - was[3]) * c <= 0: continue
