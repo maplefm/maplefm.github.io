@@ -3810,9 +3810,9 @@ function holdNote(seen, post, bits, t, open, rec) {
 
   // ---------- Mega Deals tab (Dec 1 2026): the deals posted to #mega-deals in the last day, from the Worker
   // (/deals/mega, holders only), with whether each listing is still up on the board right now
-  var MEGA = null, MEGA_AT = 0, MEGA_ERR = "", MEGA_AGAIN = false, MEGA_N = 0;
+  var MEGA = null, MEGA_AT = 0, MEGA_ERR = "", MEGA_AGAIN = false, MEGA_SHUT = false, MEGA_N = 0;
   // the deals are of one world: a switch empties the list, and an answer to an older question is dropped
-  function megaClear() { MEGA = null; MEGA_AT = 0; MEGA_ERR = ""; MEGA_AGAIN = false; MEGA_N++; }
+  function megaClear() { MEGA = null; MEGA_AT = 0; MEGA_ERR = ""; MEGA_AGAIN = false; MEGA_SHUT = false; MEGA_N++; }
   function openMega() { state.tab = "mega"; try { history.replaceState(null, "", "#mega"); } catch (e) {} render(); }
   function loadMega(force) {
     if (!force && Date.now() - MEGA_AT < 3e4) return;
@@ -3823,6 +3823,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       if (n !== MEGA_N) return;
       // a passing server fault keeps the list that is there; only a lost sign-in or role empties it
       MEGA = x.st === 200 ? (x.j.deals || []) : x.st === 401 || x.st === 403 ? null : MEGA;
+      if (x.st < 500) MEGA_SHUT = x.st === 200 && x.j.dmClosed === true;      // Discord turned away the last message to them
       MEGA_AGAIN = x.st !== 200 && x.st !== 401 && x.st !== 403;
       MEGA_ERR = x.st === 401 ? "Sign in with Discord to see your Mega Deals here." : x.st === 403 ? "Mega Deals are for the Club and Mega Deals roles." : x.st === 200 ? "" : "Mega Deals couldn't load";
       afterPress(megaIn);
@@ -3972,7 +3973,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   function megaIn() { if (state.tab === "mega") renderMega(true); }
   function renderMega(fromLoad) {
     if (!fromLoad) loadMega();
-    $("count").textContent = "";
+    $("count").textContent = ""; $("mega-shut").hidden = !MEGA_SHUT; if (MEGA_SHUT) shutSay($("mega-shut"), "watchlist messages");
     var wait = dealsWait(), find = !wait && MEGA && MEGA.length && boardQ().trim(); RSMEMO = null;
     dealsInto($("mega-list"), "mega", function () { return wait ? [] : megaFind(MEGA || []).map(megaRow); }, { look: find ? [lookWord(), lookAll, boardQ().trim()] : null, msg: MEGA_ERR ? [MEGA_ERR, "", MEGA_AGAIN ? function () { MEGA_ERR = ""; loadMega(true); renderMega(true); } : null] : MEGA && !wait ? ["No Mega Deals in the last 24 hours", "New ones show here the moment they post."] : ["Loading Mega Deals\u2026", ""] });
   }
@@ -8072,10 +8073,35 @@ function holdNote(seen, post, bits, t, open, rec) {
   // ---------- stat alerts (Mega Deals): set on an equip's card or from the watchlist, a Discord DM when a listing
   // with those stats is read. The Worker checks access on every save and every DM; this only draws the form.
   var ALERTS = null, ALERTS_OK = null, ALERT_MAX = 25, STATN2 = { ATT: "Attack", MATT: "Magic Attack", STR: "STR", DEX: "DEX", INT: "INT", LUK: "LUK", HP: "HP", MP: "MP", WDEF: "Weapon Defense", MDEF: "Magic Defense", ACC: "Accuracy", AVOID: "Avoid", SPEED: "Speed", JUMP: "Jump", CRIT: "Crit Rate", CRITDMG: "Crit Damage" };
+  // Discord turned away our last message to them: said where they turn messages on, by the server's own word only
+  var DM_SHUT = false, DM_ASKED = 0;
+  function shutSay(n, what) {
+    if (n.firstChild) return; n.appendChild(el("b", null, "Your " + what + " can't reach you."));
+    n.appendChild(document.createTextNode(" In Discord, open Club FM, choose the server's name, then Privacy Settings, and allow direct messages. This note goes away when the next message arrives."));
+  }
+  // asked once, as soon as the page knows the member, so the note is there when the watchlist opens and never pushes it down
+  function watchShut() {
+    var n = $("watch-shut"), dm = !!(ME_ACCT && loadLS("fm-digest", false)); if (!n) return;
+    n.hidden = !(dm && state.wonly && DM_SHUT); if (!n.hidden) shutSay(n, "watchlist messages");
+    if (!dm || DM_ASKED) return; dmAsk();      // its own question: the alerts themselves are read when their window opens
+  }
+  function dmAsk() {
+    DM_ASKED = Date.now(); var out = OUTS;
+    answer(ACCT + "/me/alerts", { credentials: "include" }).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) {
+      if (out !== OUTS) return;   // signed out since it was asked
+      DM_SHUT = j.dmClosed === true; if (!DM_SHUT) { var w = document.querySelector("#alertdlg .megashut"); if (w) w.remove(); } watchShut();
+    }).catch(function () {});
+  }
+  // signed out: it said something about the member, so no word of it stays on the page (the stat alert window goes whole, memberOut)
+  function shutOut() {
+    DM_SHUT = false; DM_ASKED = 0; ["watch-shut", "mega-shut"].forEach(function (id) { var n = $(id); if (n) { n.hidden = true; n.textContent = ""; } });
+  }
+  // back from Discord with the note still up: asked again, so it goes once a message got through
+  document.addEventListener("visibilitychange", function () { if (document.hidden || !ME_ACCT) return; if (DM_SHUT && Date.now() - DM_ASKED > 30000) dmAsk(); if (MEGA_SHUT && state.tab === "mega") loadMega(); });
   // out: an answer to what one player asked is dropped once that player signed out
   function alertsLoad(ms) {
     if (ALERTS) return Promise.resolve(ALERTS); var out = OUTS;
-    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { if (out !== OUTS) return []; ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; return ALERTS; }).catch(function () { if (out === OUTS) ALERTS_OK = null; return []; });
+    return answer(ACCT + "/me/alerts", { credentials: "include" }, ms).then(function (r) { if (!r.ok) throw new Error("not read"); return r.json(); }).then(function (j) { if (out !== OUTS) return []; ALERTS_OK = !!j.allowed; ALERT_MAX = j.max || 25; ALERTS = j.alerts || []; DM_SHUT = j.dmClosed === true; DM_ASKED = Date.now(); return ALERTS; }).catch(function () { if (out === OUTS) ALERTS_OK = null; return []; });
   }
   // a request that always ends: no answer in 30 seconds is a failure like any other
   function answer(url, o, ms) {
@@ -8147,6 +8173,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         body.appendChild(el("p", null, "Stat alerts come with Mega Deals. Unlock them any of three ways:"));
         body.appendChild(megaWays()); return;
       }
+      if (DM_SHUT) { var sh = el("p", "note megashut"); sh.setAttribute("role", "status"); shutSay(sh, "stat alerts"); body.appendChild(sh); }
       if (item) body.appendChild(alertForm(item, list, function () { alertDlg(item); }));
       var mine = item ? list.filter(function (a) { return a.item === item; }) : list;
       body.appendChild(el("h4", null, item ? "On this item" : list.length + " of " + ALERT_MAX + " alerts"));
@@ -8218,7 +8245,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     // off → daily → weekly (Mondays) → off; fm-digest is true for daily, "week" for weekly
     b.hidden = !state.wonly; var v = ME_ACCT ? loadLS("fm-digest", false) : false, on = !!v;
     b.setAttribute("aria-pressed", on); b.textContent = v === "week" ? "📬 Weekly DM on" : on ? "📬 Daily DM on" : "📬 Daily DM";
-    b.title = !ME_ACCT ? "Sign in with Discord to get your watchlist by DM" : v === "week" ? "On: your watchlist and its week's moves arrive by Discord DM Mondays at 10 AM Eastern. Click to turn off." : on ? "On: your watchlist arrives by Discord DM daily at 10 AM Eastern. Click for weekly instead." : "A Discord DM with your watched items' prices and how they moved: daily, or click again for weekly";
+    b.title = !ME_ACCT ? "Sign in with Discord to get your watchlist by DM" : v === "week" ? "On: your watchlist and its week's moves arrive by Discord DM Mondays at 10 AM Eastern. Click to turn off." : on ? "On: your watchlist arrives by Discord DM daily at 10 AM Eastern. Click for weekly instead." : "A Discord DM with your watched items' prices and how they moved: daily, or click again for weekly"; watchShut();
   }
   if ($("walerts")) $("walerts").addEventListener("click", function () { alertDlg(null); });
   $("wdm").addEventListener("click", function () {
@@ -9657,7 +9684,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     ["fm-summary-zenith"].concat(own(D) || own(WBOARD.Windia) ? ["fm-summary"] : []).forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
   }
   function memberOut() {
-    memberNotes(); armed = false; ALERTHOT = []; OUTS++;
+    memberNotes(); armed = false; ALERTHOT = []; OUTS++; shutOut();
     // the stat alerts are this player's own: the list goes, and so does the window that shows it
     ALERTS = ALERTS_OK = null; UNSAVED = []; var ad = $("alertdlg"); if (ad && ad.dataset.own) { ad.textContent = ""; ad.removeAttribute("data-own"); if (ad.open) ad.close(); }
     if (titleTimer) { clearInterval(titleTimer); document.title = baseTitle; }
