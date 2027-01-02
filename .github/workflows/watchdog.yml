@@ -124,6 +124,17 @@ jobs:
           rm -f /tmp/private_archive.json
           git fetch -q origin main && git show FETCH_HEAD:tools/archivewatch.py > /tmp/archivewatch.py
           python3 /tmp/archivewatch.py /tmp/private_archive.json
+      # How the timed jobs of the private repository ended: two numbers, no names (tools/aftercheck.py). The key reaches this
+      # one step only.
+      - name: Private jobs
+        if: always()
+        continue-on-error: true
+        env:
+          LOOK_KEY: ${{ secrets.LOOK_KEY }}
+        run: |
+          rm -f /tmp/private_jobs.json
+          git fetch -q origin main && git show FETCH_HEAD:tools/aftercheck.py > /tmp/aftercheck.py
+          timeout 90 python3 /tmp/aftercheck.py jobs /tmp/private_jobs.json
       - name: Check and repair
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -132,6 +143,7 @@ jobs:
           git show FETCH_HEAD:tools/watchdog.py > /tmp/watchdog.py
           git show FETCH_HEAD:tools/qawatch.py > /tmp/qawatch.py 2>/dev/null || rm -f /tmp/qawatch.py
           git show FETCH_HEAD:tools/postwatch.py > /tmp/postwatch.py 2>/dev/null || rm -f /tmp/postwatch.py
+          git show FETCH_HEAD:tools/aftercheck.py > /tmp/aftercheck.py 2>/dev/null || rm -f /tmp/aftercheck.py
           mkdir -p data
           python3 /tmp/watchdog.py data/watchdog.json
       - name: Save status

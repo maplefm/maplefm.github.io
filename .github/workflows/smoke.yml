@@ -131,6 +131,7 @@ jobs:
           python3 tests/watchdog-ledger-compare.py
           python3 tests/watchdog-cancelled.py
           python3 tests/watchdog-still-open.py
+          python3 tests/aftercheck.py
       # Dec 23 2026: a source that is offline during the weekly fact check means "not checked", never a pass
       - name: Weekly fact check counts an offline source as not checked
         run: python3 tests/factcheck-offline.py

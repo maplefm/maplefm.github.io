@@ -51,7 +51,8 @@ ok("a broken state file is an empty one", all(run(KEY, [0, 0, 204], b)[0] == "lo
 r = run(KEY + "\n", [0, 0, 401]); ok("a refused key is said by number only", r[0] == "look: refused 401\n", r)
 # the job file
 yml = {os.path.basename(p): open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))}
-ok("the key is in one job file, once", {k: t.count("secrets.LOOK_KEY") for k, t in yml.items() if "LOOK_KEY" in t} == {"pump.yml": 1})
+# the second place only reads how that repository's timed jobs ended (tools/aftercheck.py jobs); tests/aftercheck.py holds it to one step
+ok("the key is in two job files, once each", {k: t.count("secrets.LOOK_KEY") for k, t in yml.items() if "LOOK_KEY" in t} == {"pump.yml": 1, "watchdog.yml": 1})
 loop = yml["pump.yml"].split("- name: Loop")[1].split("run: |")[1]; lines = [l.strip() for l in loop.split("\n") if l.strip() and not l.strip().startswith("#")]
 ok("the pump drops it before anything else runs and hands it to look.py alone", lines[1].startswith('lookkey="${LOOK_KEY:-}"; unset LOOK_KEY') and [l for l in lines[2:] if "lookkey" in l or "LOOK_KEY" in l] == ['if [ $(( now - lastlook )) -ge 600 ] && [ -f $T/look.py ]; then LOOK_KEY="$lookkey" timeout 60 python3 $T/look.py /tmp/look.json || true; lastlook=$now; fi'])
 print("%d of %d failed" % (fails, n) if fails else "all %d passed" % n); sys.exit(1 if fails else 0)

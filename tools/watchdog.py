@@ -600,6 +600,53 @@ if TOKEN:
     except Exception as e:
         print("failed posts: could not look, " + type(e).__name__)
 
+# 4e2. What used to be looked at by hand a day after a release (tools/aftercheck.py, Jan 2027)
+after = old.get("after") if isinstance(old.get("after"), dict) else {}
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import aftercheck
+except ImportError:
+    aftercheck = None    # not copied next to this file (older workflow)
+def side(path):
+    try: r = json.load(open(path)); return r if NOW - r["at"] < 3600 else {}
+    except Exception: return {}
+def part(name, run):
+    """One part that stops never takes the others, or this job, with it. A part that returns None has no verdict this time."""
+    try: r = run()
+    except Exception as e: r = (False, "the check itself stopped: " + type(e).__name__)
+    if r: check(name, *r)
+if aftercheck:
+    down = sum(not c["ok"] for c in checks if c["name"] in [p[0] for p in PAGES]) > 2      # said already; asking on would take this job past its 14 minutes
+    def _same(again=True):
+        if down: return None
+        main, moved = aftercheck.main_reader()
+        urls = re.findall(r"<loc>([^<]+)</loc>", (main("sitemap.xml") or b"").decode("utf-8", "replace"))
+        r = aftercheck.same_site(aftercheck.live_reader(SITE, int(NOW)), main, aftercheck.ALWAYS + aftercheck.picks(urls, NOW), moved, time.time())
+        if r[0] or not again: return r
+        # main was read when this job began: a release since then makes the site newer than that copy, not older
+        aftercheck.subprocess.run(["git", "fetch", "-q", "origin", "main"], timeout=60)
+        return _same(False)
+    def _fill():
+        if not PW or down: return None    # "Board in a browser" and the page checks say so
+        with sync_playwright() as pw:
+            try: b = pw.chromium.launch(channel="chrome")
+            except Exception: b = pw.chromium.launch()
+            bad = aftercheck.browser_pages(b, SITE); b.close()
+        return not bad, "; ".join(bad) or "%d pages fill, no script error" % len(aftercheck.BROWSER)
+    def _count():
+        r = aftercheck.item_count(next(c["detail"] for c in checks if c["name"] == "Price data"), after.get("items"), NOW); after["items"] = r[2]; return r[:2]
+    def _posts():
+        day = ask(get, "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/report.json?t=" + str(int(NOW)), lambda b: str(json.loads(b)["day"]))[0]
+        return aftercheck.reports(day, side("/tmp/private_archive.json").get("posts"), NOW)
+    def _private():
+        r = aftercheck.private_record(side("/tmp/private_archive.json").get("private"), side("/tmp/private_jobs.json") or None, after.get("private"), NOW); after["private"] = r[2]; return r[:2]
+    part("Newest site version", _same)
+    part("Pages in a browser", _fill)
+    if TOKEN: part("Item pages rebuilt", lambda: aftercheck.pages_built(gh, NOW))
+    part("Item count", _count)
+    part("Reports and posts", _posts)
+    part("Private record", _private)
+
 # 4f. What has been broken for a day or a week (Jan 2027)
 still, still_kept = still_open(checks, old.get("open"), NOW)
 for _name, _detail in still: check(_name, False, _detail)
@@ -614,7 +661,7 @@ beat = old.get("beat", 0)
 # nobody outside this job could tell "ran and found nothing new" from "did not run" for up to 6 hours.
 changed = failing != old.get("failing", []) or bool(repairs) or bool(qa_loud) or bool(posts_new) or (bool(posts) and not old.get("posts")) or NOW - beat > 55 * 60
 out = {"at": int(NOW), "ok": not failing, "failing": failing, "checks": checks, "repairs": repairs, "history": hist[-60:],
-       "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read), "open": still_kept}
+       "beat": int(NOW) if changed else beat, "qa": qa, "posts": posts, "archive_read": int(archive_read), "open": still_kept, "after": after}
 json.dump(out, open(OUT, "w"), indent=1, ensure_ascii=False)
 if changed:
     open("/tmp/wd_changed", "w").write("1")

@@ -14,8 +14,10 @@ part is "missed", not failed. tools/watchdog.py turns red once something was mis
 
 It also passes on, from the pump's private scan report (tools/sourcewatch.py), how long each world's main scan feed has been
 silent: one number per world, nothing else. The watchdog's "Windia listings" and "Zenith listings" read it.
+And for tools/aftercheck.py: the day each nightly Discord post was last sent for, and whether the price job's own private
+check (tools/creditcheck.py) was fine. A day, a time and yes or no, never what the check found.
 
-  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail", "missed", "scans"} for tools/watchdog.py
+  python3 tools/archivewatch.py OUT.json     writes {"at", "ok", "detail", "missed", "scans", "posts", "private"} for tools/watchdog.py
 
 The token is sent to api.github.com only. It is never printed or written, nor is anything GitHub answers beyond the times
 and yes/no facts above: watchdog.json and the job log are public. It changes nothing."""
@@ -72,6 +74,28 @@ def silence(ask, missed):
     except Exception: return {"at": 0, "min": {}}
 
 
+POSTS = {"Market Close post": ("discord_report", "report_day"), "price of the day": ("discord_potd", "day"),
+         "Windia's nightly post": ("discord_wrap", "wrap_day"), "Zenith's nightly post": ("discord_wrap_zenith", "wrap_day")}
+
+
+def outcomes(ask, missed):
+    """({post: the day it was last sent for, "" = no day there, None = not read}, {"at", "ok"} of the private check, at 0 = no such file, or None)"""
+    def file(name):
+        st, c, _ = ask("/contents/data/%s.json?ref=live" % name)
+        if st not in (200, 404): return None
+        try: return json.loads(base64.b64decode(c["content"]))
+        except Exception: return {}
+    posts = {}
+    for name, (f, key) in POSTS.items():
+        r = file(f); d = None if r is None else str(r.get(key) or "") if isinstance(r, dict) else ""
+        posts[name] = d if d is None or re.fullmatch(r"\d{4}-\d\d-\d\d", d) else ""
+    r = file("private-check")
+    try: private = None if r is None else {"at": int(r["at"]), "ok": r["ok"] is True}
+    except Exception: private = {"at": 0, "ok": False}
+    if None in posts.values() or private is None: missed.append("nightly records")
+    return posts, private
+
+
 def busy(e):
     """A 403 that is GitHub's rate limit, not a refusal: no calls left, asked to wait, or said in words."""
     if e.code != 403: return False
@@ -101,10 +125,10 @@ def asker(token):
 
 def main(out):
     token = os.environ.get("ARCHIVE_TOKEN", "")
-    missed, scans = [], None
+    missed, scans, posts, private = [], None, {}, None
     ok, detail = verdict(asker(token), time.time(), missed) if token else (False, "the archive token is not set")
-    if token: scans = silence(asker(token), missed)
-    json.dump({"at": int(time.time()), "ok": ok, "detail": detail, "missed": missed, "scans": scans}, open(out, "w"))
+    if token: scans = silence(asker(token), missed); posts, private = outcomes(asker(token), missed)
+    json.dump({"at": int(time.time()), "ok": ok, "detail": detail, "missed": missed, "scans": scans, "posts": posts, "private": private}, open(out, "w"))
     print("Private archive:", "ok" if ok else "BAD", "|", detail)
 
 

@@ -145,7 +145,7 @@ jobs:
             save_deals
             if [ $(( n % 15 )) -eq 0 ]; then python3 $T/discord.py ranks data/ranks.json data/discord_ranks.json || true; fi
             # contributor credits for the Earn board, from the rules in tools/credits.py and the rate in data/pay.json
-            if [ $(( n % 15 )) -eq 0 ] && [ "$LINKS_OK" = 1 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; fi
+            if [ $(( n % 15 )) -eq 0 ] && [ "$LINKS_OK" = 1 ]; then curl -sS -m 20 https://api.maplefm.gg/public/kofi-income -o /tmp/kofi.json || echo '{}' > /tmp/kofi.json; EARNERS_JSON=/tmp/earners.json python3 -I $T/credits.py data data/credits.json /tmp/main/data/pay.json /tmp/main/data/itemdb.json /tmp/links.json data/credits_ledger.json /tmp/kofi.json || true; python3 $T/creditcheck.py data/credits.json data/credits_ledger.json data/private-check.json || true; fi
             # the board's item list: the public copy is the one the item build keeps current
             git -C "$PUB" show origin/live:data/itemdb.json > /tmp/itemdb.json 2>/dev/null && [ -s /tmp/itemdb.json ] && ! cmp -s /tmp/itemdb.json data/itemdb.json && cp /tmp/itemdb.json data/itemdb.json || true
             # scanner health (room read rate, late rows, watcher version, dropped uploads) for the watchdog's alert
