@@ -1,5 +1,5 @@
 {
- "at": 1798845802617,
+ "at": 1798849487945,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -69,6 +69,27 @@
    "behind": 0,
    "unread_rate24": null
   },
+  "Partner": {
+   "rows24": 35945,
+   "room24": 35945,
+   "ch24": 35945,
+   "rows7": 123932,
+   "room7": 123932,
+   "late7": 0,
+   "chat24": 0,
+   "last": 1798849432,
+   "ver": "",
+   "eq24": 13643,
+   "equnread24": 0,
+   "equnread_items": {},
+   "equnread_elsewhere24": 0,
+   "lag_median_min": 0.0,
+   "room_rate24": 1.0,
+   "room_rate7": 1.0,
+   "late_share7": 0.0,
+   "behind": null,
+   "unread_rate24": 0.0
+  },
   "BWNBUTIHOAL": {
    "rows24": 0,
    "room24": 0,
@@ -99,27 +120,6 @@
    "late_share7": null,
    "behind": 0,
    "unread_rate24": null
-  },
-  "Partner": {
-   "rows24": 42248,
-   "room24": 42248,
-   "ch24": 42248,
-   "rows7": 142018,
-   "room7": 142018,
-   "late7": 0,
-   "chat24": 0,
-   "last": 1798845766,
-   "ver": "",
-   "eq24": 16118,
-   "equnread24": 0,
-   "equnread_items": {},
-   "equnread_elsewhere24": 0,
-   "lag_median_min": 0.0,
-   "room_rate24": 1.0,
-   "room_rate7": 1.0,
-   "late_share7": 0.0,
-   "behind": null,
-   "unread_rate24": 0.0
   },
   "anniexbao": {
    "rows24": 0,
@@ -287,7 +287,7 @@
     "Dark Cleave": 5,
     "Shinkita": 5
    },
-   "equnread_elsewhere24": 34,
+   "equnread_elsewhere24": 24,
    "hover": {
     "brief": 2,
     "nopanel": 1,
@@ -310,13 +310,13 @@
   "age_h": 0.7,
   "service": "active",
   "watching": 10,
-  "live_classic": 49,
-  "shops_last_hour": 85
+  "live_classic": 50,
+  "shops_last_hour": 96
  },
  "unread": {
-  "eq24": 16498,
+  "eq24": 14023,
   "equnread24": 309,
-  "rate24": 0.019,
+  "rate24": 0.022,
   "tools": {
    "FM Watcher 2026.12.24.5": {
     "eq24": 380,
@@ -324,16 +324,13 @@
     "unread_rate24": 0.813
    },
    "partner tool": {
-    "eq24": 16118,
+    "eq24": 13643,
     "equnread24": 0,
     "unread_rate24": 0.0
    }
   }
  },
  "drops": {
-  "2026-12-26": {
-   "bad row: 7dae (p range)": 5948
-  },
   "2026-12-27": {
    "bad row: 7dae (p range)": 6165
   },
@@ -350,12 +347,15 @@
    "bad row: 7dae (p range)": 4786
   },
   "2027-01-01": {
-   "bad row: 7dae (p range)": 5298
+   "bad row: 7dae (p range)": 5353
+  },
+  "2027-01-02": {
+   "bad row: 7dae (p range)": 34
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 81% of equipment rows came in with no stats read in the last 24 hours (309 of 380). Most: Korean Fan 8, Olympus 7, Pansy Earrings 6, Steel Avarice 6. Another scanner read 34 of them in full",
+  "physia: 81% of equipment rows came in with no stats read in the last 24 hours (309 of 380). Most: Korean Fan 8, Olympus 7, Pansy Earrings 6, Steel Avarice 6. Another scanner read 24 of them in full",
   "physia: 11% of shops placed in a room in the last 24 hours (956 shop rows)"
  ]
 }
