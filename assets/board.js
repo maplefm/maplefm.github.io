@@ -852,7 +852,7 @@
     });
   }
   // each world has its own finished board on the server (Zenith's since Nov 28 2026); a world without one builds here
-  function snapUrl(w) { if (CARD) return (window.FM_CARD_API || "https://api.maplefm.gg") + "/data/card?item=" + encodeURIComponent(CARD) + (w === "Zenith" ? "&w=zenith" : ""); return "https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""); }
+  function snapUrl(w) { if (CARD) return (window.FM_CARD_API || "https://api.maplefm.gg") + "/data/card?item=" + encodeURIComponent(CARD) + "&w=" + w.toLowerCase(); return "https://api.maplefm.gg/data/snap?w=" + w.toLowerCase(); }
   // First prices first (Dec 25 2026). The small public price file draws the list while the finished board is still
   // coming; the page's head asks for it before this file is even here (index.html). On a slow line the board, the
   // item guide and the spellings then wait for it, four seconds at most, instead of sharing the line with it. How
@@ -9510,7 +9510,7 @@ function holdNote(seen, post, bits, t, open, rec) {
       // is the same 1 KB check snapRefresh makes. It only counts when it describes the board just downloaded: stamped
       // no earlier than the board and at most a minute after it (the server stamps it when the upload lands). Anything
       // else leaves things as they were, and the first refresh downloads again.
-      var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      var stp = CARD ? Promise.resolve(null) : fetch("https://api.maplefm.gg/data/snap-status?w=" + w.toLowerCase(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
       snapFetch(snapUrl(w)).then(function (j) { return j && (clock() || Date.now()) - j.at < 90 * 6e4 ? snapDecodeAsync(j) : null; }).then(function (d) {
         // Stage 6: the time rule is a guess. It is wrong if two boards for one world are built within a minute (a pump
         // restart) and the status read here is the second one's: the page would then hold the older board and believe it
@@ -9573,9 +9573,9 @@ function holdNote(seen, post, bits, t, open, rec) {
   // a newer copy of the server's board replaces this one, unless this browser has moved on to the raw listings
   function snapRefresh() {
     if (!SNAP_OK || hasRaw() || document.hidden) return;
-    var w = WORLD, q = w === "Zenith" ? "?w=zenith" : "";
+    var w = WORLD;
     // a 1 KB check first: the board itself (about 3 MB sent, 24 MB unpacked) only downloads when the server has a newer one
-    fetch("https://api.maplefm.gg/data/snap-status" + q, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
+    fetch("https://api.maplefm.gg/data/snap-status?w=" + w.toLowerCase(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) {
       // a status adopted on the time rule alone is checked by one real download once it is two minutes old
       var check = SNAP_GUESS[w] && Date.now() - SNAP_GUESS[w] > 120e3 && !(st && st.board);
       if (st && st.board && D && D.snap && st.board === D.snapAt && w === WORLD) { SNAP_SEEN[w] = st.at; SNAP_GUESS[w] = 0; return null; }   // exact: this is the board on screen
@@ -9755,7 +9755,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   document.addEventListener("visibilitychange", function () { if (!document.hidden) outHeard(); });
   setInterval(freshPoll, 5000);   // a cheap check; freshPoll itself waits 15 seconds (members) or 20 (everyone) between asks
   document.addEventListener("visibilitychange", function () { if (!document.hidden) freshPoll(); });
-  (function (w) { fetch("https://api.maplefm.gg/data/snap-status" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st) lastUp(w, st.error ? -1 : st.at || 0); if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
+  (function (w) { fetch("https://api.maplefm.gg/data/snap-status?w=" + w.toLowerCase(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (st) { if (st) lastUp(w, st.error ? -1 : st.at || 0); if (st && st.at && !SNAP_SEEN[w]) SNAP_SEEN[w] = st.at; }).catch(function () {}); })(WORLD);
   SNAP_DONE = SNAP_P.then(function (j) { return snapDecodeAsync(j); }).then(function (d) {
     SNAP_P = Promise.resolve(null);   // let go of the download: it kept the first board for the whole visit, beside each newer one
     if (D && D.engine) return;   // the club engine's board already landed

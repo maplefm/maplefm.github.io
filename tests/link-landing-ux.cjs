@@ -33,7 +33,7 @@ const pickListing = (p, avoid) => p.evaluate((avoid) => {
 // the other world's server-built board, as the old-link lookup reads it: its listings' keys go on the page for
 // pickListing and stillUp (a board that can't be read leaves them unset, and the checks run without it)
 const snapKeys = (p, w) => p.evaluate(async (w) => {
-  const j = await fetch("https://api.maplefm.gg/data/snap" + (w === "Zenith" ? "?w=zenith" : ""), { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+  const j = await fetch("https://api.maplefm.gg/data/snap?w=" + w.toLowerCase(), { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
   let d = null; try { d = j && window.fmSnapDec(j); } catch (e) {}
   if (!d || !d.list) { window.__snapKeys = null; return 0; }
   const k = new Set(); d.list.forEach((i) => (i.buy || []).forEach((x) => { if (x.s && x.u > 0) k.add(i.item + "|" + String(x.s).toLowerCase() + "|" + Math.round(x.u)); }));

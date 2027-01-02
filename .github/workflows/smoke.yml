@@ -637,6 +637,10 @@ jobs:
           python3 tests/together.py -j 2 "node tests/link-landing-ux.cjs chromium desktop" "node tests/link-landing-ux.cjs chromium phone" \
             "node tests/world-note-ux.cjs chromium desktop" "node tests/world-note-ux.cjs chromium phone" "node tests/protected-links-page.cjs desktop" "node tests/protected-links-page.cjs phone"
           node tests/first-prices.cjs chromium
+      - name: The page names its world, Windia too, in every ask for the finished prices
+        env:
+          FIXTURE: market-a
+        run: node tests/board-names-world.cjs
       - name: Front page shows what it opens, sure prices only
         env:
           FIXTURE: market-a
