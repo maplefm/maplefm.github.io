@@ -1,5 +1,5 @@
 {
- "at": 1798885305293,
+ "at": 1798890802289,
  "bars": {
   "unread": 0.5,
   "min_eq": 20,
@@ -101,16 +101,16 @@
    "unread_rate24": null
   },
   "Partner": {
-   "rows24": 59302,
-   "room24": 59302,
-   "ch24": 59302,
-   "rows7": 148475,
-   "room7": 148475,
+   "rows24": 59104,
+   "room24": 59104,
+   "ch24": 59104,
+   "rows7": 148490,
+   "room7": 148490,
    "late7": 0,
    "chat24": 0,
-   "last": 1798885272,
+   "last": 1798890767,
    "ver": "",
-   "eq24": 22530,
+   "eq24": 22500,
    "equnread24": 0,
    "equnread_items": {},
    "equnread_elsewhere24": 0,
@@ -287,7 +287,7 @@
     "Pansy Earrings": 3,
     "Star Earrings": 3
    },
-   "equnread_elsewhere24": 55,
+   "equnread_elsewhere24": 67,
    "hover": {
     "brief": 48,
     "cut": 4,
@@ -312,19 +312,19 @@
   }
  },
  "stream": {
-  "age_h": 0.5,
+  "age_h": 1.0,
   "service": "active",
   "watching": 10,
-  "live_classic": 44,
-  "shops_last_hour": 586
+  "live_classic": 30,
+  "shops_last_hour": 632
  },
  "unread": {
-  "eq24": 22685,
+  "eq24": 22655,
   "equnread24": 128,
   "rate24": 0.006,
   "tools": {
    "partner tool": {
-    "eq24": 22530,
+    "eq24": 22500,
     "equnread24": 0,
     "unread_rate24": 0.0
    },
@@ -355,11 +355,11 @@
    "bad row: 7dae (p range)": 5353
   },
   "2027-01-02": {
-   "bad row: 7dae (p range)": 1931
+   "bad row: 7dae (p range)": 2389
   }
  },
  "rejects": {},
  "flags": [
-  "physia: 83% of equipment rows came in with no stats read in the last 24 hours (128 of 155). Most: Red Sauna Robe 6, Green Napoleon 5, Arc Staff 5, Blue Calaf 4. Another scanner read 55 of them in full"
+  "physia: 83% of equipment rows came in with no stats read in the last 24 hours (128 of 155). Most: Red Sauna Robe 6, Green Napoleon 5, Arc Staff 5, Blue Calaf 4. Another scanner read 67 of them in full"
  ]
 }
