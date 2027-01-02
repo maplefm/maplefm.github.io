@@ -331,7 +331,9 @@ def build(world, guide, summary, notes, out, zenith=None):
         except (TypeError, ValueError, AttributeError): return ""
         return f' as of {d.strftime("%b")} {d.day}'
     ASOF = {"Windia": asof(summary), "Zenith": asof(zenith)}
-    NOPRICE = lambda n: "–" if n in COINS else "<small>no price yet</small>"   # the mesos a monster drops are no item
+    # sold one at a time and in bundles, and the scans can't tell which (the board's "mix"): no price, and the page says so
+    MIX = {r["item"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") and r.get("mix")}
+    NOPRICE = lambda n: "–" if n in COINS else "<small>no clear price</small>" if n in MIX else "<small>no price yet</small>"   # the mesos a monster drops are no item
     COINS = {"Meso", "Mesos"}
     def worlds(part, tag="div"):
         """A part of the page with prices in it: part(name, prices, live) for each world, never both in one. Without
@@ -351,7 +353,7 @@ def build(world, guide, summary, notes, out, zenith=None):
     # the same rule itempages.py uses, so every item link lands on a page that exists
     try: DBIDS = {r[0] for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")))["items"]}
     except Exception: DBIDS = set(IDS)
-    ITEMPAGE = {r["item"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") in DBIDS and (r.get("n") or 0) >= 5 and r.get("typ")}
+    ITEMPAGE = {r["item"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") in DBIDS and (r.get("n") or 0) >= 5 and (r.get("typ") or r.get("mix"))}
     ITEMPAGE |= {n for n, g in ITEMS.items() if n in DBIDS and (g.get("q") or g.get("c") or g.get("d") or g.get("g") or g.get("u"))}
     import itempages
     def ilink(n, c=None):
@@ -359,7 +361,7 @@ def build(world, guide, summary, notes, out, zenith=None):
         ic = f'<img class="gi" src="https://maplefm.gg/i/{IDS[n]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{IDS[n]}/icon&#39;" alt="" loading="lazy">' if n in IDS else ""
         return f'{ic}<a href="/item/{itempages.slug(n)}/">{t}</a>' if n in ITEMPAGE else f'{ic}{t}'
     def live(n, w="Windia"):   # straight to the item on the live board: who is selling it right now, and where
-        return f' <a class="lv" href="/{"" if w == "Windia" else "?w=" + w.lower()}#item={urllib.parse.quote(n)}" title="Live listings for {E(itempages.shown(n))} on the price board">live</a>' if n in (PRICE if w == "Windia" else ZPRICE) else ""
+        return f' <a class="lv" href="/{"" if w == "Windia" else "?w=" + w.lower()}#item={urllib.parse.quote(n)}" title="Live listings for {E(itempages.shown(n))} on the price board">live</a>' if n in (PRICE if w == "Windia" else ZPRICE) or (w == "Windia" and n in MIX) else ""
     def recipe(n):
         c = (ITEMS.get(n) or {}).get("c"); return c[0] if c else None
     def plan(n, q, seen, acc):
@@ -384,6 +386,7 @@ def build(world, guide, summary, notes, out, zenith=None):
     def fp(n, q):
         """An FM price that says what it is: about X each on the FM, Y for all N. Today's price is swapped in by
         assets/fmprice.js when the page opens; the built one stands until then."""
+        if n in MIX: return '<span class="fp fpn">no clear price, sold one at a time and in bundles</span>'
         if n not in PRICE: return f'<span class="fp fpn" data-fmi="{E(n)}" data-fmq="{q}">not seen on the Windia FM yet</span>'
         each = PRICE[n]
         txt = f'about <b class="mz">{meso(each)}</b> each on the Windia FM, <b class="mz">{meso(each * q)}</b> for all {q:,}' if q > 1 else f'about <b class="mz">{meso(each)}</b> on the Windia FM'

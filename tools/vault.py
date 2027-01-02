@@ -27,7 +27,7 @@ MEMBER = ["watcher.json", "watcher-2.json", "watcher-3.json", "watcher-4.json", 
 
 # the public price summary: prices only. Listings, sellers, the cheapest ask and deals stay for signed-in members.
 KEEP = ("last3", "rk", "item", "baseName", "cat", "tier", "n", "kind", "check", "flags", "typ", "lo", "hi", "mv", "daily", "salesN",
-        "vol", "equip", "move", "basis", "typWho", "conf", "capped", "lad", "dailyC", "ub", "stk")   # ub: an item's usual stack size and its price each (Nov 30 2026); stk: sold price per stack size (Dec 2 2026)
+        "vol", "equip", "move", "basis", "typWho", "conf", "capped", "lad", "dailyC", "ub", "stk", "mix")   # ub: an item's usual stack size and its price each (Nov 30 2026); stk: sold price per stack size (Dec 2 2026)
 
 
 def top_roll(r):
@@ -57,6 +57,10 @@ def public_summary(j):
     pub = dict(j); pub["rows"] = [dict({k: r[k] for k in KEEP if k in r}, **({"r1": top_roll(r)} if top_roll(r) else {}), **v2_public(r)) for r in (j.get("rows") or []) if isinstance(r, dict)
                   # a name cut off on screen ("Blue Polka-Dot Pajam…") is a misread, never an item: the site hides it, so does the public copy
                   and not str(r.get("item") or "").rstrip().endswith(("…", "..."))]
+    # mix: sold one at a time and in bundles, and the scans can't tell which. Its price stays in the private summary, which the
+    # members' head start and the price bot read; no page gets it
+    for r in pub["rows"]:
+        if r.get("mix"): [r.pop(k, None) for k in ("typ", "lo", "hi", "vol")]   # with one sale, what it turned over is its price
     pub["public"] = True
     return pub
 
@@ -65,7 +69,7 @@ def public_summary(j):
 # prices and downloaded the whole public summary for them. This is the same
 # file with only what those pages read. It is cut from the public summary, so it can never hold
 # anything that one doesn't. Same shape on purpose: a page that can't get it reads the big one instead.
-PRICES = ("item", "typ", "lo", "hi", "n", "kind", "check", "conf", "salesN", "vol", "equip", "basis", "v2p")
+PRICES = ("item", "typ", "lo", "hi", "n", "kind", "check", "conf", "salesN", "vol", "equip", "basis", "v2p", "mix")
 
 
 def public_prices(pub):

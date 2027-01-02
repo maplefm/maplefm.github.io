@@ -597,6 +597,8 @@ def questions(nm, r, top, vp, g, rng):
     return '<details class="faq"><summary>Questions</summary>' + "".join(f"<h3>{html.escape(a)}</h3><p>{coins(html.escape(b))}</p>" for a, b in qa) + "</details>"
 
 
+# the board's own words (assets/board.js MIXWHY)
+MIXWHY = "No clear price. These arrows are sold one at a time and in bundles, and most scans can't tell which. A price could be for one arrow or for a whole bundle, so none is shown until we can tell."
 ZEN = {}   # Zenith rows by item name (data/summary-zenith-public.json), for the Zenith line on each item page
 
 
@@ -783,6 +785,9 @@ def main():
     for n in ids: by_slug.setdefault(slug(n), n)
     quiet = {by_slug[sl] for sl in EVER if sl in by_slug and by_slug[sl] not in page_of and by_slug[sl] not in extra}
     extra = extra + sorted(quiet)
+    # sold one at a time and in bundles, and the scans can't tell which (the board's "mix"): the page says so and names no price
+    mixed = {r["item"]: r for r in (summ.get("rows") or []) if isinstance(r, dict) and r.get("mix")}
+    extra += sorted(n for n in mixed if n in ids and n not in page_of and n not in extra)
     for n in extra: page_of[n] = slug(n)
     for r in rows:
         name, s = r["item"], slug(r["item"])
@@ -926,17 +931,32 @@ def main():
         if name in quiet and not g:
             desc = f"{nm} in MapleStory Classic: not enough recent Free Market sales for a price. Open the live card for current listings."
             ptitle = fit_title(nm, "MapleStory Classic", "Club FM")
+        why = "Not enough recent Free Market sales for a price right now."
+        if name in mixed:
+            desc = fit_desc([f"{nm} in MapleStory Classic: no clear Free Market price.", "They are sold one at a time and in bundles, and most scans can't tell which."])
+            if not g: ptitle = fit_title(nm, "MapleStory Classic", "Club FM")
         body = f"""<div class="card"><div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)}</h1><p class="sub">MapleStory Classic{" · quests, drops and crafting" if g else ""}</p></div></div>
-<p class="note">Not enough recent Free Market sales for a price right now.</p>
+<p class="note">{why}</p>
 <p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
 {equip_html(dbrow.get(name), KINDS)}
 {guide_html(name, g, page_of)}</div>"""
+        if name in mixed:
+            # laid out like a priced page, so a Zenith player still gets Zenith's price (item/live.js puts it in the first part)
+            cat = CATS.get(mixed[name].get("cat") or "Other", mixed[name].get("cat") or "Other"); vp = vendor.get(name) or 0
+            head = f"""<div class="hd"><img src="{icon}" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{ids[name]}/icon&#39;" alt="{html.escape(nm)}" width="56" height="56" loading="lazy"><div><h1>{html.escape(nm)} price</h1><p class="sub">MapleStory Classic · Windia · {html.escape(cat)}</p></div></div>
+{OTHER_WORLD}<p class="big">No clear price</p>
+<p class="note">{MIXWHY.replace("No clear price. ", "")} <a href="/how-it-works.html#grades">How prices work</a></p>
+<p class="ctaw"><a class="cta" href="/#item={urllib.parse.quote(name)}">Open live card <span>→</span></a></p>
+<div class="grid"><div><span>Sales seen</span><b id="sn">{full(mixed[name].get("salesN") or 0)}</b></div>{f'<div><span>NPC pays</span><b class="mz">{meso(vp)}</b></div>' if vp > 1 else ''}</div>"""
+            cols = [_sec(head, "head", "Price") + (_sec(zen_html(name, nm), "", "Zenith") if ZEN else ""), _sec(guide_html(name, g, page_of), "", "How to get"), _sec(equip_html(dbrow.get(name), KINDS), "", "Stats")]
+            body = '<div class="card wide">' + _lay("item", cols, tabs=True) + f"""<p class="note" id="upd">Updated {D_TXT}.</p></div>
+<script>window.FM_ITEM={json.dumps(name)};</script><script src="/item/live.js?v=12" defer onerror="{OTHER_WORLD_ERR}"></script>"""
         d = os.path.join(out, "item", s); os.makedirs(d, exist_ok=True)
         pp = os.path.join(d, "index.html")
         os.makedirs(os.path.join(out, "c", s), exist_ok=True)
         open(os.path.join(out, "c", s, "index.html"), "w", encoding="utf-8").write(short_page(s, name, ptitle, desc, ""))
-        pdate[s], txt = stamp(pp, page(ptitle, desc, f"{SITE}/item/{s}/", body, f'<meta name="fm-date" content="{D_ISO}">' + card_jump(name), crumbs=[("Prices", "/"), ("All Items", "/items/"), (nm, "")], robots=None if s in SEO_KEEP else "noindex,follow"), today)
-        sig[s] = sigof(None, g, s not in SEO_KEEP)
+        pdate[s], txt = stamp(pp, page(ptitle, desc, f"{SITE}/item/{s}/", body, f'<meta name="fm-date" content="{D_ISO}">' + card_jump(name), crumbs=[("Prices", "/"), ("All Items", "/items/"), (nm, "")], robots=None if s in SEO_KEEP or name in mixed else "noindex,follow"), today)
+        sig[s] = sigof(None, g, s not in SEO_KEEP and name not in mixed)
         open(pp, "w", encoding="utf-8").write(txt)
         made.append((s, nm, None))
     # the index: a searchable list, every item by category, biggest markets first; plain links so search engines read it
@@ -1031,7 +1051,7 @@ def main():
             try: os.rmdir(os.path.join(croot, s))
             except OSError: pass
     open(os.path.join(out, "item", "item.css"), "w").write(CSS + "\n")
-    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/ranks/", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/help/", f"{SITE}/terms.html", f"{SITE}/scan/help.html", f"{SITE}/quests/route/", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and s in SEO_KEEP)] + [SITE + p for p in world_paths]
+    urls = [f"{SITE}/", f"{SITE}/items/", f"{SITE}/contribute.html", f"{SITE}/ranks/", f"{SITE}/report.html", f"{SITE}/shortcuts.html", f"{SITE}/bot/", f"{SITE}/quests.html", f"{SITE}/map.html", f"{SITE}/market.html", f"{SITE}/shop.html", f"{SITE}/recap/", f"{SITE}/streamers.html", f"{SITE}/how-it-works.html", f"{SITE}/help/", f"{SITE}/terms.html", f"{SITE}/scan/help.html", f"{SITE}/quests/route/", f"{SITE}/scan/", f"{SITE}/builds/", f"{SITE}/items/stars/"] + [f"{SITE}/builds/{g}/" for g in sorted(d for d in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds")) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d, "index.html")) and os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "builds", d + ".json")))] + [SITE + p for p in world_hubs] + [f"{SITE}/items/{h}/" for h, _ in hubs] + [SITE + p for p in guide_paths] + [f"{SITE}/item/{s}/" for s, _, r in made if (r is not None and s not in thin) or (r is None and (s in SEO_KEEP or s in {slug(n) for n in mixed}))] + [SITE + p for p in world_paths]
     # lastmod only moves when a page's content does: item prices daily, world pages when the game data changed
     wbuilt = (WBUILT[0] or today)[:10]
     world = {SITE + p for p in world_paths}
