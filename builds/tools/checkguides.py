@@ -6,14 +6,15 @@ Reads the data built into builds/<slug>/index.html, so it tests the page, not th
 Rules: creation 25 points, 4 minimum, sub stat exactly 5; 5 AP a level; stats never go down; every weapon wearable
 at the level the guide equips it (builds/data/weapons.json, game files); SP 1 + 3 a level from 10 (1st job, to 30)
 and from 30 (2nd job); every level's points all spent except what the page calls spare; never past a skill's max
-(game files); every prerequisite met (builds/data/prereqs.json, game files); points only taken back at an SP Reset;
+(game files); every prerequisite met (builds/data/skillfacts.json, game files); points only taken back at an SP Reset;
 every skill has its icon in sk/."""
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); B = os.path.dirname(HERE); ROOT = os.path.dirname(B)
 WEAP = json.load(open(os.path.join(B, "data", "weapons.json")))
-PRE = {int(k): {int(a): n for a, n in v.items()} for k, v in json.load(open(os.path.join(B, "data", "prereqs.json")))["skills"].items() if v}
-GAMEMAX = {int(k): int(v.get("masterLevel") or 0) for k, v in json.load(open(os.path.join(B, "data", "skilltext.json"))).items()}
+FACTS = json.load(open(os.path.join(B, "data", "skillfacts.json"), encoding="utf-8"))["skills"]
+PRE = {int(k): {int(a): n for a, n in v["need"].items()} for k, v in FACTS.items() if v["need"]}
+GAMEMAX = {int(k): v["max"] for k, v in FACTS.items()}
 CAP = 70
 SPEEDWORD = {2: "Faster", 3: "Faster", 4: "Fast", 5: "Fast", 6: "Normal", 7: "Slow", 8: "Slow", 9: "Slower"}
 sys.path.insert(0, HERE)

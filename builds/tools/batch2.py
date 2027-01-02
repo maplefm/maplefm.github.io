@@ -13,7 +13,7 @@ B = os.path.dirname(HERE)
 ROOT = os.path.dirname(B)
 LIVE = "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/"
 CAP = 70
-VERSION = "Classic World v2.1.0 (Nov 24, 2026). Skill numbers: game files MCW 1.2"
+VERSION = "Classic World v3.1.0 (Dec 17, 2026). Skill numbers: game files MCW 3.1"
 WPN = json.load(open(os.path.join(B, "data", "weapons.json")))
 SK = json.load(open(os.path.join(ROOT, "assets", "classic-skills.json")))
 SKILL = {v["n"] + "|" + str(v["job"]): (int(k), v) for k, v in SK["skills"].items()}
@@ -179,7 +179,7 @@ def plan_stats(b):
 
 
 # skill prerequisites straight from the game files (MCW skill books), saved by the Skill icons workflow
-PRE = {int(k): {int(a): n for a, n in v.items()} for k, v in json.load(open(os.path.join(os.path.dirname(HERE), "data", "prereqs.json")))["skills"].items() if v}
+PRE = {int(k): {int(a): n for a, n in v.items()} for k, v in {i: s["need"] for i, s in json.load(open(os.path.join(os.path.dirname(HERE), "data", "skillfacts.json")))["skills"].items()}.items() if v}
 
 
 def plan_sp(b):
@@ -250,7 +250,7 @@ def engine(builds, plans):
 
 
 # ------------------------------------------------------------------------------------------------ the words
-FA = "Final Attack: {w} gives a 25% chance, when you use an attack skill, to unlock Final Attack for 60 seconds. While it's lit you can use it on one mob for 260%, and it heals you, up to 15% of your max HP. 1 point already gets the full 25% chance, so it goes in next to Booster 1. Points 2 to 30 raise it to 350% and the heal from 5% to 10% of the damage, so they wait for Mastery 20, which helps every hit."
+FA = "Final Attack: {w} gives a 25% chance, when you use an attack skill, to unlock Final Attack for 60 seconds. While it's lit you can use it on one mob for 260%, and it heals you, up to 10% of your max HP. 1 point already gets the full 25% chance, so it goes in next to Booster 1. Points 2 to 30 raise it to 350% and the heal from 5% to 10% of the damage, so they wait for Mastery 20, which helps every hit."
 BOOST = "{w} Mastery 5 opens {w} Booster, and Booster 1 already gives the full attack speed boost. Points 2 to 20 only make it last 300 seconds instead of 100 and cut its HP and MP cost from 30 to 10, so they wait."
 RUSH = "Rush 1 goes in at 33 for getting around: it carries you forward and hits up to 6 mobs for 60%. Points 2 to 20 only raise that to 80% and cut its MP from 35 to 15. Iron Will comes last: at 30 it's +50 weapon defense and a 35% chance to ignore knockback, but no damage."
 IRONBODY = "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 4 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds."
@@ -262,7 +262,7 @@ TEXT = {
     "spearman-spear": {
         "pitch": "STR with DEX only to each spear's need. Power Strike and Slash Blast 20 by level 23, then Spear Mastery, Final Attack, Booster and Rush.",
         "best": ["Slash Blast hits 6 mobs from level 17", "Spears are a step faster than polearms", "Spear Mastery 20 gives a 20% chance to ignore weapon defense"],
-        "weak": ["Spears hit a little softer than polearms until 70", "DEX has to match your level from 30"],
+        "weak": ["Spears do about 10% less damage a second than polearms", "DEX has to match your level from 30"],
         "why": FIRST_W + [
             BOOST.format(w="Spear"),
             FA.format(w="Spear"),
@@ -354,8 +354,8 @@ TEXT = {
     },
 }
 COMPARE = {
-    "spearman-spear": [("Spearman, spear (this guide)", "a step faster than polearms", "spears hit a little softer until 70"), ("Spearman, polearm", "harder hits until 70", "slowest weapons")],
-    "spearman-polearm": [("Spearman, polearm (this guide)", "harder hits until 70", "slowest weapons"), ("Spearman, spear", "a step faster than polearms", "spears hit a little softer until 70")],
+    "spearman-spear": [("Spearman, spear (this guide)", "a step faster than polearms", "spears do about 10% less damage a second"), ("Spearman, polearm", "harder hits until 70", "slowest weapons")],
+    "spearman-polearm": [("Spearman, polearm (this guide)", "harder hits until 70", "slowest weapons"), ("Spearman, spear", "a step faster than polearms", "spears do about 10% less damage a second")],
     "assassin": [("Assassin (this guide)", "ranged all the way", "stars to recharge"), ("Sindit", "Lucky Seven to 40, then a dagger", "needs an SP Reset at 40"), ("Pure Bandit", "dagger from 10", "melee from the start")],
     "pure-bandit": [("Pure Bandit (this guide)", "dagger from 10, no stars", "melee from the start"), ("Sindit", "Lucky Seven to 40, then a dagger", "needs an SP Reset at 40"), ("Assassin", "claw all the way", "stars to recharge"), ("STR Bandit", "STR daggers, a speed step faster", "less accuracy, no thief armor")],
     "hunter": [("Hunter (this guide)", "bow, Arrow Bomb on 6 mobs", "STR for bows"), ("Crossbowman", "crossbow instead of a bow", "different 2nd job skills")],
