@@ -34,7 +34,7 @@ const day = (f) => new Date(JSON.parse(fs.readFileSync(f)).at).toLocaleDateStrin
 for (const [w, f] of [["Windia", WIN], ["Zenith", ZEN]]) {
   const v = pages.map((p) => [p, view(fs.readFileSync(path.join(BOTH, p, "index.html"), "utf8"), w)]), of = (re) => v.filter((x) => re(x[1], text(x[1]), x[0])).map((x) => x[0]);
   const empty = of((h) => /<td class="n"><\/td>|>Mesos?<[\s\S]{0,80}no price yet/.test(h)), undated = of((h, t) => new RegExp(w + " price<|Buy it all in " + w).test(h) && !t.includes(`${w} prices as of ${day(f)}`));
-  const loose = of((h, t) => /Drops worth about/.test(t) || (/Drops worth at least/.test(t) && !(([, a, b]) => +a < +b)(/counting (\d+) of its (\d+) item drops/.exec(t) || [0, 1, 0])));
+  const loose = of((h, t) => /Drops worth/.test(t) || (/Estimated average per kill/.test(t) && !(([, a, b, c]) => +a + +(c || 0) === +b)(/Estimated average per kill: [\d.,KMB]+ from (\d+) of its (\d+) item drops? \([^)]*(?:sale prices as of|what an NPC pays)[^)]*\)\.(?: The other (\d+) ha)?/.exec(t) || [0, 1, 0])));
   ok(`${w}: no empty price cell, every price part dated ${day(f)}, every sum says how many drops it counts`, !empty.length && !undated.length && !loose.length, [empty.slice(0, 3), undated.slice(0, 3), loose.slice(0, 3)]);
 }
 const size = pages.reduce((a, p) => Math.max(a, require("zlib").gzipSync(fs.readFileSync(path.join(BOTH, p, "index.html"))).length - require("zlib").gzipSync(fs.readFileSync(path.join(ONLY.Windia, p, "index.html"))).length), 0);

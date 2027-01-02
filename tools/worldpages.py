@@ -7,7 +7,7 @@ land on Club FM. Built from the same daily data the live pages use:
 Writes OUT_DIR/map/<slug>/, monster/<slug>/, quest/<slug>/, training/<slug>/ and the hubs maps/, monsters/, quests/,
 training/. Returns (from build()) the list of page paths for the sitemap. Plain HTML: the facts are in the page, no script needed.
 """
-import html, json, math, os, re, sys, datetime, shutil, urllib.parse
+import collections, html, json, math, os, re, sys, datetime, shutil, urllib.parse
 from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from nav import nav_html as NAV, foot_html as FOOT
@@ -325,6 +325,9 @@ def build(world, guide, summary, notes, out, zenith=None):
     QS = guide.get("quests") or []; ITEMS = guide.get("items") or {}; IDS = guide.get("ids") or {}
     PRICE = {r["item"]: r["typ"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") and r.get("typ")}
     ZPRICE = {r["item"]: r["typ"] for r in ((zenith or {}).get("rows") or []) if isinstance(r, dict) and r.get("item") and r.get("typ")}
+    # prices the board is sure of, from sales alone (itempages.firm); equipment only where that is a clean copy's price
+    SURE = {w: {r["item"]: r["typ"] for r in ((sm or {}).get("rows") or []) if isinstance(r, dict) and r.get("item") and itempages.firm(r) and (not r.get("equip") or r.get("basis") == "clean")}
+            for w, sm in (("Windia", summary), ("Zenith", zenith))}
     # the day (Eastern) each world's prices were read, said beside them; nothing is claimed when a file has no time
     def asof(sm):
         try: d = datetime.datetime.fromtimestamp(int(sm.get("at")) / 1000, ZoneInfo("America/New_York"))
@@ -351,11 +354,18 @@ def build(world, guide, summary, notes, out, zenith=None):
         return (f'<p class="note fpnote" data-at="{PRICE_AT}">Windia FM prices change with the market; these are from '
                 f'{d.strftime("%b")} {d.day}, {d.year}, when this page was built. Today\'s load when the page opens.</p>')
     # the same rule itempages.py uses, so every item link lands on a page that exists
-    try: DBIDS = {r[0] for r in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")))["items"]}
-    except Exception: DBIDS = set(IDS)
+    try: DB = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "itemdb.json")))["items"]
+    except Exception: DB = []
+    DBIDS = {r[0] for r in DB} or set(IDS)
+    # what an NPC pays for an item. Some names belong to two items: the item guide's id says which one, and where it can't, an
+    # NPC price counts only when all of that name pay the same
+    BYNAME = collections.defaultdict(dict)
+    for r in DB: BYNAME[r[0]][r[1]] = r[6]
+    def npc(n):
+        v = BYNAME.get(n) or {}
+        return (v[IDS[n]] if IDS.get(n) in v else next(iter(v.values())) if len(set(v.values())) == 1 else 0) or 0
     ITEMPAGE = {r["item"] for r in (summary.get("rows") or []) if isinstance(r, dict) and r.get("item") in DBIDS and (r.get("n") or 0) >= 5 and (r.get("typ") or r.get("mix"))}
     ITEMPAGE |= {n for n, g in ITEMS.items() if n in DBIDS and (g.get("q") or g.get("c") or g.get("d") or g.get("g") or g.get("u"))}
-    import itempages
     def ilink(n, c=None):
         t = E(itempages.shown(n)) + (f" ×{c:,}" if c else "")
         ic = f'<img class="gi" src="https://maplefm.gg/i/{IDS[n]}.png" onerror="this.onerror=null;this.src=&#39;https://maplestory.io/api/MCW/1/item/{IDS[n]}/icon&#39;" alt="" loading="lazy">' if n in IDS else ""
@@ -442,9 +452,10 @@ def build(world, guide, summary, notes, out, zenith=None):
         for n, c in m.get("mobs") or []: tot[n] = tot.get(n, 0) + c
         m["mobs"] = sorted(([n, c] for n, c in tot.items()), key=lambda x: -x[1])
     # who drops what, where each monster lives, which quests send you after it
-    drops = {}
+    drops, once = {}, set()   # once: a rate resting on a single drop, which one lucky kill made
     for item, g in ITEMS.items():
         for d in g.get("d") or []:
+            if d[2] and len(d) > 3 and d[3] and d[2] * d[3] / 100 < 1.5: once.add((d[0], item))
             drops.setdefault(d[0], []).append((item, d[2], bool(d[5]) if len(d) > 5 else False))
     homes = {}
     for p, m in M.items():
@@ -716,9 +727,16 @@ def build(world, guide, summary, notes, out, zenith=None):
         if not homes.get(n) and not drops.get(n) and not qkill.get(n) and n not in ONLY_WHERE: continue
         sp = sprite_url(n)
         def worth(w, P, _):
-            can = [(i, r) for i, r, qo in drops.get(n, []) if not qo and i not in COINS]; got = [(i, r) for i, r in can if i in P and r]; ev = sum(r / 100 * P[i] for i, r in got)
+            # an average: each drop's rate, where it was seen at least twice, times a price made of sure sales, else what an NPC pays for it. It always says how
+            # many of the monster's drops it covers and at which of the two prices
+            can = [(i, r) for i, r, qo in drops.get(n, []) if not qo and i not in COINS]; got = [(i, r) for i, r in can if r and (n, i) not in once and (i in SURE[w] or npc(i))]
+            ev = sum(r / 100 * (SURE[w].get(i) or npc(i)) for i, r in got)
             if ev < 1: return ""
-            return f" Drops worth {'about' if len(got) == len(can) else 'at least'} {mzs(ev)} a kill at {w} Free Market prices{ASOF[w]}" + ("." if len(got) == len(can) else f", counting {len(got)} of its {len(can)} item drops: the rest have no {w} price or no drop rate yet.")
+            fm = sum(i in SURE[w] for i, _ in got); shop = len(got) - fm; rest = len(can) - len(got)
+            sale, pays = f"at {w} Free Market sale prices{ASOF[w]}", "at what an NPC pays"
+            at = f"{fm} {sale}, {shop} {pays}" if fm and shop else sale if fm else pays
+            return (f" Estimated average per kill: {mzs(ev)} from {len(got)} of its {len(can)} item drop{'' if len(can) == 1 else 's'} ({at})." +
+                    (f" The other {rest} {'has' if rest == 1 else 'have'} no sure drop rate or no sure price." if rest else ""))
         desc = (f"{n} in MapleStory Classic World: level {mb['lv']}, {fmt(mb['hp'])} HP, {fmt(mb['exp'])} EXP. " +
                 (f"Found in {', '.join(p for p, _ in sorted(homes.get(n, []), key=lambda x: -x[1])[:3])}. " if homes.get(n) else f"Found in {mb['region']}. " if mb.get("region") else "") +
                 ("Drops, drop rates and what they sell for." if drops.get(n) else ""))
