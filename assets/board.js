@@ -1864,7 +1864,9 @@
     missingLines(L);
     // Spot holders: junk listed at a silly price just to keep a shop up (a Mushroom Spore for 50,000).
     // 1. more than 10x the item's median listing, when the item was seen 4 or more times;
-    // 2. a Use or Etc item over 10,000 and over 500x what the NPC pays for it (catches items where most listings are spots);
+    // 2. a Use or Etc item over 10,000 and over 500x what the NPC pays for it (catches items where most listings are spots),
+    //    unless the players' own prices back it (sellersAgree below): furniture, boss sacks and coupons an NPC pays 1 to 500
+    //    for sell at 20,000 and more, and every open one was hidden;
     // 3. listings that sold are trusted, unless they're over 30x the median (usually a spot swapped out, not a sale).
     var grp = {}; L.forEach(function (l) { if (!l.b) (grp[l.i] || (grp[l.i] = [])).push(l.u); });
     var gmed = {}; Object.keys(grp).forEach(function (k) { gmed[k] = grp[k].length >= 4 ? median(grp[k]) : 0; });
@@ -1875,6 +1877,27 @@
     // (Cash Shop coupons the NPC buys for 1 meso) is a real market, so its open listings aren't spots
     var sgrp = {}; L.forEach(function (l) { if (l.so && !l.b) (sgrp[l.i] || (sgrp[l.i] = [])).push(l.u); });
     var smed = {}; Object.keys(sgrp).forEach(function (k) { if (sgrp[k].length >= 3) smed[k] = median(sgrp[k]); });
+    // A price the players themselves back: at least 3 different sellers ask or sold within 3x of it, it is at most 3x the
+    // item's own median, and, when any sale is known, at most 3x the median sale. One or two shops agreeing isn't
+    // enough: two placeholders at 9,999,999 agree as well. And at most 10x what the second cheapest seller asks, since
+    // a crowd of placeholders makes the median itself (three real asks near 300, four at 66,666 and up).
+    // Different sellers: a name that wasn't read for certain counts for nobody, and two names at most 2 letters
+    // apart are one seller read twice (look-alike letters are joined further up).
+    var bySel = {}; L.forEach(function (l) { if (!l.b) (bySel[l.i] || (bySel[l.i] = [])).push(l); });
+    var sellersIn = function (ls) {
+      var who = []; ls.forEach(function (l) {
+        if (sname(l) !== l.s || !l.s) return; var n = String(l.s).toLowerCase();
+        if (!who.some(function (w) { return w === n || Math.min(w.length, n.length) >= 5 && lev(w, n, 2) <= 2; })) who.push(n);
+      });
+      return who.length;
+    };
+    var sellersAgree = function (l) {
+      if (!gmed2[l.i] || l.u > gmed2[l.i] * 3) return false;
+      var so = sgrp[l.i]; if (so && l.u > median(so) * 3) return false;
+      if (sellersIn(bySel[l.i].filter(function (x) { return x.u >= l.u / 3 && x.u <= l.u * 3; })) < 3) return false;
+      var low = {}; bySel[l.i].forEach(function (x) { var k = String(x.s).toLowerCase(); if (!(low[k] <= x.u)) low[k] = x.u; });
+      return l.u <= Object.keys(low).map(function (k) { return low[k]; }).sort(function (a, b) { return a - b; })[1] * 10;
+    };
     var spotN = 0, showSpot = $("f-spot").checked;
     // An equip copy nobody read the stats of, priced above three quarters of the copies that were read, is likely a
     // scroll job or a misread price: tagged "stats not read, check before buying" and left out of every price
@@ -1900,7 +1923,7 @@
         else if (p75[l.i] && l.u > p75[l.i] && !fullRd(l.x) && !tipUp) { l.pricey = true; l.unreadHi = true; }
       }
       else if (m && r > 10 && (!l.so || r > 30)) l.spot = true;
-      else if (!l.so && npc && (cat === "Use" || cat === "Etc" || cat === "Other") && l.u >= 10000 && l.u > npc * 500 && !nxOf(l.i) && !(smed[l.i] && l.u <= smed[l.i] * 3)) l.spot = true;
+      else if (!l.so && npc && (cat === "Use" || cat === "Etc" || cat === "Other") && l.u >= 10000 && l.u > npc * 500 && !nxOf(l.i) && !(smed[l.i] && l.u <= smed[l.i] * 3) && !sellersAgree(l)) l.spot = true;
       if (l.spot) spotN++;
     });
     // the arrow sales as read, before the line above drops the ones far over the median: where most sales are single
@@ -2554,7 +2577,7 @@
     txt(showName(i.item), 28, 118, 34, "800", "#fff");
     var line = i.hi > i.lo && short(i.lo) !== short(i.hi) ? short(i.lo) + " – " + short(i.hi) : fmt(i.typ);
     if (i.mix) { txt(MIXSAY, 28, 176, 42, "900", "#ffd166"); txt("Sold one at a time and in bundles, and scans can't tell which", 28, 210, 16, "700", "rgba(255,255,255,.85)"); }
-    else { txt(line, 28, 180, 52, "900", "#ffd166"); txt("typical " + fmt(i.typ) + " mesos", 28, 210, 16, "700", "rgba(255,255,255,.85)"); }
+    else { txt(line, 28, 180, 52, "900", "#ffd166"); txt((askTyp(i) ? "typical asking price " : "typical ") + fmt(i.typ) + " mesos", 28, 210, 16, "700", "rgba(255,255,255,.85)"); }
     var conf = i.conf ? (CONFTXT[i.conf] || [""])[0] : ""; var sub = [conf, saidSales(i), i.typWho && i.typWho.length ? i.typWho.length + (i.typWho.length === 1 ? " scanner" : " scanners") : ""].filter(Boolean).join(" · ");
     txt(sub, 28, 244, 15, "700", "rgba(255,255,255,.8)");
     if (i.mv[0] != null) { var r = Math.round(i.mv[0] * 100); txt((r > 0 ? "▲ " : r < 0 ? "▼ " : "") + Math.abs(r) + "% in 1 day", 28, 272, 15, "800", r > 0 ? "#8fe3a8" : r < 0 ? "#ff9b8f" : "#ddd"); }
@@ -3999,7 +4022,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     }, 60);
   }
   // what the front page's own script needs from the board (assets/front.js)
-  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, cleanSold: cleanSold, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
+  window.FMFRONT = { item: function (n) { pick(n); }, after: afterPress, how: megaHow, found: function () { return MATCH; }, icon: function (n) { return iconBox(n, null, true); }, name: showName, money: money, rows: function () { return D && !D.preview && (D.snap || D.list.length) ? bestRows(D.list, true) : null; }, now: clock, longAgo: longAgo, deals: dlLoad, open: openCopy, clean: cleanTyp, cleanSold: cleanSold, askTyp: askTyp, few: fewSales, tags: dealTags, seller: sname, sure: sure, chart: function (i, w) { return bigChart(i, w); }, change: dayChange, gap: function (g) { if (g) { GAP = GAPS.indexOf(g); try { localStorage.setItem("fm-chg", g); } catch (e) {} renderView(); } return GAPS[gapNow()]; }, days: function () { daysLoad(); return daysOk() ? 1 : daysSaid[WORLD] ? 0 : -1; },
     sort: function (k, dir) { if (k) { state.sortK = k; state.sortDir = dir; renderView(); } return orderNow(); }, cat: function (k) { if (k) { state.cat = k; state.sub = ""; renderView(); } return state.cat; }, cats: function () { return CATS; }, world: function () { return WORLD; }, stats: function () { $("advbtn").click(); } };
   // the shared roll model and Game Data's roll file, for the stats on an equipment deal
   function rollLoad() { return b1Load().then(function (B) { return B ? fetch("/data/equip-rolls.public.json?v=" + B1V).then(function (r) { return r.json(); }) : null; }); }
@@ -5135,6 +5158,10 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   // the sales an item names beside its price. Equipment counts its clean copies only: the others say nothing about that price
   function saidSales(i) { if (!i.equip) return fmt(i.salesN) + " sales"; var n = cleanSold(i); return fmt(n) + " clean sale" + (n === 1 ? "" : "s"); }
+  // a typical made of asking prices, for an item with under 3 known sales: always called that, never just "Typical"
+  function askTyp(i) { return !!i && i.kind === "ask" && !i.mix && (i.n || 0) > (i.salesN || 0); }
+  // and one made of the 1 or 2 sales seen, with no listing up: 0 for every other price
+  function fewSales(i) { return i && i.kind === "ask" && !i.mix && !askTyp(i) ? i.salesN || 0 : 0; }
   function cleanTyp(i) { return !!(i && i.equip && i.basis === "clean" && i.typ > 0); }
   // Cheapest now never rests on a bargain nobody has seen lately (Dec 2 2026): a listing under 90% of what the item
   // sells for goes fast, so one last seen over 3 hours ago is almost surely sold. Armor Crafting Catalyst showed
@@ -6430,6 +6457,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var sm0 = el("small", null, hrs ? "Dots: middle " + (i.lineBasis === "clean" ? "clean " : "") + "sale each hour · line: middle of 24 hours" : i.lineBasis === "clean" ? "Line: clean copies sold" + (offN ? " · faint: other copies" : "") :
       i.lineBasis === "usual" ? "Line: sales, scrolled and rolled copies left out" + (offN ? " (faint)" : "") :
       askPriced(i) ? "Too few recent sales for a line" : i.equip && dl.length >= 2 ? "Line: middle sale by day" :
+      askTyp(i) ? (pts.length ? "dots: sales and asks · line: middle of both by day" : "middle of sales and asks by day") :
       pts.length ? "dots: sales and asks · line: typical by day" : "typical price by day");
     if (offAbove) sm0.appendChild(document.createTextNode(" · " + offAbove + " more above"));
     if (hrs && offBelow) sm0.appendChild(document.createTextNode(" · " + offBelow + " more below"));
@@ -6455,7 +6483,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     var nb = el("div", "nbar"); nb.setAttribute("aria-hidden", "true");
     nb.appendChild(iconBox(i.item)); var t = el("div", "nbt"); t.appendChild(el("b", null, showName(i.item)));
     var NL = i.equip && ladderOf(i), NT = NL && NL.top && NL.top.basis === "sold" ? NL.top : null;
-    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : i.mix ? MIXSAY : "Typical " + M(i.typ)) + (i.salesN ? " · " + saidSales(i) : ""))); nb.appendChild(t);
+    t.appendChild(el("small", null, (cleanTyp(i) ? "Typical · Clean " + M(i.typ) : i.mix ? MIXSAY : (askTyp(i) ? "Asking price " : "Typical ") + M(i.typ)) + (i.salesN ? " · " + saidSales(i) : ""))); nb.appendChild(t);
     var nbr = el("span", "nbrand"); var nbi = el("img"); nbi.src = "/clubfm-icon-512.png"; nbi.alt = ""; nbr.appendChild(nbi); nbr.appendChild(document.createTextNode("maplefm.gg")); nb.appendChild(nbr);
     w.insertBefore(nb, w.querySelector(".meta"));
     nbIO = new IntersectionObserver(function (es) { var e = es[es.length - 1]; w.classList.toggle("named", !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top + 80); }, { root: $("side"), rootMargin: "-56px 0px 0px 0px" });
@@ -6873,11 +6901,12 @@ function holdNote(seen, post, bits, t, open, rec) {
     }
     var why = { "24h": "sales in the last 24 hours", "3d": "the last " + i.typN + " sales in 3 days", "old": "the last " + i.typN + " sales, some older than 3 days", "asknow": "today's asking prices, since they sit well above older sales", "ask": "asking prices, not enough sales yet", "chat": "megaphone and trade chat asking prices: no shop listings or sales seen yet", "rolls": "listings with an average roll (within 1 of average)", "asks": "the third-cheapest ask up now, since the cheapest asks sit under the recent sales", "clean": "the last " + i.typN + " sales of plain copies: average roll, no scrolls used", "hovered": "the last " + i.typN + " sales whose stats were read in game, scrolled and odd rolls left out" }[i.basis] || "recent sales";
     var SHORTWHY = { "24h": "24h sales", "3d": "3 days of sales", "old": "older sales", "asknow": "today's asks", "ask": "asking prices", "chat": "chat asks", "rolls": "average rolls", "asks": "asking prices" };
-    var full = "Typical " + fmt(i.typ) + " from " + why + (i.typOff ? ", " + i.typOff + " scrolled or rolled " + (i.typOff === 1 ? "copy" : "copies") + " left out" : "") + "." + (i.equip ? " Equips are priced by roll, each against its own sales." : "");
+    var few = fewSales(i), TW = askTyp(i) ? "Typical asking price " : "Typical "; if (few) why = (few === 1 ? "the only sale" : "the only " + few + " sales") + " seen, too few to be sure";
+    var full = TW + fmt(i.typ) + " from " + why + (i.typOff ? ", " + i.typOff + " scrolled or rolled " + (i.typOff === 1 ? "copy" : "copies") + " left out" : "") + "." + (i.equip ? " Equips are priced by roll, each against its own sales." : "");
     // the typical price once: when the big number already is the typical, this line only says where it comes from
     var tnote = el("p", "tline"), oneNum = !(i.hi > i.lo);
-    if (!oneNum) { tnote.appendChild(el("span", null, "Typical ")); tnote.appendChild(el("b", "mz", short(i.typ))); }
-    tnote.appendChild(el("span", "tsep", (oneNum ? "from " : " · ") + (SHORTWHY[i.basis] || "recent sales")));
+    if (!oneNum) { tnote.appendChild(el("span", null, TW)); tnote.appendChild(el("b", "mz", short(i.typ))); }
+    tnote.appendChild(el("span", "tsep", (oneNum ? "from " : " · ") + (few ? few + (few === 1 ? " sale" : " sales") : !oneNum && askTyp(i) ? "too few sales yet" : SHORTWHY[i.basis] || "recent sales")));
     var cb1 = confBadge(i, false); if (cb1) tnote.appendChild(cb1);
     tnote.appendChild(infoTip(full));
     if (!LD && !i.mix) ip.appendChild(tnote);
@@ -6975,7 +7004,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (i.v2.npc) hstat("Sell to an NPC", i.v2.npc, null, "An NPC pays this for one, as much as List at would be or more, so don't list it for less.");
         else if (i.v2.la) hstat("List at", i.v2.la, null, i.v2.cheap ? "Just under the cheapest shop up now (" + short(i.v2.cheap) + "), never under 95% of Sells for. Listings at the going price sell 2 to 3 times as often as ones 5 to 20% above it." : "No other shop is up right now, so list at what it sells for.");
         if (i.v2.gb) hstat("Good buy under", i.v2.gb, null, "25% under Sells for. Listings under this go to Mega Deals if reselling should still make a profit.");
-      } else if (i.typ) hstat("Typical", i.typ, null, full);
+      } else if (i.typ) hstat(askTyp(i) ? "Typical asking price" : "Typical", i.typ, null, full);
     }
     var lastS = i.sales.reduce(function (m, x) { return !m || x.t > m.t ? x : m; }, null);
     if (i.mix) hstat("Price", el("span", "hnone", MIXSAY), null, MIXWHY);
@@ -8411,7 +8440,7 @@ function holdNote(seen, post, bits, t, open, rec) {
   }
   function pfHint() {
     var n = $("pos-item").value.trim(), i = n && posItem(n), h = $("pf-hint"), bits = [];
-    if (i && i.equip) bits.push(GEARSAY); else if (i && i.mix) bits.push(MIXSAY + ": one arrow or a bundle"); else if (i && i.typ) bits.push("Typical " + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? " (most sales " + short(i.lo) + " to " + M(i.hi) + ")" : ""));
+    if (i && i.equip) bits.push(GEARSAY); else if (i && i.mix) bits.push(MIXSAY + ": one arrow or a bundle"); else if (i && i.typ) bits.push((askTyp(i) ? "Typical asking price " : "Typical ") + MF(i.typ) + (i.lo && i.hi && i.hi > i.lo ? (askTyp(i) ? " (most asks " : " (most sales ") + short(i.lo) + " to " + M(i.hi) + ")" : ""));
     if (PSIDE === "sell" && i) { var held = ledger().hold.filter(function (x) { return x.i === i.item && x.w === WORLD; })[0]; bits.push(held ? "You hold " + held.q + " at " + M(Math.round(held.paid)) + " each" : noWorldBuy({ i: i.item }) ? "The buy has no world saved, so this sale won't count toward profit yet" : "Not logged as bought in " + WORLD + ", so this sale won't count toward profit"); }
     if (noRoom()) bits = [NOROOM_SAY];
     rich(h, bits.join(" · "));
