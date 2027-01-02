@@ -638,7 +638,7 @@
       Object.keys(l).forEach(function (k) { put(k, l[k]); });
       idx.set(l, n); return n++;
     }
-    var keep = function (l) { return full || l.x || T - l.t <= 3 * DAY; };
+    var keep = function (l) { return full || l.x || T - l.t <= 3 * DAY || (l.b && T - l.t <= OFFER_KEEP); };
     // a fresh deal stays out of the public copy for its first 10 minutes, the same hold the page applies
     var held = function (l) { return !full && heldL(l, now); };
     function enc(v, top) {
@@ -2086,7 +2086,6 @@
       it.last3 = l3.length ? median(l3.slice(0, 3).map(function (x) { return x.u; })) : 0;
       it.lastSale = it.sales[0] || null;
       it.vol = it.sales.reduce(function (a, x) { return a + x.p; }, 0);
-      it.bid = it.bids.length ? Math.max.apply(null, it.bids.map(function (x) { return x.u; })) : 0;
       // every listing of the last day, cheapest first
       var live = it.asks.filter(function (x) { return (latest - x.t <= DAY || now - x.t <= DAY) && !(x.chat && it.typ && x.u < it.typ * 0.3) && !(it.typ >= 2000 && x.u < it.typ * 0.03); })   // "1 for 1 mesos" on a 20K item is a misread
         .sort(function (a, b) { return a.u - b.u || b.t - a.t; });
@@ -2785,6 +2784,11 @@ function holdNote(seen, post, bits, t, open, rec) {
   // The time a listing is shown with. Club and Mega Deals members see deals 20%+ under typical as soon as they're seen;
   // everyone else gets them 10 minutes later, and for them the listing is new when it reaches them, so its clock starts
   // then. Sales, members and everything that wasn't held show the time it was seen.
+  // Buy offers read in chat count for OFFER_KEEP, counted when they are shown: a board left open lets them go too.
+  // offers() is what every place shows and counts; topOffer() is the highest one, the newest when two are the same.
+  var OFFER_KEEP = DAY;
+  function offers(i) { var now = Date.now(); return (i.bids || []).filter(function (x) { return x && x.u > 0 && now - x.t <= OFFER_KEEP; }); }
+  function topOffer(a) { return a.reduce(function (m, x) { return !m || x.u > m.u || (x.u === m.u && x.t > m.t) ? x : m; }, null); }
   function pubT(l) {
     if (!l || DEALS_ON || l.so || !(l.u > 0) || !D || !D.byName) return l ? l.t : 0;
     var it = D.byName[l.i];
@@ -3121,7 +3125,7 @@ function holdNote(seen, post, bits, t, open, rec) {
     QHIT = {};
     if (q) searchItems(q).forEach(function (r) { QHIT[r.n] = r.score; });
     return D.list.filter(function (i) {
-      if (!(i.n > 0) || !(low || i.n >= MIN) || (onlySold && !i.salesN) || (onlyBids && !i.bid) || (!cash && i.cat === "Cash")) return false;
+      if (!(i.n > 0) || !(low || i.n >= MIN) || (onlySold && !i.salesN) || (onlyBids && !offers(i).length) || (!cash && i.cat === "Cash")) return false;
       if (q && !(i.item in QHIT)) return false;
       if (/\u2026$/.test(i.item) || /^Scroll: /.test(i.item)) return false;   // too cut off to tell which item it is
       if (cls) { var m = classMask(i.item); if (m < 0) return false; if (m === 0 && !(i.cat === "Equips" || i.cat === "Scrolls")) return false; if (m > 0 && !(m & cls)) return false; }
@@ -3711,8 +3715,8 @@ function holdNote(seen, post, bits, t, open, rec) {
   function advice(i) {
     var vp = vendor(i.item), low = i.bestL ? i.bestL.u : 0, sellers = {}, mid = i.typ;
     (i.buy || []).forEach(function (x) { sellers[x.s] = 1; });
-    var bids = i.bids.map(function (x) { return x.u; }).filter(function (v) { return !mid || v <= mid * 2.5; });
-    var a = { quick: 0, fair: 0, patient: 0, base: mid, low: low, ups: Object.keys(sellers).length, bid: bids.length ? Math.max.apply(null, bids) : 0, vp: vp };
+    var bid = topOffer(offers(i).filter(function (x) { return !mid || x.u <= mid * 2.5; }));
+    var a = { quick: 0, fair: 0, patient: 0, base: mid, low: low, ups: Object.keys(sellers).length, bid: bid, vp: vp };
     if (!threeSales(i) || !firm(i)) { var u = seenOnly(i); a.unsure = true; a.from = ", " + u.from; a.say = "No sure price yet: " + u.say; return a; }
     // Fair is the typical price every other page shows, and the range beside it is the one that belongs to it. Worked out again
     // here from the sales this page still holds, it stood up to twice as high or low as the typical named in the same row
@@ -3785,7 +3789,7 @@ function holdNote(seen, post, bits, t, open, rec) {
         if (ad.patient) why.push("Patient price " + M(ad.patient));
         if (ad.low) why.push("Cheapest now: " + M(ad.low) + ", " + sname(i.bestL) + (ad.low < fast && short(ad.low) !== short(fast) ? ", less than your Sell fast" : ""));
         if (ad.opt) why.push([ad.opt]);
-        if (ad.bid) why.push("A buyer offered " + M(ad.bid) + " in chat");
+        if (ad.bid) why.push("A buyer offered " + M(ad.bid.u) + " in chat " + ago(ad.bid.t));
         if (ad.vp) why.push("An NPC pays " + M(ad.vp) + (held ? ", so your Sell fast is " + M(ad.vp) + " instead of " + sum : "") + (ad.npc ? (held ? ", and" : ", so") + " nothing here goes lower" : ""));
         var wr = el("tr", "whyrow"); var wd = el("td", "why"), wl = el("div", "wl"); wd.colSpan = 8; wd.appendChild(wl);
         // a part in brackets is about a column phones don't have
@@ -6913,7 +6917,8 @@ function holdNote(seen, post, bits, t, open, rec) {
     ip.appendChild(itemBtns(i));
     var mvs = el("div", "mvs"); [["3 days", 1], ["7 days", 2]].forEach(function (x) { if (i.mv[x[1]] == null) return; var s = el("span"); s.appendChild(el("span", "lbl", x[0] + " ")); s.appendChild(moveTag(i.mv[x[1]])); mvs.appendChild(s); });
     if (!LD && mvs.childNodes.length) ip.appendChild(mvs);
-    if (i.bid) { var bd = el("div", "bids"); bd.appendChild(document.createTextNode("Buyers in chat: top offer ")); bd.appendChild(money(i.bid)); bd.appendChild(document.createTextNode(" from " + i.bids.length + (i.bids.length === 1 ? " offer" : " offers"))); ip.appendChild(bd); }
+    var of = offers(i), top = topOffer(of);
+    if (top) { var bd = el("div", "bids"); bd.appendChild(document.createTextNode("Buyers in chat: " + (of.length === 1 ? "1 offer, " : of.length + " offers, top "))); bd.appendChild(money(top.u)); bd.appendChild(document.createTextNode(" · " + ago(top.t))); ip.appendChild(bd); }
     // listings with stats actually read (a trade chat "clean" tag alone has none)
     var withX = i.all.filter(function (x) { return x.x && !x.b && Object.keys(x.x).some(function (k) { return /^[A-Z]+$/.test(k) && k !== "SLOTS"; }); });
     if (withX.length && !(i.equip && (i.bands || i.rolls.length))) {   // equips have Price by roll above, which covers this
