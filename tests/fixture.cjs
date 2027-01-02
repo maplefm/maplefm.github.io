@@ -47,7 +47,8 @@ const LATER = { "https://raw.githubusercontent.com/maplefm/maplefm.github.io/liv
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/hourly-zenith.json": Date.parse("2026-12-31T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/scan-windia.json": Date.parse("2026-12-31T00:00:00Z"),
   "https://raw.githubusercontent.com/maplefm/maplefm.github.io/live/data/scan-zenith.json": Date.parse("2026-12-31T00:00:00Z") };
-function norm(u) { const x = new URL(u); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
+// the page names its world in every ask for the finished board (Jan 1 2027); packs made before hold Windia's without one
+function norm(u) { const x = new URL(u); if (/^\/data\/(snap|snap-status|card)$/.test(x.pathname) && x.searchParams.get("w") === "windia") x.searchParams.delete("w"); BUSTERS.forEach((k) => x.searchParams.delete(k)); x.searchParams.sort(); const q = x.searchParams.toString(); return x.origin + x.pathname + (q ? "?" + q : ""); }
 function load(pack) {
   const dir = path.join(ROOT, pack), f = path.join(dir, "index.json");
   return fs.existsSync(f) ? Object.assign(JSON.parse(fs.readFileSync(f, "utf8")), { dir }) : { dir, at: 0, entries: {} };
