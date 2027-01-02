@@ -17,7 +17,7 @@
   ],
   "difficulty": "Medium",
   "level_range": "1 to 70",
-  "game_version": "Classic World v2.1.0 (Nov 24, 2026). Skill numbers: game files MCW 1.2",
+  "game_version": "Classic World v3.1.0 (Dec 17, 2026). Skill numbers: game files MCW 3.1",
   "gear_cost": {
    "to_level_50": {
     "mesos": 585992,
@@ -763,7 +763,8 @@
   "Putting AP into DEX out of habit. None of the STR daggers need DEX and you wear gear any job can, so every point there is a point out of LUK.",
   "Forgetting STR before Bazlud. It needs 40 STR at 45, so put your AP from 43 to 45 into STR, or you stay on Korean Fan's 55 attack instead of 62.",
   "Keeping Cass past 40. Korean Fan is 55 attack against 47, the same Faster speed, and needs no STR.",
-  "Leveling Haste before Savage Blow. Haste 20 is 20 SP, almost 7 levels' worth that Savage Blow needs. Put only 5 in Haste after Savage Blow 30, to open Steal."
+  "Leveling Haste before Savage Blow. Haste 20 is 20 SP, almost 7 levels' worth that Savage Blow needs. Put only 5 in Haste after Savage Blow 30, to open Steal.",
+  "Staying in Remains (Tomb) II from 55 to 59. You still miss its Skeleton Soldiers often: Hot Sand is the steadier pick until 60."
  ],
  "compare": [
   {

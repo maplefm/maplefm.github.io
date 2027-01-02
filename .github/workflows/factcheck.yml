@@ -53,6 +53,12 @@ jobs:
             tail -3 /tmp/skilldata.log; skills=unchecked
             if grep -q "could not read" /tmp/skilldata.log; then skwhy="maplestory.io could not be reached"; else skwhy="the skill reader stopped with an error (see this job's log)"; fi
           fi
+          # the skill numbers the build guides rest on (3: the game's numbers moved; anything else but 0: they couldn't be read)
+          if [ "$skills" != unchecked ]; then
+            python3 builds/tools/skillfacts.py --compare; gcode=$?
+            if [ $gcode = 3 ]; then echo "run builds/tools/skillfacts.py, then tests/guide-facts.py, and repair the guides it names"; tcode=1; skills=differs
+            elif [ $gcode != 0 ]; then skills=unchecked; skwhy="the build guides' skill numbers could not be read"; fi
+          fi
           set -e
           if [ ! -s /tmp/factcheck.json ]; then echo "fact check wrote nothing (exit $code)"; exit 1; fi
           python3 tools/factstatus.py /tmp/factcheck.json /tmp/factcheck.prev.json --skills "$skills" ${skwhy:+--why "$skwhy"}

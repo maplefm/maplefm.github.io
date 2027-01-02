@@ -9,7 +9,7 @@
   "weak_spots": [],
   "difficulty": "Medium",
   "level_range": "1 to 30",
-  "game_version": "Classic World v2.1.0 (Nov 24, 2026). Skill numbers: game files MCW 1.2",
+  "game_version": "Classic World v3.1.0 (Dec 17, 2026). Skill numbers: game files MCW 3.1",
   "gear_cost": {
    "to_level_50": {
     "mesos": 27788,
@@ -368,8 +368,9 @@
   "Every warrior job uses this 1st job plan, so nothing here is wasted whichever 2nd job you pick at 30."
  ],
  "mistakes": [
-  "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 3 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
-  "Forgetting DEX before 20. Two-Handed Sword needs 20 DEX at 20, so put your AP from 18 to 20 into DEX, or you stay on the Wooden Baseball Bat's 35 attack instead of 40."
+  "Putting points into Iron Body. It needs Max HP Increase 3, so the 3 points come out of Precise Strikes: 4 less accuracy and 1% less critical rate, for +20% weapon defense you recast every 300 seconds.",
+  "Forgetting DEX before 20. Two-Handed Sword needs 20 DEX at 20, so put your AP from 18 to 20 into DEX, or you stay on the Wooden Baseball Bat's 35 attack instead of 40.",
+  "Walking up to the Iron Hog in L Forest I. It's level 28: at 10 you can't hit it, and it hits hard. Stay with the pigs and Shrooms."
  ],
  "compare": [],
  "future": [],
